@@ -37,6 +37,7 @@ type fakeSlurmClient struct {
 	defaults     []string
 	deletes      []client.AssocFilter
 	existing     []client.Association
+	listErr      map[string]error // by cluster name
 	deletedUsers []string
 }
 
@@ -60,8 +61,8 @@ func (f *fakeSlurmClient) allDeletes() []client.AssocFilter {
 	return append([]client.AssocFilter(nil), f.deletes...)
 }
 
-func (f *fakeSlurmClient) ListAssociations(client.AssocFilter) ([]client.Association, error) {
-	return f.existing, nil
+func (f *fakeSlurmClient) ListAssociations(filter client.AssocFilter) ([]client.Association, error) {
+	return f.existing, f.listErr[filter.Cluster]
 }
 
 func (f *fakeSlurmClient) CreateAccount(client.Account, string) error { return nil }
@@ -403,6 +404,43 @@ func TestReconcilerWritesAssociationsForProvisionedMembers(t *testing.T) {
 
 	if n := len(slurm.all()); n != 1 {
 		t.Fatalf("expected the reconciler to write 1 association, got %d", n)
+	}
+}
+
+func TestReconcilerSkipsClusterWhenAssociationsCannotBeRead(t *testing.T) {
+	core := coreMock(mockOpts{
+		provisionedAt: ago(time.Minute),
+		memberships:   []models.ComputeAllocationMembership{testMembership()},
+	})
+	clusters := []models.ComputeCluster{{ID: "cluster-1", Name: "testcluster"}, {ID: "cluster-2", Name: "othercluster"}}
+	core.ListComputeClustersFunc = func(context.Context) ([]models.ComputeCluster, error) { return clusters, nil }
+	core.GetComputeClusterFunc = func(_ context.Context, id string) (*models.ComputeCluster, error) {
+		for _, c := range clusters {
+			if c.ID == id {
+				return &c, nil
+			}
+		}
+		return nil, service.ErrNotFound
+	}
+	getAllocation := core.GetComputeAllocationFunc
+	core.GetComputeAllocationFunc = func(ctx context.Context, id string) (*models.ComputeAllocation, error) {
+		alloc, err := getAllocation(ctx, id)
+		if id == "alloc-2" {
+			alloc.ComputeClusterID = "cluster-2"
+		}
+		return alloc, err
+	}
+	core.ListAllocationsForUserFunc = func(context.Context, string) ([]models.ComputeAllocationMembership, error) {
+		return []models.ComputeAllocationMembership{testMembership(), {
+			ID: "mem-2", ComputeAllocationID: "alloc-2", UserID: "user-1", MembershipStatus: models.ACTIVE,
+		}}, nil
+	}
+	slurm := &fakeSlurmClient{listErr: map[string]error{"testcluster": errors.New("dns timeout")}}
+	NewAssociationSubscriber(slurm, nil, core, 0, 0).reconcile(context.Background())
+
+	got := slurm.all()
+	if len(got) != 1 || got[0].Cluster != "othercluster" || len(slurm.allDeletes()) != 0 {
+		t.Fatalf("expected only othercluster to be written, got upserts %+v and deletes %+v", got, slurm.allDeletes())
 	}
 }
 
