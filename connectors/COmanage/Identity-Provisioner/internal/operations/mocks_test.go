@@ -112,6 +112,7 @@ type mockRegistry struct {
 	adminMember bool   // person 42 is already in the admin group
 	account     string // username of the cluster account person 42 has, "" = none
 	userGroup   int    // CoGroup id of that account's primary group, 0 = not in the registry
+	gone        string // person identifier the registry no longer has, "" = none
 	posted      []client.CoGroupMemberCreateOne
 	put         [][]byte // bodies of the person PUTs
 	deleted     []string // paths of the DELETE calls
@@ -144,6 +145,8 @@ func mockComanageServer(t *testing.T, reg *mockRegistry) *httptest.Server {
 		switch {
 		case r.Method == http.MethodPost && strings.HasSuffix(path, "/people"):
 			_, _ = io.WriteString(w, `[{"identifier":"Person100099","type":"comanage_id","login":false,"status":"A"}]`)
+		case r.Method == http.MethodGet && reg.gone != "" && strings.HasSuffix(path, "/people/"+reg.gone):
+			w.WriteHeader(http.StatusNotFound)
 		case r.Method == http.MethodGet && strings.Contains(path, "/people/"):
 			w.Header().Set("Content-Type", "application/json")
 			_, _ = io.WriteString(w, composite)
