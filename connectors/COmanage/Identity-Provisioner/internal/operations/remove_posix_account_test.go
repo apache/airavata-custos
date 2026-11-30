@@ -35,8 +35,8 @@ func TestRemoveClusterAccount_RemovesTheAccountAndItsPrimaryGroup(t *testing.T) 
 	core := adminCore()
 
 	cu := &models.ComputeClusterUser{ID: "ccu-1", UserID: "user-1", LocalUsername: "jdoe"}
-	if err := newOrchestratorForTest(t, srv, core, adminGroupName).RemoveClusterAccount(context.Background(), cu); err != nil {
-		t.Fatalf("RemoveClusterAccount: %v", err)
+	if err := newOrchestratorForTest(t, srv, core, adminGroupName).DeprovisionUnixClusterAccount(context.Background(), cu); err != nil {
+		t.Fatalf("DeprovisionUnixClusterAccount: %v", err)
 	}
 
 	if len(reg.put) != 1 || strings.Contains(string(reg.put[0]), "jdoe") {
@@ -58,8 +58,8 @@ func TestRemoveClusterAccount_EditsThePersonHoldingTheAccount(t *testing.T) {
 	core := &fakeCore{user: &models.User{ID: "user-1"}, identities: []models.UserIdentity{comanageLink("ui-own", "Person200")}}
 
 	cu := &models.ComputeClusterUser{ID: "ccu-1", UserID: "user-1", LocalUsername: "jdoe"}
-	if err := newOrchestratorForTest(t, srv, core, adminGroupName).RemoveClusterAccount(context.Background(), cu); err != nil {
-		t.Fatalf("RemoveClusterAccount: %v", err)
+	if err := newOrchestratorForTest(t, srv, core, adminGroupName).DeprovisionUnixClusterAccount(context.Background(), cu); err != nil {
+		t.Fatalf("DeprovisionUnixClusterAccount: %v", err)
 	}
 
 	if !slices.ContainsFunc(core.auditEvents, func(e models.AuditEvent) bool {
@@ -78,8 +78,8 @@ func TestRemoveClusterAccount_TakesAnAdminOutOfTheAdminGroup(t *testing.T) {
 	defer srv.Close()
 
 	cu := &models.ComputeClusterUser{ID: "ccu-1", UserID: "user-1", LocalUsername: "jdoe", AccessLevel: models.ClusterAccessAdmin}
-	if err := newOrchestratorForTest(t, srv, adminCore(), adminGroupName).RemoveClusterAccount(context.Background(), cu); err != nil {
-		t.Fatalf("RemoveClusterAccount: %v", err)
+	if err := newOrchestratorForTest(t, srv, adminCore(), adminGroupName).DeprovisionUnixClusterAccount(context.Background(), cu); err != nil {
+		t.Fatalf("DeprovisionUnixClusterAccount: %v", err)
 	}
 
 	if !slices.Contains(reg.deleted, "/co_group_members/9.json") {
@@ -94,8 +94,8 @@ func TestRemoveClusterAccount_SecondRunChangesNothing(t *testing.T) {
 	defer srv.Close()
 
 	cu := &models.ComputeClusterUser{ID: "ccu-1", UserID: "user-1", LocalUsername: "jdoe", AccessLevel: models.ClusterAccessAdmin}
-	if err := newOrchestratorForTest(t, srv, adminCore(), adminGroupName).RemoveClusterAccount(context.Background(), cu); err != nil {
-		t.Fatalf("RemoveClusterAccount: %v", err)
+	if err := newOrchestratorForTest(t, srv, adminCore(), adminGroupName).DeprovisionUnixClusterAccount(context.Background(), cu); err != nil {
+		t.Fatalf("DeprovisionUnixClusterAccount: %v", err)
 	}
 
 	if len(reg.put) != 0 || len(reg.deleted) != 0 {

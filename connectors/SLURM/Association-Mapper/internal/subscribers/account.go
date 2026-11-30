@@ -258,7 +258,7 @@ func (a *AssociationSubscriber) handleComputeClusterUserDeleted(ctx context.Cont
 	fetchCtx, cancel := context.WithTimeout(ctx, coreCallTimeout)
 	defer cancel()
 
-	if err := a.removeUserFromCluster(fetchCtx, csu); err != nil {
+	if err := a.deprovisionSlurmUser(fetchCtx, csu); err != nil {
 		slog.ErrorContext(ctx, "Failed to remove Slurm user for deleted cluster account", "error", err)
 		span.RecordError(err)
 		span.SetStatus(codes.Error, err.Error())

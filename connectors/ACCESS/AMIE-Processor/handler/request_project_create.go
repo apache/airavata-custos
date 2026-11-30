@@ -97,7 +97,7 @@ func (h *RequestProjectCreateHandler) Handle(ctx context.Context, tx *sql.Tx, pa
 		return fmt.Errorf("request_project_create: audit CREATE_PERSON: %w", err)
 	}
 
-	piClusterUser, err := ensureClusterUser(ctx, h.svc, h.clusterID, pi.ID)
+	piClusterUser, err := findOrCreateClusterUser(ctx, h.svc, h.clusterID, pi.ID)
 	if err != nil {
 		return fmt.Errorf("request_project_create: ensure PI cluster user: %w", err)
 	}
@@ -151,7 +151,7 @@ func (h *RequestProjectCreateHandler) Handle(ctx context.Context, tx *sql.Tx, pa
 		return fmt.Errorf("request_project_create: audit CREATE_ALLOCATION: %w", err)
 	}
 
-	if err := h.ensureResourceMappings(ctx, tx, body, allocation, packet, eventID); err != nil {
+	if err := h.attachResources(ctx, tx, body, allocation, packet, eventID); err != nil {
 		return fmt.Errorf("request_project_create: ensure resource mappings: %w", err)
 	}
 
@@ -169,7 +169,7 @@ func (h *RequestProjectCreateHandler) Handle(ctx context.Context, tx *sql.Tx, pa
 	if err != nil {
 		return fmt.Errorf("request_project_create: ensure PI membership: %w", err)
 	}
-	if err := h.svc.EnsureProjectMembership(ctx, project.ID, pi.ID, "PI"); err != nil {
+	if err := h.svc.SetProjectRole(ctx, project.ID, pi.ID, "PI"); err != nil {
 		return fmt.Errorf("request_project_create: ensure PI project membership: %w", err)
 	}
 	if created {
@@ -217,11 +217,11 @@ func (h *RequestProjectCreateHandler) createAllocation(ctx context.Context, body
 	})
 }
 
-// ensureResourceMappings grants the allocation each packet resource found in
+// attachResources grants the allocation each packet resource found in
 // the cluster's catalog. AMIE expresses the grant only in service units,
 // already stored on the allocation, so mappings carry no native caps;
 // unregistered names are skipped rather than failing the packet.
-func (h *RequestProjectCreateHandler) ensureResourceMappings(ctx context.Context, tx *sql.Tx, body map[string]any, allocation *models.ComputeAllocation, packet *model.Packet, eventID string) error {
+func (h *RequestProjectCreateHandler) attachResources(ctx context.Context, tx *sql.Tx, body map[string]any, allocation *models.ComputeAllocation, packet *model.Packet, eventID string) error {
 	for _, packetName := range getResourceList(body) {
 		// One packet resource can stand for several catalog resources, such as two GPU partitions with their own rates.
 		names, ok := h.resourceAliases[packetName]
@@ -290,7 +290,7 @@ func (h *RequestProjectCreateHandler) changeAllocation(ctx context.Context, tx *
 	}
 	alloc.Status = models.ACTIVE
 	if err := h.svc.UpdateComputeAllocationTx(ctx, tx, alloc); err != nil {
-		return nil, fmt.Errorf("update allocation: %w", err)
+		return nil, fmt.Errorf("change allocation: %w", err)
 	}
 	if _, err := h.svc.CreateComputeAllocationDiffTx(ctx, tx, &models.ComputeAllocationDiff{
 		ComputeAllocationID: alloc.ID,

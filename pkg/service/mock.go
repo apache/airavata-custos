@@ -26,7 +26,7 @@ var _ CoreService = &CoreServiceMock{}
 //				panic("mock out the AcceptUserAgreement method")
 //			},
 //			AddPrivilegeToRoleFunc: func(ctx context.Context, roleID string, privilege models.PrivilegeKey, actorID string) error {
-//				panic("mock out the AddPrivilegeToRole method")
+//				panic("mock out the GrantPrivilegeToRole method")
 //			},
 //			AllocationRoleForUserFunc: func(ctx context.Context, allocationID string, userID string) (models.ProjectRole, error) {
 //				panic("mock out the AllocationRoleForUser method")
@@ -170,10 +170,10 @@ var _ CoreService = &CoreServiceMock{}
 //				panic("mock out the EnableServiceAccount method")
 //			},
 //			EnsureProjectMembershipFunc: func(ctx context.Context, projectID string, userID string, role string) error {
-//				panic("mock out the EnsureProjectMembership method")
+//				panic("mock out the SetProjectRole method")
 //			},
 //			EnsureStoragesFunc: func(ctx context.Context, clusterID string) ([]models.Storage, error) {
-//				panic("mock out the EnsureStorages method")
+//				panic("mock out the SyncStorages method")
 //			},
 //			GetAuditEventFunc: func(ctx context.Context, id string) (*models.AuditEvent, error) {
 //				panic("mock out the GetAuditEvent method")
@@ -437,7 +437,7 @@ var _ CoreService = &CoreServiceMock{}
 //				panic("mock out the PublishUserAgreement method")
 //			},
 //			RemovePrivilegeFromRoleFunc: func(ctx context.Context, roleID string, privilege models.PrivilegeKey, actorID string) error {
-//				panic("mock out the RemovePrivilegeFromRole method")
+//				panic("mock out the RevokePrivilegeFromRole method")
 //			},
 //			RemoveUserAgreementFunc: func(ctx context.Context, id string, actorID string) (*models.UserAgreement, error) {
 //				panic("mock out the RemoveUserAgreement method")
@@ -530,7 +530,7 @@ type CoreServiceMock struct {
 	// AcceptUserAgreementFunc mocks the AcceptUserAgreement method.
 	AcceptUserAgreementFunc func(ctx context.Context, userID string, agreementID string) (*models.UserAgreementAcceptance, error)
 
-	// AddPrivilegeToRoleFunc mocks the AddPrivilegeToRole method.
+	// AddPrivilegeToRoleFunc mocks the GrantPrivilegeToRole method.
 	AddPrivilegeToRoleFunc func(ctx context.Context, roleID string, privilege models.PrivilegeKey, actorID string) error
 
 	// AllocationRoleForUserFunc mocks the AllocationRoleForUser method.
@@ -674,10 +674,10 @@ type CoreServiceMock struct {
 	// EnableServiceAccountFunc mocks the EnableServiceAccount method.
 	EnableServiceAccountFunc func(ctx context.Context, id string, actorID string) (*models.ServiceAccount, error)
 
-	// EnsureProjectMembershipFunc mocks the EnsureProjectMembership method.
+	// EnsureProjectMembershipFunc mocks the SetProjectRole method.
 	EnsureProjectMembershipFunc func(ctx context.Context, projectID string, userID string, role string) error
 
-	// EnsureStoragesFunc mocks the EnsureStorages method.
+	// EnsureStoragesFunc mocks the SyncStorages method.
 	EnsureStoragesFunc func(ctx context.Context, clusterID string) ([]models.Storage, error)
 
 	// GetAuditEventFunc mocks the GetAuditEvent method.
@@ -941,7 +941,7 @@ type CoreServiceMock struct {
 	// PublishUserAgreementFunc mocks the PublishUserAgreement method.
 	PublishUserAgreementFunc func(ctx context.Context, id string, actorID string) (*models.UserAgreement, error)
 
-	// RemovePrivilegeFromRoleFunc mocks the RemovePrivilegeFromRole method.
+	// RemovePrivilegeFromRoleFunc mocks the RevokePrivilegeFromRole method.
 	RemovePrivilegeFromRoleFunc func(ctx context.Context, roleID string, privilege models.PrivilegeKey, actorID string) error
 
 	// RemoveUserAgreementFunc mocks the RemoveUserAgreement method.
@@ -1036,8 +1036,8 @@ type CoreServiceMock struct {
 			// AgreementID is the agreementID argument value.
 			AgreementID string
 		}
-		// AddPrivilegeToRole holds details about calls to the AddPrivilegeToRole method.
-		AddPrivilegeToRole []struct {
+		// GrantPrivilegeToRole holds details about calls to the GrantPrivilegeToRole method.
+		GrantPrivilegeToRole []struct {
 			// Ctx is the ctx argument value.
 			Ctx context.Context
 			// RoleID is the roleID argument value.
@@ -1416,8 +1416,8 @@ type CoreServiceMock struct {
 			// ActorID is the actorID argument value.
 			ActorID string
 		}
-		// EnsureProjectMembership holds details about calls to the EnsureProjectMembership method.
-		EnsureProjectMembership []struct {
+		// SetProjectRole holds details about calls to the SetProjectRole method.
+		SetProjectRole []struct {
 			// Ctx is the ctx argument value.
 			Ctx context.Context
 			// ProjectID is the projectID argument value.
@@ -1427,8 +1427,8 @@ type CoreServiceMock struct {
 			// Role is the role argument value.
 			Role string
 		}
-		// EnsureStorages holds details about calls to the EnsureStorages method.
-		EnsureStorages []struct {
+		// SyncStorages holds details about calls to the SyncStorages method.
+		SyncStorages []struct {
 			// Ctx is the ctx argument value.
 			Ctx context.Context
 			// ClusterID is the clusterID argument value.
@@ -2081,8 +2081,8 @@ type CoreServiceMock struct {
 			// ActorID is the actorID argument value.
 			ActorID string
 		}
-		// RemovePrivilegeFromRole holds details about calls to the RemovePrivilegeFromRole method.
-		RemovePrivilegeFromRole []struct {
+		// RevokePrivilegeFromRole holds details about calls to the RevokePrivilegeFromRole method.
+		RevokePrivilegeFromRole []struct {
 			// Ctx is the ctx argument value.
 			Ctx context.Context
 			// RoleID is the roleID argument value.
@@ -2536,10 +2536,10 @@ func (mock *CoreServiceMock) AcceptUserAgreementCalls() []struct {
 	return calls
 }
 
-// AddPrivilegeToRole calls AddPrivilegeToRoleFunc.
-func (mock *CoreServiceMock) AddPrivilegeToRole(ctx context.Context, roleID string, privilege models.PrivilegeKey, actorID string) error {
+// GrantPrivilegeToRole calls AddPrivilegeToRoleFunc.
+func (mock *CoreServiceMock) GrantPrivilegeToRole(ctx context.Context, roleID string, privilege models.PrivilegeKey, actorID string) error {
 	if mock.AddPrivilegeToRoleFunc == nil {
-		panic("CoreServiceMock.AddPrivilegeToRoleFunc: method is nil but CoreService.AddPrivilegeToRole was just called")
+		panic("CoreServiceMock.AddPrivilegeToRoleFunc: method is nil but CoreService.GrantPrivilegeToRole was just called")
 	}
 	callInfo := struct {
 		Ctx       context.Context
@@ -2553,12 +2553,12 @@ func (mock *CoreServiceMock) AddPrivilegeToRole(ctx context.Context, roleID stri
 		ActorID:   actorID,
 	}
 	mock.lockAddPrivilegeToRole.Lock()
-	mock.calls.AddPrivilegeToRole = append(mock.calls.AddPrivilegeToRole, callInfo)
+	mock.calls.GrantPrivilegeToRole = append(mock.calls.GrantPrivilegeToRole, callInfo)
 	mock.lockAddPrivilegeToRole.Unlock()
 	return mock.AddPrivilegeToRoleFunc(ctx, roleID, privilege, actorID)
 }
 
-// AddPrivilegeToRoleCalls gets all the calls that were made to AddPrivilegeToRole.
+// AddPrivilegeToRoleCalls gets all the calls that were made to GrantPrivilegeToRole.
 // Check the length with:
 //
 //	len(mockedCoreService.AddPrivilegeToRoleCalls())
@@ -2575,7 +2575,7 @@ func (mock *CoreServiceMock) AddPrivilegeToRoleCalls() []struct {
 		ActorID   string
 	}
 	mock.lockAddPrivilegeToRole.RLock()
-	calls = mock.calls.AddPrivilegeToRole
+	calls = mock.calls.GrantPrivilegeToRole
 	mock.lockAddPrivilegeToRole.RUnlock()
 	return calls
 }
@@ -4352,10 +4352,10 @@ func (mock *CoreServiceMock) EnableServiceAccountCalls() []struct {
 	return calls
 }
 
-// EnsureProjectMembership calls EnsureProjectMembershipFunc.
-func (mock *CoreServiceMock) EnsureProjectMembership(ctx context.Context, projectID string, userID string, role string) error {
+// SetProjectRole calls EnsureProjectMembershipFunc.
+func (mock *CoreServiceMock) SetProjectRole(ctx context.Context, projectID string, userID string, role string) error {
 	if mock.EnsureProjectMembershipFunc == nil {
-		panic("CoreServiceMock.EnsureProjectMembershipFunc: method is nil but CoreService.EnsureProjectMembership was just called")
+		panic("CoreServiceMock.EnsureProjectMembershipFunc: method is nil but CoreService.SetProjectRole was just called")
 	}
 	callInfo := struct {
 		Ctx       context.Context
@@ -4369,12 +4369,12 @@ func (mock *CoreServiceMock) EnsureProjectMembership(ctx context.Context, projec
 		Role:      role,
 	}
 	mock.lockEnsureProjectMembership.Lock()
-	mock.calls.EnsureProjectMembership = append(mock.calls.EnsureProjectMembership, callInfo)
+	mock.calls.SetProjectRole = append(mock.calls.SetProjectRole, callInfo)
 	mock.lockEnsureProjectMembership.Unlock()
 	return mock.EnsureProjectMembershipFunc(ctx, projectID, userID, role)
 }
 
-// EnsureProjectMembershipCalls gets all the calls that were made to EnsureProjectMembership.
+// EnsureProjectMembershipCalls gets all the calls that were made to SetProjectRole.
 // Check the length with:
 //
 //	len(mockedCoreService.EnsureProjectMembershipCalls())
@@ -4391,15 +4391,15 @@ func (mock *CoreServiceMock) EnsureProjectMembershipCalls() []struct {
 		Role      string
 	}
 	mock.lockEnsureProjectMembership.RLock()
-	calls = mock.calls.EnsureProjectMembership
+	calls = mock.calls.SetProjectRole
 	mock.lockEnsureProjectMembership.RUnlock()
 	return calls
 }
 
-// EnsureStorages calls EnsureStoragesFunc.
-func (mock *CoreServiceMock) EnsureStorages(ctx context.Context, clusterID string) ([]models.Storage, error) {
+// SyncStorages calls EnsureStoragesFunc.
+func (mock *CoreServiceMock) SyncStorages(ctx context.Context, clusterID string) ([]models.Storage, error) {
 	if mock.EnsureStoragesFunc == nil {
-		panic("CoreServiceMock.EnsureStoragesFunc: method is nil but CoreService.EnsureStorages was just called")
+		panic("CoreServiceMock.EnsureStoragesFunc: method is nil but CoreService.SyncStorages was just called")
 	}
 	callInfo := struct {
 		Ctx       context.Context
@@ -4409,12 +4409,12 @@ func (mock *CoreServiceMock) EnsureStorages(ctx context.Context, clusterID strin
 		ClusterID: clusterID,
 	}
 	mock.lockEnsureStorages.Lock()
-	mock.calls.EnsureStorages = append(mock.calls.EnsureStorages, callInfo)
+	mock.calls.SyncStorages = append(mock.calls.SyncStorages, callInfo)
 	mock.lockEnsureStorages.Unlock()
 	return mock.EnsureStoragesFunc(ctx, clusterID)
 }
 
-// EnsureStoragesCalls gets all the calls that were made to EnsureStorages.
+// EnsureStoragesCalls gets all the calls that were made to SyncStorages.
 // Check the length with:
 //
 //	len(mockedCoreService.EnsureStoragesCalls())
@@ -4427,7 +4427,7 @@ func (mock *CoreServiceMock) EnsureStoragesCalls() []struct {
 		ClusterID string
 	}
 	mock.lockEnsureStorages.RLock()
-	calls = mock.calls.EnsureStorages
+	calls = mock.calls.SyncStorages
 	mock.lockEnsureStorages.RUnlock()
 	return calls
 }
@@ -7639,10 +7639,10 @@ func (mock *CoreServiceMock) PublishUserAgreementCalls() []struct {
 	return calls
 }
 
-// RemovePrivilegeFromRole calls RemovePrivilegeFromRoleFunc.
-func (mock *CoreServiceMock) RemovePrivilegeFromRole(ctx context.Context, roleID string, privilege models.PrivilegeKey, actorID string) error {
+// RevokePrivilegeFromRole calls RemovePrivilegeFromRoleFunc.
+func (mock *CoreServiceMock) RevokePrivilegeFromRole(ctx context.Context, roleID string, privilege models.PrivilegeKey, actorID string) error {
 	if mock.RemovePrivilegeFromRoleFunc == nil {
-		panic("CoreServiceMock.RemovePrivilegeFromRoleFunc: method is nil but CoreService.RemovePrivilegeFromRole was just called")
+		panic("CoreServiceMock.RemovePrivilegeFromRoleFunc: method is nil but CoreService.RevokePrivilegeFromRole was just called")
 	}
 	callInfo := struct {
 		Ctx       context.Context
@@ -7656,12 +7656,12 @@ func (mock *CoreServiceMock) RemovePrivilegeFromRole(ctx context.Context, roleID
 		ActorID:   actorID,
 	}
 	mock.lockRemovePrivilegeFromRole.Lock()
-	mock.calls.RemovePrivilegeFromRole = append(mock.calls.RemovePrivilegeFromRole, callInfo)
+	mock.calls.RevokePrivilegeFromRole = append(mock.calls.RevokePrivilegeFromRole, callInfo)
 	mock.lockRemovePrivilegeFromRole.Unlock()
 	return mock.RemovePrivilegeFromRoleFunc(ctx, roleID, privilege, actorID)
 }
 
-// RemovePrivilegeFromRoleCalls gets all the calls that were made to RemovePrivilegeFromRole.
+// RemovePrivilegeFromRoleCalls gets all the calls that were made to RevokePrivilegeFromRole.
 // Check the length with:
 //
 //	len(mockedCoreService.RemovePrivilegeFromRoleCalls())
@@ -7678,7 +7678,7 @@ func (mock *CoreServiceMock) RemovePrivilegeFromRoleCalls() []struct {
 		ActorID   string
 	}
 	mock.lockRemovePrivilegeFromRole.RLock()
-	calls = mock.calls.RemovePrivilegeFromRole
+	calls = mock.calls.RevokePrivilegeFromRole
 	mock.lockRemovePrivilegeFromRole.RUnlock()
 	return calls
 }

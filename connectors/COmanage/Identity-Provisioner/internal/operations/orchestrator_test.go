@@ -81,8 +81,8 @@ func TestEnsureClusterAccount_EmitsComanageSpanTree(t *testing.T) {
 	defer root.End()
 
 	cu := &models.ComputeClusterUser{ID: "ccu-1", UserID: "user-1", LocalUsername: "e2etest", ApprovalStatus: models.ComputeClusterUserApproved}
-	if err := orch.EnsureClusterAccount(ctx, cu); err != nil {
-		t.Fatalf("EnsureClusterAccount: %v", err)
+	if err := orch.ProvisionUnixClusterAccount(ctx, cu); err != nil {
+		t.Fatalf("ProvisionUnixClusterAccount: %v", err)
 	}
 
 	wantSpans := []string{
@@ -134,8 +134,8 @@ func TestEnsureClusterAccount_DlqAuditCarriesTraceID(t *testing.T) {
 	wantTrace := root.SpanContext().TraceID()
 
 	cu := &models.ComputeClusterUser{ID: "ccu-x", UserID: "user-x", LocalUsername: "flx", ApprovalStatus: models.ComputeClusterUserApproved}
-	if err := orch.EnsureClusterAccount(ctx, cu); err == nil {
-		t.Fatalf("expected EnsureClusterAccount to fail under 500")
+	if err := orch.ProvisionUnixClusterAccount(ctx, cu); err == nil {
+		t.Fatalf("expected ProvisionUnixClusterAccount to fail under 500")
 	}
 
 	if len(core.auditEvents) == 0 {
@@ -217,8 +217,8 @@ func TestEnsureClusterAccount_CorrectsAutoAssignedPersonUID(t *testing.T) {
 	defer root.End()
 
 	cu := &models.ComputeClusterUser{ID: "ccu-1", UserID: "user-1", LocalUsername: "cluster-e2etest", ApprovalStatus: models.ComputeClusterUserApproved}
-	if err := orch.EnsureClusterAccount(ctx, cu); err != nil {
-		t.Fatalf("EnsureClusterAccount: %v", err)
+	if err := orch.ProvisionUnixClusterAccount(ctx, cu); err != nil {
+		t.Fatalf("ProvisionUnixClusterAccount: %v", err)
 	}
 
 	if !strings.Contains(peoplePutBody, `"identifier":"cluster-e2etest"`) {
@@ -281,8 +281,8 @@ func TestEnsureClusterAccount_CreatesOIDCLinkage(t *testing.T) {
 	defer root.End()
 
 	cu := &models.ComputeClusterUser{ID: "ccu-1", UserID: "user-1", LocalUsername: "e2etest", ApprovalStatus: models.ComputeClusterUserApproved}
-	if err := orch.EnsureClusterAccount(ctx, cu); err != nil {
-		t.Fatalf("EnsureClusterAccount: %v", err)
+	if err := orch.ProvisionUnixClusterAccount(ctx, cu); err != nil {
+		t.Fatalf("ProvisionUnixClusterAccount: %v", err)
 	}
 
 	if oidcPutBody == "" {
@@ -310,8 +310,8 @@ func TestEnsureClusterAccount_SkipsAnAccountThatIsNotApproved(t *testing.T) {
 	orch := newOrchestratorForTest(t, srv, core, "")
 
 	cu := &models.ComputeClusterUser{ID: "ccu-1", UserID: "user-1", LocalUsername: "jdoe", ApprovalStatus: models.ComputeClusterUserPending}
-	if err := orch.EnsureClusterAccount(context.Background(), cu); err != nil {
-		t.Fatalf("EnsureClusterAccount: %v", err)
+	if err := orch.ProvisionUnixClusterAccount(context.Background(), cu); err != nil {
+		t.Fatalf("ProvisionUnixClusterAccount: %v", err)
 	}
 
 	if calls != 0 {
@@ -330,8 +330,8 @@ func TestProvisionUnixClusterAccount_ChangesTheExistingCoPersonIdentity(t *testi
 		identities: []models.UserIdentity{{ID: "ui-1", Source: "comanage", ExternalID: "Person100001"}},
 	}
 	cu := &models.ComputeClusterUser{ID: "ccu-1", UserID: "user-1", LocalUsername: "e2etest", ApprovalStatus: models.ComputeClusterUserApproved}
-	if err := newOrchestratorForTest(t, srv, core, "").EnsureClusterAccount(context.Background(), cu); err != nil {
-		t.Fatalf("EnsureClusterAccount: %v", err)
+	if err := newOrchestratorForTest(t, srv, core, "").ProvisionUnixClusterAccount(context.Background(), cu); err != nil {
+		t.Fatalf("ProvisionUnixClusterAccount: %v", err)
 	}
 	if w := core.writtenIdentity; w == nil || w.ID != "ui-1" || w.ExternalID != "Person100099" {
 		t.Fatalf("written=%+v; want ui-1 repointed to Person100099", w)

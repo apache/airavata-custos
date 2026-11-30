@@ -111,7 +111,7 @@ func (h *RequestAccountCreateHandler) Handle(ctx context.Context, tx *sql.Tx, pa
 	}
 	allocation := allocations[0]
 
-	account, err := ensureClusterUser(ctx, h.svc, h.clusterID, user.ID)
+	account, err := findOrCreateClusterUser(ctx, h.svc, h.clusterID, user.ID)
 	if err != nil {
 		return fmt.Errorf("request_account_create: ensure compute cluster user: %w", err)
 	}
@@ -134,7 +134,7 @@ func (h *RequestAccountCreateHandler) Handle(ctx context.Context, tx *sql.Tx, pa
 	if err != nil {
 		return fmt.Errorf("request_account_create: ensure membership: %w", err)
 	}
-	if err := h.svc.EnsureProjectMembership(ctx, project.ID, user.ID, role); err != nil {
+	if err := h.svc.SetProjectRole(ctx, project.ID, user.ID, role); err != nil {
 		return fmt.Errorf("request_account_create: ensure project membership: %w", err)
 	}
 	if err := h.auditSvc.Log(ctx, tx, packet.ID, eventID, model.AuditCreateMembership, "compute_allocation_membership", membership.ID,
