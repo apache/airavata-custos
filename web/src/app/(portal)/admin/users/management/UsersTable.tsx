@@ -122,7 +122,7 @@ export function UsersTable({
   total: number;
   onPageChange: (page: number) => void;
   toolbarAction?: React.ReactNode;
-  // Present when the viewer can read cluster accounts.
+  // Present when the viewer can read compute cluster users.
   clusterAccounts: ClusterAccountActions | undefined;
   // Shown in place of the table, under the toolbar, while rows load or fail.
   placeholder?: React.ReactNode;

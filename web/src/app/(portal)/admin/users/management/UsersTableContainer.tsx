@@ -55,7 +55,7 @@ import { type AccountStatusFilter, UsersTable, toAccountStatus } from "./UsersTa
 
 const PAGE_SIZE = 25;
 
-// All pages through users; a status pages through cluster accounts in that status, grouped by user.
+// All pages through users; a status pages through compute cluster users in that status, grouped by user.
 export function UsersTableContainer() {
   const ability = useAbility();
   const canReadUsers = ability.can("read", "User");
