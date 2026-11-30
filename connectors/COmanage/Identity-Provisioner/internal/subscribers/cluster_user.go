@@ -129,7 +129,7 @@ func (s *Subscriber) handleUserOnboarded(ctx context.Context, user models.User) 
 
 	cu, err := s.core.GetComputeClusterUserByPair(ctx, s.custosClusterID, user.ID)
 	if errors.Is(err, service.ErrNotFound) {
-		// Expected for portal admins, system users, and temp users, which have no compute cluster account.
+		// Expected for portal admins, system users, and temp users, which have no compute cluster user.
 		slog.DebugContext(ctx, "comanage subscriber: no cluster account to link the sub to", "user_id", user.ID, "cluster_id", s.custosClusterID)
 		return nil
 	}

@@ -34,7 +34,7 @@ import (
 // UserMergeChoices, the dropped ones are deleted. Picks that break the rules of
 // models.UserMergeOption are refused.
 //
-// A dropped identity, cluster account or membership publishes its delete event,
+// A dropped identity, compute cluster user or membership publishes its delete event,
 // so it is also removed outside Custos. Projects the retiring user leads move to
 // the survivor, and storages named after the retiring user are released for
 // deletion. The retiring user keeps nothing but its record, flipped to
