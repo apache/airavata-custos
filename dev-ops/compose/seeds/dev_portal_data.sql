@@ -4,7 +4,7 @@
 -- under the Apache License, Version 2.0.
 --
 -- Dev-only seed: populates rows the AMIE protocol does not produce
--- (resources, rates, mappings, usages, change requests, override). Apply
+-- (resources, rates, mappings, usages, change requests). Apply
 -- AFTER the AMIE baseline scenario has run so the referenced cluster +
 -- allocation UUIDs exist. Safe to re-apply (idempotent).
 
@@ -100,17 +100,4 @@ INSERT INTO compute_allocation_change_request_events
 VALUES ('chreq-bl001-e1', 'chreq-bl001', 'CREATED', 'Change request submitted by researcher.', '2026-06-12 09:00:00'),
        ('chreq-bl001-e2', 'chreq-bl001', 'COMMENTED', 'PI reviewed and queued for approval.',
         '2026-06-13 11:30:00')
-ON CONFLICT DO NOTHING;
-
--- ---------------------------------------------------------------------------
--- Membership override (one example: cap a member's GPU resource amount)
--- ---------------------------------------------------------------------------
-INSERT INTO compute_allocation_membership_resource_overrides
-(id, compute_allocation_membership_id, compute_allocation_resource_id, override_resource_amount, override_resource_time)
-SELECT CONCAT('over-', SUBSTRING(m.id, 1, 8)), m.id, 'res-gpu', 50, 3600
-FROM compute_allocation_memberships m
-         JOIN compute_allocations ca ON ca.id = m.compute_allocation_id
-         JOIN projects p ON p.id = ca.project_id
-WHERE p.title = 'Baseline Project 1'
-   OR p.originated_id = 'BL-001' LIMIT 1
 ON CONFLICT DO NOTHING;
