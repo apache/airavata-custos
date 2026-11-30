@@ -50,10 +50,11 @@ type Account struct {
 }
 
 type AssocLimits struct {
-	GrpJobs     *int64 `json:"grp_jobs,omitempty"`
-	GrpTRES     []TRES `json:"grp_tres,omitempty"`
-	GrpTRESMins []TRES `json:"grp_tres_mins,omitempty"`
-	MaxWallPM   *int64 `json:"max_wall_pj,omitempty"`
+	GrpJobs       *int64 `json:"grp_jobs,omitempty"`
+	GrpTRES       []TRES `json:"grp_tres,omitempty"`
+	GrpTRESMins   []TRES `json:"grp_tres_mins,omitempty"`
+	MaxTRESPerJob []TRES `json:"max_tres_per_job,omitempty"`
+	MaxWallPM     *int64 `json:"max_wall_pj,omitempty"`
 }
 
 type Association struct {
@@ -113,8 +114,13 @@ type assocMaxJobsPer struct {
 }
 
 type assocMaxTRES struct {
-	Total []TRES          `json:"total,omitempty"` // GrpTRES
-	Group *assocMaxTRESGp `json:"group,omitempty"`
+	Total []TRES           `json:"total,omitempty"` // GrpTRES
+	Group *assocMaxTRESGp  `json:"group,omitempty"`
+	Per   *assocMaxTRESPer `json:"per,omitempty"`
+}
+
+type assocMaxTRESPer struct {
+	Job []TRES `json:"job,omitempty"` // MaxTRESPerJob
 }
 
 type assocMaxTRESGp struct {
@@ -160,13 +166,16 @@ func (a Association) MarshalJSON() ([]byte, error) {
 		m.Jobs = &assocMaxJobs{Per: per}
 		touched = true
 	}
-	if len(a.Limits.GrpTRES) > 0 || len(a.Limits.GrpTRESMins) > 0 {
+	if len(a.Limits.GrpTRES) > 0 || len(a.Limits.GrpTRESMins) > 0 || len(a.Limits.MaxTRESPerJob) > 0 {
 		t := &assocMaxTRES{}
 		if len(a.Limits.GrpTRES) > 0 {
 			t.Total = a.Limits.GrpTRES
 		}
 		if len(a.Limits.GrpTRESMins) > 0 {
 			t.Group = &assocMaxTRESGp{Minutes: a.Limits.GrpTRESMins}
+		}
+		if len(a.Limits.MaxTRESPerJob) > 0 {
+			t.Per = &assocMaxTRESPer{Job: a.Limits.MaxTRESPerJob}
 		}
 		m.TRES = t
 		touched = true
@@ -200,6 +209,9 @@ func (a *Association) UnmarshalJSON(data []byte) error {
 			a.Limits.GrpTRES = w.Max.TRES.Total
 			if w.Max.TRES.Group != nil {
 				a.Limits.GrpTRESMins = w.Max.TRES.Group.Minutes
+			}
+			if w.Max.TRES.Per != nil {
+				a.Limits.MaxTRESPerJob = w.Max.TRES.Per.Job
 			}
 		}
 	}
