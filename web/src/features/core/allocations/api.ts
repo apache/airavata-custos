@@ -41,6 +41,7 @@ import {
   type CreateAllocationPayload,
   type CreateChangeRequestPayload,
   type CreateMembershipPayload,
+  type MemberStatus,
   type UpdateChangeRequestPayload,
   allocationMembershipSchema,
   changeRequestSchema,
@@ -125,8 +126,11 @@ export async function addMember(
   return zPostComputeAllocationMembershipsResponse.parse(raw);
 }
 
-export async function removeMember(id: string): Promise<void> {
-  await apiFetch(`/compute-allocation-memberships/${id}`, { method: "DELETE" });
+export async function setMemberStatus(id: string, status: MemberStatus): Promise<void> {
+  await apiFetch(`/compute-allocation-memberships/${id}/status`, {
+    method: "PUT",
+    body: { membership_status: status },
+  });
 }
 
 export async function listChangeRequests(
