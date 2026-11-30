@@ -125,9 +125,6 @@ func (a *AssociationSubscriber) reconcileCluster(ctx context.Context, cluster mo
 			return
 		}
 		for _, membership := range memberships {
-			if membership.MembershipStatus != models.ACTIVE {
-				continue
-			}
 			record, err := a.desiredAssociationForMembership(ctx, membership)
 			if errors.Is(err, errNotProvisioned) {
 				continue
