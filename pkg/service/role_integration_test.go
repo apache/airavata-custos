@@ -72,7 +72,7 @@ func TestCreateRole_RejectsDuplicateName(t *testing.T) {
 	}
 }
 
-func TestAddPrivilegeToRole_HappyPath(t *testing.T) {
+func TestGrantPrivilegeToRole_HappyPath(t *testing.T) {
 	database := setupTestDB(t)
 	svc := newTestService(database)
 	actor := seedUser(t, database, "actor@example.edu")
@@ -97,7 +97,7 @@ func TestAddPrivilegeToRole_HappyPath(t *testing.T) {
 	}
 }
 
-func TestAddPrivilegeToRole_RejectsDuplicate(t *testing.T) {
+func TestGrantPrivilegeToRole_RejectsDuplicate(t *testing.T) {
 	database := setupTestDB(t)
 	svc := newTestService(database)
 	actor := seedUser(t, database, "actor@example.edu")
@@ -112,7 +112,7 @@ func TestAddPrivilegeToRole_RejectsDuplicate(t *testing.T) {
 	}
 }
 
-func TestRemovePrivilegeFromRole_HappyPath(t *testing.T) {
+func TestRevokePrivilegeFromRole_HappyPath(t *testing.T) {
 	database := setupTestDB(t)
 	svc := newTestService(database)
 	actor := seedUser(t, database, "actor@example.edu")
@@ -129,7 +129,7 @@ func TestRemovePrivilegeFromRole_HappyPath(t *testing.T) {
 	}
 }
 
-func TestRemovePrivilegeFromRole_RejectsRemovingLastMetaSource(t *testing.T) {
+func TestRevokePrivilegeFromRole_RejectsRevokingLastMetaSource(t *testing.T) {
 	database := setupTestDB(t)
 	svc := newTestService(database)
 	actor := seedUser(t, database, "actor@example.edu")

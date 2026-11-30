@@ -69,7 +69,7 @@ func installRecorder(t *testing.T) *recordingProcessor {
 	return rec
 }
 
-func TestEnsureClusterAccount_EmitsComanageSpanTree(t *testing.T) {
+func TestProvisionUnixClusterAccount_EmitsComanageSpanTree(t *testing.T) {
 	rec := installRecorder(t)
 	srv := mockComanageServer(t, &mockRegistry{})
 	defer srv.Close()
@@ -109,7 +109,7 @@ func TestEnsureClusterAccount_EmitsComanageSpanTree(t *testing.T) {
 	}
 }
 
-func TestEnsureClusterAccount_DlqAuditCarriesTraceID(t *testing.T) {
+func TestProvisionUnixClusterAccount_DlqAuditCarriesTraceID(t *testing.T) {
 	installRecorder(t)
 
 	// Server fails CreatePerson with 500, exhausting retries — triggers dlq.
@@ -159,7 +159,7 @@ func contains(haystack []string, needle string) bool {
 	return false
 }
 
-func TestEnsureClusterAccount_CorrectsAutoAssignedPersonUID(t *testing.T) {
+func TestProvisionUnixClusterAccount_CorrectsAutoAssignedPersonUID(t *testing.T) {
 	installRecorder(t)
 
 	var peoplePutBody string
@@ -232,7 +232,7 @@ func TestEnsureClusterAccount_CorrectsAutoAssignedPersonUID(t *testing.T) {
 	}
 }
 
-func TestEnsureClusterAccount_CreatesOIDCLinkage(t *testing.T) {
+func TestProvisionUnixClusterAccount_CreatesOIDCLinkage(t *testing.T) {
 	installRecorder(t)
 
 	var oidcPutBody string
@@ -301,7 +301,7 @@ func TestEnsureClusterAccount_CreatesOIDCLinkage(t *testing.T) {
 }
 
 // Make sure an account that is still waiting for admin approval is not sent to the registry.
-func TestEnsureClusterAccount_SkipsAnAccountThatIsNotApproved(t *testing.T) {
+func TestProvisionUnixClusterAccount_SkipsAnAccountThatIsNotApproved(t *testing.T) {
 	calls := 0
 	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { calls++ }))
 	defer srv.Close()

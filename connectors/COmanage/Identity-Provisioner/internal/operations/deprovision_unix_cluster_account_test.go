@@ -28,7 +28,7 @@ import (
 )
 
 // Make sure removing an account takes it off the person and deletes its primary group, binding first.
-func TestRemoveClusterAccount_RemovesTheAccountAndItsPrimaryGroup(t *testing.T) {
+func TestDeprovisionUnixClusterAccount_RemovesTheAccountAndItsPrimaryGroup(t *testing.T) {
 	reg := accountHeldByPerson42()
 	srv := mockComanageServer(t, reg)
 	defer srv.Close()
@@ -52,7 +52,7 @@ func TestRemoveClusterAccount_RemovesTheAccountAndItsPrimaryGroup(t *testing.T) 
 }
 
 // Make sure the account is taken off the person holding it, not the person its user links to, as after a merge.
-func TestRemoveClusterAccount_EditsThePersonHoldingTheAccount(t *testing.T) {
+func TestDeprovisionUnixClusterAccount_EditsThePersonHoldingTheAccount(t *testing.T) {
 	srv := mockComanageServer(t, accountHeldByPerson42())
 	defer srv.Close()
 	core := &fakeCore{user: &models.User{ID: "user-1"}, identities: []models.UserIdentity{comanageLink("ui-own", "Person200")}}
@@ -70,7 +70,7 @@ func TestRemoveClusterAccount_EditsThePersonHoldingTheAccount(t *testing.T) {
 }
 
 // Make sure removing an admin's account also takes the person out of the admin group.
-func TestRemoveClusterAccount_TakesAnAdminOutOfTheAdminGroup(t *testing.T) {
+func TestDeprovisionUnixClusterAccount_TakesAnAdminOutOfTheAdminGroup(t *testing.T) {
 	reg := accountHeldByPerson42()
 	reg.adminGroup = adminGroupID
 	reg.members = append(reg.members, client.CoGroupMemberListOne{Id: 9, CoGroupId: adminGroupID, Person: client.IdentifierParent{Type: "CO", Id: 42}, Member: true})
@@ -88,7 +88,7 @@ func TestRemoveClusterAccount_TakesAnAdminOutOfTheAdminGroup(t *testing.T) {
 }
 
 // Make sure a second run, with the primary group gone, writes nothing, even to an admin the user links to.
-func TestRemoveClusterAccount_SecondRunChangesNothing(t *testing.T) {
+func TestDeprovisionUnixClusterAccount_SecondRunChangesNothing(t *testing.T) {
 	reg := &mockRegistry{adminGroup: adminGroupID, adminMember: true}
 	srv := mockComanageServer(t, reg)
 	defer srv.Close()

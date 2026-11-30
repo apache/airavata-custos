@@ -28,7 +28,7 @@ import (
 	"github.com/apache/airavata-custos/pkg/models"
 )
 
-func TestEnsureAllocationGroup_RemovesExtraAndDuplicateMemberRows(t *testing.T) {
+func TestProvisionAllocationGroup_RemovesExtraAndDuplicateMemberRows(t *testing.T) {
 	name := "proj-grant"
 	alloc := &models.ComputeAllocation{ID: "alloc-1", Status: models.ACTIVE, PosixGroup: &name}
 	row := func(id, person int) client.CoGroupMemberListOne {

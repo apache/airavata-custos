@@ -46,7 +46,7 @@ func hasAudit(core *fakeCore, eventType string) bool {
 }
 
 // Make sure all the members are added as plain members without making them owners.
-func TestEnsureClusterAdminMembership_JoinsAsPlainMember(t *testing.T) {
+func TestProvisionAdminGroupMembership_JoinsAsPlainMember(t *testing.T) {
 	reg := &mockRegistry{adminGroup: adminGroupID}
 	srv := mockComanageServer(t, reg)
 	defer srv.Close()
@@ -73,7 +73,7 @@ func TestEnsureClusterAdminMembership_JoinsAsPlainMember(t *testing.T) {
 }
 
 // Make sure a second run does not add a duplicate membership.
-func TestEnsureClusterAdminMembership_SecondRunAddsNothing(t *testing.T) {
+func TestProvisionAdminGroupMembership_SecondRunAddsNothing(t *testing.T) {
 	reg := &mockRegistry{adminGroup: adminGroupID, adminMember: true}
 	srv := mockComanageServer(t, reg)
 	defer srv.Close()
@@ -88,7 +88,7 @@ func TestEnsureClusterAdminMembership_SecondRunAddsNothing(t *testing.T) {
 }
 
 // Make sure nothing is written when the user has no stored CoPerson.
-func TestEnsureClusterAdminMembership_NoStoredPersonWritesNothing(t *testing.T) {
+func TestProvisionAdminGroupMembership_NoStoredPersonWritesNothing(t *testing.T) {
 	reg := &mockRegistry{adminGroup: adminGroupID}
 	srv := mockComanageServer(t, reg)
 	defer srv.Close()
@@ -108,7 +108,7 @@ func TestEnsureClusterAdminMembership_NoStoredPersonWritesNothing(t *testing.T) 
 }
 
 // Make sure nothing is written when the admin group is not configured or not in the registry.
-func TestEnsureClusterAdminMembership_MissingGroupWritesNothing(t *testing.T) {
+func TestProvisionAdminGroupMembership_MissingGroupWritesNothing(t *testing.T) {
 	tests := []struct {
 		name      string
 		groupName string
