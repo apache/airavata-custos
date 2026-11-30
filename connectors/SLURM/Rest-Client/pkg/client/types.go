@@ -218,6 +218,94 @@ func (a *Association) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// QoS is a SLURM QoS with every limit Custos manages. A nil limit is
+// unlimited, and a TRES count of -1 clears that TRES's limit.
+type QoS struct {
+	Name           string
+	Description    string
+	Priority       int64
+	MaxWallMinutes *int64 // MaxWall
+	MaxJobsPerUser *int64 // MaxJobsPU
+	GrpTRES        []TRES
+	GrpTRESMins    []TRES
+	MaxTRES        []TRES // per job
+	MaxTRESPerUser []TRES // MaxTRESPU
+}
+
+// qosWire is the slurmrestd QoS record. Omitted fields keep their stored
+// value, and TRES lists merge into the stored ones by type.
+type qosWire struct {
+	Name        string       `json:"name"`
+	Description string       `json:"description"`
+	Priority    *SlurmNumber `json:"priority,omitempty"`
+	Limits      struct {
+		Max struct {
+			Jobs struct {
+				ActiveJobs struct {
+					Per struct {
+						User *SlurmNumber `json:"user,omitempty"`
+					} `json:"per"`
+				} `json:"active_jobs"`
+			} `json:"jobs"`
+			TRES struct {
+				Total   []TRES `json:"total,omitempty"`
+				Minutes struct {
+					Total []TRES `json:"total,omitempty"`
+				} `json:"minutes"`
+				Per struct {
+					Job  []TRES `json:"job,omitempty"`
+					User []TRES `json:"user,omitempty"`
+				} `json:"per"`
+			} `json:"tres"`
+			WallClock struct {
+				Per struct {
+					Job *SlurmNumber `json:"job,omitempty"`
+				} `json:"per"`
+			} `json:"wall_clock"`
+		} `json:"max"`
+	} `json:"limits"`
+}
+
+// limitNum is the wire form of a QoS limit, where infinite clears it.
+func limitNum(n *int64) *SlurmNumber {
+	if n == nil {
+		return &SlurmNumber{Infinite: true}
+	}
+	return numPtr(n)
+}
+
+func (q QoS) MarshalJSON() ([]byte, error) {
+	var w qosWire
+	w.Name, w.Description, w.Priority = q.Name, q.Description, numPtr(&q.Priority)
+	m := &w.Limits.Max
+	m.Jobs.ActiveJobs.Per.User = limitNum(q.MaxJobsPerUser)
+	m.WallClock.Per.Job = limitNum(q.MaxWallMinutes)
+	m.TRES.Total, m.TRES.Minutes.Total, m.TRES.Per.Job, m.TRES.Per.User = q.GrpTRES, q.GrpTRESMins, q.MaxTRES, q.MaxTRESPerUser
+	return json.Marshal(w)
+}
+
+func (q *QoS) UnmarshalJSON(data []byte) error {
+	var w qosWire
+	if err := json.Unmarshal(data, &w); err != nil {
+		return err
+	}
+	m := w.Limits.Max
+	*q = QoS{
+		Name:           w.Name,
+		Description:    w.Description,
+		MaxWallMinutes: ptrNum(m.WallClock.Per.Job),
+		MaxJobsPerUser: ptrNum(m.Jobs.ActiveJobs.Per.User),
+		GrpTRES:        m.TRES.Total,
+		GrpTRESMins:    m.TRES.Minutes.Total,
+		MaxTRES:        m.TRES.Per.Job,
+		MaxTRESPerUser: m.TRES.Per.User,
+	}
+	if p := ptrNum(w.Priority); p != nil {
+		q.Priority = *p
+	}
+	return nil
+}
+
 type JobTime struct {
 	Elapsed    int64 `json:"elapsed"`
 	Eligible   int64 `json:"eligible"`
