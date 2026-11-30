@@ -107,7 +107,7 @@ function StateMachineBreadcrumb({ packet }: { packet: Packet }) {
   );
 }
 
-// What a held reply waits on: a person merge on the two users' merge, any other packet on its cluster account review.
+// What a held reply waits on: a person merge on the two users' merge, any other packet on its compute cluster user review.
 function HeldReplyNotice({ type }: { type: string }) {
   const [waitsOn, href, label] =
     type === "request_person_merge"
@@ -117,9 +117,9 @@ function HeldReplyNotice({ type }: { type: string }) {
           "Merge users",
         ]
       : [
-          "an admin reviews the cluster account",
+          "an admin reviews the compute cluster user",
           "/admin/users/account-approvals",
-          "Review cluster accounts",
+          "Review compute cluster users",
         ];
   return (
     <div className="rounded-md bg-[color:var(--tone-warn-bg)] p-3 text-sm text-[color:var(--tone-warn-fg)]">

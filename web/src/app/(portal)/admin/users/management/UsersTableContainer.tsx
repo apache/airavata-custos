@@ -148,7 +148,7 @@ export function UsersTableContainer() {
       if (action === "approve") await approve.mutateAsync(account.id);
       else await deny.mutateAsync({ id: account.id, note });
       toast.success(
-        `Cluster account ${action === "approve" ? "approved" : "denied"} for ${account.local_username} on ${account.cluster_name}`,
+        `Compute cluster user ${action === "approve" ? "approved" : "denied"} for ${account.local_username} on ${account.cluster_name}`,
       );
       setReview(null);
     } catch (err) {

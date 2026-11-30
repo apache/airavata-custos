@@ -210,7 +210,7 @@ export function PermissionsDrawer({
 
           {clusterAccounts ? (
             <section>
-              <h3 className={HEADING}>Cluster accounts</h3>
+              <h3 className={HEADING}>Compute cluster users</h3>
               <DrawerTable
                 headers={["Cluster", "Username", "Created on", ""]}
                 empty={clusterAccounts.clusters.length === 0 ? "No clusters" : null}

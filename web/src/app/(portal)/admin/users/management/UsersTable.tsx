@@ -303,7 +303,10 @@ export function UsersTable({
             value={clusterAccounts.status}
             onValueChange={(value) => clusterAccounts.onStatusChange(toAccountStatus(value))}
           >
-            <SelectTrigger aria-label="Filter by cluster account status" className="h-9 w-36 px-3">
+            <SelectTrigger
+              aria-label="Filter by compute cluster user status"
+              className="h-9 w-36 px-3"
+            >
               <SelectValue>
                 {(value: AccountStatusFilter) => ACCOUNT_STATUS_LABELS[value]}
               </SelectValue>
