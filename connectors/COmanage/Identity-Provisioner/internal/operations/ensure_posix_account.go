@@ -60,7 +60,21 @@ func (o *Orchestrator) ensureClusterAccountImpl(ctx context.Context, cu *models.
 		o.audit(ctx, cu, "ComanageCoPersonCreated", fmt.Sprintf("comanage_id=%s email=%s", personID, user.Email))
 	}
 
-	if err := o.storePersonID(ctx, cu.UserID, personID); err != nil {
+	identityCtx, identitySpan := tracing.Start(ctx, "comanage.store_person_id")
+	identity, err := o.findCoPersonUserIdentity(identityCtx, cu.UserID)
+	if err == nil && identity == nil {
+		_, err = o.core.CreateUserIdentity(identityCtx, &models.UserIdentity{UserID: cu.UserID, Source: comanageIdentitySource, ExternalID: personID})
+	}
+	// The span records a failed find or create, not a failed update.
+	if err != nil {
+		identitySpan.RecordError(err)
+		identitySpan.SetStatus(codes.Error, err.Error())
+	} else if identity != nil {
+		identity.ExternalID = personID
+		err = o.core.UpdateUserIdentity(identityCtx, identity)
+	}
+	identitySpan.End()
+	if err != nil {
 		log.WarnContext(ctx, "comanage: failed to store CoPerson id", "err", err)
 	}
 

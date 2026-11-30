@@ -55,8 +55,10 @@ func (o *Orchestrator) LinkUserToAccountPerson(ctx context.Context, cu *models.C
 	if linked && !changed {
 		return nil
 	}
-	if err := o.storePersonID(ctx, cu.UserID, personID); err != nil {
-		return fmt.Errorf("store registry person: %w", err)
+	if !linked {
+		if _, err := o.core.CreateUserIdentity(ctx, &models.UserIdentity{UserID: cu.UserID, Source: comanageIdentitySource, ExternalID: personID}); err != nil {
+			return fmt.Errorf("store registry person: %w", err)
+		}
 	}
 	o.audit(ctx, cu, "ComanagePersonLinked", fmt.Sprintf("comanage_id=%s username=%s", personID, cu.LocalUsername))
 	return nil
