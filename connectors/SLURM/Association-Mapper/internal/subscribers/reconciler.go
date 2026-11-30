@@ -186,14 +186,16 @@ func (a *AssociationSubscriber) pruneStaleAssociations(ctx context.Context, clus
 	}
 
 	removed := 0
-	for key, assoc := range existing {
+	for _, assoc := range existing {
 		if assoc.User == "" {
 			continue
 		}
 		if _, ok := managed[assoc.Account]; !ok {
 			continue
 		}
-		if _, ok := desired[key]; ok {
+		// Custos does not manage partitions, so only the account and user decide if an association is stale.
+		_, isActiveMember := desired[assocKey{account: assoc.Account, user: assoc.User}]
+		if isActiveMember {
 			continue
 		}
 		filter := client.AssocFilter{

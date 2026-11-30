@@ -558,6 +558,23 @@ func TestReconcilerSkipsAssociationsAlreadyCorrect(t *testing.T) {
 	}
 }
 
+func TestReconcilerKeepsPartitionAssociationsOfActiveMembers(t *testing.T) {
+	core := coreMock(mockOpts{
+		provisionedAt: ago(time.Minute),
+		memberships:   []models.ComputeAllocationMembership{testMembership()},
+	})
+	slurm := &fakeSlurmClient{existing: []client.Association{
+		{Account: "test-alloc", Cluster: "testcluster", User: "testuser"},
+		{Account: "test-alloc", Cluster: "testcluster", User: "testuser", Partition: "gpu"},
+		{Account: noAllocation, Cluster: "testcluster", User: "testuser"},
+	}}
+	NewAssociationSubscriber(slurm, nil, core, 0, 0).reconcile(context.Background())
+
+	if d := slurm.allDeletes(); len(d) != 0 {
+		t.Fatalf("expected the partition association set outside Custos to be kept, got deletes %+v", d)
+	}
+}
+
 // Drifted limits are repaired: same key, different limits, so it rewrites.
 func TestReconcilerRewritesAssociationWithDriftedLimits(t *testing.T) {
 	core := coreMock(mockOpts{
