@@ -42,7 +42,18 @@ const allocations = [
   { id: "a-1", name: "Alpha", end_time: "2027-01-01T00:00:00Z" },
   { id: "a-2", name: "Beta", end_time: "2027-01-01T00:00:00Z" },
 ];
-const ciraInAlpha = { id: "m-1", compute_allocation_id: "a-1", user_id: "u-3" };
+const ciraInAlpha = {
+  id: "m-1",
+  compute_allocation_id: "a-1",
+  user_id: "u-3",
+  membership_status: "ACTIVE",
+};
+const ciraInactiveInBeta = {
+  id: "m-2",
+  compute_allocation_id: "a-2",
+  user_id: "u-3",
+  membership_status: "INACTIVE",
+};
 
 const roleMutation = { mutateAsync: vi.fn(async () => undefined), isPending: false };
 const toggle = { mutateAsync: vi.fn(async () => undefined), isPending: false };
@@ -56,7 +67,7 @@ vi.mock("../queries", () => ({
 vi.mock("@/features/core/allocations/queries", () => ({
   useAllocationsByProject: () => ({ data: { items: allocations }, isLoading: false, error: null }),
   useMembershipsByAllocation: () => ({
-    byAllocation: { "a-1": [ciraInAlpha], "a-2": [] },
+    byAllocation: { "a-1": [ciraInAlpha], "a-2": [ciraInactiveInBeta] },
     isLoading: false,
     error: null,
   }),
@@ -87,6 +98,7 @@ describe("<ProjectMembersTab />", () => {
   it("stages edits, highlights them, and applies them only after confirmation", async () => {
     render(<ProjectMembersTab projectId="p-1" canEditRoles canEditAccess canSearchUsers />);
     fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    expect(screen.getByLabelText("Cira Member in Beta")).not.toBeChecked();
     fireEvent.click(screen.getByLabelText("Cira Member in Beta"));
     fireEvent.click(screen.getByLabelText("Cira Member in Alpha"));
     fireEvent.change(screen.getByLabelText("Role of Cira Member"), {
@@ -109,7 +121,7 @@ describe("<ProjectMembersTab />", () => {
       expect.objectContaining({ userId: "u-3", membership: ciraInAlpha }),
     );
     expect(toggle.mutateAsync).toHaveBeenCalledWith(
-      expect.objectContaining({ userId: "u-3", membership: undefined }),
+      expect.objectContaining({ userId: "u-3", membership: ciraInactiveInBeta }),
     );
   });
 
