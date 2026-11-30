@@ -334,23 +334,6 @@ definitions:
       user_id:
         type: string
     type: object
-  ComputeAllocationMembershipResourceOverride:
-    properties:
-      compute_allocation_membership_id:
-        type: string
-      compute_allocation_resource_id:
-        type: string
-      id:
-        type: string
-      override_resource_amount:
-        description: The overridden amount of the resource for the user (e.g., number
-          of CPUs, GPUs).
-        type: integer
-      override_resource_time:
-        description: The overridden wall-clock time in minutes that the resource amount
-          is granted for.
-        type: integer
-    type: object
   ComputeAllocationResource:
     properties:
       compute_cluster_id:
@@ -2478,126 +2461,6 @@ paths:
       summary: Get a compute allocation diff
       tags:
       - Compute Allocation Diffs
-  /compute-allocation-membership-resource-overrides:
-    post:
-      consumes:
-      - application/json
-      parameters:
-      - description: Override payload
-        in: body
-        name: request
-        required: true
-        schema:
-          $ref: '#/definitions/ComputeAllocationMembershipResourceOverride'
-      produces:
-      - application/json
-      responses:
-        "201":
-          description: Created
-          schema:
-            $ref: '#/definitions/ComputeAllocationMembershipResourceOverride'
-        "400":
-          description: Bad Request
-          schema:
-            properties:
-              error:
-                type: string
-            type: object
-      security:
-      - BearerAuth: []
-      summary: Create a membership resource override
-      tags:
-      - Membership Resource Overrides
-  /compute-allocation-membership-resource-overrides/{id}:
-    delete:
-      parameters:
-      - description: Override ID
-        in: path
-        name: id
-        required: true
-        type: string
-      responses:
-        "204":
-          description: No Content
-        "404":
-          description: Not Found
-          schema:
-            properties:
-              error:
-                type: string
-            type: object
-      security:
-      - BearerAuth: []
-      summary: Delete a membership resource override
-      tags:
-      - Membership Resource Overrides
-    get:
-      parameters:
-      - description: Override ID
-        in: path
-        name: id
-        required: true
-        type: string
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/ComputeAllocationMembershipResourceOverride'
-        "404":
-          description: Not Found
-          schema:
-            properties:
-              error:
-                type: string
-            type: object
-      security:
-      - BearerAuth: []
-      summary: Get a membership resource override
-      tags:
-      - Membership Resource Overrides
-    put:
-      consumes:
-      - application/json
-      parameters:
-      - description: Override ID
-        in: path
-        name: id
-        required: true
-        type: string
-      - description: Override payload
-        in: body
-        name: request
-        required: true
-        schema:
-          $ref: '#/definitions/ComputeAllocationMembershipResourceOverride'
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/ComputeAllocationMembershipResourceOverride'
-        "400":
-          description: Bad Request
-          schema:
-            properties:
-              error:
-                type: string
-            type: object
-        "404":
-          description: Not Found
-          schema:
-            properties:
-              error:
-                type: string
-            type: object
-      security:
-      - BearerAuth: []
-      summary: Update a membership resource override
-      tags:
-      - Membership Resource Overrides
   /compute-allocation-memberships:
     post:
       consumes:
@@ -2718,35 +2581,6 @@ paths:
       summary: Update a compute allocation membership
       tags:
       - Compute Allocation Memberships
-  /compute-allocation-memberships/{id}/resource-overrides:
-    get:
-      parameters:
-      - description: Membership ID
-        in: path
-        name: id
-        required: true
-        type: string
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            items:
-              $ref: '#/definitions/ComputeAllocationMembershipResourceOverride'
-            type: array
-        "404":
-          description: Not Found
-          schema:
-            properties:
-              error:
-                type: string
-            type: object
-      security:
-      - BearerAuth: []
-      summary: List resource overrides for a membership
-      tags:
-      - Membership Resource Overrides
   /compute-allocation-memberships/{id}/status:
     put:
       consumes:
@@ -3039,35 +2873,6 @@ paths:
       summary: List compute allocations attached to a resource
       tags:
       - Compute Allocation Resources
-  /compute-allocation-resources/{id}/membership-overrides:
-    get:
-      parameters:
-      - description: Compute allocation resource ID
-        in: path
-        name: id
-        required: true
-        type: string
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            items:
-              $ref: '#/definitions/ComputeAllocationMembershipResourceOverride'
-            type: array
-        "404":
-          description: Not Found
-          schema:
-            properties:
-              error:
-                type: string
-            type: object
-      security:
-      - BearerAuth: []
-      summary: List membership overrides referencing a resource
-      tags:
-      - Membership Resource Overrides
   /compute-allocation-resources/{id}/rates:
     get:
       parameters:
