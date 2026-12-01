@@ -29,11 +29,12 @@ import { StatusBadge } from "@/shared/ui/StatusBadge";
 import { Avatar, AvatarFallback } from "@/shared/ui/avatar";
 import * as React from "react";
 import { toast } from "sonner";
-import { useAddMember, useAllocationMembers, useRemoveMember } from "../queries";
-import type {
-  AllocationMembership,
-  AllocationMembershipRole,
-  CreateMembershipPayload,
+import { useAddMember, useAllocationMembers, useSetMemberStatus } from "../queries";
+import {
+  type AllocationMembership,
+  type AllocationMembershipRole,
+  type CreateMembershipPayload,
+  isActiveMembership,
 } from "../schemas";
 import { AddMemberDialog, type Role } from "./AddMemberDialog";
 import { MemberEditDialog, type MemberEditPayload } from "./MemberEditDialog";
@@ -67,7 +68,7 @@ export function AllocationMembersTab({
   const query = useAllocationMembers(allocation.id);
   const addMutation = useAddMember(allocation.id);
   const roleMutation = useUpdateProjectMember(allocation.project_id);
-  const removeMutation = useRemoveMember(allocation.id);
+  const statusMutation = useSetMemberStatus(allocation.id);
   const [editing, setEditing] = React.useState<AllocationMembership | null>(null);
   const [viewing, setViewing] = React.useState<string | null>(null);
   const [adding, setAdding] = React.useState(false);
@@ -156,9 +157,11 @@ export function AllocationMembersTab({
       width: "11rem",
       align: "right",
       interactive: true,
-      // PI and CO_PI are upstream-owned; the portal never edits or removes them.
-      cell: (row) =>
-        row.role !== "PI" && row.role !== "CO_PI" ? (
+      // PI and CO_PI are upstream-owned; the portal never edits or deactivates them.
+      cell: (row) => {
+        if (row.role === "PI" || row.role === "CO_PI") return null;
+        const active = isActiveMembership(row);
+        return (
           <div className="flex justify-end gap-2">
             <GuardedButton
               variant="ghost"
@@ -171,20 +174,24 @@ export function AllocationMembersTab({
               Edit
             </GuardedButton>
             <GuardedButton
-              variant="destructive"
+              variant={active ? "destructive" : "outline"}
               size="sm"
               allowed={canEditAccess}
               reason={requires("allocationsWrite")}
               onClick={() =>
-                removeMutation.mutate(row.id, { onError: (err) => toast.error(err.message) })
+                statusMutation.mutate(
+                  { id: row.id, status: active ? "INACTIVE" : "ACTIVE" },
+                  { onError: (err) => toast.error(err.message) },
+                )
               }
-              aria-label={`Remove ${row.display_name ?? row.user_id}`}
-              disabled={removeMutation.isPending}
+              aria-label={`${active ? "Deactivate" : "Activate"} ${row.display_name ?? row.user_id}`}
+              disabled={statusMutation.isPending}
             >
-              Remove
+              {active ? "Deactivate" : "Activate"}
             </GuardedButton>
           </div>
-        ) : null,
+        );
+      },
     },
   ];
 

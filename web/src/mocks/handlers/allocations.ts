@@ -40,6 +40,7 @@ import {
   zComputeAllocationDiff,
   zComputeAllocationResource,
   zComputeAllocationUsage,
+  zPutComputeAllocationMembershipsByIdStatusBody,
 } from "@/generated/core/zod.gen";
 import { http, HttpResponse } from "msw";
 import { z } from "zod";
@@ -179,17 +180,20 @@ export const allocationsHandlers = [
     return HttpResponse.json(member, { status: 201 });
   }),
 
-  http.delete<{ id: string }>("*/api/v1/compute-allocation-memberships/:id", ({ params }) => {
-    const id = String(params.id);
-    for (const bucket of Object.values(membersByAlloc)) {
-      const idx = bucket.findIndex((m) => m.id === id);
-      if (idx !== -1) {
-        bucket.splice(idx, 1);
-        return new HttpResponse(null, { status: 204 });
-      }
-    }
-    return HttpResponse.json({ error: "membership not found" }, { status: 404 });
-  }),
+  http.put<{ id: string }>(
+    "*/api/v1/compute-allocation-memberships/:id/status",
+    async ({ params, request }) => {
+      const found = Object.values(membersByAlloc)
+        .flat()
+        .find((m) => m.id === params.id);
+      if (!found) return HttpResponse.json({ error: "membership not found" }, { status: 404 });
+      const { membership_status } = zPutComputeAllocationMembershipsByIdStatusBody
+        .required()
+        .parse(await request.json());
+      found.membership_status = membership_status;
+      return HttpResponse.json(found);
+    },
+  ),
 
   http.get<{ id: string }>("*/api/v1/compute-allocations/:id/change-requests", ({ params }) => {
     const id = String(params.id);

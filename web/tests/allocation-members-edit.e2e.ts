@@ -19,7 +19,7 @@ import { expect, test } from "@playwright/test";
 import { signInAs } from "./fixtures/auth";
 
 test.describe("allocation members tab", () => {
-  test("admin adds, edits, and removes a member", async ({ page }) => {
+  test("admin adds, edits, and deactivates a member", async ({ page }) => {
     await signInAs(page, "admin");
     await page.goto("/projects/project-001/alloc-002");
     await expect(
@@ -45,13 +45,13 @@ test.describe("allocation members tab", () => {
       timeout: 15_000,
     });
 
-    // Remove
-    const removeButtons = page.getByRole("button", { name: /^remove /i });
-    const initialCount = await removeButtons.count();
+    // Deactivate
+    const deactivateButtons = page.getByRole("button", { name: /^deactivate /i });
+    const initialCount = await deactivateButtons.count();
     expect(initialCount).toBeGreaterThan(0);
-    await removeButtons.first().click();
+    await deactivateButtons.first().click();
     await expect
-      .poll(async () => removeButtons.count(), { timeout: 15_000 })
+      .poll(async () => deactivateButtons.count(), { timeout: 15_000 })
       .toBeLessThan(initialCount);
   });
 });
