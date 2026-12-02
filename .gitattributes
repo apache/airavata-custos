@@ -1,0 +1,18 @@
+# GitHub Linguist hints: how files show in diffs and count in language stats.
+
+# Generated files, collapsed in diffs.
+# OpenAPI specs from `go generate` (swag).
+*.openapi.yaml linguist-generated
+# CoreService mock from `go generate ./pkg/service` (moq).
+pkg/service/mock.go linguist-generated
+go.sum linguist-generated
+
+# Third-party code, left out of language stats.
+extensions/CILogon-SSH-PAM/src/include/nlohmann/** linguist-vendored
+
+# Syntax highlighting for names Linguist does not detect.
+Dockerfile.* linguist-language=Dockerfile
+*.sh.tpl linguist-language=Shell
+*.spec linguist-language=RPM-Spec
+*.yml.example linguist-language=YAML
+dev-ops/local-slurm/slurm/*.conf linguist-language=INI
