@@ -75,7 +75,7 @@ export function useRetryDelivery() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: retryDelivery,
-    onSuccess: () => client.invalidateQueries({ queryKey: eventKeys.all }),
+    onSettled: () => client.invalidateQueries({ queryKey: eventKeys.all }),
   });
 }
 
