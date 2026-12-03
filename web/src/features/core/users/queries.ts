@@ -39,6 +39,7 @@ import {
   listRolesForUser,
   listUserIdentities,
   listUsers,
+  mergeUsers,
   removeUserRole,
   updatePendingUserEmail,
 } from "./api";
@@ -137,6 +138,20 @@ export function useCreateUser() {
   return useMutation({
     mutationFn: (payload: CreateUserPayload) => createUser(payload),
     onSuccess: () => client.invalidateQueries({ queryKey: userKeys.all }),
+  });
+}
+
+export function useMergeUsers() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: mergeUsers,
+    onSuccess: () =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: userKeys.all }),
+        client.invalidateQueries({ queryKey: clusterAccountKeys.all }),
+        client.invalidateQueries({ queryKey: ["allocations"] }),
+        client.invalidateQueries({ queryKey: ["projects"] }),
+      ]),
   });
 }
 

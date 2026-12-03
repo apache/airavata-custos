@@ -50,6 +50,7 @@ import { Button } from "@/shared/ui/button";
 import * as React from "react";
 import { toast } from "sonner";
 import { AddUserDialog } from "./AddUserDialog";
+import { MergeUsersContainer } from "./MergeUsersContainer";
 import { type AccountStatusFilter, UsersTable, toAccountStatus } from "./UsersTable";
 
 const PAGE_SIZE = 25;
@@ -85,6 +86,7 @@ export function UsersTableContainer() {
     action: ReviewAction;
   } | null>(null);
   const [reviewError, setReviewError] = React.useState<string | null>(null);
+  const [mergeOpen, setMergeOpen] = React.useState(false);
   const createMutation = useCreateUser();
   const approve = useApproveClusterAccount();
   const deny = useDenyClusterAccount();
@@ -199,15 +201,19 @@ export function UsersTableContainer() {
         }
         toolbarAction={
           canCreateUsers ? (
-            <Button
-              className="sm:ml-auto"
-              onClick={() => {
-                setAddError(null);
-                setAddDialogOpen(true);
-              }}
-            >
-              + Add user
-            </Button>
+            <div className="flex gap-2 sm:ml-auto">
+              <Button variant="outline" onClick={() => setMergeOpen(true)}>
+                Merge users
+              </Button>
+              <Button
+                onClick={() => {
+                  setAddError(null);
+                  setAddDialogOpen(true);
+                }}
+              >
+                + Add user
+              </Button>
+            </div>
           ) : null
         }
       />
@@ -221,6 +227,9 @@ export function UsersTableContainer() {
           canCreateAdmins={canManageRoles}
           allocations={allocationsQuery.data?.items ?? []}
         />
+      ) : null}
+      {canCreateUsers && mergeOpen ? (
+        <MergeUsersContainer onClose={() => setMergeOpen(false)} />
       ) : null}
       {canReviewAccounts ? (
         <ReviewClusterAccountDialog

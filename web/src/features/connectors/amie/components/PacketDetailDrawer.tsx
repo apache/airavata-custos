@@ -132,15 +132,27 @@ function OverviewTab({ packet }: { packet: Packet }) {
       </dl>
       {packet.status === "WAITING_APPROVAL" ? (
         <div className="rounded-md bg-[color:var(--tone-warn-bg)] p-3 text-sm text-[color:var(--tone-warn-fg)]">
-          The reply to ACCESS is held until an admin reviews the cluster account.{" "}
-          <Link href="/admin/users/account-approvals" className="font-medium underline">
-            Review cluster accounts
-          </Link>
+          {packet.type === "request_person_merge" ? (
+            <>
+              The reply to ACCESS is held until an admin merges the two users, or refuses it by
+              resolving this packet.{" "}
+              <Link href="/admin/users/management" className="font-medium underline">
+                Merge users
+              </Link>
+            </>
+          ) : (
+            <>
+              The reply to ACCESS is held until an admin reviews the cluster account.{" "}
+              <Link href="/admin/users/account-approvals" className="font-medium underline">
+                Review cluster accounts
+              </Link>
+            </>
+          )}
         </div>
       ) : null}
       {packet.status === "REFUSED" ? (
         <div className="rounded-md bg-muted p-3 text-sm text-muted-foreground">
-          An admin denied the cluster account. ACCESS was sent a failure with the reason.
+          An admin refused this request. ACCESS was sent a failure with the reason.
         </div>
       ) : null}
       {packet.last_error ? (
