@@ -43,6 +43,8 @@ ldap_default_authtok_type = password
 ldap_default_authtok = {{ ldap_bind_password }}
 
 ldap_schema = rfc2307
+ldap_group_member = hasMember
+ignore_group_members = true
 ldap_user_object_class = posixAccount
 ldap_group_object_class = posixGroup
 
