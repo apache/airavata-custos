@@ -87,9 +87,6 @@ func LoadConnector(ctx context.Context, database *sqlx.DB, eventBus *events.Bus,
 	userDNStore := store.NewUserDNStore(database)
 	auditSvc := service.NewAuditService(corestore.NewAuditEventStore(database), auditExtras)
 	packetAuditStore := store.NewPacketAuditStore(database)
-	if router != nil {
-		amieserver.NewHandlers(packetAuditStore, packetStore).RegisterRoutes(router)
-	}
 
 	// One AMIE site is tied to one downstream cluster by protocol, so cluster
 	// identity is per-deployment configuration rather than per-packet.
@@ -107,7 +104,7 @@ func LoadConnector(ctx context.Context, database *sqlx.DB, eventBus *events.Bus,
 		handler.NewRequestProjectReactivateHandler(coreService, amie, auditSvc),
 		handler.NewRequestAccountInactivateHandler(coreService, amie, auditSvc),
 		handler.NewRequestAccountReactivateHandler(coreService, amie, auditSvc),
-		handler.NewRequestPersonMergeHandler(coreService, userDNStore, eventStore, amie, auditSvc),
+		handler.NewRequestPersonMergeHandler(coreService, amie, auditSvc),
 		handler.NewRequestUserModifyHandler(coreService, userDNStore, amie, auditSvc),
 		handler.NewDataProjectCreateHandler(coreService, userDNStore, amie, auditSvc),
 		handler.NewDataAccountCreateHandler(coreService, userDNStore, amie, auditSvc),
@@ -115,7 +112,11 @@ func LoadConnector(ctx context.Context, database *sqlx.DB, eventBus *events.Bus,
 		handler.NewNoOpHandler(),
 	)
 
-	handler.NewHeldReplies(database, packetStore, amie, auditSvc).Subscribe(eventBus, Type)
+	held := handler.NewHeldReplies(database, packetStore, eventStore, userDNStore, amie, auditSvc)
+	held.Subscribe(eventBus, Type)
+	if router != nil {
+		amieserver.NewHandlers(packetAuditStore, packetStore, held).RegisterRoutes(router)
+	}
 
 	met := metrics.New()
 	poller := worker.NewPoller(amie, packetStore, eventStore, met, database, cfg)

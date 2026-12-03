@@ -34,6 +34,7 @@ The connector subscribes to core events for one cluster, `provisioning.custos_cl
 | `compute_cluster_user::approve` | Provision the account, join the admin group for an `ADMIN` account, then sync the user's allocation groups |
 | `user::onboarded` | Provision again once the user has signed in, so the registry gets their OIDC `sub` |
 | `compute_cluster_user::delete` | Remove an approved account from the registry, then sync the user's allocation groups |
+| `user::merge` | Link the survivor to the person holding their provisioned account, so it keeps its uid; then provision again |
 | `compute_allocation::create` and `::update`; `compute_allocation_membership::create`, `::update` and `::delete` | Sync the allocation's group |
 | `compute_allocation::delete` | Delete the allocation's group |
 
@@ -69,8 +70,8 @@ An `ADMIN` account also joins the CoGroup `unix_cluster.admin_group`, which gran
 Without it, the join writes `ComanageProvisioningFailed` and the bus retries it. The account works meanwhile, without
 sudo.
 
-Removing an account takes the `UnixClusterAccount`, the login identifier and the admin group membership off the person,
-then deletes the personal CoGroup. The CoPerson stays.
+Removing an account takes the `UnixClusterAccount`, the login identifier and the admin group membership off the person
+in its personal CoGroup, then deletes that CoGroup. The CoPerson stays.
 
 ### Allocation groups
 
@@ -119,6 +120,7 @@ Each audit row the connector writes goes to the core `audit_events` table with `
 | `ComanageClusterAccountAttached` | Step 10 finished. `details` is `comanage_id=<id> username=<local> uid=<n>`. |
 | `ComanageClusterAdminGroupJoined` | An `ADMIN` account joined the admin group. |
 | `ComanageClusterAccountRemoved` | A deleted account was removed from the registry. |
+| `ComanagePersonLinked` | A merged user was linked to the person holding their account. `details` is `comanage_id=<id> username=<local>`. |
 | `ComanageAllocationGroupCreated` | An active allocation's CoGroup was created. |
 | `ComanageAllocationGroupMemberAdded` | A provisioned, active member was added to an allocation's CoGroup. |
 | `ComanageAllocationGroupMemberRemoved` | A member the allocation no longer calls for was removed from its CoGroup. |

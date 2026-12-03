@@ -61,7 +61,8 @@ type UserService interface {
 	UpdateUserStatus(ctx context.Context, id string, status models.UserStatus) (*models.User, error)
 	UpdatePendingUserEmail(ctx context.Context, actorID, id, email string) (*models.User, error)
 	DeleteUser(ctx context.Context, id string) error
-	MergeUsers(ctx context.Context, survivingID, retiringID string) (*models.User, error)
+	MergeUsers(ctx context.Context, survivingID, retiringID string, kept, dropped []string, mergedBy string) (*models.User, error)
+	UserMergeChoices(ctx context.Context, survivingID, retiringID string) ([][]models.UserMergeOption, error)
 	ValidateUsername(name string) error
 }
 

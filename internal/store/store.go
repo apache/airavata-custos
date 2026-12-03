@@ -386,9 +386,8 @@ type ProjectMembershipStore interface {
 	Upsert(ctx context.Context, tx *sql.Tx, pm *models.ProjectMembership) error
 	// Delete removes the (project, user) row.
 	Delete(ctx context.Context, tx *sql.Tx, projectID, userID string) error
-	// ReassignUser moves fromUserID's tags to toUserID, keeping the higher tag
-	// per project and none where toUserID is PI.
-	ReassignUser(ctx context.Context, tx *sql.Tx, fromUserID, toUserID string) error
+	// FindByUser returns the user's stored roles (CO_PI or ALLOCATION_MANAGER), ordered by project_id.
+	FindByUser(ctx context.Context, userID string) ([]models.ProjectMembership, error)
 }
 
 // ComputeAllocationMembershipStore defines persistence operations for the

@@ -45,17 +45,20 @@ func (o *Orchestrator) RemoveClusterAccount(ctx context.Context, cu *models.Comp
 		}
 	}()
 
-	user, err := o.core.GetUser(ctx, cu.UserID)
-	if err != nil {
-		return fmt.Errorf("get Custos user: %w", err)
-	}
-	personID, composite, err := o.findCoPerson(ctx, user)
+	// The person holding the account, not the one its user links to: a merge can give the account to another user.
+	personID, err := o.findAccountPerson(cu.LocalUsername)
 	if err != nil {
 		return err
 	}
 	if personID != "" {
-		if err := o.removeAccountFromPerson(ctx, cu, personID, composite); err != nil {
-			return err
+		composite, err := o.c.GetPersonComposite(personID)
+		if err != nil && !errors.Is(err, client.ErrNotFound) {
+			return fmt.Errorf("get composite of %s: %w", personID, err)
+		}
+		if err == nil {
+			if err := o.removeAccountFromPerson(ctx, cu, personID, composite); err != nil {
+				return err
+			}
 		}
 	}
 

@@ -21,6 +21,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"time"
 
@@ -45,6 +46,11 @@ func replyWhenAccountApproved(ctx context.Context, tx *sql.Tx, client AmieClient
 		packet.HeldReply, packet.HeldFor = nil, nil
 		return auditSvc.Log(ctx, tx, packet.ID, eventID, model.AuditReplySent, "reply", "", "")
 	}
+	return holdReply(ctx, tx, auditSvc, packet, eventID, reply, "compute_cluster_user", account.ID, account.LocalUsername)
+}
+
+// holdReply keeps the reply on the packet until an admin reviews heldFor.
+func holdReply(ctx context.Context, tx *sql.Tx, auditSvc AuditService, packet *model.Packet, eventID string, reply map[string]any, entityType, heldFor, details string) error {
 	raw, err := json.Marshal(reply)
 	if err != nil {
 		return fmt.Errorf("encode held reply: %w", err)
@@ -52,26 +58,78 @@ func replyWhenAccountApproved(ctx context.Context, tx *sql.Tx, client AmieClient
 	held := string(raw)
 	packet.Status = model.PacketStatusWaitingApproval
 	packet.HeldReply = &held
-	packet.HeldFor = &account.ID
-	return auditSvc.Log(ctx, tx, packet.ID, eventID, model.AuditReplyHeld, "compute_cluster_user", account.ID, account.LocalUsername)
+	packet.HeldFor = &heldFor
+	return auditSvc.Log(ctx, tx, packet.ID, eventID, model.AuditReplyHeld, entityType, heldFor, details)
 }
 
 // HeldReplies answers packets that are held for a reason, for example a
-// cluster account approval.
+// cluster account approval or a person merge.
 type HeldReplies struct {
 	db       *sqlx.DB
 	packets  store.PacketStore
+	events   store.EventStore
+	userDNs  store.UserDNStore
 	client   AmieClient
 	auditSvc AuditService
 }
 
-func NewHeldReplies(db *sqlx.DB, packets store.PacketStore, client AmieClient, auditSvc AuditService) *HeldReplies {
-	return &HeldReplies{db: db, packets: packets, client: client, auditSvc: auditSvc}
+func NewHeldReplies(db *sqlx.DB, packets store.PacketStore, events store.EventStore, userDNs store.UserDNStore, client AmieClient, auditSvc AuditService) *HeldReplies {
+	return &HeldReplies{db: db, packets: packets, events: events, userDNs: userDNs, client: client, auditSvc: auditSvc}
 }
 
 func (h *HeldReplies) Subscribe(bus *events.Bus, subscriber string) {
 	bus.SubscribeComputeClusterUserApproved(subscriber, h.approved)
 	bus.SubscribeComputeClusterUserDenied(subscriber, h.denied)
+	bus.SubscribeUserMerged(subscriber, h.merged)
+}
+
+// personMergeHold names what the reply to a person merge waits on: an admin merging the two users.
+func personMergeHold(keepUserID, deleteUserID string) string {
+	return keepUserID + ":" + deleteUserID
+}
+
+// merged moves the retiring user's DNs to the survivor, processes again the packets held on a
+// cluster account the merge moved or deleted, and answers the person merges held for the two users.
+func (h *HeldReplies) merged(ctx context.Context, merge models.UserMerge) error {
+	if err := custosdb.TxFn(ctx, h.db, func(tx *sql.Tx) error {
+		if err := h.userDNs.ReassignUser(ctx, tx, merge.RetiringUserID, merge.SurvivingUserID); err != nil {
+			return fmt.Errorf("reassign DNs: %w", err)
+		}
+		for _, heldFor := range merge.ComputeClusterUserIDs {
+			if err := h.events.ReprocessPacketsHeldFor(ctx, tx, heldFor); err != nil {
+				return fmt.Errorf("reprocess packets held for %s: %w", heldFor, err)
+			}
+		}
+		return nil
+	}); err != nil {
+		return err
+	}
+	// The admin merges in either direction.
+	for _, heldFor := range []string{
+		personMergeHold(merge.SurvivingUserID, merge.RetiringUserID),
+		personMergeHold(merge.RetiringUserID, merge.SurvivingUserID),
+	} {
+		if err := h.answer(ctx, heldFor, model.PacketStatusProcessed, nil); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// ErrPacketNotWaiting means the packet is no person merge with a held reply to refuse.
+var ErrPacketNotWaiting = errors.New("packet is not a waiting person merge")
+
+// Refuse ends a waiting person merge's transaction on the ACCESS side with the admin's reason.
+func (h *HeldReplies) Refuse(ctx context.Context, packetID, reason string) error {
+	p, err := h.packets.FindByID(ctx, packetID)
+	if err != nil {
+		return err
+	}
+	// A reply held on a cluster account review is answered by that review.
+	if p == nil || p.Status != model.PacketStatusWaitingApproval || p.Type != "request_person_merge" {
+		return ErrPacketNotWaiting
+	}
+	return h.send(ctx, []model.Packet{*p}, model.PacketStatusRefused, model.TransactionFailureReply(reason))
 }
 
 func (h *HeldReplies) approved(ctx context.Context, cu models.ComputeClusterUser) error {
@@ -98,6 +156,10 @@ func (h *HeldReplies) answer(ctx context.Context, clusterUserID string, status m
 	if err != nil {
 		return fmt.Errorf("list held packets: %w", err)
 	}
+	return h.send(ctx, packets, status, failure)
+}
+
+func (h *HeldReplies) send(ctx context.Context, packets []model.Packet, status model.PacketStatus, failure map[string]any) error {
 	for _, p := range packets {
 		packetReply := failure
 		// No failure means approval, so send the reply held on this packet.

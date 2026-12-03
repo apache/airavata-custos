@@ -39,6 +39,7 @@ type CoreService interface {
 	ListUserIdentitiesForUser(ctx context.Context, userID string) ([]models.UserIdentity, error)
 	CreateUserIdentity(ctx context.Context, ui *models.UserIdentity) (*models.UserIdentity, error)
 	UpdateUserIdentity(ctx context.Context, ui *models.UserIdentity) error
+	DeleteUserIdentity(ctx context.Context, id string) error
 	CreateAuditEvent(ctx context.Context, e *models.AuditEvent) (*models.AuditEvent, error)
 	MarkComputeClusterUserProvisioned(ctx context.Context, id string) error
 	MarkComputeAllocationGroupProvisioned(ctx context.Context, id string) error

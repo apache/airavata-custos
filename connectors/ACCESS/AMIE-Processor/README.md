@@ -60,6 +60,11 @@ A `request_account_create` reply waits for an administrator to approve the clust
 sits in `WAITING_APPROVAL`. An account already approved gets its reply at once. A denial sends ACCESS a failure with the
 administrator's reason. The packet then becomes `REFUSED`.
 
+A `request_person_merge` reply waits the same way for an administrator to merge the two users in Custos, in either
+direction. The connector never merges on its own.
+
+`POST /connectors/amie/packets/{id}/resolve` refuses a waiting person merge: ACCESS gets a failure with the reason given.
+
 ### Packet handlers
 
 | Handler                   | AMIE packet type              | Reply type                    |
@@ -154,7 +159,7 @@ lists the privilege each one needs.
 | `GET /connectors/amie/packets/{packet_id}/audits` | A packet's audit rows |
 | `GET /connectors/amie/stats` | Packet counts |
 | `GET /connectors/amie/replies`, `GET /connectors/amie/unmapped` | Placeholders returning an empty page |
-| `POST /connectors/amie/packets/{id}/retry`, `.../packets/{id}/resolve`, `.../replies/{id}/retry`, `.../unmapped/{id}/link` | Reserved, return `501 Not Implemented` |
+| `POST /connectors/amie/packets/{id}/retry`, `.../replies/{id}/retry`, `.../unmapped/{id}/link` | Reserved, return `501 Not Implemented` |
 
 Audit rows carry `source=amie`. `amie_audit_extras` holds each row's packet and event IDs ([audit conventions](../../../docs/architecture.md#audit-conventions)).
 
@@ -169,7 +174,7 @@ The connector records Prometheus metrics in the default registry: `amie_packets_
 |---|---|---|
 | Log shows `AMIE credentials not fully provided, skipping AMIE connector` | A credential is empty | Set all three credentials |
 | Project and account packets fail; log warns that the cluster id is not set | No `cluster.id` | Set `cluster.id` or `AMIE_CLUSTER_ID` |
-| A packet sits in `WAITING_APPROVAL` | Its cluster account awaits approval | Approve or deny the account |
+| A packet sits in `WAITING_APPROVAL` | Its cluster account awaits approval, or its person merge awaits an administrator | Approve or deny the account, merge the users, or resolve the packet |
 | An allocation has no resource | `ResourceList` names no catalog resource | Add the name under `resource_aliases` |
 | An event is `PERMANENTLY_FAILED` | Three attempts failed | Fix the cause found in the packet's events and audits. The retry route returns `501` |
 

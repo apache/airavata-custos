@@ -81,19 +81,9 @@ func (s *pgProjectMembershipStore) Delete(ctx context.Context, tx *sql.Tx, proje
 	return err
 }
 
-// ReassignUser moves fromUserID's tags to toUserID, keeping CO_PI over
-// ALLOCATION_MANAGER, then drops toUserID's tags on projects it leads.
-func (s *pgProjectMembershipStore) ReassignUser(ctx context.Context, tx *sql.Tx, fromUserID, toUserID string) error {
-	if _, err := tx.ExecContext(ctx,
-		`INSERT INTO project_memberships (project_id, user_id, role, added_time)
-		 SELECT project_id, $2, role, added_time FROM project_memberships WHERE user_id = $1
-		 ON CONFLICT (project_id, user_id) DO UPDATE SET role = EXCLUDED.role WHERE EXCLUDED.role = 'CO_PI'`,
-		fromUserID, toUserID); err != nil {
-		return err
-	}
-	_, err := tx.ExecContext(ctx,
-		`DELETE FROM project_memberships pm USING projects p
-		  WHERE pm.project_id = p.id AND (pm.user_id = $1 OR (pm.user_id = $2 AND p.project_pi_id = $2))`,
-		fromUserID, toUserID)
-	return err
+func (s *pgProjectMembershipStore) FindByUser(ctx context.Context, userID string) ([]models.ProjectMembership, error) {
+	var rows []models.ProjectMembership
+	err := s.db.SelectContext(ctx, &rows,
+		`SELECT `+projectMembershipColumns+` FROM project_memberships WHERE user_id = $1 ORDER BY project_id`, userID)
+	return rows, err
 }

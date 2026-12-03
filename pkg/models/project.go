@@ -75,3 +75,37 @@ type User struct {
 	Type           UserType   `json:"type"            db:"type"`
 	CreatedAt      time.Time  `json:"created_at"      db:"created_at"`
 }
+
+// UserMergeItemKind is a kind of item a user holds that a merge keeps or drops.
+type UserMergeItemKind string
+
+const (
+	UserMergeUserIdentity                UserMergeItemKind = "user_identity"
+	UserMergeComputeClusterUser          UserMergeItemKind = "compute_cluster_user"
+	UserMergeComputeAllocationMembership UserMergeItemKind = "compute_allocation_membership"
+	UserMergeProjectRole                 UserMergeItemKind = "project_role"
+	UserMergePrivilege                   UserMergeItemKind = "privilege"
+	UserMergeRole                        UserMergeItemKind = "role"
+)
+
+// UserMergeOption is one item of either user, named in a merge by its ID as
+// kept or dropped. The options of one choice are the items of which the merged
+// user keeps one: the accounts on one cluster, the memberships of one
+// allocation, the roles on one project. A lone option is kept or dropped,
+// except an allocation membership, which is kept.
+type UserMergeOption struct {
+	ID     string            `json:"id"`
+	Kind   UserMergeItemKind `json:"kind"`
+	Label  string            `json:"label"`
+	Detail string            `json:"detail"`
+	// The user who holds it.
+	UserID string `json:"user_id"`
+}
+
+// UserMerge is one admin-confirmed merge of the retiring user into the surviving user.
+type UserMerge struct {
+	SurvivingUserID string `json:"surviving_user_id"`
+	RetiringUserID  string `json:"retiring_user_id"`
+	// The retiring user's cluster accounts and the survivor's dropped ones.
+	ComputeClusterUserIDs []string `json:"compute_cluster_user_ids"`
+}

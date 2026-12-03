@@ -19,12 +19,14 @@
 package server
 
 import (
+	"encoding/json"
 	"errors"
 	"net/http"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/apache/airavata-custos/connectors/ACCESS/AMIE-Processor/handler"
 	"github.com/apache/airavata-custos/connectors/ACCESS/AMIE-Processor/store"
 	"github.com/apache/airavata-custos/pkg/common"
 	"github.com/apache/airavata-custos/pkg/identity"
@@ -33,10 +35,11 @@ import (
 type Handlers struct {
 	audits  store.PacketAuditStore
 	packets store.PacketStore
+	held    *handler.HeldReplies
 }
 
-func NewHandlers(audits store.PacketAuditStore, packets store.PacketStore) *Handlers {
-	return &Handlers{audits: audits, packets: packets}
+func NewHandlers(audits store.PacketAuditStore, packets store.PacketStore, held *handler.HeldReplies) *Handlers {
+	return &Handlers{audits: audits, packets: packets, held: held}
 }
 
 // RegisterRoutes attaches the AMIE connector's HTTP endpoints via router, gated
@@ -250,15 +253,33 @@ func (h *Handlers) retryPacket(w http.ResponseWriter, _ *http.Request) {
 	writeNotImplemented(w, "packet retry")
 }
 
-// @Summary	Resolve an AMIE packet (not yet implemented)
+// @Summary	Refuse a waiting AMIE person merge: ACCESS is sent a failure that carries the reason
 // @Tags	AMIE Packets
 // @Security	BearerAuth
+// @Accept	json
 // @Produce	json
 // @Param	id	path	string	true	"AMIE packet ID"
-// @Failure	501	{object}	object{error=string,message=string}
+// @Param	body	body	object{reason=string}	true	"Reason sent to ACCESS"
+// @Success	200	{object}	PacketResponse
+// @Failure	400	{object}	object{error=string}	"Missing reason"
+// @Failure	409	{object}	object{error=string}	"Packet is not a waiting person merge"
 // @Router	/connectors/amie/packets/{id}/resolve [post]
-func (h *Handlers) resolvePacket(w http.ResponseWriter, _ *http.Request) {
-	writeNotImplemented(w, "packet resolve")
+func (h *Handlers) resolvePacket(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Reason string `json:"reason"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Reason == "" {
+		common.WriteError(w, http.StatusBadRequest, errors.New("reason is required"))
+		return
+	}
+	if err := h.held.Refuse(r.Context(), r.PathValue("id"), req.Reason); errors.Is(err, handler.ErrPacketNotWaiting) {
+		common.WriteError(w, http.StatusConflict, err)
+		return
+	} else if err != nil {
+		common.WriteError(w, http.StatusInternalServerError, err)
+		return
+	}
+	h.getPacket(w, r)
 }
 
 // @Summary	Retry an AMIE reply (not yet implemented)
