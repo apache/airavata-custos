@@ -17,8 +17,11 @@
 
 "use client";
 
-import { useUserMergeChoices } from "@/features/core/users/mergeItems";
-import { useMergeUsers, useUserEmailSearch } from "@/features/core/users/queries";
+import {
+  useMergeUsers,
+  useUserEmailSearch,
+  useUserMergeChoices,
+} from "@/features/core/users/queries";
 import { SuggestInput } from "@/shared/ui/SuggestInput";
 import { Label } from "@/shared/ui/label";
 import * as React from "react";

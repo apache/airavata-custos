@@ -46,7 +46,7 @@ func (o *Orchestrator) RemoveClusterAccount(ctx context.Context, cu *models.Comp
 	}()
 
 	// The person holding the account, not the one its user links to: a merge can give the account to another user.
-	personID, err := o.findAccountPerson(cu.LocalUsername)
+	personID, groupID, err := o.findAccountPerson(cu.LocalUsername)
 	if err != nil {
 		return err
 	}
@@ -63,10 +63,6 @@ func (o *Orchestrator) RemoveClusterAccount(ctx context.Context, cu *models.Comp
 	}
 
 	// The account names this group as its primary group, so it goes last.
-	groupID, err := o.c.FindCoGroupByName(cu.LocalUsername)
-	if err != nil {
-		return fmt.Errorf("find primary group: %w", err)
-	}
 	if groupID != 0 {
 		if err := o.removeCoGroup(groupID); err != nil {
 			return err

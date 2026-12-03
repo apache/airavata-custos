@@ -31,7 +31,7 @@ func (o *Orchestrator) LinkUserToAccountPerson(ctx context.Context, cu *models.C
 	ctx, span := tracing.Start(ctx, "comanage.link_user_to_account_person")
 	defer span.End()
 
-	personID, err := o.findAccountPerson(cu.LocalUsername)
+	personID, _, err := o.findAccountPerson(cu.LocalUsername)
 	if err != nil || personID == "" {
 		return err
 	}
@@ -62,28 +62,26 @@ func (o *Orchestrator) LinkUserToAccountPerson(ctx context.Context, cu *models.C
 	return nil
 }
 
-// findAccountPerson returns the identifier of the person holding this username's account, or "" if none.
-// The person is the member of the account's primary group, which provisioning names after the username.
-func (o *Orchestrator) findAccountPerson(username string) (string, error) {
-	groupID, err := o.c.FindCoGroupByName(username)
-	if err != nil {
-		return "", fmt.Errorf("find primary group: %w", err)
+// findAccountPerson returns the identifier of the person holding this username's account and the account's
+// primary group, which provisioning names after the username and makes the person a member of; zero values if none.
+func (o *Orchestrator) findAccountPerson(username string) (personID string, groupID int, err error) {
+	if groupID, err = o.c.FindCoGroupByName(username); err != nil {
+		return "", 0, fmt.Errorf("find primary group: %w", err)
 	}
 	if groupID == 0 {
-		return "", nil
+		return "", 0, nil
 	}
 	members, err := o.c.ListCoGroupMembers(groupID)
 	if err != nil {
-		return "", fmt.Errorf("list primary group members: %w", err)
+		return "", 0, fmt.Errorf("list primary group members: %w", err)
 	}
 	for _, m := range members {
 		if m.Member {
-			personID, err := o.c.FindIdentifierValueOnPerson(m.Person.Id, o.c.Config().PersonIDType)
-			if err != nil {
-				return "", fmt.Errorf("find person identifier: %w", err)
+			if personID, err = o.c.FindIdentifierValueOnPerson(m.Person.Id, o.c.Config().PersonIDType); err != nil {
+				return "", 0, fmt.Errorf("find person identifier: %w", err)
 			}
-			return personID, nil
+			break
 		}
 	}
-	return "", nil
+	return personID, groupID, nil
 }

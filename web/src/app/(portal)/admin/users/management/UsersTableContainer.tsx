@@ -228,9 +228,7 @@ export function UsersTableContainer() {
           allocations={allocationsQuery.data?.items ?? []}
         />
       ) : null}
-      {canCreateUsers && mergeOpen ? (
-        <MergeUsersContainer onClose={() => setMergeOpen(false)} />
-      ) : null}
+      {mergeOpen ? <MergeUsersContainer onClose={() => setMergeOpen(false)} /> : null}
       {canReviewAccounts ? (
         <ReviewClusterAccountDialog
           accounts={review ? [review.account] : []}

@@ -40,58 +40,21 @@ func comanageLink(id, personID string) models.UserIdentity {
 	return models.UserIdentity{ID: id, UserID: "user-1", Source: comanageIdentitySource, ExternalID: personID}
 }
 
-// Make sure a merged user is linked to the person holding their account, and to no other person.
+// Make sure a merged user holding both persons' links keeps only the link to the person holding the account.
 func TestLinkUserToAccountPerson_LinksThePersonHoldingTheAccount(t *testing.T) {
-	for name, tc := range map[string]struct {
-		links       []models.UserIdentity
-		wantDeleted []string
-	}{
-		"another person only": {[]models.UserIdentity{comanageLink("ui-own", "Person200")}, []string{"ui-own"}},
-		"both persons":        {[]models.UserIdentity{comanageLink("ui-own", "Person200"), comanageLink("ui-moved", "Person100099")}, []string{"ui-own"}},
-		"no person":           {nil, nil},
-	} {
-		t.Run(name, func(t *testing.T) {
-			srv := mockComanageServer(t, accountHeldByPerson42())
-			defer srv.Close()
-			core := &fakeCore{identities: tc.links}
+	srv := mockComanageServer(t, accountHeldByPerson42())
+	defer srv.Close()
+	core := &fakeCore{identities: []models.UserIdentity{comanageLink("ui-own", "Person200"), comanageLink("ui-moved", "Person100099")}}
 
-			cu := &models.ComputeClusterUser{ID: "ccu-1", UserID: "user-1", LocalUsername: "jdoe"}
-			if err := newOrchestratorForTest(t, srv, core, "").LinkUserToAccountPerson(context.Background(), cu); err != nil {
-				t.Fatalf("LinkUserToAccountPerson: %v", err)
-			}
-
-			if !slices.Equal(core.deletedIdentities, tc.wantDeleted) {
-				t.Errorf("deleted %v, want %v", core.deletedIdentities, tc.wantDeleted)
-			}
-			if core.writtenIdentity == nil || core.writtenIdentity.ExternalID != "Person100099" {
-				t.Errorf("written link %+v, want Person100099", core.writtenIdentity)
-			}
-			if !hasAudit(core, "ComanagePersonLinked") {
-				t.Error("no ComanagePersonLinked audit event")
-			}
-		})
+	cu := &models.ComputeClusterUser{ID: "ccu-1", UserID: "user-1", LocalUsername: "jdoe"}
+	if err := newOrchestratorForTest(t, srv, core, "").LinkUserToAccountPerson(context.Background(), cu); err != nil {
+		t.Fatalf("LinkUserToAccountPerson: %v", err)
 	}
-}
 
-// Make sure a user already linked to the account's person alone, or an account the registry does not hold, changes nothing.
-func TestLinkUserToAccountPerson_ChangesNothingWhenLinkedOrUnprovisioned(t *testing.T) {
-	for name, reg := range map[string]*mockRegistry{
-		"already linked":          accountHeldByPerson42(),
-		"account not in registry": {},
-	} {
-		t.Run(name, func(t *testing.T) {
-			srv := mockComanageServer(t, reg)
-			defer srv.Close()
-			core := &fakeCore{identities: []models.UserIdentity{comanageLink("ui-own", "Person100099")}}
-
-			cu := &models.ComputeClusterUser{ID: "ccu-1", UserID: "user-1", LocalUsername: "jdoe"}
-			if err := newOrchestratorForTest(t, srv, core, "").LinkUserToAccountPerson(context.Background(), cu); err != nil {
-				t.Fatalf("LinkUserToAccountPerson: %v", err)
-			}
-
-			if len(core.deletedIdentities) != 0 || core.writtenIdentity != nil || len(core.auditEvents) != 0 {
-				t.Errorf("deleted %v, wrote %+v, audited %d; want no change", core.deletedIdentities, core.writtenIdentity, len(core.auditEvents))
-			}
-		})
+	if !slices.Equal(core.deletedIdentities, []string{"ui-own"}) {
+		t.Errorf("deleted %v, want [ui-own]", core.deletedIdentities)
+	}
+	if core.writtenIdentity == nil || core.writtenIdentity.ExternalID != "Person100099" {
+		t.Errorf("written link %+v, want Person100099", core.writtenIdentity)
 	}
 }

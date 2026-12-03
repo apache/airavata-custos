@@ -20,7 +20,6 @@
 // The admin's review of a user merge: the admin ticks the items to keep, picks one of rivals, then confirms.
 // A lone allocation membership is kept: its radio has no alternative.
 
-import { MERGE_ITEM_KINDS } from "@/features/core/users/mergeItems";
 import type { User, UserMergeOption } from "@/generated/core/zod.gen";
 import { Button } from "@/shared/ui/button";
 import {
@@ -32,6 +31,15 @@ import {
   DialogTitle,
 } from "@/shared/ui/dialog";
 import * as React from "react";
+
+const MERGE_ITEM_KINDS: { kind: UserMergeOption["kind"]; title: string }[] = [
+  { kind: "user_identity", title: "Identities" },
+  { kind: "compute_cluster_user", title: "Cluster accounts" },
+  { kind: "compute_allocation_membership", title: "Allocation memberships" },
+  { kind: "project_role", title: "Project roles" },
+  { kind: "privilege", title: "Privileges" },
+  { kind: "role", title: "Roles" },
+];
 
 export type MergeUsersDialogProps = {
   survivor: User | undefined;

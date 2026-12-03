@@ -30,11 +30,9 @@ import (
 )
 
 // MergeUsers merges the retiring user into the surviving user, as confirmed by
-// the admin mergedBy. kept and dropped together name every option of
-// UserMergeChoices exactly once, with one kept of each choice of several and of
-// each allocation membership: the survivor
-// ends with the kept items, the dropped ones are deleted. Nothing is decided
-// here; any other picks are refused.
+// the admin mergedBy: the survivor ends with the kept options of
+// UserMergeChoices, the dropped ones are deleted. Picks that break the rules of
+// models.UserMergeOption are refused.
 //
 // A dropped identity, cluster account or membership publishes its delete event,
 // so it is also removed outside Custos. Projects the retiring user leads move to
@@ -135,10 +133,7 @@ func (s *Service) MergeUsersTx(ctx context.Context, tx *sql.Tx, survivingID, ret
 		// A dropped row is deleted, then the retiring user's remaining rows move to the survivor.
 		for _, e := range held.identities {
 			if !isKept(models.UserMergeUserIdentity, e.ID) {
-				if err := s.userIdentities.Delete(ctx, tx, e.ID); err != nil {
-					return err
-				}
-				if err := s.eventBus.Publish(ctx, tx, events.UserIdentityDeleteEvent, e); err != nil {
+				if err := s.deleteUserIdentityTx(ctx, tx, e); err != nil {
 					return err
 				}
 			}
@@ -172,10 +167,7 @@ func (s *Service) MergeUsersTx(ctx context.Context, tx *sql.Tx, survivingID, ret
 		}
 		for _, m := range held.memberships {
 			if !isKept(models.UserMergeComputeAllocationMembership, m.ID) {
-				if err := s.memberships.Delete(ctx, tx, m.ID); err != nil {
-					return err
-				}
-				if err := s.eventBus.Publish(ctx, tx, events.ComputeAllocationMembershipDeleteEvent, m); err != nil {
+				if err := s.deleteComputeAllocationMembershipTx(ctx, tx, m); err != nil {
 					return err
 				}
 			}
@@ -270,12 +262,8 @@ func canBeMerged(s models.UserStatus) bool {
 
 const userAuditMerged = "USER_MERGED"
 
-// UserMergeChoices returns every item the two users hold, grouped into choices
-// of which the merged user keeps one option; a lone option is kept or dropped,
-// except an allocation membership, which is kept.
-// An item both users hold alike is one option, the survivor's. MergeUsers
-// accepts exactly the picks that name each option once and keep one of each
-// choice of several and of each allocation membership.
+// UserMergeChoices returns every item the two users hold as the choices of
+// models.UserMergeOption. An item both users hold alike is one option, the survivor's.
 func (s *Service) UserMergeChoices(ctx context.Context, survivingID, retiringID string) (choices [][]models.UserMergeOption, err error) {
 	err = s.inTx(ctx, func(tx *sql.Tx) error {
 		plan, err := s.planUserMergeTx(ctx, tx, survivingID, retiringID)
@@ -344,8 +332,9 @@ func userMergeOptionID(kind models.UserMergeItemKind, idParts ...string) string 
 func (s *Service) userMergeChoices(ctx context.Context, held userMergeHeld, survivingID, retiringID string) ([][]models.UserMergeOption, error) {
 	var choices [][]models.UserMergeOption
 	choiceOf := map[string]int{}
-	add := func(option models.UserMergeOption, heldOncePer string) {
-		slot := string(option.Kind) + "/" + heldOncePer
+	add := func(kind models.UserMergeItemKind, userID, label, detail, heldOncePer string, idParts ...string) {
+		option := models.UserMergeOption{ID: userMergeOptionID(kind, idParts...), Kind: kind, UserID: userID, Label: label, Detail: detail}
+		slot := string(kind) + "/" + heldOncePer
 		i, grouped := choiceOf[slot]
 		if !grouped {
 			i, choiceOf[slot] = len(choices), len(choices)
@@ -356,12 +345,9 @@ func (s *Service) userMergeChoices(ctx context.Context, held userMergeHeld, surv
 			choices[i] = append(choices[i], option)
 		}
 	}
-	option := func(kind models.UserMergeItemKind, userID, label, detail string, idParts ...string) models.UserMergeOption {
-		return models.UserMergeOption{ID: userMergeOptionID(kind, idParts...), Kind: kind, UserID: userID, Label: label, Detail: detail}
-	}
 
 	for _, e := range held.identities {
-		add(option(models.UserMergeUserIdentity, e.UserID, e.Source+": "+e.ExternalID, e.Email, e.ID), e.ID)
+		add(models.UserMergeUserIdentity, e.UserID, e.Source+": "+e.ExternalID, e.Email, e.ID, e.ID)
 	}
 	for _, cu := range held.accounts {
 		cluster, err := s.GetComputeCluster(ctx, cu.ComputeClusterID)
@@ -373,14 +359,14 @@ func (s *Service) userMergeChoices(ctx context.Context, held userMergeHeld, surv
 			provisioned = "provisioned"
 		}
 		detail := fmt.Sprintf("%s · %s · %s", cu.AccessLevel, cu.ApprovalStatus, provisioned)
-		add(option(models.UserMergeComputeClusterUser, cu.UserID, cu.LocalUsername+" on "+cluster.Name, detail, cu.ID), cu.ComputeClusterID)
+		add(models.UserMergeComputeClusterUser, cu.UserID, cu.LocalUsername+" on "+cluster.Name, detail, cu.ComputeClusterID, cu.ID)
 	}
 	for _, m := range held.memberships {
 		allocation, err := s.GetComputeAllocation(ctx, m.ComputeAllocationID)
 		if err != nil {
 			return nil, err
 		}
-		add(option(models.UserMergeComputeAllocationMembership, m.UserID, allocation.Name, string(m.MembershipStatus), m.ID), m.ComputeAllocationID)
+		add(models.UserMergeComputeAllocationMembership, m.UserID, allocation.Name, string(m.MembershipStatus), m.ComputeAllocationID, m.ID)
 	}
 	for _, pm := range held.projectRoles {
 		project, err := s.GetProject(ctx, pm.ProjectID)
@@ -388,24 +374,23 @@ func (s *Service) userMergeChoices(ctx context.Context, held userMergeHeld, surv
 			return nil, err
 		}
 		if project.ProjectPIID != survivingID && project.ProjectPIID != retiringID {
-			add(option(models.UserMergeProjectRole, pm.UserID, string(pm.Role)+" on "+project.Title, "", pm.ProjectID, pm.UserID), pm.ProjectID)
+			add(models.UserMergeProjectRole, pm.UserID, string(pm.Role)+" on "+project.Title, "", pm.ProjectID, pm.ProjectID, pm.UserID)
 		}
 	}
 	for _, g := range held.privileges {
-		add(option(models.UserMergePrivilege, g.UserID, string(g.Privilege), "", g.ID), string(g.Privilege))
+		add(models.UserMergePrivilege, g.UserID, string(g.Privilege), "", string(g.Privilege), g.ID)
 	}
 	for _, g := range held.roles {
 		role, err := s.GetRole(ctx, g.RoleID)
 		if err != nil {
 			return nil, err
 		}
-		add(option(models.UserMergeRole, g.UserID, role.Name, "", g.RoleID, g.UserID), g.RoleID)
+		add(models.UserMergeRole, g.UserID, role.Name, "", g.RoleID, g.RoleID, g.UserID)
 	}
 	return choices, nil
 }
 
-// checkUserMergePicks refuses picks that do not name every option exactly once
-// or keep one option of each choice of several and of each allocation membership.
+// checkUserMergePicks refuses picks that break the rules of models.UserMergeOption.
 func checkUserMergePicks(choices [][]models.UserMergeOption, kept, dropped []string) error {
 	timesNamed := map[string]int{}
 	for _, id := range slices.Concat(kept, dropped) {
@@ -426,11 +411,8 @@ func checkUserMergePicks(choices [][]models.UserMergeOption, kept, dropped []str
 				keptLabel = option.Label
 			}
 		}
-		if keptLabel == "" && len(choice) > 1 {
-			return fmt.Errorf("%w: the merged user must keep one of %q and %q", ErrInvalidInput, choice[0].Label, choice[1].Label)
-		}
-		if keptLabel == "" && choice[0].Kind == models.UserMergeComputeAllocationMembership {
-			return fmt.Errorf("%w: the merged user must keep the membership of %q", ErrInvalidInput, choice[0].Label)
+		if keptLabel == "" && (len(choice) > 1 || choice[0].Kind == models.UserMergeComputeAllocationMembership) {
+			return fmt.Errorf("%w: the merged user must keep one of %q", ErrInvalidInput, choice[0].Label)
 		}
 	}
 	if options != len(timesNamed) {

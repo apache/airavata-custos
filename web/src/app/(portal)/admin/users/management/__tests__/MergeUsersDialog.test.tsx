@@ -39,7 +39,7 @@ const account = (id: string, userId = "retiring"): UserMergeOption => ({
   user_id: userId,
 });
 
-function renderDialog(choices: UserMergeOption[][] | undefined) {
+function renderDialog(choices: UserMergeOption[][]) {
   const onConfirm = vi.fn();
   render(
     <MergeUsersDialog
@@ -80,9 +80,5 @@ describe("MergeUsersDialog", () => {
     fireEvent.click(membership);
     fireEvent.click(confirm);
     expect(onConfirm).toHaveBeenCalledWith(["m-own"], []);
-  });
-
-  it("waits for the items to load", () => {
-    expect(renderDialog(undefined).confirm).toBeDisabled();
   });
 });

@@ -227,7 +227,7 @@ func (s *Server) updateUser(w http.ResponseWriter, r *http.Request) {
 }
 
 // @Summary	List the choices of a user merge
-// @Description	Returns every item the two users hold, grouped into choices of which the merged user keeps one option; a lone option is kept or dropped, except an allocation membership, which is kept. An item both users hold alike is one option. A merge names each option once as kept or dropped.
+// @Description	Returns every item the two users hold, grouped into choices of which the merged user keeps one option; a lone option is kept or dropped, except an allocation membership, which is kept. An item both users hold alike is one option.
 // @Tags	Users
 // @Security	BearerAuth
 // @Produce	json
@@ -248,7 +248,7 @@ func (s *Server) listUserMergeChoices(w http.ResponseWriter, r *http.Request) {
 type mergeUsersRequest struct {
 	SurvivingUserID string `json:"surviving_user_id"`
 	RetiringUserID  string `json:"retiring_user_id"`
-	// Kept and Dropped together name the id of every option of GET /users/merge exactly once, with one kept of each choice of several and of each allocation membership.
+	// Kept and Dropped name every option of GET /users/merge once.
 	Kept    []string `json:"kept"`
 	Dropped []string `json:"dropped"`
 }

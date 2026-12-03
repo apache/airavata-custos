@@ -1318,9 +1318,7 @@ definitions:
           type: string
         type: array
       kept:
-        description: Kept and Dropped together name the id of every option of GET
-          /users/merge exactly once, with one kept of each choice of several and of
-          each allocation membership.
+        description: Kept and Dropped name every option of GET /users/merge once.
         items:
           type: string
         type: array
@@ -6711,7 +6709,7 @@ paths:
       description: Returns every item the two users hold, grouped into choices of
         which the merged user keeps one option; a lone option is kept or dropped,
         except an allocation membership, which is kept. An item both users hold alike
-        is one option. A merge names each option once as kept or dropped.
+        is one option.
       parameters:
       - description: Surviving user ID
         in: query

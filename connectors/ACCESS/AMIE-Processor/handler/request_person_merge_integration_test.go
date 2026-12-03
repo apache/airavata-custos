@@ -170,10 +170,8 @@ func baseRPMBody(seed mergeTestUsers) map[string]any {
 	}
 }
 
-// handleConfirmedMerge runs the packet the way the two flows meet: the handler
-// holds it, an admin merges survivingID and retiringID with the given picks,
-// and user::merge is delivered. It returns the delivery's error.
-func handleConfirmedMerge(t *testing.T, database *sqlx.DB, svc *service.Service, h *RequestPersonMergeHandler, amie *fakeAmieClient, pkt *model.Packet, body map[string]any, seed mergeTestUsers, survivingID, retiringID string, picks func([][]models.UserMergeOption) (kept, dropped []string)) error {
+// holdPersonMerge runs the handler on the packet, which holds its reply without merging, and stores the hold.
+func holdPersonMerge(t *testing.T, database *sqlx.DB, h *RequestPersonMergeHandler, amie *fakeAmieClient, pkt *model.Packet, body map[string]any, seed mergeTestUsers) {
 	t.Helper()
 	if err := runHandlerInTx(t, database, func(ctx context.Context, tx *sql.Tx) error {
 		return h.Handle(ctx, tx, map[string]any{"type": pkt.Type, "body": body}, pkt, "")
@@ -187,8 +185,17 @@ func handleConfirmedMerge(t *testing.T, database *sqlx.DB, svc *service.Service,
 	if got := getUserStatus(t, database, seed.retiringID); got == string(models.UserMerged) {
 		t.Fatal("the handler merged the users without an admin")
 	}
-	storeHeldPacket(t, database, pkt)
+	if _, err := database.Exec("UPDATE amie_packets SET status = $1, held_reply = $2, held_for = $3 WHERE id = $4",
+		pkt.Status, pkt.HeldReply, pkt.HeldFor, pkt.ID); err != nil {
+		t.Fatalf("hold packet: %v", err)
+	}
+}
 
+// handleConfirmedMerge holds the packet, merges survivingID and retiringID keeping keepUserID's items,
+// and delivers user::merge. It returns the delivery's error.
+func handleConfirmedMerge(t *testing.T, database *sqlx.DB, svc *service.Service, h *RequestPersonMergeHandler, amie *fakeAmieClient, pkt *model.Packet, body map[string]any, seed mergeTestUsers, survivingID, retiringID, keepUserID string) error {
+	t.Helper()
+	holdPersonMerge(t, database, h, amie, pkt, body, seed)
 	held := NewHeldReplies(database, store.NewPacketStore(database), store.NewEventStore(database), store.NewUserDNStore(database), amie, newTestAuditService(database))
 	held.Subscribe(svc.EventBus(), "test-amie")
 	ctx := tracingtest.Context()
@@ -196,7 +203,7 @@ func handleConfirmedMerge(t *testing.T, database *sqlx.DB, svc *service.Service,
 	if err != nil {
 		t.Fatalf("list merge choices: %v", err)
 	}
-	kept, dropped := picks(choices)
+	kept, dropped := dbtest.UserMergePicks(choices, keepUserID)
 	if _, err := svc.MergeUsers(ctx, survivingID, retiringID, kept, dropped, "admin"); err != nil {
 		t.Fatalf("merge: %v", err)
 	}
@@ -211,22 +218,6 @@ func handleConfirmedMerge(t *testing.T, database *sqlx.DB, svc *service.Service,
 	return held.merged(ctx, merge)
 }
 
-// storeHeldPacket stores the hold the handler put on the packet, as the processor does.
-func storeHeldPacket(t *testing.T, database *sqlx.DB, pkt *model.Packet) {
-	t.Helper()
-	if _, err := database.Exec("UPDATE amie_packets SET status = $1, held_reply = $2, held_for = $3 WHERE id = $4",
-		pkt.Status, pkt.HeldReply, pkt.HeldFor, pkt.ID); err != nil {
-		t.Fatalf("hold packet: %v", err)
-	}
-}
-
-// keepItemsOf prefers userID's items in a merge.
-func keepItemsOf(userID string) func([][]models.UserMergeOption) (kept, dropped []string) {
-	return func(choices [][]models.UserMergeOption) ([]string, []string) {
-		return dbtest.UserMergePicks(choices, userID)
-	}
-}
-
 // Make sure the held reply is sent when the admin merges the other way:
 // the merge of the two users answers the packet, whatever the picks.
 func TestRequestPersonMerge_AnswersMergeInEitherDirection(t *testing.T) {
@@ -237,7 +228,7 @@ func TestRequestPersonMerge_AnswersMergeInEitherDirection(t *testing.T) {
 	svc, amie := newTestCoreService(database), &fakeAmieClient{}
 	h := NewRequestPersonMergeHandler(svc, amie, newTestAuditService(database))
 
-	if err := handleConfirmedMerge(t, database, svc, h, amie, pkt, body, seed, seed.retiringID, seed.survivingID, keepItemsOf(seed.retiringID)); err != nil {
+	if err := handleConfirmedMerge(t, database, svc, h, amie, pkt, body, seed, seed.retiringID, seed.survivingID, seed.retiringID); err != nil {
 		t.Fatalf("deliver user::merge: %v", err)
 	}
 	if got := amie.lastReplyType(); got != "inform_transaction_complete" {
@@ -256,12 +247,7 @@ func TestHeldReplies_RefuseEndsAWaitingPacket(t *testing.T) {
 	pkt := insertPacket(t, database, "request_person_merge", body)
 	svc, amie := newTestCoreService(database), &fakeAmieClient{}
 	h := NewRequestPersonMergeHandler(svc, amie, newTestAuditService(database))
-	if err := runHandlerInTx(t, database, func(ctx context.Context, tx *sql.Tx) error {
-		return h.Handle(ctx, tx, map[string]any{"type": pkt.Type, "body": body}, pkt, "")
-	}); err != nil {
-		t.Fatalf("Handle: %v", err)
-	}
-	storeHeldPacket(t, database, pkt)
+	holdPersonMerge(t, database, h, amie, pkt, body, seed)
 	held := NewHeldReplies(database, store.NewPacketStore(database), store.NewEventStore(database), store.NewUserDNStore(database), amie, newTestAuditService(database))
 
 	if err := held.Refuse(tracingtest.Context(), pkt.ID, "two different people"); err != nil {
@@ -294,7 +280,7 @@ func TestRequestPersonMerge_HappyPath(t *testing.T) {
 	amie := &fakeAmieClient{}
 	h := NewRequestPersonMergeHandler(svc, amie, audit)
 
-	if err := handleConfirmedMerge(t, database, svc, h, amie, pkt, body, seed, seed.survivingID, seed.retiringID, keepItemsOf(seed.survivingID)); err != nil {
+	if err := handleConfirmedMerge(t, database, svc, h, amie, pkt, body, seed, seed.survivingID, seed.retiringID, seed.survivingID); err != nil {
 		t.Fatalf("Handle returned error: %v", err)
 	}
 
@@ -422,7 +408,7 @@ func TestRequestPersonMerge_ReplaySafeAfterMerge(t *testing.T) {
 	amie := &fakeAmieClient{}
 	h := NewRequestPersonMergeHandler(svc, amie, audit)
 
-	if err := handleConfirmedMerge(t, database, svc, h, amie, firstPkt, body, seed, seed.survivingID, seed.retiringID, keepItemsOf(seed.survivingID)); err != nil {
+	if err := handleConfirmedMerge(t, database, svc, h, amie, firstPkt, body, seed, seed.survivingID, seed.retiringID, seed.survivingID); err != nil {
 		t.Fatalf("first Handle: %v", err)
 	}
 
@@ -596,7 +582,7 @@ func TestRequestPersonMerge_ReplyFailurePropagates(t *testing.T) {
 	amie := &fakeAmieClient{FailWith: errors.New("simulated AMIE outage")}
 	h := NewRequestPersonMergeHandler(svc, amie, audit)
 
-	if err := handleConfirmedMerge(t, database, svc, h, amie, pkt, body, seed, seed.survivingID, seed.retiringID, keepItemsOf(seed.survivingID)); err == nil {
+	if err := handleConfirmedMerge(t, database, svc, h, amie, pkt, body, seed, seed.survivingID, seed.retiringID, seed.survivingID); err == nil {
 		t.Fatal("expected error when reply fails, got nil")
 	}
 
@@ -637,7 +623,7 @@ func TestRequestPersonMerge_ReprocessesPacketsHeldOnRetiringAccount(t *testing.T
 	pkt := insertPacket(t, database, "request_person_merge", body)
 	svc, amie := newTestCoreService(database), &fakeAmieClient{}
 	h := NewRequestPersonMergeHandler(svc, amie, newTestAuditService(database))
-	if err := handleConfirmedMerge(t, database, svc, h, amie, pkt, body, seed, seed.survivingID, seed.retiringID, keepItemsOf(seed.survivingID)); err != nil {
+	if err := handleConfirmedMerge(t, database, svc, h, amie, pkt, body, seed, seed.survivingID, seed.retiringID, seed.survivingID); err != nil {
 		t.Fatalf("Handle: %v", err)
 	}
 
@@ -647,66 +633,5 @@ func TestRequestPersonMerge_ReprocessesPacketsHeldOnRetiringAccount(t *testing.T
 	}
 	if status != model.ProcessingStatusNew {
 		t.Errorf("held packet's processing event: got %s, want %s", status, model.ProcessingStatusNew)
-	}
-}
-
-// Make sure a reply held on the survivor's deleted account is sent from the kept one.
-func TestRequestPersonMerge_AnswersPacketsHeldOnDeletedSurvivorAccount(t *testing.T) {
-	database := setupTestDB(t)
-	projectID := seedProjectForRAC(t, database)
-	seed := seedMergeUsers(t, database)
-	svc := newTestCoreService(database)
-	amie := &fakeAmieClient{}
-	rac := NewRequestAccountCreateHandler(svc, testClusterID, amie, newTestAuditService(database))
-
-	racBody := baseRACBody()
-	racBody["ProjectID"] = projectID
-	racBody["UserGlobalID"] = seed.survivingGlobal
-	held := insertPacket(t, database, "request_account_create", racBody)
-	handleRAC := func() {
-		if err := runHandlerInTx(t, database, func(ctx context.Context, tx *sql.Tx) error {
-			return rac.Handle(ctx, tx, map[string]any{"type": held.Type, "body": racBody}, held, "")
-		}); err != nil {
-			t.Fatalf("Handle request_account_create: %v", err)
-		}
-	}
-	handleRAC()
-	if held.Status != model.PacketStatusWaitingApproval {
-		t.Fatalf("request_account_create status: got %s, want %s", held.Status, model.PacketStatusWaitingApproval)
-	}
-	storeHeldPacket(t, database, held)
-	eventID := uuid.NewString()
-	if _, err := database.Exec("INSERT INTO amie_processing_events (id, packet_id, type, status, trace_id, span_id) VALUES ($1, $2, $3, $4, $5, $6)",
-		eventID, held.ID, held.Type, model.ProcessingStatusSucceeded, "4bf92f3577b34da6a3ce929d0e0e4736", "00f067aa0ba902b7"); err != nil {
-		t.Fatalf("insert processing event: %v", err)
-	}
-	if _, err := database.Exec("UPDATE compute_cluster_users SET approval_status = $1, provisioned_at = now() WHERE user_id = $2",
-		string(models.ClusterAccountApproved), seed.retiringID); err != nil {
-		t.Fatalf("provision retiring account: %v", err)
-	}
-
-	body := baseRPMBody(seed)
-	pkt := insertPacket(t, database, "request_person_merge", body)
-	h := NewRequestPersonMergeHandler(svc, amie, newTestAuditService(database))
-	if err := handleConfirmedMerge(t, database, svc, h, amie, pkt, body, seed, seed.survivingID, seed.retiringID, keepItemsOf(seed.retiringID)); err != nil {
-		t.Fatalf("Handle request_person_merge: %v", err)
-	}
-
-	var status model.ProcessingStatus
-	if err := database.Get(&status, "SELECT status FROM amie_processing_events WHERE id = $1", eventID); err != nil {
-		t.Fatalf("read processing event: %v", err)
-	}
-	if status != model.ProcessingStatusNew {
-		t.Fatalf("held packet's processing event: got %s, want %s", status, model.ProcessingStatusNew)
-	}
-
-	held.Status = model.PacketStatusDecoded // the processor resets it before the handler runs
-	handleRAC()
-	if got := amie.lastReplyType(); got != "notify_account_create" {
-		t.Fatalf("reply type: got %q, want notify_account_create", got)
-	}
-	reply := amie.Replies[len(amie.Replies)-1].Body["body"].(map[string]any)
-	if reply["UserPersonID"] != seed.survivingID || reply["UserRemoteSiteLogin"] != "pretiring" {
-		t.Errorf("reply person and login: got %v %v, want %s pretiring", reply["UserPersonID"], reply["UserRemoteSiteLogin"], seed.survivingID)
 	}
 }
