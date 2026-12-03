@@ -43,9 +43,7 @@ func TestMergeUsers_KeepsTheAccountsTheAdminKept(t *testing.T) {
 	svc.EventBus().SubscribeComputeClusterUserDeleted("test-subscriber", func(context.Context, models.ComputeClusterUser) error { return nil })
 	svc.EventBus().SubscribeUserMerged("test-subscriber", func(context.Context, models.UserMerge) error { return nil })
 
-	survivor := seedUser(t, database, fmt.Sprintf("survivor-%s@example.edu", uuid.NewString()))
-	retiring := seedUser(t, database, fmt.Sprintf("retiring-%s@example.edu", uuid.NewString()))
-	admin := seedUser(t, database, fmt.Sprintf("admin-%s@example.edu", uuid.NewString()))
+	survivor, retiring, admin := seedNamedUser(t, database, "survivor"), seedNamedUser(t, database, "retiring"), seedNamedUser(t, database, "admin")
 	account := func(userID string, cluster *models.ComputeCluster) *models.ComputeClusterUser {
 		cu, err := svc.CreateComputeClusterUser(ctx(), &models.ComputeClusterUser{
 			ComputeClusterID: cluster.ID,
@@ -142,10 +140,7 @@ func TestMergeUsers_KeepsTheAccountsTheAdminKept(t *testing.T) {
 func TestMergeUsers_KeepsTheProjectRolesTheAdminKept(t *testing.T) {
 	database := setupTestDB(t)
 	svc := newTestService(database)
-	user := func(name string) string {
-		return seedUser(t, database, fmt.Sprintf("%s-%s@example.edu", name, uuid.NewString()))
-	}
-	survivor, retiring, other := user("survivor"), user("retiring"), user("other")
+	survivor, retiring, other := seedNamedUser(t, database, "survivor"), seedNamedUser(t, database, "retiring"), seedNamedUser(t, database, "other")
 	project := func(pi string, tags map[string]string) string {
 		p, err := svc.CreateProject(ctx(), &models.Project{Title: "merge-" + uuid.NewString()[:8], ProjectPIID: pi})
 		if err != nil {
@@ -194,13 +189,10 @@ func TestMergeUsers_KeepsTheProjectRolesTheAdminKept(t *testing.T) {
 func TestMergeUsers_KeepsTheIdentitiesMembershipsAndGrantsTheAdminKept(t *testing.T) {
 	database := setupTestDB(t)
 	svc := newTestService(database)
-	user := func(name string) string {
-		return seedUser(t, database, fmt.Sprintf("%s-%s@example.edu", name, uuid.NewString()))
-	}
 	svc.EventBus().SubscribeUserIdentityDeleted("test-subscriber", func(context.Context, models.UserIdentity) error { return nil })
 	svc.EventBus().SubscribeComputeAllocationMembershipDeleted("test-subscriber", func(context.Context, models.ComputeAllocationMembership) error { return nil })
 	svc.EventBus().SubscribeComputeAllocationMembershipUpdated("test-subscriber", func(context.Context, models.ComputeAllocationMembership) error { return nil })
-	survivor, retiring, admin, pi := user("survivor"), user("retiring"), user("admin"), user("pi")
+	survivor, retiring, admin, pi := seedNamedUser(t, database, "survivor"), seedNamedUser(t, database, "retiring"), seedNamedUser(t, database, "admin"), seedNamedUser(t, database, "pi")
 	seedPrivilegesGrant(t, database, admin)
 	seedPrivilege(t, database, admin, models.RolesManage)
 
@@ -296,8 +288,7 @@ func TestMergeUsers_KeepsTheIdentitiesMembershipsAndGrantsTheAdminKept(t *testin
 func TestUserMergeChoices_GroupWhatTheMergedUserHoldsOnce(t *testing.T) {
 	database := setupTestDB(t)
 	svc := newTestService(database)
-	survivor := seedUser(t, database, fmt.Sprintf("survivor-%s@example.edu", uuid.NewString()))
-	retiring := seedUser(t, database, fmt.Sprintf("retiring-%s@example.edu", uuid.NewString()))
+	survivor, retiring := seedNamedUser(t, database, "survivor"), seedNamedUser(t, database, "retiring")
 	cluster, err := svc.CreateComputeCluster(ctx(), &models.ComputeCluster{Name: "merge-" + uuid.NewString()[:8]})
 	if err != nil {
 		t.Fatalf("create cluster: %v", err)
