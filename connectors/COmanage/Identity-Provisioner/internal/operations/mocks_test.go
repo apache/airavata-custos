@@ -24,6 +24,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -47,6 +48,7 @@ type fakeCore struct {
 	identities        []models.UserIdentity
 	auditEvents       []models.AuditEvent
 	writtenIdentity   *models.UserIdentity
+	deletedIdentities []string
 	markedProvisioned []string
 	markedGroups      []string
 	members           []store.MembershipWithUser
@@ -69,6 +71,12 @@ func (f *fakeCore) CreateUserIdentity(_ context.Context, ui *models.UserIdentity
 
 func (f *fakeCore) UpdateUserIdentity(_ context.Context, ui *models.UserIdentity) error {
 	f.writtenIdentity = ui
+	return nil
+}
+
+func (f *fakeCore) DeleteUserIdentity(_ context.Context, id string) error {
+	f.deletedIdentities = append(f.deletedIdentities, id)
+	f.identities = slices.DeleteFunc(f.identities, func(ui models.UserIdentity) bool { return ui.ID == id })
 	return nil
 }
 
@@ -108,7 +116,8 @@ type mockRegistry struct {
 	put         [][]byte // bodies of the person PUTs
 	deleted     []string // paths of the DELETE calls
 
-	members []client.CoGroupMemberListOne // membership rows served for any group, overriding adminMember
+	members           []client.CoGroupMemberListOne // membership rows served for any group, overriding adminMember
+	personIdentifiers []client.IdentifierListOne    // identifiers served for any person
 }
 
 func mockComanageServer(t *testing.T, reg *mockRegistry) *httptest.Server {
@@ -159,7 +168,12 @@ func mockComanageServer(t *testing.T, reg *mockRegistry) *httptest.Server {
 		case r.Method == http.MethodPost && strings.HasSuffix(path, "/co_groups.json"):
 			_, _ = io.WriteString(w, `{"ResponseType":"NewObject","Version":"1.0","ObjectType":"CoGroup","Id":"55"}`)
 		case r.Method == http.MethodGet && strings.HasSuffix(path, "/identifiers.json"):
-			_, _ = io.WriteString(w, `{"ResponseType":"Identifiers","Version":"1.0","Identifiers":[]}`)
+			identifiers := "[]"
+			if r.URL.Query().Has("copersonid") && reg.personIdentifiers != nil {
+				b, _ := json.Marshal(reg.personIdentifiers)
+				identifiers = string(b)
+			}
+			_, _ = io.WriteString(w, `{"ResponseType":"Identifiers","Version":"1.0","Identifiers":`+identifiers+`}`)
 		case r.Method == http.MethodPost && strings.HasSuffix(path, "/identifiers.json"):
 			_, _ = io.WriteString(w, `{"ResponseType":"NewObject","Version":"1.0","ObjectType":"Identifier","Id":"7"}`)
 		case r.Method == http.MethodGet && strings.HasSuffix(path, "/co_group_members.json"):

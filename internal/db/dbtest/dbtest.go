@@ -22,12 +22,14 @@ package dbtest
 import (
 	"io/fs"
 	"os"
+	"slices"
 	"sync"
 	"testing"
 
 	"github.com/jmoiron/sqlx"
 
 	"github.com/apache/airavata-custos/internal/db"
+	"github.com/apache/airavata-custos/pkg/models"
 )
 
 type Migrations struct {
@@ -75,4 +77,21 @@ func Open(t *testing.T, dsn string, connectors ...Migrations) *sqlx.DB {
 		t.Fatalf("setup db: %v", sharedErr)
 	}
 	return shared
+}
+
+// UserMergePicks names every option the way an admin would to keep all they
+// can: in each choice it keeps the option preferredUserID holds, or else the
+// first, and drops the rest.
+func UserMergePicks(choices [][]models.UserMergeOption, preferredUserID string) (kept, dropped []string) {
+	for _, choice := range choices {
+		keptOption := max(0, slices.IndexFunc(choice, func(o models.UserMergeOption) bool { return o.UserID == preferredUserID }))
+		for i, option := range choice {
+			if i == keptOption {
+				kept = append(kept, option.ID)
+			} else {
+				dropped = append(dropped, option.ID)
+			}
+		}
+	}
+	return kept, dropped
 }

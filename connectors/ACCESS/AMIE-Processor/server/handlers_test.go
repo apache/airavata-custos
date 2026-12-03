@@ -51,9 +51,9 @@ func newTestServer(t *testing.T, store *fakePacketAuditStore) *httptest.Server {
 	router := identity.NewRouter(mux)
 	var h *Handlers
 	if store == nil {
-		h = NewHandlers(nil, nil)
+		h = NewHandlers(nil, nil, nil)
 	} else {
-		h = NewHandlers(store, nil)
+		h = NewHandlers(store, nil, nil)
 	}
 	h.RegisterRoutes(router)
 	// Attach the caller and required privileges to ctx since the auth middleware isn't running here.

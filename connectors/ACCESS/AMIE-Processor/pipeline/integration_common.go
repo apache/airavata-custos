@@ -178,7 +178,7 @@ func newTestPipeline(t *testing.T) *testPipeline {
 		handler.NewRequestProjectReactivateHandler(coreSvc, amieClient, auditSvc),
 		handler.NewRequestAccountInactivateHandler(coreSvc, amieClient, auditSvc),
 		handler.NewRequestAccountReactivateHandler(coreSvc, amieClient, auditSvc),
-		handler.NewRequestPersonMergeHandler(coreSvc, userDNStore, eventStore, amieClient, auditSvc),
+		handler.NewRequestPersonMergeHandler(coreSvc, amieClient, auditSvc),
 		handler.NewRequestUserModifyHandler(coreSvc, userDNStore, amieClient, auditSvc),
 		handler.NewDataProjectCreateHandler(coreSvc, userDNStore, amieClient, auditSvc),
 		handler.NewDataAccountCreateHandler(coreSvc, userDNStore, amieClient, auditSvc),
@@ -186,7 +186,7 @@ func newTestPipeline(t *testing.T) *testPipeline {
 		handler.NewNoOpHandler(),
 	)
 
-	handler.NewHeldReplies(database, packetStore, amieClient, auditSvc).Subscribe(eventBus, "amie-processor")
+	handler.NewHeldReplies(database, packetStore, eventStore, userDNStore, amieClient, auditSvc).Subscribe(eventBus, "amie-processor")
 
 	met := metrics.NewWithRegistry(prometheus.NewRegistry())
 	poller := worker.NewPoller(amieClient, packetStore, eventStore, met, database, cfg)
@@ -218,7 +218,9 @@ func newTestPipeline(t *testing.T) *testPipeline {
 }
 
 // startApproving stands in for an admin who approves every new cluster
-// account, so held replies are released, and the scenario can finish.
+// account and merges the users of every held person merge, keeping the
+// survivor's cluster accounts, so held replies are released and the scenario
+// can finish.
 func (p *testPipeline) startApproving() {
 	p.wg.Add(1)
 	go func() {
@@ -231,15 +233,27 @@ func (p *testPipeline) startApproving() {
 				return
 			case <-ticker.C:
 			}
-			var ids []string
-			var reviewer string
-			if p.db.SelectContext(p.ctx, &ids, "SELECT id FROM compute_cluster_users WHERE approval_status = 'PENDING'") != nil ||
-				len(ids) == 0 || p.db.GetContext(p.ctx, &reviewer, "SELECT id FROM users LIMIT 1") != nil {
+			var admin string
+			if p.db.GetContext(p.ctx, &admin, "SELECT id FROM users LIMIT 1") != nil {
 				continue
 			}
-			ctx, span := tracing.Start(p.ctx, "test.approve")
-			for _, id := range ids {
-				_, _ = p.svc.ApproveComputeClusterUser(ctx, id, reviewer)
+			ctx, span := tracing.Start(p.ctx, "test.review")
+			var pending []string
+			_ = p.db.SelectContext(ctx, &pending, "SELECT id FROM compute_cluster_users WHERE approval_status = 'PENDING'")
+			for _, id := range pending {
+				_, _ = p.svc.ApproveComputeClusterUser(ctx, id, admin)
+			}
+			var merges []struct {
+				Retiring string `db:"retiring"`
+				Survivor string `db:"survivor"`
+			}
+			_ = p.db.SelectContext(ctx, &merges, `SELECT split_part(held_for, ':', 1) AS survivor, split_part(held_for, ':', 2) AS retiring
+				FROM amie_packets WHERE type = 'request_person_merge' AND status = 'WAITING_APPROVAL'`)
+			for _, m := range merges {
+				if choices, err := p.svc.UserMergeChoices(ctx, m.Survivor, m.Retiring); err == nil {
+					kept, dropped := dbtest.UserMergePicks(choices, m.Survivor)
+					_, _ = p.svc.MergeUsers(ctx, m.Survivor, m.Retiring, kept, dropped, admin)
+				}
 			}
 			span.End()
 		}

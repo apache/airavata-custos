@@ -86,12 +86,11 @@ func TestPipeline_BaselineDeterminism(t *testing.T) {
 		{"CREATE_ACCOUNT", 6},
 		{"CREATE_PROJECT", 3},
 		{"CREATE_ALLOCATION", 3},
-		{"REPLY_HELD", 3},
+		{"REPLY_HELD", 4},
 		{"CREATE_MEMBERSHIP", 5},
 		{"REPLY_SENT", 11},
 		{"PERSIST_DNS", 3},
 		{"UPDATE_PERSON", 1},
-		{"MERGE_PERSONS", 1},
 		{"TRANSACTION_COMPLETE", 1},
 	}
 	for _, ac := range actionCounts {

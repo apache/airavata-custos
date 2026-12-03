@@ -19,8 +19,10 @@ package subscribers
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/apache/airavata-custos/pkg/models"
 	"github.com/apache/airavata-custos/pkg/service"
@@ -30,6 +32,7 @@ import (
 type fakeOps struct {
 	provisioned []string
 	admins      []string
+	linked      []string
 }
 
 func (f *fakeOps) EnsureClusterAccount(_ context.Context, cu *models.ComputeClusterUser) error {
@@ -37,6 +40,10 @@ func (f *fakeOps) EnsureClusterAccount(_ context.Context, cu *models.ComputeClus
 	return nil
 }
 func (f *fakeOps) RemoveClusterAccount(context.Context, *models.ComputeClusterUser) error { return nil }
+func (f *fakeOps) LinkUserToAccountPerson(_ context.Context, cu *models.ComputeClusterUser) error {
+	f.linked = append(f.linked, cu.ID)
+	return nil
+}
 func (f *fakeOps) EnsureClusterAdminMembership(_ context.Context, cu *models.ComputeClusterUser) error {
 	f.admins = append(f.admins, cu.ID)
 	return nil
@@ -118,5 +125,33 @@ func TestUserOnboarded_JoinsAdminGroupOnlyForApprovedAdminAccounts(t *testing.T)
 	// An admin account still awaiting approval does not.
 	if ops := signIn(models.ClusterAccessAdmin, models.ClusterAccountPending); len(ops.admins) != 0 {
 		t.Fatalf("pending admin account: admin group calls = %v, want none", ops.admins)
+	}
+}
+
+// Make sure a merge links and provisions the survivor's provisioned account, and skips one the registry never got.
+func TestUserMerged_LinksTheSurvivorsProvisionedAccount(t *testing.T) {
+	merge := func(provisionedAt *time.Time) *fakeOps {
+		core := &service.CoreServiceMock{
+			GetComputeClusterUserByPairFunc: func(_ context.Context, clusterID, userID string) (*models.ComputeClusterUser, error) {
+				if clusterID != "c1" || userID != "survivor" {
+					t.Fatalf("looked up the account of %s on %s, want the survivor's on c1", userID, clusterID)
+				}
+				return &models.ComputeClusterUser{ID: "cu1", UserID: "survivor", ComputeClusterID: "c1", ProvisionedAt: provisionedAt}, nil
+			},
+		}
+		ops := &fakeOps{}
+		s := &Subscriber{ops: ops, core: core, custosClusterID: "c1"}
+		if err := s.handleUserMerged(context.Background(), models.UserMerge{SurvivingUserID: "survivor", RetiringUserID: "retiring"}); err != nil {
+			t.Fatal(err)
+		}
+		return ops
+	}
+
+	now := time.Now()
+	if ops := merge(&now); !slices.Equal(ops.linked, []string{"cu1"}) || !slices.Equal(ops.provisioned, []string{"cu1"}) {
+		t.Fatalf("provisioned account: linked %v, provisioned %v, want [cu1] each", ops.linked, ops.provisioned)
+	}
+	if ops := merge(nil); len(ops.linked) != 0 || len(ops.provisioned) != 0 {
+		t.Fatalf("unprovisioned account: linked %v, provisioned %v, want none", ops.linked, ops.provisioned)
 	}
 }
