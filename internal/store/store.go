@@ -588,6 +588,12 @@ type UserAgreementAcceptanceStore interface {
 	ListByAgreement(ctx context.Context, agreementID string, limit, offset int) ([]models.UserAgreementAcceptance, error)
 	// ListPendingUsers returns the users counted by CountPendingUsers, ordered by email.
 	ListPendingUsers(ctx context.Context, agreementID string, limit, offset int) ([]models.User, error)
+	// ListByUserTx returns the user's acceptances inside tx.
+	ListByUserTx(ctx context.Context, tx *sql.Tx, userID string) ([]models.UserAgreementAcceptance, error)
+	// ReassignUser moves every acceptance of fromUserID over to toUserID.
+	ReassignUser(ctx context.Context, tx *sql.Tx, fromUserID, toUserID string) error
+	// Delete removes an acceptance by ID within the provided transaction.
+	Delete(ctx context.Context, tx *sql.Tx, id string) error
 }
 
 // ComputeAllocationUsageStore defines persistence operations for the
@@ -618,6 +624,20 @@ type ComputeAllocationUsageStore interface {
 	Create(ctx context.Context, tx *sql.Tx, u *models.ComputeAllocationUsage) error
 	// Delete removes a usage event by ID within the provided transaction.
 	Delete(ctx context.Context, tx *sql.Tx, id string) error
+	// DeleteByAllocationAndUser removes the user's usage events on the allocation within the provided transaction.
+	DeleteByAllocationAndUser(ctx context.Context, tx *sql.Tx, allocationID, userID string) error
+	// ReassignUser moves every usage event of fromUserID over to toUserID.
+	ReassignUser(ctx context.Context, tx *sql.Tx, fromUserID, toUserID string) error
+	// SumByUserTx returns the user's usage summed per allocation.
+	SumByUserTx(ctx context.Context, tx *sql.Tx, userID string) ([]UserAllocationUsage, error)
+}
+
+// UserAllocationUsage is a user's usage events on one allocation, counted and summed.
+type UserAllocationUsage struct {
+	AllocationID string  `db:"compute_allocation_id"`
+	UserID       string  `db:"user_id"`
+	Records      int     `db:"records"`
+	SU           float64 `db:"su"`
 }
 
 // StorageStore keeps each cluster's storages.
@@ -634,6 +654,8 @@ type StorageStore interface {
 	MemberHolders(ctx context.Context, tx *sql.Tx, scope StorageScope) ([]StorageHolder, error)
 	// Users returns every user, or the one with userID, oldest first.
 	Users(ctx context.Context, tx *sql.Tx, userID string) ([]models.User, error)
+	// ReleaseByUser marks the storages named after the user pending deletion, held by no user.
+	ReleaseByUser(ctx context.Context, tx *sql.Tx, userID string) error
 	// Retire marks the scope's active storages on the clusters pending deletion, except desired ones and kept types.
 	Retire(ctx context.Context, tx *sql.Tx, scope StorageScope, claimedClusterIDs []string, keptTypes []models.StorageType, desired []models.Storage) error
 	// Upsert makes or updates and activates each storage at its path, keeping an administrator's live quota and another

@@ -86,6 +86,8 @@ const (
 	UserMergeProjectRole                 UserMergeItemKind = "project_role"
 	UserMergePrivilege                   UserMergeItemKind = "privilege"
 	UserMergeRole                        UserMergeItemKind = "role"
+	UserMergeAgreementAcceptance         UserMergeItemKind = "agreement_acceptance"
+	UserMergeComputeAllocationUsage      UserMergeItemKind = "compute_allocation_usage"
 )
 
 // UserMergeOption is one item of either user, named in a merge by its ID as

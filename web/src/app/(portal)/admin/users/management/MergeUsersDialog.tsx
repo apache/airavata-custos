@@ -39,6 +39,8 @@ const MERGE_ITEM_KINDS: { kind: UserMergeOption["kind"]; title: string }[] = [
   { kind: "project_role", title: "Project roles" },
   { kind: "privilege", title: "Privileges" },
   { kind: "role", title: "Roles" },
+  { kind: "agreement_acceptance", title: "Agreement acceptances" },
+  { kind: "compute_allocation_usage", title: "Allocation usage" },
 ];
 
 export type MergeUsersDialogProps = {

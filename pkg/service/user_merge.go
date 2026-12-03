@@ -36,9 +36,10 @@ import (
 //
 // A dropped identity, cluster account or membership publishes its delete event,
 // so it is also removed outside Custos. Projects the retiring user leads move to
-// the survivor. Change requests, usage and agreement acceptances stay with who
-// made them. The retiring user is flipped to status=MERGED. All work happens in
-// a single transaction, is audited and publishes user::merge.
+// the survivor, and storages named after the retiring user are released for
+// deletion. The retiring user keeps nothing but its record, flipped to
+// status=MERGED. All work happens in a single transaction, is audited and
+// publishes user::merge.
 //
 // Not idempotent — a retiring user already in status=MERGED is rejected with
 // ErrAlreadyExists.
@@ -222,6 +223,26 @@ func (s *Service) MergeUsersTx(ctx context.Context, tx *sql.Tx, survivingID, ret
 				}
 			}
 		}
+		for _, a := range held.acceptances {
+			if !isKept(models.UserMergeAgreementAcceptance, a.ID) {
+				if err := s.acceptances.Delete(ctx, tx, a.ID); err != nil {
+					return err
+				}
+			}
+		}
+		if err := s.acceptances.ReassignUser(ctx, tx, retiringID, survivingID); err != nil {
+			return fmt.Errorf("reassign agreement acceptances: %w", err)
+		}
+		for _, u := range held.usages {
+			if !isKept(models.UserMergeComputeAllocationUsage, u.AllocationID, u.UserID) {
+				if err := s.usages.DeleteByAllocationAndUser(ctx, tx, u.AllocationID, u.UserID); err != nil {
+					return err
+				}
+			}
+		}
+		if err := s.usages.ReassignUser(ctx, tx, retiringID, survivingID); err != nil {
+			return fmt.Errorf("reassign allocation usage: %w", err)
+		}
 		if after, err := metaHolders(); err != nil {
 			return err
 		} else if (after[0] == 0 && metaHoldersBefore[0] > 0) || (after[1] == 0 && metaHoldersBefore[1] > 0) {
@@ -233,6 +254,9 @@ func (s *Service) MergeUsersTx(ctx context.Context, tx *sql.Tx, survivingID, ret
 		retiring.Status = models.UserMerged
 		if err := s.publishUserTx(ctx, tx, events.UserUpdateEvent, retiring); err != nil {
 			return err
+		}
+		if err := s.storages.ReleaseByUser(ctx, tx, retiringID); err != nil {
+			return fmt.Errorf("release storages: %w", err)
 		}
 		if err := s.publishUserTx(ctx, tx, events.UserUpdateEvent, survivor); err != nil {
 			return err
@@ -283,6 +307,8 @@ type userMergeHeld struct {
 	projectRoles []models.ProjectMembership
 	privileges   []models.UserPrivilege
 	roles        []models.UserRole
+	acceptances  []models.UserAgreementAcceptance
+	usages       []store.UserAllocationUsage
 }
 
 func (s *Service) listHeldByEither(ctx context.Context, tx *sql.Tx, survivingID, retiringID string) (held userMergeHeld, err error) {
@@ -311,12 +337,22 @@ func (s *Service) listHeldByEither(ctx context.Context, tx *sql.Tx, survivingID,
 		if err != nil {
 			return held, fmt.Errorf("list roles: %w", err)
 		}
+		acceptances, err := s.acceptances.ListByUserTx(ctx, tx, userID)
+		if err != nil {
+			return held, fmt.Errorf("list agreement acceptances: %w", err)
+		}
+		usages, err := s.usages.SumByUserTx(ctx, tx, userID)
+		if err != nil {
+			return held, fmt.Errorf("list allocation usage: %w", err)
+		}
 		held.identities = append(held.identities, identities...)
 		held.accounts = append(held.accounts, accounts...)
 		held.memberships = append(held.memberships, memberships...)
 		held.projectRoles = append(held.projectRoles, projectRoles...)
 		held.privileges = append(held.privileges, privileges...)
 		held.roles = append(held.roles, roles...)
+		held.acceptances = append(held.acceptances, acceptances...)
+		held.usages = append(held.usages, usages...)
 	}
 	return held, nil
 }
@@ -328,7 +364,7 @@ func userMergeOptionID(kind models.UserMergeItemKind, idParts ...string) string 
 
 // userMergeChoices groups the held rows by what the merged user can hold once:
 // an account per cluster, a membership per allocation, a role per project, a
-// grant per privilege and per role.
+// grant per privilege and per role, and an acceptance per agreement.
 func (s *Service) userMergeChoices(ctx context.Context, held userMergeHeld, survivingID, retiringID string) ([][]models.UserMergeOption, error) {
 	var choices [][]models.UserMergeOption
 	choiceOf := map[string]int{}
@@ -386,6 +422,21 @@ func (s *Service) userMergeChoices(ctx context.Context, held userMergeHeld, surv
 			return nil, err
 		}
 		add(models.UserMergeRole, g.UserID, role.Name, "", g.RoleID, g.RoleID, g.UserID)
+	}
+	for _, a := range held.acceptances {
+		agreement, err := s.GetUserAgreement(ctx, a.AgreementID)
+		if err != nil {
+			return nil, err
+		}
+		add(models.UserMergeAgreementAcceptance, a.UserID, agreement.Title+" "+agreement.VersionLabel, "", a.AgreementID, a.ID)
+	}
+	for _, u := range held.usages {
+		allocation, err := s.GetComputeAllocation(ctx, u.AllocationID)
+		if err != nil {
+			return nil, err
+		}
+		detail := fmt.Sprintf("%d records · %.2f SU", u.Records, u.SU)
+		add(models.UserMergeComputeAllocationUsage, u.UserID, allocation.Name, detail, u.AllocationID+"/"+u.UserID, u.AllocationID, u.UserID)
 	}
 	return choices, nil
 }

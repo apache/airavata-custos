@@ -85,3 +85,19 @@ func (s *pgUserAgreementAcceptanceStore) ListPendingUsers(ctx context.Context, a
 		agreementID, limit, offset)
 	return rows, err
 }
+
+func (s *pgUserAgreementAcceptanceStore) ListByUserTx(ctx context.Context, tx *sql.Tx, userID string) (acceptances []models.UserAgreementAcceptance, err error) {
+	err = (&sqlx.Tx{Tx: tx, Mapper: s.db.Mapper}).SelectContext(ctx, &acceptances,
+		`SELECT `+userAgreementAcceptanceColumns+` FROM user_agreement_acceptances WHERE user_id = $1 ORDER BY accepted_at, id`, userID)
+	return
+}
+
+func (s *pgUserAgreementAcceptanceStore) ReassignUser(ctx context.Context, tx *sql.Tx, fromUserID, toUserID string) error {
+	_, err := tx.ExecContext(ctx, `UPDATE user_agreement_acceptances SET user_id = $1 WHERE user_id = $2`, toUserID, fromUserID)
+	return err
+}
+
+func (s *pgUserAgreementAcceptanceStore) Delete(ctx context.Context, tx *sql.Tx, id string) error {
+	_, err := tx.ExecContext(ctx, `DELETE FROM user_agreement_acceptances WHERE id = $1`, id)
+	return err
+}

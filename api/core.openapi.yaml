@@ -1109,6 +1109,8 @@ definitions:
     - project_role
     - privilege
     - role
+    - agreement_acceptance
+    - compute_allocation_usage
     type: string
     x-enum-varnames:
     - UserMergeUserIdentity
@@ -1117,6 +1119,8 @@ definitions:
     - UserMergeProjectRole
     - UserMergePrivilege
     - UserMergeRole
+    - UserMergeAgreementAcceptance
+    - UserMergeComputeAllocationUsage
   UserMergeOption:
     properties:
       detail:

@@ -320,6 +320,85 @@ func TestUserMergeChoices_GroupWhatTheMergedUserHoldsOnce(t *testing.T) {
 	}
 }
 
+// Make sure a merge offers acceptances and usage, keeps the picked ones, releases
+// the retiring user's storages, and leaves it nothing but its record.
+func TestMergeUsers_LeavesTheRetiringUserOnlyItsRecord(t *testing.T) {
+	database := setupTestDB(t)
+	svc := newTestService(database)
+	survivor, retiring, admin, pi := seedNamedUser(t, database, "survivor"), seedNamedUser(t, database, "retiring"), seedNamedUser(t, database, "admin"), seedNamedUser(t, database, "pi")
+	clusterID, keptAllocation := newClusterAllocation(t, svc, pi)
+	_, droppedAllocation := newClusterAllocation(t, svc, pi)
+	seed := func(query string, args ...any) string {
+		id := uuid.NewString()
+		if _, err := database.Exec(query, append([]any{id}, args...)...); err != nil {
+			t.Fatalf("%s: %v", query, err)
+		}
+		return id
+	}
+	agreement := func() string {
+		return seed("INSERT INTO user_agreements (id, title, version_label, body_md, body_hash, created_by) VALUES ($1, 'Terms', $2, 'b', 'h', $3)", uuid.NewString()[:8], admin)
+	}
+	accept := func(userID, agreementID string) string {
+		return seed("INSERT INTO user_agreement_acceptances (id, user_id, agreement_id, body_hash) VALUES ($1, $2, $3, 'h')", userID, agreementID)
+	}
+	use := func(allocationID string) {
+		seed("INSERT INTO compute_allocation_usages (id, compute_allocation_id, calculated_time, user_id) VALUES ($1, $2, now(), $3)", allocationID, retiring)
+	}
+	storage := func() string {
+		return seed(`INSERT INTO storages (id, compute_cluster_id, user_id, path, owner, "group", mode) VALUES ($1, $2, $3, $4, 'o', 'g', '0700')`, clusterID, retiring, "/home/"+uuid.NewString()[:8])
+	}
+	both, retiringOnly := agreement(), agreement()
+	survivorAcceptance := accept(survivor, both)
+	accept(retiring, both)
+	keptAcceptance := accept(retiring, retiringOnly)
+	use(keptAllocation)
+	use(droppedAllocation)
+	released := storage()
+
+	choices, err := svc.UserMergeChoices(ctx(), survivor, retiring)
+	if err != nil {
+		t.Fatalf("list choices: %v", err)
+	}
+	// The acceptance both hold alike is the survivor's option alone.
+	if got := len(slices.Concat(choices...)); got != 4 {
+		t.Fatalf("got %d options, want 4: %+v", got, choices)
+	}
+	id := userMergeOptionID
+	kept := []string{
+		id(models.UserMergeAgreementAcceptance, survivorAcceptance), id(models.UserMergeAgreementAcceptance, keptAcceptance),
+		id(models.UserMergeComputeAllocationUsage, keptAllocation, retiring),
+	}
+	dropped := []string{id(models.UserMergeComputeAllocationUsage, droppedAllocation, retiring)}
+	if _, err := svc.MergeUsers(ctx(), survivor, retiring, kept, dropped, admin); err != nil {
+		t.Fatalf("merge: %v", err)
+	}
+
+	var holders []string
+	if err := database.Select(&holders, `SELECT table_name FROM information_schema.columns
+		WHERE table_schema = current_schema() AND column_name = 'user_id' AND table_name <> 'users'`); err != nil {
+		t.Fatalf("list user columns: %v", err)
+	}
+	for _, table := range holders {
+		var left int
+		if err := database.Get(&left, `SELECT count(*) FROM "`+table+`" WHERE user_id = $1`, retiring); err != nil || left != 0 {
+			t.Errorf("%s: the retiring user still holds %d rows (%v)", table, left, err)
+		}
+	}
+	for query, want := range map[string]string{
+		"SELECT string_agg(id, ',' ORDER BY id) FROM user_agreement_acceptances WHERE user_id = $1":       strings.Join(slices.Sorted(slices.Values([]string{survivorAcceptance, keptAcceptance})), ","),
+		"SELECT string_agg(compute_allocation_id, ',') FROM compute_allocation_usages WHERE user_id = $1": keptAllocation,
+	} {
+		var got string
+		if err := database.Get(&got, query, survivor); err != nil || got != want {
+			t.Errorf("%s: got %s (%v), want %s", query, got, err, want)
+		}
+	}
+	var status string
+	if err := database.Get(&status, "SELECT status FROM storages WHERE id = $1 AND user_id IS NULL", released); err != nil || status != "pending_deletion" {
+		t.Errorf("retiring user's storage: status %q (%v), want a released pending_deletion", status, err)
+	}
+}
+
 // Make sure a merge waiting on a cluster account another transaction holds
 // does not block that transaction from inserting a row that references the user.
 func TestMergeUsers_LetsALockHolderReferenceTheUser(t *testing.T) {
