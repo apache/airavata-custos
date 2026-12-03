@@ -424,7 +424,7 @@ var _ CoreService = &CoreServiceMock{}
 //			MarkComputeClusterUserProvisionedFunc: func(ctx context.Context, id string) error {
 //				panic("mock out the MarkComputeClusterUserProvisioned method")
 //			},
-//			MergeUsersFunc: func(ctx context.Context, survivingID string, retiringID string) (*models.User, error) {
+//			MergeUsersFunc: func(ctx context.Context, survivingID string, retiringID string, kept []string, dropped []string, mergedBy string) (*models.User, error) {
 //				panic("mock out the MergeUsers method")
 //			},
 //			PendingUserAgreementsFunc: func(ctx context.Context, userID string) ([]models.UserAgreement, error) {
@@ -513,6 +513,9 @@ var _ CoreService = &CoreServiceMock{}
 //			},
 //			UserAgreementCountsFunc: func(ctx context.Context, id string) (int, int, error) {
 //				panic("mock out the UserAgreementCounts method")
+//			},
+//			UserMergeChoicesFunc: func(ctx context.Context, survivingID string, retiringID string) ([][]models.UserMergeOption, error) {
+//				panic("mock out the UserMergeChoices method")
 //			},
 //			ValidateUsernameFunc: func(name string) error {
 //				panic("mock out the ValidateUsername method")
@@ -927,7 +930,7 @@ type CoreServiceMock struct {
 	MarkComputeClusterUserProvisionedFunc func(ctx context.Context, id string) error
 
 	// MergeUsersFunc mocks the MergeUsers method.
-	MergeUsersFunc func(ctx context.Context, survivingID string, retiringID string) (*models.User, error)
+	MergeUsersFunc func(ctx context.Context, survivingID string, retiringID string, kept []string, dropped []string, mergedBy string) (*models.User, error)
 
 	// PendingUserAgreementsFunc mocks the PendingUserAgreements method.
 	PendingUserAgreementsFunc func(ctx context.Context, userID string) ([]models.UserAgreement, error)
@@ -1015,6 +1018,9 @@ type CoreServiceMock struct {
 
 	// UserAgreementCountsFunc mocks the UserAgreementCounts method.
 	UserAgreementCountsFunc func(ctx context.Context, id string) (int, int, error)
+
+	// UserMergeChoicesFunc mocks the UserMergeChoices method.
+	UserMergeChoicesFunc func(ctx context.Context, survivingID string, retiringID string) ([][]models.UserMergeOption, error)
 
 	// ValidateUsernameFunc mocks the ValidateUsername method.
 	ValidateUsernameFunc func(name string) error
@@ -2049,6 +2055,12 @@ type CoreServiceMock struct {
 			SurvivingID string
 			// RetiringID is the retiringID argument value.
 			RetiringID string
+			// Kept is the kept argument value.
+			Kept []string
+			// Dropped is the dropped argument value.
+			Dropped []string
+			// MergedBy is the mergedBy argument value.
+			MergedBy string
 		}
 		// PendingUserAgreements holds details about calls to the PendingUserAgreements method.
 		PendingUserAgreements []struct {
@@ -2301,6 +2313,15 @@ type CoreServiceMock struct {
 			// ID is the id argument value.
 			ID string
 		}
+		// UserMergeChoices holds details about calls to the UserMergeChoices method.
+		UserMergeChoices []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// SurvivingID is the survivingID argument value.
+			SurvivingID string
+			// RetiringID is the retiringID argument value.
+			RetiringID string
+		}
 		// ValidateUsername holds details about calls to the ValidateUsername method.
 		ValidateUsername []struct {
 			// Name is the name argument value.
@@ -2471,6 +2492,7 @@ type CoreServiceMock struct {
 	lockUpdateUserIdentity                                     sync.RWMutex
 	lockUpdateUserStatus                                       sync.RWMutex
 	lockUserAgreementCounts                                    sync.RWMutex
+	lockUserMergeChoices                                       sync.RWMutex
 	lockValidateUsername                                       sync.RWMutex
 }
 
@@ -7463,7 +7485,7 @@ func (mock *CoreServiceMock) MarkComputeClusterUserProvisionedCalls() []struct {
 }
 
 // MergeUsers calls MergeUsersFunc.
-func (mock *CoreServiceMock) MergeUsers(ctx context.Context, survivingID string, retiringID string) (*models.User, error) {
+func (mock *CoreServiceMock) MergeUsers(ctx context.Context, survivingID string, retiringID string, kept []string, dropped []string, mergedBy string) (*models.User, error) {
 	if mock.MergeUsersFunc == nil {
 		panic("CoreServiceMock.MergeUsersFunc: method is nil but CoreService.MergeUsers was just called")
 	}
@@ -7471,15 +7493,21 @@ func (mock *CoreServiceMock) MergeUsers(ctx context.Context, survivingID string,
 		Ctx         context.Context
 		SurvivingID string
 		RetiringID  string
+		Kept        []string
+		Dropped     []string
+		MergedBy    string
 	}{
 		Ctx:         ctx,
 		SurvivingID: survivingID,
 		RetiringID:  retiringID,
+		Kept:        kept,
+		Dropped:     dropped,
+		MergedBy:    mergedBy,
 	}
 	mock.lockMergeUsers.Lock()
 	mock.calls.MergeUsers = append(mock.calls.MergeUsers, callInfo)
 	mock.lockMergeUsers.Unlock()
-	return mock.MergeUsersFunc(ctx, survivingID, retiringID)
+	return mock.MergeUsersFunc(ctx, survivingID, retiringID, kept, dropped, mergedBy)
 }
 
 // MergeUsersCalls gets all the calls that were made to MergeUsers.
@@ -7490,11 +7518,17 @@ func (mock *CoreServiceMock) MergeUsersCalls() []struct {
 	Ctx         context.Context
 	SurvivingID string
 	RetiringID  string
+	Kept        []string
+	Dropped     []string
+	MergedBy    string
 } {
 	var calls []struct {
 		Ctx         context.Context
 		SurvivingID string
 		RetiringID  string
+		Kept        []string
+		Dropped     []string
+		MergedBy    string
 	}
 	mock.lockMergeUsers.RLock()
 	calls = mock.calls.MergeUsers
@@ -8638,6 +8672,46 @@ func (mock *CoreServiceMock) UserAgreementCountsCalls() []struct {
 	mock.lockUserAgreementCounts.RLock()
 	calls = mock.calls.UserAgreementCounts
 	mock.lockUserAgreementCounts.RUnlock()
+	return calls
+}
+
+// UserMergeChoices calls UserMergeChoicesFunc.
+func (mock *CoreServiceMock) UserMergeChoices(ctx context.Context, survivingID string, retiringID string) ([][]models.UserMergeOption, error) {
+	if mock.UserMergeChoicesFunc == nil {
+		panic("CoreServiceMock.UserMergeChoicesFunc: method is nil but CoreService.UserMergeChoices was just called")
+	}
+	callInfo := struct {
+		Ctx         context.Context
+		SurvivingID string
+		RetiringID  string
+	}{
+		Ctx:         ctx,
+		SurvivingID: survivingID,
+		RetiringID:  retiringID,
+	}
+	mock.lockUserMergeChoices.Lock()
+	mock.calls.UserMergeChoices = append(mock.calls.UserMergeChoices, callInfo)
+	mock.lockUserMergeChoices.Unlock()
+	return mock.UserMergeChoicesFunc(ctx, survivingID, retiringID)
+}
+
+// UserMergeChoicesCalls gets all the calls that were made to UserMergeChoices.
+// Check the length with:
+//
+//	len(mockedCoreService.UserMergeChoicesCalls())
+func (mock *CoreServiceMock) UserMergeChoicesCalls() []struct {
+	Ctx         context.Context
+	SurvivingID string
+	RetiringID  string
+} {
+	var calls []struct {
+		Ctx         context.Context
+		SurvivingID string
+		RetiringID  string
+	}
+	mock.lockUserMergeChoices.RLock()
+	calls = mock.calls.UserMergeChoices
+	mock.lockUserMergeChoices.RUnlock()
 	return calls
 }
 
