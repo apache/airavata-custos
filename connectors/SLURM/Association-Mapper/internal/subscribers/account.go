@@ -19,6 +19,7 @@ package subscribers
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"time"
 
@@ -136,7 +137,19 @@ func (a *AssociationSubscriber) handleComputeAllocationUpdated(ctx context.Conte
 	defer cancel()
 
 	if activeAllocation(computeAllocation) {
-		if err := a.restoreAssociationsForAllocation(fetchCtx, computeAllocation); err != nil {
+		// Members first: SLURM refuses an account QoS list that drops a member's inherited default.
+		// A member that cannot be restored does not hold back the account's own QoS and limits.
+		restoreErr := a.restoreAssociationsForAllocation(fetchCtx, computeAllocation)
+		accountCtx, cancelAccount := context.WithTimeout(ctx, coreCallTimeout)
+		defer cancelAccount()
+		if err := a.writeAccount(accountCtx, computeAllocation.ID); err != nil {
+			slog.ErrorContext(ctx, "Failed to write SLURM account for active allocation", "error", err)
+			span.RecordError(err)
+			span.SetStatus(codes.Error, err.Error())
+			a.recordAuditEvent(ctx, "ComputeAllocationUpdateFailed", "compute_allocation", computeAllocation.ID, "Failed to write SLURM account. Error: "+err.Error())
+			return err
+		}
+		if err := restoreErr; err != nil {
 			slog.ErrorContext(ctx, "Failed to restore associations for reactivated allocation", "error", err)
 			span.RecordError(err)
 			span.SetStatus(codes.Error, err.Error())
@@ -158,95 +171,53 @@ func (a *AssociationSubscriber) handleComputeAllocationUpdated(ctx context.Conte
 	return nil
 }
 
-func (a *AssociationSubscriber) handleComputeAllocationResourceMappingCreated(ctx context.Context, mapping models.ComputeAllocationResourceMapping) error {
-	ctx = audit.WithSource(ctx, "slurm")
-	ctx, span := tracing.Start(ctx, "slurm.compute_allocation_resource_mapping_create")
-	defer span.End()
-	span.SetAttributes(attribute.String("slurm.allocation_id", mapping.ComputeAllocationID))
-
-	slog.InfoContext(ctx, "Received compute allocation resource mapping creation event", "mapping", mapping)
-
-	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
-	defer cancel()
-
-	allocation, err := a.coreService.GetComputeAllocation(ctx, mapping.ComputeAllocationID)
+// writeAccount sets the allocation's QoS and limits on its account association.
+// Limits SLURM holds there that the allocation leaves out are cleared; an empty QoS leaves SLURM's as is.
+func (a *AssociationSubscriber) writeAccount(ctx context.Context, allocationID string) error {
+	allocation, err := a.coreService.GetComputeAllocation(ctx, allocationID)
 	if err != nil {
-		slog.ErrorContext(ctx, "Failed to get compute allocation for resource mapping creation", "error", err)
-		span.RecordError(err)
-		span.SetStatus(codes.Error, err.Error())
-		a.recordAuditEvent(ctx, "ComputeAllocationResourceMappingCreationFailed", "compute_allocation_resource_mapping", mapping.ID, "Failed to get compute allocation. Error: "+err.Error())
-		return err
+		return fmt.Errorf("get compute allocation: %w", err)
 	}
-
 	cluster, err := a.coreService.GetComputeCluster(ctx, allocation.ComputeClusterID)
 	if err != nil {
-		slog.ErrorContext(ctx, "Failed to get compute cluster for resource mapping creation", "error", err)
-		span.RecordError(err)
-		span.SetStatus(codes.Error, err.Error())
-		a.recordAuditEvent(ctx, "ComputeAllocationResourceMappingCreationFailed", "compute_allocation_resource_mapping", mapping.ID, "Failed to get compute cluster. Error: "+err.Error())
-		return err
+		return fmt.Errorf("get compute cluster: %w", err)
 	}
+	qos, err := a.qosGrants.AllocationQoS(ctx, allocation.ID)
+	if err != nil {
+		return fmt.Errorf("get allocation qos: %w", err)
+	}
+	assoc := client.Association{Account: slurmAccount(allocation.Name), Cluster: cluster.Name, QoS: qos, Limits: assocLimits(allocation.ResourceLimits)}
+	return a.upsertAssociation(assoc)
+}
+
+// handleComputeClusterUpdated sets the cluster's resource limits on its root account association.
+func (a *AssociationSubscriber) handleComputeClusterUpdated(ctx context.Context, cluster models.ComputeCluster) error {
+	ctx = audit.WithSource(ctx, "slurm")
+	ctx, span := tracing.Start(ctx, "slurm.compute_cluster_update")
+	defer span.End()
 	span.SetAttributes(attribute.String("slurm.cluster_id", cluster.ID))
 
-	resource, err := a.coreService.GetComputeAllocationResource(ctx, mapping.ComputeAllocationResourceID)
-	if err != nil {
-		slog.ErrorContext(ctx, "Failed to get compute allocation resource for resource mapping creation", "error", err)
+	fetchCtx, cancel := context.WithTimeout(ctx, coreCallTimeout)
+	defer cancel()
+
+	if err := a.writeRootAccount(fetchCtx, cluster.ID); err != nil {
+		slog.ErrorContext(ctx, "Failed to write SLURM root account", "error", err)
 		span.RecordError(err)
 		span.SetStatus(codes.Error, err.Error())
-		a.recordAuditEvent(ctx, "ComputeAllocationResourceMappingCreationFailed", "compute_allocation_resource_mapping", mapping.ID, "Failed to get compute allocation resource. Error: "+err.Error())
+		a.recordAuditEvent(ctx, "ComputeClusterUpdateFailed", "compute_cluster", cluster.ID, "Failed to write SLURM root account. Error: "+err.Error())
 		return err
 	}
-
-	grpTres := []client.TRES{}
-
-	if mapping.ResourceAmount > 0 {
-
-		if resource.ResourceType == "" {
-			slog.ErrorContext(ctx, "Resource type is empty for resource mapping creation", "mapping", mapping)
-			span.SetStatus(codes.Error, "resource type is empty")
-			a.recordAuditEvent(ctx, "ComputeAllocationResourceMappingCreationFailed", "compute_allocation_resource_mapping", mapping.ID, "Resource type is empty for resource mapping creation")
-			return errEmptyResourceType
-		}
-
-		grpTres = append(grpTres, tresFor(resource.ResourceType, mapping.ResourceAmount))
-	}
-
-	grpTresMins := []client.TRES{}
-	if mapping.ResourceTime > 0 {
-
-		if resource.ResourceType == "" {
-			slog.ErrorContext(ctx, "Resource type is empty for resource mapping creation", "mapping", mapping)
-			span.SetStatus(codes.Error, "resource type is empty")
-			a.recordAuditEvent(ctx, "ComputeAllocationResourceMappingCreationFailed", "compute_allocation_resource_mapping", mapping.ID, "Resource type is empty for resource mapping creation")
-			return errEmptyResourceType
-		}
-
-		grpTresMins = append(grpTresMins, tresFor(resource.ResourceType, mapping.ResourceTime))
-	}
-
-	limits := client.AssocLimits{
-		GrpTRES:     grpTres,
-		GrpTRESMins: grpTresMins,
-	}
-
-	association := client.Association{
-		Account: slurmAccount(allocation.Name),
-		Cluster: cluster.Name,
-		Limits:  limits,
-	}
-
-	err = a.slurmClient.UpsertAssociation(association)
-	if err != nil {
-		slog.ErrorContext(ctx, "Failed to upsert association for membership resource override creation", "error", err)
-		span.RecordError(err)
-		span.SetStatus(codes.Error, err.Error())
-		a.recordAuditEvent(ctx, "ComputeAllocationResourceMappingCreationFailed", "compute_allocation_resource_mapping", mapping.ID, "Failed to upsert association. Error: "+err.Error())
-		return err
-	} else {
-		slog.InfoContext(ctx, "Successfully upserted association for membership resource override creation", "association", association)
-		a.recordAuditEvent(ctx, "ComputeAllocationResourceMappingCreationSucceeded", "compute_allocation_resource_mapping", mapping.ID, "Successfully upserted association for compute allocation resource mapping creation")
-	}
+	a.recordAuditEvent(ctx, "ComputeClusterUpdateSucceeded", "compute_cluster", cluster.ID, "Wrote TRES limits on the SLURM root account.")
 	return nil
+}
+
+// writeRootAccount sets the cluster's resource limits on its root account association, clearing those it leaves out.
+func (a *AssociationSubscriber) writeRootAccount(ctx context.Context, clusterID string) error {
+	cluster, err := a.coreService.GetComputeCluster(ctx, clusterID)
+	if err != nil {
+		return fmt.Errorf("get compute cluster: %w", err)
+	}
+	return a.upsertAssociation(client.Association{Account: "root", Cluster: cluster.Name, Limits: assocLimits(cluster.ResourceLimits)})
 }
 
 func (a *AssociationSubscriber) handleComputeClusterUserDeleted(ctx context.Context, csu models.ComputeClusterUser) error {

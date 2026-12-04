@@ -24,9 +24,12 @@ import { DeleteButton } from "@/shared/ui/ConfirmDialog";
 import { ErrorState } from "@/shared/ui/ErrorState";
 import { CardSkeleton } from "@/shared/ui/Loading";
 import { TabsRouter } from "@/shared/ui/TabsRouter";
+import type { ComputeAllocation } from "@/generated/core/zod.gen";
+import type { DataTableColumn } from "@/shared/ui/DataTable";
 import { useSession } from "next-auth/react";
+import type * as React from "react";
 import { useAllocation, useAllocationMembers, useDeleteAllocation } from "../queries";
-import { isActiveMembership } from "../schemas";
+import { type AllocationMembership, isActiveMembership } from "../schemas";
 import { AllocationChangeRequestsTab } from "./AllocationChangeRequestsTab";
 import { AllocationDetailHeader } from "./AllocationDetailHeader";
 import { AllocationHistoryTab } from "./AllocationHistoryTab";
@@ -36,9 +39,16 @@ import { AllocationUsageTab } from "./AllocationUsageTab";
 
 export type AllocationDetailProps = {
   allocationId: string;
+  // What connectors add to the overview: sections below it and members table columns.
+  overviewSections?: React.ComponentType<{ allocation: ComputeAllocation }> | undefined;
+  memberColumns?: Array<DataTableColumn<AllocationMembership>> | undefined;
 };
 
-export function AllocationDetail({ allocationId }: AllocationDetailProps) {
+export function AllocationDetail({
+  allocationId,
+  overviewSections: OverviewSections,
+  memberColumns,
+}: AllocationDetailProps) {
   const can = usePermissions();
   const { data: session } = useSession();
   const allocationQuery = useAllocation(allocationId);
@@ -87,11 +97,13 @@ export function AllocationDetail({ allocationId }: AllocationDetailProps) {
             content: (
               <div className="space-y-6">
                 <AllocationOverviewTab allocation={allocation} canEdit={can.allocationsWrite} />
+                {OverviewSections ? <OverviewSections allocation={allocation} /> : null}
                 <AllocationMembersTab
                   allocation={allocation}
                   canEditAccess={can.allocationsWrite}
                   canEditRoles={can.projectsWrite}
                   canSearchUsers={can.usersRead}
+                  extraColumns={memberColumns}
                 />
               </div>
             ),

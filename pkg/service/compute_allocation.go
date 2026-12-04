@@ -94,6 +94,7 @@ func (s *Service) CreateComputeAllocation(ctx context.Context, alloc *models.Com
 	} else if cluster == nil {
 		return nil, fmt.Errorf("%w: compute cluster %q not found", ErrInvalidInput, alloc.ComputeClusterID)
 	}
+	alloc.ResourceLimits = []models.ResourceLimit{} // Set through their own route.
 
 	// Named after the project's ref, the name the portal shows, so it remains the same through renewals.
 	siblings, err := s.allocs.FindByCluster(ctx, alloc.ComputeClusterID)
@@ -179,6 +180,32 @@ func (s *Service) UpdateComputeAllocationTx(ctx context.Context, tx *sql.Tx, all
 		return fmt.Errorf("update compute allocation: %w", err)
 	}
 	return nil
+}
+
+// SetComputeAllocationResourceLimits replaces the allocation's resource limits and publishes the allocation update.
+func (s *Service) SetComputeAllocationResourceLimits(ctx context.Context, id string, limits []models.ResourceLimit) (*models.ComputeAllocation, error) {
+	limits, err := ValidResourceLimits(limits)
+	if err != nil {
+		return nil, err
+	}
+	var alloc *models.ComputeAllocation
+	if err := s.inTx(ctx, func(tx *sql.Tx) error {
+		// Locked, so the published allocation carries the status a concurrent change commits first.
+		if alloc, err = s.allocs.FindByIDTx(ctx, tx, id, store.UpdateLock); err != nil {
+			return err
+		}
+		if alloc == nil {
+			return ErrNotFound
+		}
+		alloc.ResourceLimits = limits
+		if err := s.allocs.SetResourceLimits(ctx, tx, id, alloc.ResourceLimits); err != nil {
+			return err
+		}
+		return s.eventBus.Publish(ctx, tx, events.ComputeAllocationUpdateEvent, alloc)
+	}); err != nil {
+		return nil, fmt.Errorf("set compute allocation resource limits: %w", err)
+	}
+	return alloc, nil
 }
 
 // MarkComputeAllocationGroupProvisioned stamps group_provisioned_at and publishes the group provision event the first time only.

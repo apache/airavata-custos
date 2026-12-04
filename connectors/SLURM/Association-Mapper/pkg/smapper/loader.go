@@ -17,6 +17,9 @@
 
 package smapper
 
+//go:generate go run github.com/swaggo/swag/cmd/swag init -g loader.go -d .,../../internal/qos -o ../../api --outputTypes yaml --parseDependency --useStructName
+//go:generate mv ../../api/swagger.yaml ../../api/slurm.openapi.yaml
+
 import (
 	"context"
 	"errors"
@@ -27,10 +30,13 @@ import (
 
 	"github.com/jmoiron/sqlx"
 
+	slurmdb "github.com/apache/airavata-custos/connectors/SLURM/Association-Mapper/db"
+	"github.com/apache/airavata-custos/connectors/SLURM/Association-Mapper/internal/qos"
 	"github.com/apache/airavata-custos/connectors/SLURM/Association-Mapper/internal/subscribers"
 	"github.com/apache/airavata-custos/connectors/SLURM/Rest-Client/pkg/client"
 	"github.com/apache/airavata-custos/internal/config"
 	"github.com/apache/airavata-custos/internal/connectors/health"
+	"github.com/apache/airavata-custos/internal/db"
 	"github.com/apache/airavata-custos/pkg/events"
 	"github.com/apache/airavata-custos/pkg/identity"
 	"github.com/apache/airavata-custos/pkg/service"
@@ -39,7 +45,18 @@ import (
 // Type is the connector type in the config file and the subscriber name on the bus.
 const Type = "slurm-association-mapper"
 
-func LoadConnector(ctx context.Context, _ *sqlx.DB, eventBus *events.Bus, coreService *service.Service, wg *sync.WaitGroup, _ *identity.Router, connectorConfig *config.ConnectorConfig) error {
+// LoadConnector wires the SLURM association mapper and its QoS routes.
+//
+// @title	SLURM Connector API
+// @version	0.1.0
+// @description	REST endpoints for the SLURM connector, all under /connectors/slurm/.
+// @host	localhost:8080
+// @BasePath	/
+// @securityDefinitions.apikey	BearerAuth
+// @in	header
+// @name	Authorization
+// @description.BearerAuth	OIDC bearer token. Header value: `Bearer <jwt>`.
+func LoadConnector(ctx context.Context, database *sqlx.DB, eventBus *events.Bus, coreService *service.Service, wg *sync.WaitGroup, router *identity.Router, connectorConfig *config.ConnectorConfig) error {
 
 	// Read url, username, and password from config or environment variables
 	var apiUrl, user, token, apiVersion string
@@ -98,8 +115,14 @@ func LoadConnector(ctx context.Context, _ *sqlx.DB, eventBus *events.Bus, coreSe
 		return nil
 	}
 
+	if err := db.MigrateConnectorFS(database, slurmdb.MigrationFS(), "migrations", "slurm"); err != nil {
+		return err
+	}
+	qosService := qos.NewService(database, eventBus, coreService)
+	qosService.RegisterRoutes(router)
+
 	slurmClient := client.New(apiUrl, user, token, apiVersion)
-	subscriber := subscribers.NewAssociationSubscriber(slurmClient, eventBus, coreService, reconcileInterval, provisionGrace)
+	subscriber := subscribers.NewAssociationSubscriber(slurmClient, eventBus, coreService, qosService, reconcileInterval, provisionGrace)
 	subscriber.RegisterSubscribers(Type)
 
 	// The sweep, not the events above, is what guarantees associations exist.

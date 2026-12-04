@@ -30,6 +30,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/apache/airavata-custos/pkg/identity"
+	"github.com/apache/airavata-custos/pkg/models"
 	"github.com/apache/airavata-custos/pkg/service"
 )
 
@@ -60,6 +61,32 @@ func RequireCaller(w http.ResponseWriter, r *http.Request) *identity.Caller {
 		return nil
 	}
 	return c
+}
+
+// CanReadAllocation is the RequireScoped policy for allocation reads keyed by
+// the {id} path value. It admits the read privilege, a governance role on the
+// parent project, or an active membership on the allocation. Everyone else
+// gets the same 404 as a missing id, so ids cannot be probed.
+func CanReadAllocation(svc service.CoreService) func(http.ResponseWriter, *http.Request) bool {
+	return func(w http.ResponseWriter, r *http.Request) bool {
+		caller := RequireCaller(w, r)
+		if caller == nil {
+			return false
+		}
+		if identity.HasPrivilege(r.Context(), models.AllocationsRead) {
+			return true
+		}
+		role, err := svc.AllocationRoleForUser(r.Context(), r.PathValue("id"), caller.UserID)
+		if err != nil {
+			WriteServiceError(w, err)
+			return false
+		}
+		if role == "" {
+			WriteServiceError(w, service.ErrNotFound)
+			return false
+		}
+		return true
+	}
 }
 
 func DecodeJSON(r *http.Request, dst any) error {

@@ -20,13 +20,16 @@ package subscribers
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/apache/airavata-custos/connectors/SLURM/Association-Mapper/internal/qos"
 	"github.com/apache/airavata-custos/connectors/SLURM/Rest-Client/pkg/client"
 	"github.com/apache/airavata-custos/internal/store"
+	"github.com/apache/airavata-custos/pkg/events"
 	"github.com/apache/airavata-custos/pkg/models"
 	"github.com/apache/airavata-custos/pkg/service"
 )
@@ -37,8 +40,22 @@ type fakeSlurmClient struct {
 	defaults     []string
 	deletes      []client.AssocFilter
 	existing     []client.Association
+	listErr      map[string]error // by cluster name
 	deletedUsers []string
+	qos          *client.QoS
+	qosUpserts   []client.QoS
 }
+
+func (f *fakeSlurmClient) GetQoS(string) (*client.QoS, error) { return f.qos, nil }
+
+func (f *fakeSlurmClient) UpsertQoS(q client.QoS) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.qosUpserts = append(f.qosUpserts, q)
+	return nil
+}
+
+func (f *fakeSlurmClient) DeleteQoS(string) error { return nil }
 
 func (f *fakeSlurmClient) DeleteAssociation(filter client.AssocFilter) error {
 	f.mu.Lock()
@@ -60,8 +77,8 @@ func (f *fakeSlurmClient) allDeletes() []client.AssocFilter {
 	return append([]client.AssocFilter(nil), f.deletes...)
 }
 
-func (f *fakeSlurmClient) ListAssociations(client.AssocFilter) ([]client.Association, error) {
-	return f.existing, nil
+func (f *fakeSlurmClient) ListAssociations(filter client.AssocFilter) ([]client.Association, error) {
+	return f.existing, f.listErr[filter.Cluster]
 }
 
 func (f *fakeSlurmClient) CreateAccount(client.Account, string) error { return nil }
@@ -91,8 +108,6 @@ type mockOpts struct {
 	allocationStatus  models.AllocationStatus
 	unmanagedAccounts bool
 	provisionedAt     *time.Time
-	resources         []models.ComputeAllocationResource
-	overrides         []models.ComputeAllocationMembershipResourceOverride
 	memberships       []models.ComputeAllocationMembership
 }
 
@@ -100,10 +115,6 @@ func coreMock(o mockOpts) *service.CoreServiceMock {
 	allocStatus := o.allocationStatus
 	if allocStatus == "" {
 		allocStatus = models.ACTIVE
-	}
-	resources := o.resources
-	if resources == nil {
-		resources = []models.ComputeAllocationResource{{ID: "res-1", Name: "compute", ResourceType: "cpu"}}
 	}
 	allocName := o.allocationName
 	if allocName == "" {
@@ -118,20 +129,6 @@ func coreMock(o mockOpts) *service.CoreServiceMock {
 		},
 		GetUserFunc: func(ctx context.Context, id string) (*models.User, error) {
 			return &models.User{ID: id}, nil
-		},
-		ListResourcesForAllocationFunc: func(ctx context.Context, allocationID string) ([]models.ComputeAllocationResource, error) {
-			return resources, nil
-		},
-		GetComputeAllocationResourceFunc: func(ctx context.Context, id string) (*models.ComputeAllocationResource, error) {
-			for _, r := range resources {
-				if r.ID == id {
-					return &r, nil
-				}
-			}
-			return nil, service.ErrNotFound
-		},
-		ListOverridesForMembershipFunc: func(ctx context.Context, membershipID string) ([]models.ComputeAllocationMembershipResourceOverride, error) {
-			return o.overrides, nil
 		},
 		GetComputeClusterUserByPairFunc: func(ctx context.Context, clusterID, userID string) (*models.ComputeClusterUser, error) {
 			return &models.ComputeClusterUser{
@@ -184,10 +181,25 @@ func testMembership() models.ComputeAllocationMembership {
 	}
 }
 
+// Make sure a member created inactive gets no association.
+func TestMembershipCreationSkipsInactiveMember(t *testing.T) {
+	core := coreMock(mockOpts{provisionedAt: ago(time.Minute)})
+	slurm := &fakeSlurmClient{}
+	membership := testMembership()
+	membership.MembershipStatus = models.INACTIVE
+	if err := NewAssociationSubscriber(slurm, nil, core, fakeQoSGrants{}, 0, 0).
+		handleComputeAllocationMembershipCreated(context.Background(), membership); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if n := len(slurm.all()); n != 0 {
+		t.Fatalf("expected no association for an inactive member, got %d", n)
+	}
+}
+
 func TestMembershipCreationWritesAssociationWhenProvisioned(t *testing.T) {
 	core := coreMock(mockOpts{provisionedAt: ago(time.Minute)})
 	slurm := &fakeSlurmClient{}
-	err := NewAssociationSubscriber(slurm, nil, core, 0, 0).
+	err := NewAssociationSubscriber(slurm, nil, core, fakeQoSGrants{}, 0, 0).
 		handleComputeAllocationMembershipCreated(context.Background(), testMembership())
 	if err != nil {
 		t.Fatalf("expected no error, got %v", err)
@@ -206,7 +218,7 @@ func TestMembershipCreationWritesAssociationWhenProvisioned(t *testing.T) {
 func TestMembershipCreationDefaultsToNoAllocation(t *testing.T) {
 	core := coreMock(mockOpts{provisionedAt: ago(time.Minute)})
 	slurm := &fakeSlurmClient{}
-	err := NewAssociationSubscriber(slurm, nil, core, 0, 0).
+	err := NewAssociationSubscriber(slurm, nil, core, fakeQoSGrants{}, 0, 0).
 		handleComputeAllocationMembershipCreated(context.Background(), testMembership())
 	if err != nil {
 		t.Fatalf("expected no error, got %v", err)
@@ -220,7 +232,7 @@ func TestMembershipCreationDefaultsToNoAllocation(t *testing.T) {
 func TestMembershipCreationLowercasesTheAccount(t *testing.T) {
 	core := coreMock(mockOpts{allocationName: "Q2-2026-Climate", provisionedAt: ago(time.Minute)})
 	slurm := &fakeSlurmClient{}
-	err := NewAssociationSubscriber(slurm, nil, core, 0, 0).
+	err := NewAssociationSubscriber(slurm, nil, core, fakeQoSGrants{}, 0, 0).
 		handleComputeAllocationMembershipCreated(context.Background(), testMembership())
 	if err != nil {
 		t.Fatalf("expected no error, got %v", err)
@@ -239,7 +251,7 @@ func TestMembershipCreationReturnsCoreError(t *testing.T) {
 		return nil, lookupErr
 	}
 
-	err := NewAssociationSubscriber(&fakeSlurmClient{}, nil, core, 0, 0).
+	err := NewAssociationSubscriber(&fakeSlurmClient{}, nil, core, fakeQoSGrants{}, 0, 0).
 		handleComputeAllocationMembershipCreated(context.Background(), testMembership())
 	if !errors.Is(err, lookupErr) {
 		t.Fatalf("expected the core lookup error, got %v", err)
@@ -252,7 +264,7 @@ func TestMembershipCreationReturnsCoreError(t *testing.T) {
 func TestMembershipCreationDefersWhenNotProvisioned(t *testing.T) {
 	core := coreMock(mockOpts{provisionedAt: nil})
 	slurm := &fakeSlurmClient{}
-	err := NewAssociationSubscriber(slurm, nil, core, 0, 0).
+	err := NewAssociationSubscriber(slurm, nil, core, fakeQoSGrants{}, 0, 0).
 		handleComputeAllocationMembershipCreated(context.Background(), testMembership())
 	if err != nil {
 		t.Fatalf("expected no error for an unprovisioned account, got %v", err)
@@ -270,7 +282,7 @@ func TestMembershipCreationDefersWhenAccountMissing(t *testing.T) {
 		return nil, service.ErrNotFound
 	}
 	slurm := &fakeSlurmClient{}
-	err := NewAssociationSubscriber(slurm, nil, core, 0, 0).
+	err := NewAssociationSubscriber(slurm, nil, core, fakeQoSGrants{}, 0, 0).
 		handleComputeAllocationMembershipCreated(context.Background(), testMembership())
 	if err != nil {
 		t.Fatalf("expected no error for a missing account, got %v", err)
@@ -280,101 +292,35 @@ func TestMembershipCreationDefersWhenAccountMissing(t *testing.T) {
 	}
 }
 
+// Make sure a GPU resource, stored joined as "gres/gpu", is split into the type and name SLURM wants.
+func TestTresForSplitsGpu(t *testing.T) {
+	if got := tresFor("gres/gpu", 2); got != (client.TRES{Type: "gres", Name: "gpu", Count: 2}) {
+		t.Fatalf("got %+v", got)
+	}
+	if got := tresFor("cpu", 8); got != (client.TRES{Type: "cpu", Count: 8}) {
+		t.Fatalf("got %+v", got)
+	}
+}
+
 // Regression: the membership path once wrote a record with no limits, and
-// Slurm's last-write-wins upsert erased limits a per-member override had set.
-func TestMembershipCreationKeepsOverrideLimits(t *testing.T) {
-	core := coreMock(mockOpts{
-		provisionedAt: ago(time.Minute),
-		overrides: []models.ComputeAllocationMembershipResourceOverride{{
-			ID: "ovr-1", ComputeAllocationMembershipID: "mem-1", ComputeAllocationResourceID: "res-1",
-			OverrideResourceAmount: 4, OverrideResourceTime: 120,
-		}},
-	})
+// Slurm's last-write-wins upsert erased the member's limits.
+func TestMembershipCreationKeepsMemberLimits(t *testing.T) {
+	core := coreMock(mockOpts{provisionedAt: ago(time.Minute)})
+	membership := testMembership()
+	membership.ResourceLimits = []models.ResourceLimit{{ResourceType: "cpu", Limit: ptr(4), MaxMinutes: ptr(120)}}
 	slurm := &fakeSlurmClient{}
-	NewAssociationSubscriber(slurm, nil, core, 0, 0).
-		handleComputeAllocationMembershipCreated(context.Background(), testMembership())
+	NewAssociationSubscriber(slurm, nil, core, fakeQoSGrants{}, 0, 0).
+		handleComputeAllocationMembershipCreated(context.Background(), membership)
 
 	got := slurm.all()
 	if len(got) != 1 {
 		t.Fatalf("expected 1 association, got %d", len(got))
 	}
 	if len(got[0].Limits.GrpTRES) != 1 || got[0].Limits.GrpTRES[0].Count != 4 {
-		t.Errorf("override amount not carried into the association: %+v", got[0].Limits)
+		t.Errorf("limit amount not carried into the association: %+v", got[0].Limits)
 	}
 	if len(got[0].Limits.GrpTRESMins) != 1 || got[0].Limits.GrpTRESMins[0].Count != 120 {
-		t.Errorf("override time not carried into the association: %+v", got[0].Limits)
-	}
-}
-
-// A GPU resource is stored joined as "gres/gpu" but SLURM wants the TRES split
-// into type and name. Sending "gres/gpu" as the type yields an invalid limit.
-func TestMembershipCreationSplitsGpuTres(t *testing.T) {
-	core := coreMock(mockOpts{
-		provisionedAt: ago(time.Minute),
-		resources: []models.ComputeAllocationResource{
-			{ID: "res-1", Name: "gpu", ResourceType: "gres/gpu"},
-		},
-		overrides: []models.ComputeAllocationMembershipResourceOverride{{
-			ID: "ovr-1", ComputeAllocationMembershipID: "mem-1", ComputeAllocationResourceID: "res-1",
-			OverrideResourceAmount: 2, OverrideResourceTime: 120,
-		}},
-	})
-	slurm := &fakeSlurmClient{}
-	NewAssociationSubscriber(slurm, nil, core, 0, 0).
-		handleComputeAllocationMembershipCreated(context.Background(), testMembership())
-
-	got := slurm.all()
-	if len(got) != 1 {
-		t.Fatalf("expected 1 association, got %d", len(got))
-	}
-	tres := got[0].Limits.GrpTRES
-	if len(tres) != 1 || tres[0].Type != "gres" || tres[0].Name != "gpu" || tres[0].Count != 2 {
-		t.Errorf("expected GrpTRES {gres, gpu, 2}, got %+v", tres)
-	}
-}
-
-// Make sure a member gets access even when nothing is attached to the
-// allocation yet. A packet with an unknown resource name used to leave its
-// members unable to submit.
-func TestMembershipCreationWritesAssociationWithoutResources(t *testing.T) {
-	core := coreMock(mockOpts{
-		provisionedAt: ago(time.Minute),
-		resources:     []models.ComputeAllocationResource{},
-	})
-	slurm := &fakeSlurmClient{}
-	NewAssociationSubscriber(slurm, nil, core, 0, 0).
-		handleComputeAllocationMembershipCreated(context.Background(), testMembership())
-
-	if n := len(slurm.all()); n != 1 {
-		t.Fatalf("expected one association, got %d", n)
-	}
-}
-
-// Make sure overrides on two resources of the same type, here two GPU
-// partitions, add up in the one association, since it covers every partition.
-func TestMembershipCreationAddsUpOverridesOfOneType(t *testing.T) {
-	core := coreMock(mockOpts{
-		provisionedAt: ago(time.Minute),
-		resources: []models.ComputeAllocationResource{
-			{ID: "res-1", Name: "gpu-b200", ResourceType: "gres/gpu"},
-			{ID: "res-2", Name: "gpu-l40", ResourceType: "gres/gpu"},
-		},
-		overrides: []models.ComputeAllocationMembershipResourceOverride{
-			{ID: "ovr-1", ComputeAllocationMembershipID: "mem-1", ComputeAllocationResourceID: "res-1", OverrideResourceAmount: 2},
-			{ID: "ovr-2", ComputeAllocationMembershipID: "mem-1", ComputeAllocationResourceID: "res-2", OverrideResourceAmount: 4},
-		},
-	})
-	slurm := &fakeSlurmClient{}
-	NewAssociationSubscriber(slurm, nil, core, 0, 0).
-		handleComputeAllocationMembershipCreated(context.Background(), testMembership())
-
-	got := slurm.all()
-	if len(got) != 1 {
-		t.Fatalf("expected one association, got %d", len(got))
-	}
-	tres := got[0].Limits.GrpTRES
-	if len(tres) != 1 || tres[0].Count != 6 {
-		t.Errorf("expected one gres/gpu limit of 6, got %+v", tres)
+		t.Errorf("limit time not carried into the association: %+v", got[0].Limits)
 	}
 }
 
@@ -384,10 +330,47 @@ func TestReconcilerWritesAssociationsForProvisionedMembers(t *testing.T) {
 		memberships:   []models.ComputeAllocationMembership{testMembership()},
 	})
 	slurm := &fakeSlurmClient{}
-	NewAssociationSubscriber(slurm, nil, core, 0, 0).reconcile(context.Background())
+	NewAssociationSubscriber(slurm, nil, core, fakeQoSGrants{}, 0, 0).reconcile(context.Background())
 
 	if n := len(slurm.all()); n != 1 {
 		t.Fatalf("expected the reconciler to write 1 association, got %d", n)
+	}
+}
+
+func TestReconcilerSkipsClusterWhenAssociationsCannotBeRead(t *testing.T) {
+	core := coreMock(mockOpts{
+		provisionedAt: ago(time.Minute),
+		memberships:   []models.ComputeAllocationMembership{testMembership()},
+	})
+	clusters := []models.ComputeCluster{{ID: "cluster-1", Name: "testcluster"}, {ID: "cluster-2", Name: "othercluster"}}
+	core.ListComputeClustersFunc = func(context.Context) ([]models.ComputeCluster, error) { return clusters, nil }
+	core.GetComputeClusterFunc = func(_ context.Context, id string) (*models.ComputeCluster, error) {
+		for _, c := range clusters {
+			if c.ID == id {
+				return &c, nil
+			}
+		}
+		return nil, service.ErrNotFound
+	}
+	getAllocation := core.GetComputeAllocationFunc
+	core.GetComputeAllocationFunc = func(ctx context.Context, id string) (*models.ComputeAllocation, error) {
+		alloc, err := getAllocation(ctx, id)
+		if id == "alloc-2" {
+			alloc.ComputeClusterID = "cluster-2"
+		}
+		return alloc, err
+	}
+	core.ListAllocationsForUserFunc = func(context.Context, string) ([]models.ComputeAllocationMembership, error) {
+		return []models.ComputeAllocationMembership{testMembership(), {
+			ID: "mem-2", ComputeAllocationID: "alloc-2", UserID: "user-1", MembershipStatus: models.ACTIVE,
+		}}, nil
+	}
+	slurm := &fakeSlurmClient{listErr: map[string]error{"testcluster": errors.New("dns timeout")}}
+	NewAssociationSubscriber(slurm, nil, core, fakeQoSGrants{}, 0, 0).reconcile(context.Background())
+
+	got := slurm.all()
+	if len(got) != 1 || got[0].Cluster != "othercluster" || len(slurm.allDeletes()) != 0 {
+		t.Fatalf("expected only othercluster to be written, got upserts %+v and deletes %+v", got, slurm.allDeletes())
 	}
 }
 
@@ -415,7 +398,7 @@ func TestReconcilerSkipsMembershipsOnUnprovisionedClusters(t *testing.T) {
 		return getAccount(ctx, clusterID, userID)
 	}
 	slurm := &fakeSlurmClient{}
-	NewAssociationSubscriber(slurm, nil, core, 0, 0).reconcile(context.Background())
+	NewAssociationSubscriber(slurm, nil, core, fakeQoSGrants{}, 0, 0).reconcile(context.Background())
 
 	if n := len(slurm.all()); n != 1 {
 		t.Fatalf("expected the provisioned cluster's association, got %d", n)
@@ -444,7 +427,7 @@ func TestReconcilerLeavesOtherClustersAssociations(t *testing.T) {
 		return getCluster(ctx, id)
 	}
 	slurm := &fakeSlurmClient{}
-	NewAssociationSubscriber(slurm, nil, core, 0, 0).reconcile(context.Background())
+	NewAssociationSubscriber(slurm, nil, core, fakeQoSGrants{}, 0, 0).reconcile(context.Background())
 
 	if got := slurm.all(); len(got) != 0 {
 		t.Fatalf("expected no write for another cluster, got %+v", got)
@@ -463,7 +446,7 @@ func TestReconcilerSkipsUnprovisionedAndTooFreshAccounts(t *testing.T) {
 				memberships:   []models.ComputeAllocationMembership{testMembership()},
 			})
 			slurm := &fakeSlurmClient{}
-			NewAssociationSubscriber(slurm, nil, core, 0, 0).reconcile(context.Background())
+			NewAssociationSubscriber(slurm, nil, core, fakeQoSGrants{}, 0, 0).reconcile(context.Background())
 
 			if n := len(slurm.all()); n != 0 {
 				t.Fatalf("expected no association, got %d", n)
@@ -480,7 +463,7 @@ func TestReconcilerSkipsInactiveMemberships(t *testing.T) {
 		memberships:   []models.ComputeAllocationMembership{inactive},
 	})
 	slurm := &fakeSlurmClient{}
-	NewAssociationSubscriber(slurm, nil, core, 0, 0).reconcile(context.Background())
+	NewAssociationSubscriber(slurm, nil, core, fakeQoSGrants{}, 0, 0).reconcile(context.Background())
 
 	if n := len(slurm.all()); n != 0 {
 		t.Fatalf("expected no association for an inactive membership, got %d", n)
@@ -498,34 +481,195 @@ func TestReconcilerSkipsAssociationsAlreadyCorrect(t *testing.T) {
 		{Account: "test-alloc", Cluster: "testcluster", User: "testuser"},
 		{Account: noAllocation, Cluster: "testcluster", User: "testuser"},
 	}}
-	NewAssociationSubscriber(slurm, nil, core, 0, 0).reconcile(context.Background())
+	NewAssociationSubscriber(slurm, nil, core, fakeQoSGrants{}, 0, 0).reconcile(context.Background())
 
 	if n := len(slurm.all()); n != 0 {
 		t.Fatalf("expected no writes when the association already matches, got %d", n)
 	}
 }
 
-// Drifted limits are repaired: same key, different limits, so it rewrites.
-func TestReconcilerRewritesAssociationWithDriftedLimits(t *testing.T) {
+func TestReconcilerKeepsPartitionAssociationsOfActiveMembers(t *testing.T) {
 	core := coreMock(mockOpts{
 		provisionedAt: ago(time.Minute),
 		memberships:   []models.ComputeAllocationMembership{testMembership()},
-		overrides: []models.ComputeAllocationMembershipResourceOverride{{
-			ID: "ovr-1", ComputeAllocationMembershipID: "mem-1", ComputeAllocationResourceID: "res-1",
-			OverrideResourceAmount: 4,
-		}},
 	})
-	// Cluster has the association but without the override's limits.
+	slurm := &fakeSlurmClient{existing: []client.Association{
+		{Account: "test-alloc", Cluster: "testcluster", User: "testuser"},
+		{Account: "test-alloc", Cluster: "testcluster", User: "testuser", Partition: "gpu"},
+		{Account: noAllocation, Cluster: "testcluster", User: "testuser"},
+	}}
+	NewAssociationSubscriber(slurm, nil, core, fakeQoSGrants{}, 0, 0).reconcile(context.Background())
+
+	if d := slurm.allDeletes(); len(d) != 0 {
+		t.Fatalf("expected the partition association set outside Custos to be kept, got deletes %+v", d)
+	}
+}
+
+// Drifted limits are repaired: same key, different limits, so it rewrites.
+func TestReconcilerRewritesAssociationWithDriftedLimits(t *testing.T) {
+	membership := testMembership()
+	membership.ResourceLimits = []models.ResourceLimit{{ResourceType: "cpu", Limit: ptr(4)}}
+	core := coreMock(mockOpts{
+		provisionedAt: ago(time.Minute),
+		memberships:   []models.ComputeAllocationMembership{membership},
+	})
+	// Cluster has the association but without the member's limits.
 	slurm := &fakeSlurmClient{existing: []client.Association{{
 		Account: "test-alloc", Cluster: "testcluster", User: "testuser",
 	}}}
-	NewAssociationSubscriber(slurm, nil, core, 0, 0).reconcile(context.Background())
+	NewAssociationSubscriber(slurm, nil, core, fakeQoSGrants{}, 0, 0).reconcile(context.Background())
 
 	got := slurm.all()
 	if len(got) != 1 {
 		t.Fatalf("expected the drifted association to be rewritten, got %d writes", len(got))
 	}
 	if len(got[0].Limits.GrpTRES) != 1 || got[0].Limits.GrpTRES[0].Count != 4 {
-		t.Errorf("rewrite did not restore the override limits: %+v", got[0].Limits)
+		t.Errorf("rewrite did not restore the member's limits: %+v", got[0].Limits)
+	}
+}
+
+// fakeQoSGrants grants every allocation and member the same QoS.
+type fakeQoSGrants struct {
+	allocation, member []string
+}
+
+func (f fakeQoSGrants) AllocationQoS(context.Context, string) ([]string, error) {
+	return f.allocation, nil
+}
+func (f fakeQoSGrants) MembershipQoS(context.Context, string) ([]string, error) { return f.member, nil }
+
+// Make sure a member's association carries its own QoS, else the allocation's, over any QoS SLURM holds.
+func TestMemberQoSIsOwnElseAllocation(t *testing.T) {
+	cases := []struct {
+		name      string
+		allocQoS  []string
+		memberQoS []string
+		liveQoS   []string
+		wantQoS   string
+	}{
+		{name: "inherits allocation", allocQoS: []string{"normal", "long"}, wantQoS: "normal,long"},
+		{name: "neither has qos", wantQoS: ""},
+		{name: "member's own", allocQoS: []string{"normal"}, memberQoS: []string{"boost"}, wantQoS: "boost"},
+		{name: "drops own for allocation's", allocQoS: []string{"normal"}, liveQoS: []string{"boost"}, wantQoS: "normal"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			core := coreMock(mockOpts{provisionedAt: ago(time.Minute)})
+			membership := testMembership()
+			slurm := &fakeSlurmClient{}
+			if tc.liveQoS != nil {
+				slurm.existing = []client.Association{{Account: "test-alloc", Cluster: "testcluster", User: "testuser", QoS: tc.liveQoS}}
+			}
+			sub := NewAssociationSubscriber(slurm, nil, core, fakeQoSGrants{allocation: tc.allocQoS, member: tc.memberQoS}, 0, 0)
+			if err := sub.handleComputeAllocationMembershipUpdated(context.Background(), membership); err != nil {
+				t.Fatalf("expected no error, got %v", err)
+			}
+			if len(slurm.all()) != 1 {
+				t.Fatalf("expected one association, got %+v", slurm.all())
+			}
+			got := slurm.all()[0]
+			if strings.Join(got.QoS, ",") != tc.wantQoS {
+				t.Fatalf("qos = %v, want %q", got.QoS, tc.wantQoS)
+			}
+			wire, _ := got.MarshalJSON()
+			if hasQoS := strings.Contains(string(wire), `"qos"`); hasQoS != (tc.wantQoS != "") {
+				t.Fatalf("wire %s: qos field present = %v", wire, hasQoS)
+			}
+		})
+	}
+}
+
+// Make sure a QoS write clears each TRES limit SLURM has that the QoS no longer sets, since SLURM merges TRES lists.
+func TestQoSWriteClearsDroppedTRES(t *testing.T) {
+	slurm := &fakeSlurmClient{qos: &client.QoS{Name: "long", GrpTRES: []client.TRES{{Type: "cpu", Count: 8}, {Type: "gres", Name: "gpu", Count: 2}}}}
+	q := qos.QoS{ID: "qos-1", Name: "long", ResourceLimits: []qos.ResourceLimit{{ResourceLimit: models.ResourceLimit{ResourceType: "cpu", Limit: ptr(16)}}}}
+	if err := NewAssociationSubscriber(slurm, nil, coreMock(mockOpts{}), fakeQoSGrants{}, 0, 0).handleQoSUpdated(context.Background(), q); err != nil {
+		t.Fatalf("expected no error, got %v", err)
+	}
+	got := slurm.qosUpserts[0].GrpTRES
+	want := []client.TRES{{Type: "cpu", Count: 16}, {Type: "gres", Name: "gpu", Count: -1}}
+	if !slices.Equal(got, want) {
+		t.Fatalf("GrpTRES = %+v, want %+v", got, want)
+	}
+}
+
+// Make sure creating a QoS SLURM already has fails without writing it, since Custos does not own that QoS,
+// while a retry of Custos's own landed write goes through.
+func TestQoSCreateRefusesAnExistingSlurmQoS(t *testing.T) {
+	slurm := &fakeSlurmClient{qos: &client.QoS{Name: "normal", Description: "Normal QOS default"}}
+	q := qos.QoS{ID: "qos-1", Name: "normal", Description: "Custos normal"}
+	subscriber := NewAssociationSubscriber(slurm, nil, coreMock(mockOpts{}), fakeQoSGrants{}, 0, 0)
+	if err := subscriber.handleQoSCreated(context.Background(), q); !errors.Is(err, events.ErrPermanent) || len(slurm.qosUpserts) != 0 {
+		t.Fatalf("expected a permanent error and no write, got %v and %d writes", err, len(slurm.qosUpserts))
+	}
+	slurm.qos.Description = q.Description
+	if err := subscriber.handleQoSCreated(context.Background(), q); err != nil || len(slurm.qosUpserts) != 1 {
+		t.Fatalf("expected the retry to write, got %v and %d writes", err, len(slurm.qosUpserts))
+	}
+}
+
+// Make sure a membership update that drops limits clears them on the member's association.
+func TestMembershipUpdateClearsDroppedLimit(t *testing.T) {
+	core := coreMock(mockOpts{provisionedAt: ago(time.Minute)})
+	slurm := &fakeSlurmClient{existing: []client.Association{{
+		Account: "test-alloc", Cluster: "testcluster", User: "testuser",
+		Limits: client.AssocLimits{GrpTRES: []client.TRES{{Type: "cpu", Count: 4}}, MaxTRESPerJob: []client.TRES{{Type: "mem", Count: 64}}},
+	}}}
+	if err := NewAssociationSubscriber(slurm, nil, core, fakeQoSGrants{}, 0, 0).handleComputeAllocationMembershipUpdated(context.Background(), testMembership()); err != nil {
+		t.Fatalf("expected no error, got %v", err)
+	}
+	limits := slurm.all()[0].Limits
+	if got := limits.GrpTRES; len(got) != 1 || got[0].Type != "cpu" || got[0].Count != -1 {
+		t.Fatalf("GrpTRES = %+v, want cpu cleared", got)
+	}
+	if got := limits.MaxTRESPerJob; len(got) != 1 || got[0].Type != "mem" || got[0].Count != -1 {
+		t.Fatalf("MaxTRESPerJob = %+v, want mem cleared", got)
+	}
+}
+
+// Make sure a parent's MaxTRESPerJob that SLURM reads back on a member is not drift, and a changed one is.
+func TestSameLimitsAllowsInheritedMaxTRESPerJob(t *testing.T) {
+	want, got := client.Association{}, client.Association{}
+	want.Limits.MaxTRESPerJob = []client.TRES{{Type: "cpu", Count: 4}}
+	got.Limits.MaxTRESPerJob = []client.TRES{{Type: "cpu", Count: 4}, {Type: "mem", Count: 64}}
+	if !sameLimits(want, got) {
+		t.Errorf("inherited mem limit read as drift")
+	}
+	got.Limits.MaxTRESPerJob[0].Count = 8
+	if sameLimits(want, got) {
+		t.Errorf("changed cpu limit not read as drift")
+	}
+}
+
+// Make sure limits on two TRES of one type are compared by name.
+func TestSameLimitsComparesTRESByName(t *testing.T) {
+	want, got := client.Association{}, client.Association{}
+	want.Limits.GrpTRES = []client.TRES{{Type: "gres", Name: "gpu", Count: 2}, {Type: "gres", Name: "fpga", Count: 1}}
+	got.Limits.GrpTRES = []client.TRES{{Type: "gres", Name: "gpu", Count: 1}, {Type: "gres", Name: "fpga", Count: 1}}
+	if sameLimits(want, got) {
+		t.Errorf("changed gres/gpu limit not read as drift")
+	}
+}
+
+func ptr(v int64) *int64 { return &v }
+
+// Make sure the sweep clears limits SLURM still holds that Custos no longer sets.
+func TestReconcilerClearsLeftoverLimits(t *testing.T) {
+	core := coreMock(mockOpts{
+		provisionedAt: ago(time.Minute),
+		memberships:   []models.ComputeAllocationMembership{testMembership()},
+	})
+	slurm := &fakeSlurmClient{existing: []client.Association{{
+		Account: "test-alloc", Cluster: "testcluster", User: "testuser",
+		Limits: client.AssocLimits{GrpTRES: []client.TRES{{Type: "cpu", Count: 4}}},
+	}}}
+	NewAssociationSubscriber(slurm, nil, core, fakeQoSGrants{}, 0, 0).reconcile(context.Background())
+
+	got := slurm.all()
+	if len(got) != 1 {
+		t.Fatalf("expected the association to be rewritten, got %d writes", len(got))
+	}
+	if want := []client.TRES{{Type: "cpu", Count: -1}}; !slices.Equal(got[0].Limits.GrpTRES, want) {
+		t.Errorf("expected the leftover limit cleared, got %+v", got[0].Limits)
 	}
 }

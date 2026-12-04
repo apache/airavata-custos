@@ -44,6 +44,7 @@ import {
 } from "@/generated/core/zod.gen";
 import { http, HttpResponse } from "msw";
 import { z } from "zod";
+import { requestedResourceLimits } from "./clusters";
 import { resources } from "./resources";
 
 const byId = <T extends z.ZodType>(row: T) => z.record(z.string(), z.array(row));
@@ -55,6 +56,11 @@ const diffsByAlloc = byId(zComputeAllocationDiff).parse(diffsFixture);
 const membersByAlloc = byId(allocationMembershipSchema).parse(membersFixture);
 const changeRequests = z.array(changeRequestSchema).parse(changeRequestsFixture);
 const eventsByCr = byId(zComputeAllocationChangeRequestEvent).parse(eventsFixture);
+
+const findMember = (id: string) =>
+  Object.values(membersByAlloc)
+    .flat()
+    .find((m) => m.id === id);
 
 let memberSeq = 1000;
 let crSeq = 1000;
@@ -100,6 +106,7 @@ export const allocationsHandlers = [
       status: "ACTIVE",
       posix_group: null,
       group_provisioned_at: null,
+      resource_limits: [],
     };
     allocations.push(created);
     return HttpResponse.json(created, { status: 201 });
@@ -113,6 +120,16 @@ export const allocationsHandlers = [
         .parse(await request.json());
       resourcesByAlloc[String(params.id)] = resources.filter((r) => resource_ids.includes(r.id));
       return new HttpResponse(null, { status: 204 });
+    },
+  ),
+
+  http.put<{ id: string }>(
+    "*/api/v1/compute-allocations/:id/resource-limits",
+    async ({ params, request }) => {
+      const found = allocations.find((a) => a.id === String(params.id));
+      if (!found) return HttpResponse.json({ error: "allocation not found" }, { status: 404 });
+      found.resource_limits = await requestedResourceLimits(request);
+      return HttpResponse.json(found);
     },
   ),
 
@@ -172,6 +189,7 @@ export const allocationsHandlers = [
       start_time: body.start_time,
       end_time: body.end_time,
       membership_status: body.membership_status,
+      resource_limits: [],
       role: "MEMBER",
       display_name: body.user_id,
       email: `${body.user_id}@custos.local`,
@@ -183,14 +201,22 @@ export const allocationsHandlers = [
   http.put<{ id: string }>(
     "*/api/v1/compute-allocation-memberships/:id/status",
     async ({ params, request }) => {
-      const found = Object.values(membersByAlloc)
-        .flat()
-        .find((m) => m.id === params.id);
+      const found = findMember(String(params.id));
       if (!found) return HttpResponse.json({ error: "membership not found" }, { status: 404 });
       const { membership_status } = zPutComputeAllocationMembershipsByIdStatusBody
         .required()
         .parse(await request.json());
       found.membership_status = membership_status;
+      return HttpResponse.json(found);
+    },
+  ),
+
+  http.put<{ id: string }>(
+    "*/api/v1/compute-allocation-memberships/:id/resource-limits",
+    async ({ params, request }) => {
+      const found = findMember(String(params.id));
+      if (!found) return HttpResponse.json({ error: "membership not found" }, { status: 404 });
+      found.resource_limits = await requestedResourceLimits(request);
       return HttpResponse.json(found);
     },
   ),

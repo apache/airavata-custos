@@ -78,6 +78,7 @@ func (s *Server) routes() {
 	s.router.RequirePrivilege("POST /compute-clusters", models.ClustersWrite, s.createComputeCluster)
 	s.router.RequirePrivilege("GET /compute-clusters", models.ClustersRead, s.listComputeClusters)
 	s.router.RequirePrivilege("GET /compute-clusters/{id}", models.ClustersRead, s.getComputeCluster)
+	s.router.RequirePrivilege("PUT /compute-clusters/{id}/resource-limits", models.ClustersWrite, s.setComputeClusterResourceLimits)
 
 	s.router.RequirePrivilege("POST /compute-cluster-users", models.ClustersWrite, s.createComputeClusterUser)
 	s.router.RequirePrivilege("GET /compute-cluster-users", models.ClustersRead, s.listClusterAccounts)
@@ -96,8 +97,9 @@ func (s *Server) routes() {
 
 	s.router.RequireAuth("GET /compute-allocations", s.listComputeAllocations)
 	s.router.RequirePrivilege("POST /compute-allocations", models.AllocationsWrite, s.createComputeAllocation)
-	s.router.RequireScoped("GET /compute-allocations/{id}", s.canReadAllocation, s.getComputeAllocation)
+	s.router.RequireScoped("GET /compute-allocations/{id}", common.CanReadAllocation(s.svc), s.getComputeAllocation)
 	s.router.RequirePrivilege("DELETE /compute-allocations/{id}", models.AllocationsWrite, s.deleteComputeAllocation)
+	s.router.RequirePrivilege("PUT /compute-allocations/{id}/resource-limits", models.AllocationsWrite, s.setComputeAllocationResourceLimits)
 
 	s.router.RequirePrivilege("POST /compute-allocation-resources", models.AllocationsWrite, s.createComputeAllocationResource)
 	s.router.RequirePrivilege("GET /compute-allocation-resources", models.AllocationsRead, s.listComputeAllocationResources)
@@ -106,10 +108,9 @@ func (s *Server) routes() {
 	s.router.RequirePrivilege("PUT /compute-allocation-resources/{id}", models.AllocationsWrite, s.updateComputeAllocationResource)
 	s.router.RequirePrivilege("DELETE /compute-allocation-resources/{id}", models.AllocationsWrite, s.deleteComputeAllocationResource)
 
-	s.router.RequireScoped("GET /compute-allocations/{id}/resources", s.canReadAllocation, s.listResourcesForAllocation)
+	s.router.RequireScoped("GET /compute-allocations/{id}/resources", common.CanReadAllocation(s.svc), s.listResourcesForAllocation)
 	s.router.RequirePrivilege("POST /compute-allocations/{id}/resources", models.AllocationsWrite, s.attachResourceToAllocation)
 	s.router.RequirePrivilege("PUT /compute-allocations/{id}/resources", models.AllocationsWrite, s.setAllocationResources)
-	s.router.RequirePrivilege("PUT /compute-allocations/{id}/resources/{resourceId}", models.AllocationsWrite, s.updateAllocationResourceMapping)
 	s.router.RequirePrivilege("DELETE /compute-allocations/{id}/resources/{resourceId}", models.AllocationsWrite, s.detachResourceFromAllocation)
 	s.router.RequirePrivilege("GET /compute-allocation-resources/{id}/allocations", models.AllocationsRead, s.listAllocationsForResource)
 
@@ -141,23 +142,17 @@ func (s *Server) routes() {
 	s.router.RequirePrivilege("POST /compute-allocation-memberships", models.AllocationsWrite, s.createComputeAllocationMembership)
 	s.router.RequirePrivilege("GET /compute-allocation-memberships/{id}", models.AllocationsRead, s.getComputeAllocationMembership)
 	s.router.RequirePrivilege("PUT /compute-allocation-memberships/{id}", models.AllocationsWrite, s.updateComputeAllocationMembership)
+	s.router.RequirePrivilege("PUT /compute-allocation-memberships/{id}/resource-limits", models.AllocationsWrite, s.setComputeAllocationMembershipResourceLimits)
 	s.router.RequirePrivilege("PUT /compute-allocation-memberships/{id}/status", models.AllocationsWrite, s.updateMembershipStatus)
 	s.router.RequirePrivilege("DELETE /compute-allocation-memberships/{id}", models.AllocationsWrite, s.deleteComputeAllocationMembership)
-	s.router.RequireScoped("GET /compute-allocations/{id}/memberships", s.canReadAllocation, s.listMembersForAllocation)
+	s.router.RequireScoped("GET /compute-allocations/{id}/memberships", common.CanReadAllocation(s.svc), s.listMembersForAllocation)
 	s.router.RequirePrivilege("GET /users/{id}/compute-allocation-memberships", models.AllocationsRead, s.listAllocationsForUser)
-	s.router.RequirePrivilege("GET /compute-allocation-memberships/{id}/resource-overrides", models.AllocationsRead, s.listOverridesForMembership)
-
-	s.router.RequirePrivilege("POST /compute-allocation-membership-resource-overrides", models.AllocationsWrite, s.createComputeAllocationMembershipResourceOverride)
-	s.router.RequirePrivilege("GET /compute-allocation-membership-resource-overrides/{id}", models.AllocationsRead, s.getComputeAllocationMembershipResourceOverride)
-	s.router.RequirePrivilege("PUT /compute-allocation-membership-resource-overrides/{id}", models.AllocationsWrite, s.updateComputeAllocationMembershipResourceOverride)
-	s.router.RequirePrivilege("DELETE /compute-allocation-membership-resource-overrides/{id}", models.AllocationsWrite, s.deleteComputeAllocationMembershipResourceOverride)
-	s.router.RequirePrivilege("GET /compute-allocation-resources/{id}/membership-overrides", models.AllocationsRead, s.listOverridesForResource)
 
 	s.router.RequirePrivilege("POST /compute-allocation-usages", models.AllocationsWrite, s.createComputeAllocationUsage)
 	s.router.RequirePrivilege("GET /compute-allocation-usages/{id}", models.AllocationsRead, s.getComputeAllocationUsage)
 	s.router.RequirePrivilege("DELETE /compute-allocation-usages/{id}", models.AllocationsWrite, s.deleteComputeAllocationUsage)
-	s.router.RequireScoped("GET /compute-allocations/{id}/usages", s.canReadAllocation, s.listUsagesForAllocation)
-	s.router.RequireScoped("GET /compute-allocations/{id}/usages/total", s.canReadAllocation, s.getTotalSUUsageForAllocation)
+	s.router.RequireScoped("GET /compute-allocations/{id}/usages", common.CanReadAllocation(s.svc), s.listUsagesForAllocation)
+	s.router.RequireScoped("GET /compute-allocations/{id}/usages/total", common.CanReadAllocation(s.svc), s.getTotalSUUsageForAllocation)
 	s.router.RequirePrivilege("GET /compute-allocations/{id}/users/{userId}/usages/total", models.AllocationsRead, s.getTotalSUUsageForUserInAllocation)
 	s.router.RequirePrivilege("GET /users/{id}/compute-allocation-usages", models.AllocationsRead, s.listUsagesByUser)
 

@@ -47,6 +47,7 @@ func (s *Service) CreateComputeAllocationMembership(ctx context.Context, m *mode
 	} else if alloc == nil {
 		return nil, fmt.Errorf("%w: compute allocation %q not found", ErrInvalidInput, m.ComputeAllocationID)
 	}
+	m.ResourceLimits = []models.ResourceLimit{} // Set through their own route.
 	if u, err := s.users.FindByID(ctx, m.UserID); err != nil {
 		return nil, fmt.Errorf("lookup user: %w", err)
 	} else if u == nil {
@@ -134,7 +135,8 @@ func (s *Service) ListAllocationsForUser(ctx context.Context, userID string) ([]
 
 // UpdateComputeAllocationMembership replaces mutable fields of an existing
 // membership. Fields left blank/zero on the supplied record fall back to the
-// stored value (so callers can perform partial updates).
+// stored value (so callers can perform partial updates). Resource limits
+// stay; their own setter replaces them.
 func (s *Service) UpdateComputeAllocationMembership(ctx context.Context, m *models.ComputeAllocationMembership) (*models.ComputeAllocationMembership, error) {
 	if m == nil || m.ID == "" {
 		return nil, fmt.Errorf("%w: compute allocation membership id is required", ErrInvalidInput)
@@ -161,6 +163,7 @@ func (s *Service) UpdateComputeAllocationMembership(ctx context.Context, m *mode
 	if m.MembershipStatus == "" {
 		m.MembershipStatus = existing.MembershipStatus
 	}
+	m.ResourceLimits = existing.ResourceLimits
 
 	if err := s.inTx(ctx, func(tx *sql.Tx) error {
 		if err := s.memberships.Update(ctx, tx, m); err != nil {
@@ -238,4 +241,30 @@ func (s *Service) deleteComputeAllocationMembershipTx(ctx context.Context, tx *s
 		return err
 	}
 	return s.eventBus.Publish(ctx, tx, events.ComputeAllocationMembershipDeleteEvent, m)
+}
+
+// SetComputeAllocationMembershipResourceLimits replaces the member's resource limits and publishes the membership update.
+func (s *Service) SetComputeAllocationMembershipResourceLimits(ctx context.Context, id string, limits []models.ResourceLimit) (*models.ComputeAllocationMembership, error) {
+	limits, err := ValidResourceLimits(limits)
+	if err != nil {
+		return nil, err
+	}
+	var m *models.ComputeAllocationMembership
+	if err := s.inTx(ctx, func(tx *sql.Tx) error {
+		// Locked, so the published membership carries the status a concurrent change commits first.
+		if m, err = s.memberships.FindByIDTx(ctx, tx, id); err != nil {
+			return err
+		}
+		if m == nil {
+			return ErrNotFound
+		}
+		m.ResourceLimits = limits
+		if err := s.memberships.SetResourceLimits(ctx, tx, id, m.ResourceLimits); err != nil {
+			return err
+		}
+		return s.eventBus.Publish(ctx, tx, events.ComputeAllocationMembershipUpdateEvent, m)
+	}); err != nil {
+		return nil, fmt.Errorf("set compute allocation membership resource limits: %w", err)
+	}
+	return m, nil
 }

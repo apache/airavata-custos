@@ -97,6 +97,7 @@ type ComputeClusterService interface {
 	GetComputeClusterByName(ctx context.Context, name string) (*models.ComputeCluster, error)
 	ListComputeClusters(ctx context.Context) ([]models.ComputeCluster, error)
 	UpdateComputeCluster(ctx context.Context, cluster *models.ComputeCluster) error
+	SetComputeClusterResourceLimits(ctx context.Context, id string, limits []models.ResourceLimit) (*models.ComputeCluster, error)
 	DeleteComputeCluster(ctx context.Context, id string) error
 }
 
@@ -127,6 +128,7 @@ type ComputeAllocationService interface {
 	ListComputeAllocationsForParticipant(ctx context.Context, userID string) ([]models.ComputeAllocation, error)
 	AllocationRoleForUser(ctx context.Context, allocationID, userID string) (models.ProjectRole, error)
 	UpdateComputeAllocation(ctx context.Context, alloc *models.ComputeAllocation) error
+	SetComputeAllocationResourceLimits(ctx context.Context, id string, limits []models.ResourceLimit) (*models.ComputeAllocation, error)
 	DeleteComputeAllocation(ctx context.Context, id string) error
 }
 
@@ -144,8 +146,7 @@ type ComputeAllocationResourceService interface {
 
 // ComputeAllocationResourceMappingService exposes attach/detach for resources on allocations.
 type ComputeAllocationResourceMappingService interface {
-	AttachResourceToAllocation(ctx context.Context, allocationID, resourceID string, resourceAmount, resourceTime int64) (*models.ComputeAllocationResourceMapping, error)
-	UpdateAllocationResourceMapping(ctx context.Context, allocationID, resourceID string, resourceAmount, resourceTime int64) (*models.ComputeAllocationResourceMapping, error)
+	AttachResourceToAllocation(ctx context.Context, allocationID, resourceID string) (*models.ComputeAllocationResourceMapping, error)
 	DetachResourceFromAllocation(ctx context.Context, allocationID, resourceID string) error
 	ListResourcesForAllocation(ctx context.Context, allocationID string) ([]models.ComputeAllocationResource, error)
 	ListAllocationsForResource(ctx context.Context, resourceID string) ([]models.ComputeAllocation, error)
@@ -203,19 +204,8 @@ type ComputeAllocationMembershipService interface {
 	ListAllocationsForUser(ctx context.Context, userID string) ([]models.ComputeAllocationMembership, error)
 	UpdateComputeAllocationMembership(ctx context.Context, m *models.ComputeAllocationMembership) (*models.ComputeAllocationMembership, error)
 	UpdateMembershipStatus(ctx context.Context, id string, status models.AllocationStatus) (*models.ComputeAllocationMembership, error)
+	SetComputeAllocationMembershipResourceLimits(ctx context.Context, id string, limits []models.ResourceLimit) (*models.ComputeAllocationMembership, error)
 	DeleteComputeAllocationMembership(ctx context.Context, id string) error
-}
-
-// ComputeAllocationMembershipResourceOverrideService exposes per-membership
-// resource overrides.
-type ComputeAllocationMembershipResourceOverrideService interface {
-	CreateComputeAllocationMembershipResourceOverride(ctx context.Context, o *models.ComputeAllocationMembershipResourceOverride) (*models.ComputeAllocationMembershipResourceOverride, error)
-	GetComputeAllocationMembershipResourceOverride(ctx context.Context, id string) (*models.ComputeAllocationMembershipResourceOverride, error)
-	GetComputeAllocationMembershipResourceOverrideByPair(ctx context.Context, membershipID, resourceID string) (*models.ComputeAllocationMembershipResourceOverride, error)
-	ListOverridesForMembership(ctx context.Context, membershipID string) ([]models.ComputeAllocationMembershipResourceOverride, error)
-	ListOverridesForResource(ctx context.Context, resourceID string) ([]models.ComputeAllocationMembershipResourceOverride, error)
-	UpdateComputeAllocationMembershipResourceOverride(ctx context.Context, o *models.ComputeAllocationMembershipResourceOverride) (*models.ComputeAllocationMembershipResourceOverride, error)
-	DeleteComputeAllocationMembershipResourceOverride(ctx context.Context, id string) error
 }
 
 // ComputeAllocationUsageService exposes usage accounting.
@@ -320,7 +310,6 @@ type CoreService interface {
 	ComputeAllocationChangeRequestEventService
 	ComputeAllocationMembershipService
 	ProjectMembershipService
-	ComputeAllocationMembershipResourceOverrideService
 	ComputeAllocationUsageService
 	AuditEventService
 	UserPrivilegeService

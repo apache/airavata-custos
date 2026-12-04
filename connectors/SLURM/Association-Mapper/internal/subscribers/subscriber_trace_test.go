@@ -68,7 +68,7 @@ func TestSubscriberSpansOpenUnderParent(t *testing.T) {
 	sr := setupRecorder(t)
 
 	core := mockCoreServiceWithError(errors.New("mock get failed"))
-	sub := NewAssociationSubscriber(nil, nil, core, 0, 0)
+	sub := NewAssociationSubscriber(nil, nil, core, fakeQoSGrants{}, 0, 0)
 
 	ctx, root := tracing.Start(context.Background(), "test.parent")
 	rootTrace := root.SpanContext().TraceID()
@@ -77,22 +77,14 @@ func TestSubscriberSpansOpenUnderParent(t *testing.T) {
 	sub.handleComputeAllocationCreated(ctx, models.ComputeAllocation{
 		ID: "alloc-1", ComputeClusterID: "cluster-1",
 	})
-	sub.handleComputeAllocationResourceMappingCreated(ctx, models.ComputeAllocationResourceMapping{
-		ID: "mapping-1", ComputeAllocationID: "alloc-1",
-	})
 	sub.handleComputeAllocationMembershipCreated(ctx, models.ComputeAllocationMembership{
 		ID: "mem-1", ComputeAllocationID: "alloc-1", UserID: "user-1",
-	})
-	sub.handleComputeAllocationMembershipResourceOverrideCreated(ctx, models.ComputeAllocationMembershipResourceOverride{
-		ID: "override-1", ComputeAllocationMembershipID: "mem-1",
 	})
 	root.End()
 
 	want := []string{
 		"slurm.compute_allocation_create",
-		"slurm.compute_allocation_resource_mapping_create",
 		"slurm.compute_allocation_membership_create",
-		"slurm.compute_allocation_membership_resource_override_create",
 	}
 
 	ended := sr.Ended()
@@ -114,7 +106,7 @@ func TestSubscriberSpansRecordErrorOnDownstreamFailure(t *testing.T) {
 	sr := setupRecorder(t)
 
 	core := mockCoreServiceWithError(errors.New("downstream failure"))
-	sub := NewAssociationSubscriber(nil, nil, core, 0, 0)
+	sub := NewAssociationSubscriber(nil, nil, core, fakeQoSGrants{}, 0, 0)
 
 	ctx, root := tracing.Start(context.Background(), "test.parent")
 	sub.handleComputeAllocationCreated(ctx, models.ComputeAllocation{

@@ -1,0 +1,355 @@
+basePath: /
+definitions:
+  Grants:
+    properties:
+      members:
+        additionalProperties:
+          items:
+            type: string
+          type: array
+        description: By membership ID; a member left out inherits the allocation's.
+        type: object
+      qos:
+        description: The allocation's; the first is the default.
+        items:
+          type: string
+        type: array
+    type: object
+  QoS:
+    properties:
+      allocation_count:
+        description: Allocations granting it, directly or through a member; read-only.
+        type: integer
+      compute_cluster_id:
+        type: string
+      description:
+        type: string
+      id:
+        type: string
+      max_jobs_per_user:
+        type: integer
+      max_wall_minutes_per_job:
+        type: integer
+      name:
+        type: string
+      priority:
+        type: integer
+      resource_limits:
+        items:
+          $ref: '#/definitions/ResourceLimit'
+        type: array
+    type: object
+  ResourceLimit:
+    properties:
+      limit:
+        description: Held by all running jobs together
+        type: integer
+      max_minutes:
+        description: Consumed by all jobs in total
+        type: integer
+      max_per_job:
+        description: Held by one job
+        type: integer
+      max_per_user:
+        description: MaxTRESPerUser
+        type: integer
+      resource_type:
+        description: cpu, mem, gres/gpu
+        type: string
+    type: object
+  setQoSRequest:
+    properties:
+      qos:
+        items:
+          type: string
+        type: array
+    type: object
+host: localhost:8080
+info:
+  contact: {}
+  description: REST endpoints for the SLURM connector, all under /connectors/slurm/.
+  title: SLURM Connector API
+  version: 0.1.0
+paths:
+  /connectors/slurm/allocations/{id}/qos:
+    get:
+      description: Returns the allocation's QoS names and the own QoS of each member
+        that has one.
+      parameters:
+      - description: Compute allocation ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/Grants'
+        "404":
+          description: Not Found
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Get the QoS a compute allocation grants
+      tags:
+      - SLURM QoS
+    put:
+      consumes:
+      - application/json
+      description: Replaces the allocation's QoS names, all defined on its cluster.
+        The first is the default. Members inherit them unless they have their own.
+      parameters:
+      - description: Compute allocation ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: QoS names
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/setQoSRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/setQoSRequest'
+        "400":
+          description: Bad Request
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Set the QoS a compute allocation grants
+      tags:
+      - SLURM QoS
+  /connectors/slurm/clusters/{id}/qos:
+    get:
+      parameters:
+      - description: Compute cluster ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/QoS'
+            type: array
+        "404":
+          description: Not Found
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: List the QoS of a compute cluster
+      tags:
+      - SLURM QoS
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Compute cluster ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: QoS payload
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/QoS'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/QoS'
+        "400":
+          description: Bad Request
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+        "409":
+          description: Name taken
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Create a QoS on a compute cluster
+      tags:
+      - SLURM QoS
+  /connectors/slurm/clusters/{id}/qos/{qosId}:
+    delete:
+      parameters:
+      - description: Compute cluster ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: QoS ID
+        in: path
+        name: qosId
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+        "404":
+          description: Not Found
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+        "409":
+          description: An allocation or member grants the QoS
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Delete a QoS from a compute cluster
+      tags:
+      - SLURM QoS
+    put:
+      consumes:
+      - application/json
+      description: Replaces the QoS's description, priority, job limits and TRES limits.
+        The name stays fixed.
+      parameters:
+      - description: Compute cluster ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: QoS ID
+        in: path
+        name: qosId
+        required: true
+        type: string
+      - description: QoS payload
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/QoS'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/QoS'
+        "400":
+          description: Bad Request
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Update a QoS on a compute cluster
+      tags:
+      - SLURM QoS
+  /connectors/slurm/memberships/{id}/qos:
+    put:
+      consumes:
+      - application/json
+      description: Replaces the member's QoS names, all defined on the allocation's
+        cluster. An empty list inherits the allocation's.
+      parameters:
+      - description: Membership ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: QoS names
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/setQoSRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/setQoSRequest'
+        "400":
+          description: Bad Request
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Set a member's QoS
+      tags:
+      - SLURM QoS
+securityDefinitions:
+  BearerAuth:
+    in: header
+    name: Authorization
+    type: apiKey
+swagger: "2.0"

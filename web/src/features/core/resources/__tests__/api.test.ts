@@ -37,7 +37,6 @@ const summary = {
   resource_amount: 1000000,
   compute_cluster_id: "cluster-a",
   allocation_count: 2,
-  total_allocated: 50000,
   total_used_su: 12500,
   rate_count: 3,
 };

@@ -85,6 +85,8 @@ type ComputeClusterStore interface {
 	Create(ctx context.Context, tx *sql.Tx, c *models.ComputeCluster) error
 	// Update replaces mutable fields of an existing cluster within the provided transaction.
 	Update(ctx context.Context, tx *sql.Tx, c *models.ComputeCluster) error
+	// SetResourceLimits replaces the cluster's resource limits within the provided transaction.
+	SetResourceLimits(ctx context.Context, tx *sql.Tx, id string, limits []models.ResourceLimit) error
 	// Delete removes a cluster by ID within the provided transaction.
 	Delete(ctx context.Context, tx *sql.Tx, id string) error
 }
@@ -200,6 +202,8 @@ type ComputeAllocationStore interface {
 	Create(ctx context.Context, tx *sql.Tx, a *models.ComputeAllocation) error
 	// Update replaces mutable fields of an existing allocation within the provided transaction.
 	Update(ctx context.Context, tx *sql.Tx, a *models.ComputeAllocation) error
+	// SetResourceLimits replaces the allocation's resource limits within the provided transaction.
+	SetResourceLimits(ctx context.Context, tx *sql.Tx, id string, limits []models.ResourceLimit) error
 	// MarkGroupProvisioned stamps group_provisioned_at within the provided transaction and returns true only the first time.
 	MarkGroupProvisioned(ctx context.Context, tx *sql.Tx, id string, at time.Time) (bool, error)
 	// Delete removes an allocation by ID within the provided transaction.
@@ -240,7 +244,6 @@ type AllocationListFilter struct {
 type ComputeAllocationResourceSummary struct {
 	models.ComputeAllocationResource
 	AllocationCount int64   `json:"allocation_count" db:"allocation_count"`
-	TotalAllocated  int64   `json:"total_allocated"  db:"total_allocated"`
 	TotalUsedSU     float64 `json:"total_used_su"    db:"total_used_su"`
 	RateCount       int64   `json:"rate_count"       db:"rate_count"`
 }
@@ -280,8 +283,6 @@ type ComputeAllocationResourceMappingStore interface {
 	FindAllocationsByResource(ctx context.Context, resourceID string) ([]models.ComputeAllocation, error)
 	// Create inserts a new mapping within the provided transaction.
 	Create(ctx context.Context, tx *sql.Tx, m *models.ComputeAllocationResourceMapping) error
-	// Update replaces mutable fields of an existing mapping within the provided transaction.
-	Update(ctx context.Context, tx *sql.Tx, m *models.ComputeAllocationResourceMapping) error
 	// DeleteByPair removes the mapping for a (allocation, resource) pair within the provided transaction.
 	DeleteByPair(ctx context.Context, tx *sql.Tx, allocationID, resourceID string) error
 }
@@ -413,30 +414,12 @@ type ComputeAllocationMembershipStore interface {
 	Create(ctx context.Context, tx *sql.Tx, m *models.ComputeAllocationMembership) error
 	// Update replaces mutable fields of an existing membership within the provided transaction.
 	Update(ctx context.Context, tx *sql.Tx, m *models.ComputeAllocationMembership) error
+	// SetResourceLimits replaces the member's resource limits within the provided transaction.
+	SetResourceLimits(ctx context.Context, tx *sql.Tx, id string, limits []models.ResourceLimit) error
 	// ReassignUser moves every membership owned by fromUserID over to toUserID,
 	// dropping fromUserID's rows on allocations where toUserID already has one.
 	ReassignUser(ctx context.Context, tx *sql.Tx, fromUserID, toUserID string) error
 	// Delete removes a membership by ID within the provided transaction.
-	Delete(ctx context.Context, tx *sql.Tx, id string) error
-}
-
-// ComputeAllocationMembershipResourceOverrideStore defines persistence
-// operations for per-resource overrides of the SU amount granted to a
-// compute allocation membership.
-type ComputeAllocationMembershipResourceOverrideStore interface {
-	// FindByID returns the override with the given ID, or nil if it does not exist.
-	FindByID(ctx context.Context, id string) (*models.ComputeAllocationMembershipResourceOverride, error)
-	// FindByPair returns the override for a (membership, resource) pair, or nil if absent.
-	FindByPair(ctx context.Context, membershipID, resourceID string) (*models.ComputeAllocationMembershipResourceOverride, error)
-	// FindByMembership returns every override recorded against the given membership.
-	FindByMembership(ctx context.Context, membershipID string) ([]models.ComputeAllocationMembershipResourceOverride, error)
-	// FindByResource returns every override referencing the given resource.
-	FindByResource(ctx context.Context, resourceID string) ([]models.ComputeAllocationMembershipResourceOverride, error)
-	// Create inserts a new override within the provided transaction.
-	Create(ctx context.Context, tx *sql.Tx, o *models.ComputeAllocationMembershipResourceOverride) error
-	// Update replaces mutable fields of an existing override within the provided transaction.
-	Update(ctx context.Context, tx *sql.Tx, o *models.ComputeAllocationMembershipResourceOverride) error
-	// Delete removes an override by ID within the provided transaction.
 	Delete(ctx context.Context, tx *sql.Tx, id string) error
 }
 

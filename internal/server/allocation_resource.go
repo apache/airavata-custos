@@ -149,12 +149,10 @@ func (s *Server) listComputeAllocationResourceSummaries(w http.ResponseWriter, r
 
 type attachResourceRequest struct {
 	ComputeAllocationResourceID string `json:"compute_allocation_resource_id"`
-	ResourceAmount              int64  `json:"resource_amount"`
-	ResourceTime                int64  `json:"resource_time"`
 }
 
 // @Summary	Attach a resource to a compute allocation
-// @Description	Creates a mapping between a compute allocation and a resource (partition) with a specific amount and wall-clock time grant.
+// @Description	Creates a mapping between a compute allocation and a resource (partition).
 // @Tags	Compute Allocation Resources
 // @Security	BearerAuth
 // @Accept	json
@@ -171,43 +169,12 @@ func (s *Server) attachResourceToAllocation(w http.ResponseWriter, r *http.Reque
 		common.WriteError(w, http.StatusBadRequest, err)
 		return
 	}
-	mapping, err := s.svc.AttachResourceToAllocation(r.Context(), r.PathValue("id"), body.ComputeAllocationResourceID, body.ResourceAmount, body.ResourceTime)
+	mapping, err := s.svc.AttachResourceToAllocation(r.Context(), r.PathValue("id"), body.ComputeAllocationResourceID)
 	if err != nil {
 		common.WriteServiceError(w, err)
 		return
 	}
 	common.WriteJSON(w, http.StatusCreated, mapping)
-}
-
-type updateAllocationResourceMappingRequest struct {
-	ResourceAmount int64 `json:"resource_amount"`
-	ResourceTime   int64 `json:"resource_time"`
-}
-
-// @Summary	Update a compute allocation -> resource mapping
-// @Tags	Compute Allocation Resources
-// @Security	BearerAuth
-// @Accept	json
-// @Produce	json
-// @Param	id	path	string	true	"Compute allocation ID"
-// @Param	resourceId	path	string	true	"Compute allocation resource ID"
-// @Param	request	body	updateAllocationResourceMappingRequest	true	"Mapping update payload"
-// @Success	200	{object}	models.ComputeAllocationResourceMapping
-// @Failure	400	{object}	object{error=string}
-// @Failure	404	{object}	object{error=string}
-// @Router	/compute-allocations/{id}/resources/{resourceId} [put]
-func (s *Server) updateAllocationResourceMapping(w http.ResponseWriter, r *http.Request) {
-	var body updateAllocationResourceMappingRequest
-	if err := common.DecodeJSON(r, &body); err != nil {
-		common.WriteError(w, http.StatusBadRequest, err)
-		return
-	}
-	mapping, err := s.svc.UpdateAllocationResourceMapping(r.Context(), r.PathValue("id"), r.PathValue("resourceId"), body.ResourceAmount, body.ResourceTime)
-	if err != nil {
-		common.WriteServiceError(w, err)
-		return
-	}
-	common.WriteJSON(w, http.StatusOK, mapping)
 }
 
 // @Summary	Detach a resource from a compute allocation

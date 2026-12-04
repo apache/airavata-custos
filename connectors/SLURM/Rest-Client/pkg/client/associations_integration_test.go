@@ -149,3 +149,25 @@ func TestDeleteAssociation_Integration(t *testing.T) {
 		t.Fatalf("Expected no associations after deletion, but found: %+v", assocs)
 	}
 }
+
+func TestDeleteAssociationWithPartitionSibling_Integration(t *testing.T) {
+	if !IsLocalSlurmConfigAvailable() {
+		t.Skip("Skipping integration test for association deletion because local SLURM config is not available")
+	}
+	client := New(os.Getenv("TEST_SLURM_API"), os.Getenv("TEST_SLURM_USER"), os.Getenv("TEST_SLURM_TOKEN"), os.Getenv("TEST_SLURM_API_VERSION"))
+	CrearteAndValidateAccount(t, client)
+	defer client.DeleteAccount("test_account")
+
+	for _, partition := range []string{"", "compute"} {
+		if err := client.UpsertAssociation(Association{Account: "test_account", User: "test_user", Cluster: "artisan", Partition: partition}); err != nil {
+			t.Fatalf("Failed to create association on partition %q: %v", partition, err)
+		}
+	}
+	filter := AssocFilter{Account: "test_account", User: "test_user", Cluster: "artisan"}
+	if err := client.DeleteAssociation(filter); err != nil {
+		t.Fatalf("Failed to delete associations: %v", err)
+	}
+	if assocs, err := client.ListAssociations(filter); err != nil || len(assocs) != 0 {
+		t.Fatalf("Expected no associations after deletion, got %+v (err %v)", assocs, err)
+	}
+}

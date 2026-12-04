@@ -105,3 +105,22 @@ func TestDeleteAssociation(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// Make sure a user's partition associations are deleted before the partition-less one, which slurmrestd otherwise refuses.
+func TestDeleteAssociationDeletesPartitionRowsFirst(t *testing.T) {
+	var deleted []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == "DELETE" {
+			deleted = append(deleted, r.URL.Query().Get("partition"))
+			return
+		}
+		_, _ = w.Write([]byte(`{"associations":[{"account":"eng","cluster":"artisan","user":"alice"},{"account":"eng","cluster":"artisan","user":"alice","partition":"compute"}]}`))
+	}))
+	defer srv.Close()
+	if err := New(srv.URL, "root", "t", "41").DeleteAssociation(AssocFilter{Account: "eng", Cluster: "artisan", User: "alice"}); err != nil {
+		t.Fatal(err)
+	}
+	if len(deleted) != 2 || deleted[0] != "compute" || deleted[1] != "" {
+		t.Errorf("deleted partitions in order %q, want compute then none", deleted)
+	}
+}
