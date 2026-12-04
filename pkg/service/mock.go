@@ -217,6 +217,9 @@ var _ CoreService = &CoreServiceMock{}
 //			GetComputeClusterUserByPairFunc: func(ctx context.Context, clusterID string, userID string) (*models.ComputeClusterUser, error) {
 //				panic("mock out the GetComputeClusterUserByPair method")
 //			},
+//			GetConnectorAppliedStateFunc: func(ctx context.Context, subscriber string, target string) (map[string]string, error) {
+//				panic("mock out the GetConnectorAppliedState method")
+//			},
 //			GetEffectiveRateForResourceFunc: func(ctx context.Context, resourceID string, at time.Time) (*models.ComputeAllocationResourceRate, error) {
 //				panic("mock out the GetEffectiveRateForResource method")
 //			},
@@ -441,6 +444,9 @@ var _ CoreService = &CoreServiceMock{}
 //			},
 //			SetComputeClusterResourceLimitsFunc: func(ctx context.Context, id string, limits []models.ResourceLimit) (*models.ComputeCluster, error) {
 //				panic("mock out the SetComputeClusterResourceLimits method")
+//			},
+//			SetConnectorAppliedStateFunc: func(ctx context.Context, subscriber string, target string, state map[string]string) error {
+//				panic("mock out the SetConnectorAppliedState method")
 //			},
 //			UpdateComputeAllocationFunc: func(ctx context.Context, alloc *models.ComputeAllocation) error {
 //				panic("mock out the UpdateComputeAllocation method")
@@ -707,6 +713,9 @@ type CoreServiceMock struct {
 	// GetComputeClusterUserByPairFunc mocks the GetComputeClusterUserByPair method.
 	GetComputeClusterUserByPairFunc func(ctx context.Context, clusterID string, userID string) (*models.ComputeClusterUser, error)
 
+	// GetConnectorAppliedStateFunc mocks the GetConnectorAppliedState method.
+	GetConnectorAppliedStateFunc func(ctx context.Context, subscriber string, target string) (map[string]string, error)
+
 	// GetEffectiveRateForResourceFunc mocks the GetEffectiveRateForResource method.
 	GetEffectiveRateForResourceFunc func(ctx context.Context, resourceID string, at time.Time) (*models.ComputeAllocationResourceRate, error)
 
@@ -931,6 +940,9 @@ type CoreServiceMock struct {
 
 	// SetComputeClusterResourceLimitsFunc mocks the SetComputeClusterResourceLimits method.
 	SetComputeClusterResourceLimitsFunc func(ctx context.Context, id string, limits []models.ResourceLimit) (*models.ComputeCluster, error)
+
+	// SetConnectorAppliedStateFunc mocks the SetConnectorAppliedState method.
+	SetConnectorAppliedStateFunc func(ctx context.Context, subscriber string, target string, state map[string]string) error
 
 	// UpdateComputeAllocationFunc mocks the UpdateComputeAllocation method.
 	UpdateComputeAllocationFunc func(ctx context.Context, alloc *models.ComputeAllocation) error
@@ -1505,6 +1517,15 @@ type CoreServiceMock struct {
 			ClusterID string
 			// UserID is the userID argument value.
 			UserID string
+		}
+		// GetConnectorAppliedState holds details about calls to the GetConnectorAppliedState method.
+		GetConnectorAppliedState []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// Subscriber is the subscriber argument value.
+			Subscriber string
+			// Target is the target argument value.
+			Target string
 		}
 		// GetEffectiveRateForResource holds details about calls to the GetEffectiveRateForResource method.
 		GetEffectiveRateForResource []struct {
@@ -2083,6 +2104,17 @@ type CoreServiceMock struct {
 			// Limits is the limits argument value.
 			Limits []models.ResourceLimit
 		}
+		// SetConnectorAppliedState holds details about calls to the SetConnectorAppliedState method.
+		SetConnectorAppliedState []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// Subscriber is the subscriber argument value.
+			Subscriber string
+			// Target is the target argument value.
+			Target string
+			// State is the state argument value.
+			State map[string]string
+		}
 		// UpdateComputeAllocation holds details about calls to the UpdateComputeAllocation method.
 		UpdateComputeAllocation []struct {
 			// Ctx is the ctx argument value.
@@ -2322,6 +2354,7 @@ type CoreServiceMock struct {
 	lockGetComputeClusterUser                                  sync.RWMutex
 	lockGetComputeClusterUserByClusterAndLocalUsername         sync.RWMutex
 	lockGetComputeClusterUserByPair                            sync.RWMutex
+	lockGetConnectorAppliedState                               sync.RWMutex
 	lockGetEffectiveRateForResource                            sync.RWMutex
 	lockGetLatestDiffForAllocation                             sync.RWMutex
 	lockGetLatestEventForChangeRequest                         sync.RWMutex
@@ -2397,6 +2430,7 @@ type CoreServiceMock struct {
 	lockSetComputeAllocationMembershipResourceLimits           sync.RWMutex
 	lockSetComputeAllocationResourceLimits                     sync.RWMutex
 	lockSetComputeClusterResourceLimits                        sync.RWMutex
+	lockSetConnectorAppliedState                               sync.RWMutex
 	lockUpdateComputeAllocation                                sync.RWMutex
 	lockUpdateComputeAllocationChangeRequest                   sync.RWMutex
 	lockUpdateComputeAllocationMembership                      sync.RWMutex
@@ -4865,6 +4899,46 @@ func (mock *CoreServiceMock) GetComputeClusterUserByPairCalls() []struct {
 	mock.lockGetComputeClusterUserByPair.RLock()
 	calls = mock.calls.GetComputeClusterUserByPair
 	mock.lockGetComputeClusterUserByPair.RUnlock()
+	return calls
+}
+
+// GetConnectorAppliedState calls GetConnectorAppliedStateFunc.
+func (mock *CoreServiceMock) GetConnectorAppliedState(ctx context.Context, subscriber string, target string) (map[string]string, error) {
+	if mock.GetConnectorAppliedStateFunc == nil {
+		panic("CoreServiceMock.GetConnectorAppliedStateFunc: method is nil but CoreService.GetConnectorAppliedState was just called")
+	}
+	callInfo := struct {
+		Ctx        context.Context
+		Subscriber string
+		Target     string
+	}{
+		Ctx:        ctx,
+		Subscriber: subscriber,
+		Target:     target,
+	}
+	mock.lockGetConnectorAppliedState.Lock()
+	mock.calls.GetConnectorAppliedState = append(mock.calls.GetConnectorAppliedState, callInfo)
+	mock.lockGetConnectorAppliedState.Unlock()
+	return mock.GetConnectorAppliedStateFunc(ctx, subscriber, target)
+}
+
+// GetConnectorAppliedStateCalls gets all the calls that were made to GetConnectorAppliedState.
+// Check the length with:
+//
+//	len(mockedCoreService.GetConnectorAppliedStateCalls())
+func (mock *CoreServiceMock) GetConnectorAppliedStateCalls() []struct {
+	Ctx        context.Context
+	Subscriber string
+	Target     string
+} {
+	var calls []struct {
+		Ctx        context.Context
+		Subscriber string
+		Target     string
+	}
+	mock.lockGetConnectorAppliedState.RLock()
+	calls = mock.calls.GetConnectorAppliedState
+	mock.lockGetConnectorAppliedState.RUnlock()
 	return calls
 }
 
@@ -7668,6 +7742,50 @@ func (mock *CoreServiceMock) SetComputeClusterResourceLimitsCalls() []struct {
 	mock.lockSetComputeClusterResourceLimits.RLock()
 	calls = mock.calls.SetComputeClusterResourceLimits
 	mock.lockSetComputeClusterResourceLimits.RUnlock()
+	return calls
+}
+
+// SetConnectorAppliedState calls SetConnectorAppliedStateFunc.
+func (mock *CoreServiceMock) SetConnectorAppliedState(ctx context.Context, subscriber string, target string, state map[string]string) error {
+	if mock.SetConnectorAppliedStateFunc == nil {
+		panic("CoreServiceMock.SetConnectorAppliedStateFunc: method is nil but CoreService.SetConnectorAppliedState was just called")
+	}
+	callInfo := struct {
+		Ctx        context.Context
+		Subscriber string
+		Target     string
+		State      map[string]string
+	}{
+		Ctx:        ctx,
+		Subscriber: subscriber,
+		Target:     target,
+		State:      state,
+	}
+	mock.lockSetConnectorAppliedState.Lock()
+	mock.calls.SetConnectorAppliedState = append(mock.calls.SetConnectorAppliedState, callInfo)
+	mock.lockSetConnectorAppliedState.Unlock()
+	return mock.SetConnectorAppliedStateFunc(ctx, subscriber, target, state)
+}
+
+// SetConnectorAppliedStateCalls gets all the calls that were made to SetConnectorAppliedState.
+// Check the length with:
+//
+//	len(mockedCoreService.SetConnectorAppliedStateCalls())
+func (mock *CoreServiceMock) SetConnectorAppliedStateCalls() []struct {
+	Ctx        context.Context
+	Subscriber string
+	Target     string
+	State      map[string]string
+} {
+	var calls []struct {
+		Ctx        context.Context
+		Subscriber string
+		Target     string
+		State      map[string]string
+	}
+	mock.lockSetConnectorAppliedState.RLock()
+	calls = mock.calls.SetConnectorAppliedState
+	mock.lockSetConnectorAppliedState.RUnlock()
 	return calls
 }
 

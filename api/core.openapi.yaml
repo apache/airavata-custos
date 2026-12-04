@@ -486,6 +486,29 @@ definitions:
       user_id:
         type: string
     type: object
+  ConflictDiff:
+    properties:
+      custos:
+        type: string
+      endpoint:
+        type: string
+      ephemeral:
+        type: boolean
+      kind:
+        $ref: '#/definitions/ConflictKind'
+      property:
+        type: string
+    type: object
+  ConflictKind:
+    enum:
+    - only_on_endpoint
+    - missing_on_endpoint
+    - differs
+    type: string
+    x-enum-varnames:
+    - ConflictOnlyOnEndpoint
+    - ConflictMissingOnEndpoint
+    - ConflictDiffers
   ConnectorCheck:
     properties:
       checked_at:
@@ -534,6 +557,12 @@ definitions:
     properties:
       attempts:
         type: integer
+      conflict:
+        description: Conflict is set when the delivery failed because the endpoint
+          differs from Custos.
+        items:
+          $ref: '#/definitions/ConflictDiff'
+        type: array
       created_at:
         type: string
       event:
@@ -610,6 +639,12 @@ definitions:
     properties:
       attempts:
         type: integer
+      conflict:
+        description: Conflict is set when the delivery failed because the endpoint
+          differs from Custos.
+        items:
+          $ref: '#/definitions/ConflictDiff'
+        type: array
       created_at:
         type: string
       event:
@@ -1356,6 +1391,12 @@ definitions:
         type: string
       user:
         $ref: '#/definitions/actorView'
+    type: object
+  retryEventDeliveryRequest:
+    properties:
+      override:
+        description: Override lets the run write over the endpoint's conflicting values.
+        type: boolean
     type: object
   revokePrivilegeRequest:
     properties:
@@ -4132,6 +4173,10 @@ paths:
         in: query
         name: subscriber
         type: string
+      - description: Only deliveries paused by a conflict with the endpoint
+        in: query
+        name: conflict
+        type: boolean
       - description: Page size (default 50, max 200)
         in: query
         name: limit
@@ -4191,19 +4236,34 @@ paths:
       - Events
   /events/deliveries/{id}/retry:
     post:
+      consumes:
+      - application/json
       description: Makes the delivery due again with a fresh attempt count and records
-        who retried it. The worker picks it up on its next pass.
+        who retried it. The worker picks it up on its next pass. With override, the
+        run writes over the endpoint's conflicting values.
       parameters:
       - description: Delivery id
         in: path
         name: id
         required: true
         type: string
+      - description: Retry options
+        in: body
+        name: request
+        schema:
+          $ref: '#/definitions/retryEventDeliveryRequest'
       produces:
       - application/json
       responses:
         "204":
           description: No Content
+        "400":
+          description: Malformed body
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
         "404":
           description: Delivery not found
           schema:
@@ -4212,7 +4272,7 @@ paths:
                 type: string
             type: object
         "409":
-          description: Delivery has not failed
+          description: Delivery has not failed, or has no conflict to override
           schema:
             properties:
               error:
