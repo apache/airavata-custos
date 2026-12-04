@@ -33,7 +33,7 @@ func TestQoSRoundTrip_Integration(t *testing.T) {
 
 	wall := int64(90)
 	want := QoS{
-		Name: name, Description: "test", Priority: 7, MaxWallMinutes: &wall,
+		Name: name, Description: "test", Priority: 7, MaxWallPerJob: &wall,
 		GrpTRES:        []TRES{{Type: "cpu", Count: 16}, {Type: "mem", Count: 4096}},
 		GrpTRESMins:    []TRES{{Type: "cpu", Count: 600}},
 		MaxTRESPerUser: []TRES{{Type: "cpu", Count: 4}},
@@ -45,9 +45,20 @@ func TestQoSRoundTrip_Integration(t *testing.T) {
 	if err != nil || got == nil {
 		t.Fatalf("get: %v %v", got, err)
 	}
-	if got.Priority != 7 || got.MaxWallMinutes == nil || *got.MaxWallMinutes != 90 || got.MaxJobsPerUser != nil ||
+	if got.Priority != 7 || got.MaxWallPerJob == nil || *got.MaxWallPerJob != 90 || got.MaxJobsPerUser != nil ||
 		len(got.GrpTRES) != 2 || len(got.GrpTRESMins) != 1 || len(got.MaxTRESPerUser) != 1 {
 		t.Fatalf("got %+v", *got)
+	}
+
+	// SLURM accepts a QoS list that does not hold its default when the first is sent as the default.
+	CrearteAndValidateAccount(t, c)
+	defer c.DeleteAccount("test_account")
+	assoc := Association{Account: "test_account", User: "test_user", Cluster: "artisan", QoS: []string{name, "normal"}}
+	if err := c.UpsertAssociation(assoc); err != nil {
+		t.Fatalf("upsert association: %v", err)
+	}
+	if assocs, err := c.ListAssociations(AssocFilter{Account: "test_account", User: "test_user", Cluster: "artisan"}); err != nil || len(assocs) != 1 || len(assocs[0].QoS) != 2 {
+		t.Fatalf("association qos: %+v %v", assocs, err)
 	}
 
 	// A nil limit and a -1 count clear what the first write set.
@@ -58,7 +69,7 @@ func TestQoSRoundTrip_Integration(t *testing.T) {
 	if err != nil || got == nil {
 		t.Fatalf("get after clear: %v %v", got, err)
 	}
-	if got.MaxWallMinutes != nil || len(got.GrpTRES) != 1 || got.GrpTRES[0].Type != "cpu" {
+	if got.MaxWallPerJob != nil || len(got.GrpTRES) != 1 || got.GrpTRES[0].Type != "cpu" {
 		t.Fatalf("after clear got %+v", *got)
 	}
 

@@ -43,7 +43,6 @@ func TestHandleComputeAllocationMembershipCreated(t *testing.T) {
 	computeAllocationID := "compute-allocation-001"
 	computeAllocationName := "md-allocation"
 	partitionName := "compute"
-	allocationResourceId := "allocation-resource-001"
 	//allocationMappingId := "allocation-mapping-001"
 	orgName := "Georgia Institute of Technology"
 	localUsername := "testuser" // testuser, testuser2, and testuser3 are the 3 users in the test cluster
@@ -98,19 +97,11 @@ func TestHandleComputeAllocationMembershipCreated(t *testing.T) {
 		GetComputeAllocationFunc: func(ctx context.Context, id string) (*models.ComputeAllocation, error) {
 			return &models.ComputeAllocation{ID: id, Name: computeAllocationName, ComputeClusterID: clusterID}, nil
 		},
-		GetComputeAllocationResourceFunc: func(ctx context.Context, id string) (*models.ComputeAllocationResource, error) {
-			return &models.ComputeAllocationResource{ID: id, Name: partitionName, ResourceType: "cpu", ResourceAmount: 1000}, nil
-		},
 		ListAllAuditEventsFunc: func(ctx context.Context) ([]*models.AuditEvent, error) {
 			return auditEvents, nil
 		},
 		GetComputeClusterUserByPairFunc: func(ctx context.Context, clusterID, userID string) (*models.ComputeClusterUser, error) {
 			return &models.ComputeClusterUser{ID: "csu-001", LocalUsername: localUsername}, nil
-		},
-		ListResourcesForAllocationFunc: func(ctx context.Context, allocationID string) ([]models.ComputeAllocationResource, error) {
-			return []models.ComputeAllocationResource{
-				{ID: allocationResourceId, Name: partitionName, ResourceType: "cpu", ResourceAmount: 1000},
-			}, nil
 		},
 	}
 
@@ -121,7 +112,7 @@ func TestHandleComputeAllocationMembershipCreated(t *testing.T) {
 		UserID:              "user-001",
 		ComputeAllocationID: computeAllocationID,
 	}
-	associationSubscriber := NewAssociationSubscriber(client, nil, mockCoreService, 0, 0)
+	associationSubscriber := NewAssociationSubscriber(client, nil, mockCoreService, fakeQoSGrants{}, 0, 0)
 	associationSubscriber.handleComputeAllocationMembershipCreated(context.Background(), *membership)
 
 	if len(auditEvents) != 1 {

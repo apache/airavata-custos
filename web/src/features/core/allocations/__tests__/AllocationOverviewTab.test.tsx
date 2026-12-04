@@ -57,6 +57,7 @@ const allocation: ComputeAllocation = {
   end_time: "2027-03-31T00:00:00.000Z",
   posix_group: null,
   group_provisioned_at: null,
+  resource_limits: [],
 };
 
 beforeEach(() => {
@@ -90,6 +91,24 @@ describe("<AllocationOverviewTab />", () => {
     expect(screen.getByText(/0\.5 SU\/unit/)).toBeInTheDocument();
     // res-b-gpu has no effective rate, so only one rate line shows.
     expect(screen.getAllByText(/SU\/unit/)).toHaveLength(1);
+  });
+
+  it("renders the resource limits, none when unset", () => {
+    const resource_limits = [
+      {
+        resource_type: "gres/gpu",
+        limit: 8,
+        max_minutes: 600,
+        max_per_job: null,
+      },
+    ];
+    const { unmount } = render(
+      <AllocationOverviewTab allocation={{ ...allocation, resource_limits }} canEdit />,
+    );
+    expect(screen.getByText("Limit: gres/gpu=8; Minutes: gres/gpu=600")).toBeInTheDocument();
+    unmount();
+    render(<AllocationOverviewTab allocation={allocation} canEdit />);
+    expect(screen.getByText("none")).toBeInTheDocument();
   });
 
   it("offers to add a resource when nothing is attached", () => {

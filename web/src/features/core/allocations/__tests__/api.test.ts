@@ -55,6 +55,7 @@ const allocation = {
   end_time: "2027-03-31T00:00:00Z",
   posix_group: null,
   group_provisioned_at: null,
+  resource_limits: [],
 };
 
 const member = {
@@ -64,6 +65,7 @@ const member = {
   start_time: "2026-04-01T00:00:00Z",
   end_time: "2027-03-31T00:00:00Z",
   membership_status: "ACTIVE" as const,
+  resource_limits: [],
   role: "MEMBER" as const,
 };
 

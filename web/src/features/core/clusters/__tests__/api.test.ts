@@ -30,7 +30,7 @@ afterEach(() => {
   fetchMock.mockReset();
 });
 
-const cluster = { id: "cluster-a", name: "ClusterA" };
+const cluster = { id: "cluster-a", name: "ClusterA", resource_limits: [] };
 
 describe("listClusters", () => {
   it("parses a bare array of clusters", async () => {

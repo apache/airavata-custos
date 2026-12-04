@@ -21,8 +21,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 let resources: ComputeAllocationResourceSummary[] = [];
 const clusters: ComputeCluster[] = [
-  { id: "cluster-a", name: "ClusterA" },
-  { id: "cluster-b", name: "ClusterB" },
+  { id: "cluster-a", name: "ClusterA", resource_limits: [] },
+  { id: "cluster-b", name: "ClusterB", resource_limits: [] },
 ];
 
 vi.mock("../queries", () => ({
