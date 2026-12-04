@@ -29,6 +29,7 @@ import (
 	"github.com/apache/airavata-custos/connectors/SLURM/Association-Mapper/internal/qos"
 	"github.com/apache/airavata-custos/connectors/SLURM/Rest-Client/pkg/client"
 	"github.com/apache/airavata-custos/internal/store"
+	"github.com/apache/airavata-custos/pkg/events"
 	"github.com/apache/airavata-custos/pkg/models"
 	"github.com/apache/airavata-custos/pkg/service"
 )
@@ -589,6 +590,21 @@ func TestQoSWriteClearsDroppedTRES(t *testing.T) {
 	want := []client.TRES{{Type: "cpu", Count: 16}, {Type: "gres", Name: "gpu", Count: -1}}
 	if !slices.Equal(got, want) {
 		t.Fatalf("GrpTRES = %+v, want %+v", got, want)
+	}
+}
+
+// Make sure creating a QoS SLURM already has fails without writing it, since Custos does not own that QoS,
+// while a retry of Custos's own landed write goes through.
+func TestQoSCreateRefusesAnExistingSlurmQoS(t *testing.T) {
+	slurm := &fakeSlurmClient{qos: &client.QoS{Name: "normal", Description: "Normal QOS default"}}
+	q := qos.QoS{ID: "qos-1", Name: "normal", Description: "Custos normal"}
+	subscriber := NewAssociationSubscriber(slurm, nil, coreMock(mockOpts{}), fakeQoSGrants{}, 0, 0)
+	if err := subscriber.handleQoSCreated(context.Background(), q); !errors.Is(err, events.ErrPermanent) || len(slurm.qosUpserts) != 0 {
+		t.Fatalf("expected a permanent error and no write, got %v and %d writes", err, len(slurm.qosUpserts))
+	}
+	slurm.qos.Description = q.Description
+	if err := subscriber.handleQoSCreated(context.Background(), q); err != nil || len(slurm.qosUpserts) != 1 {
+		t.Fatalf("expected the retry to write, got %v and %d writes", err, len(slurm.qosUpserts))
 	}
 }
 
