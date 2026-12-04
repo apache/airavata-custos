@@ -31,7 +31,7 @@ var _ CoreService = &CoreServiceMock{}
 //			AllocationRoleForUserFunc: func(ctx context.Context, allocationID string, userID string) (models.ProjectRole, error) {
 //				panic("mock out the AllocationRoleForUser method")
 //			},
-//			AttachResourceToAllocationFunc: func(ctx context.Context, allocationID string, resourceID string, resourceAmount int64, resourceTime int64) (*models.ComputeAllocationResourceMapping, error) {
+//			AttachResourceToAllocationFunc: func(ctx context.Context, allocationID string, resourceID string) (*models.ComputeAllocationResourceMapping, error) {
 //				panic("mock out the AttachResourceToAllocation method")
 //			},
 //			BootstrapSuperAdminFunc: func(ctx context.Context, email string, source string) error {
@@ -442,9 +442,6 @@ var _ CoreService = &CoreServiceMock{}
 //			SetComputeClusterResourceLimitsFunc: func(ctx context.Context, id string, limits []models.ResourceLimit) (*models.ComputeCluster, error) {
 //				panic("mock out the SetComputeClusterResourceLimits method")
 //			},
-//			UpdateAllocationResourceMappingFunc: func(ctx context.Context, allocationID string, resourceID string, resourceAmount int64, resourceTime int64) (*models.ComputeAllocationResourceMapping, error) {
-//				panic("mock out the UpdateAllocationResourceMapping method")
-//			},
 //			UpdateComputeAllocationFunc: func(ctx context.Context, alloc *models.ComputeAllocation) error {
 //				panic("mock out the UpdateComputeAllocation method")
 //			},
@@ -525,7 +522,7 @@ type CoreServiceMock struct {
 	AllocationRoleForUserFunc func(ctx context.Context, allocationID string, userID string) (models.ProjectRole, error)
 
 	// AttachResourceToAllocationFunc mocks the AttachResourceToAllocation method.
-	AttachResourceToAllocationFunc func(ctx context.Context, allocationID string, resourceID string, resourceAmount int64, resourceTime int64) (*models.ComputeAllocationResourceMapping, error)
+	AttachResourceToAllocationFunc func(ctx context.Context, allocationID string, resourceID string) (*models.ComputeAllocationResourceMapping, error)
 
 	// BootstrapSuperAdminFunc mocks the BootstrapSuperAdmin method.
 	BootstrapSuperAdminFunc func(ctx context.Context, email string, source string) error
@@ -935,9 +932,6 @@ type CoreServiceMock struct {
 	// SetComputeClusterResourceLimitsFunc mocks the SetComputeClusterResourceLimits method.
 	SetComputeClusterResourceLimitsFunc func(ctx context.Context, id string, limits []models.ResourceLimit) (*models.ComputeCluster, error)
 
-	// UpdateAllocationResourceMappingFunc mocks the UpdateAllocationResourceMapping method.
-	UpdateAllocationResourceMappingFunc func(ctx context.Context, allocationID string, resourceID string, resourceAmount int64, resourceTime int64) (*models.ComputeAllocationResourceMapping, error)
-
 	// UpdateComputeAllocationFunc mocks the UpdateComputeAllocation method.
 	UpdateComputeAllocationFunc func(ctx context.Context, alloc *models.ComputeAllocation) error
 
@@ -1040,10 +1034,6 @@ type CoreServiceMock struct {
 			AllocationID string
 			// ResourceID is the resourceID argument value.
 			ResourceID string
-			// ResourceAmount is the resourceAmount argument value.
-			ResourceAmount int64
-			// ResourceTime is the resourceTime argument value.
-			ResourceTime int64
 		}
 		// BootstrapSuperAdmin holds details about calls to the BootstrapSuperAdmin method.
 		BootstrapSuperAdmin []struct {
@@ -2093,19 +2083,6 @@ type CoreServiceMock struct {
 			// Limits is the limits argument value.
 			Limits []models.ResourceLimit
 		}
-		// UpdateAllocationResourceMapping holds details about calls to the UpdateAllocationResourceMapping method.
-		UpdateAllocationResourceMapping []struct {
-			// Ctx is the ctx argument value.
-			Ctx context.Context
-			// AllocationID is the allocationID argument value.
-			AllocationID string
-			// ResourceID is the resourceID argument value.
-			ResourceID string
-			// ResourceAmount is the resourceAmount argument value.
-			ResourceAmount int64
-			// ResourceTime is the resourceTime argument value.
-			ResourceTime int64
-		}
 		// UpdateComputeAllocation holds details about calls to the UpdateComputeAllocation method.
 		UpdateComputeAllocation []struct {
 			// Ctx is the ctx argument value.
@@ -2420,7 +2397,6 @@ type CoreServiceMock struct {
 	lockSetComputeAllocationMembershipResourceLimits           sync.RWMutex
 	lockSetComputeAllocationResourceLimits                     sync.RWMutex
 	lockSetComputeClusterResourceLimits                        sync.RWMutex
-	lockUpdateAllocationResourceMapping                        sync.RWMutex
 	lockUpdateComputeAllocation                                sync.RWMutex
 	lockUpdateComputeAllocationChangeRequest                   sync.RWMutex
 	lockUpdateComputeAllocationMembership                      sync.RWMutex
@@ -2569,27 +2545,23 @@ func (mock *CoreServiceMock) AllocationRoleForUserCalls() []struct {
 }
 
 // AttachResourceToAllocation calls AttachResourceToAllocationFunc.
-func (mock *CoreServiceMock) AttachResourceToAllocation(ctx context.Context, allocationID string, resourceID string, resourceAmount int64, resourceTime int64) (*models.ComputeAllocationResourceMapping, error) {
+func (mock *CoreServiceMock) AttachResourceToAllocation(ctx context.Context, allocationID string, resourceID string) (*models.ComputeAllocationResourceMapping, error) {
 	if mock.AttachResourceToAllocationFunc == nil {
 		panic("CoreServiceMock.AttachResourceToAllocationFunc: method is nil but CoreService.AttachResourceToAllocation was just called")
 	}
 	callInfo := struct {
-		Ctx            context.Context
-		AllocationID   string
-		ResourceID     string
-		ResourceAmount int64
-		ResourceTime   int64
+		Ctx          context.Context
+		AllocationID string
+		ResourceID   string
 	}{
-		Ctx:            ctx,
-		AllocationID:   allocationID,
-		ResourceID:     resourceID,
-		ResourceAmount: resourceAmount,
-		ResourceTime:   resourceTime,
+		Ctx:          ctx,
+		AllocationID: allocationID,
+		ResourceID:   resourceID,
 	}
 	mock.lockAttachResourceToAllocation.Lock()
 	mock.calls.AttachResourceToAllocation = append(mock.calls.AttachResourceToAllocation, callInfo)
 	mock.lockAttachResourceToAllocation.Unlock()
-	return mock.AttachResourceToAllocationFunc(ctx, allocationID, resourceID, resourceAmount, resourceTime)
+	return mock.AttachResourceToAllocationFunc(ctx, allocationID, resourceID)
 }
 
 // AttachResourceToAllocationCalls gets all the calls that were made to AttachResourceToAllocation.
@@ -2597,18 +2569,14 @@ func (mock *CoreServiceMock) AttachResourceToAllocation(ctx context.Context, all
 //
 //	len(mockedCoreService.AttachResourceToAllocationCalls())
 func (mock *CoreServiceMock) AttachResourceToAllocationCalls() []struct {
-	Ctx            context.Context
-	AllocationID   string
-	ResourceID     string
-	ResourceAmount int64
-	ResourceTime   int64
+	Ctx          context.Context
+	AllocationID string
+	ResourceID   string
 } {
 	var calls []struct {
-		Ctx            context.Context
-		AllocationID   string
-		ResourceID     string
-		ResourceAmount int64
-		ResourceTime   int64
+		Ctx          context.Context
+		AllocationID string
+		ResourceID   string
 	}
 	mock.lockAttachResourceToAllocation.RLock()
 	calls = mock.calls.AttachResourceToAllocation
@@ -7700,54 +7668,6 @@ func (mock *CoreServiceMock) SetComputeClusterResourceLimitsCalls() []struct {
 	mock.lockSetComputeClusterResourceLimits.RLock()
 	calls = mock.calls.SetComputeClusterResourceLimits
 	mock.lockSetComputeClusterResourceLimits.RUnlock()
-	return calls
-}
-
-// UpdateAllocationResourceMapping calls UpdateAllocationResourceMappingFunc.
-func (mock *CoreServiceMock) UpdateAllocationResourceMapping(ctx context.Context, allocationID string, resourceID string, resourceAmount int64, resourceTime int64) (*models.ComputeAllocationResourceMapping, error) {
-	if mock.UpdateAllocationResourceMappingFunc == nil {
-		panic("CoreServiceMock.UpdateAllocationResourceMappingFunc: method is nil but CoreService.UpdateAllocationResourceMapping was just called")
-	}
-	callInfo := struct {
-		Ctx            context.Context
-		AllocationID   string
-		ResourceID     string
-		ResourceAmount int64
-		ResourceTime   int64
-	}{
-		Ctx:            ctx,
-		AllocationID:   allocationID,
-		ResourceID:     resourceID,
-		ResourceAmount: resourceAmount,
-		ResourceTime:   resourceTime,
-	}
-	mock.lockUpdateAllocationResourceMapping.Lock()
-	mock.calls.UpdateAllocationResourceMapping = append(mock.calls.UpdateAllocationResourceMapping, callInfo)
-	mock.lockUpdateAllocationResourceMapping.Unlock()
-	return mock.UpdateAllocationResourceMappingFunc(ctx, allocationID, resourceID, resourceAmount, resourceTime)
-}
-
-// UpdateAllocationResourceMappingCalls gets all the calls that were made to UpdateAllocationResourceMapping.
-// Check the length with:
-//
-//	len(mockedCoreService.UpdateAllocationResourceMappingCalls())
-func (mock *CoreServiceMock) UpdateAllocationResourceMappingCalls() []struct {
-	Ctx            context.Context
-	AllocationID   string
-	ResourceID     string
-	ResourceAmount int64
-	ResourceTime   int64
-} {
-	var calls []struct {
-		Ctx            context.Context
-		AllocationID   string
-		ResourceID     string
-		ResourceAmount int64
-		ResourceTime   int64
-	}
-	mock.lockUpdateAllocationResourceMapping.RLock()
-	calls = mock.calls.UpdateAllocationResourceMapping
-	mock.lockUpdateAllocationResourceMapping.RUnlock()
 	return calls
 }
 

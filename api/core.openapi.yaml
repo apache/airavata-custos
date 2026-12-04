@@ -373,14 +373,6 @@ definitions:
         type: string
       id:
         type: string
-      resource_amount:
-        description: Amount of the resource allocated to this allocation (e.g., number
-          of CPUs, GPUs).
-        type: integer
-      resource_time:
-        description: Wall-clock time in minutes that the allocated amount is granted
-          for.
-        type: integer
     type: object
   ComputeAllocationResourceRate:
     properties:
@@ -421,8 +413,6 @@ definitions:
       resource_type:
         description: 'TRES: cpu, gres/gpu'
         type: string
-      total_allocated:
-        type: integer
       total_used_su:
         type: number
     type: object
@@ -1244,10 +1234,6 @@ definitions:
     properties:
       compute_allocation_resource_id:
         type: string
-      resource_amount:
-        type: integer
-      resource_time:
-        type: integer
     type: object
   consentView:
     properties:
@@ -1426,13 +1412,6 @@ definitions:
         items:
           $ref: '#/definitions/ResourceLimit'
         type: array
-    type: object
-  updateAllocationResourceMappingRequest:
-    properties:
-      resource_amount:
-        type: integer
-      resource_time:
-        type: integer
     type: object
   updateProjectRequest:
     properties:
@@ -3471,8 +3450,7 @@ paths:
     post:
       consumes:
       - application/json
-      description: Creates a mapping between a compute allocation and a resource (partition)
-        with a specific amount and wall-clock time grant.
+      description: Creates a mapping between a compute allocation and a resource (partition).
       parameters:
       - description: Compute allocation ID
         in: path
@@ -3576,52 +3554,6 @@ paths:
       security:
       - BearerAuth: []
       summary: Detach a resource from a compute allocation
-      tags:
-      - Compute Allocation Resources
-    put:
-      consumes:
-      - application/json
-      parameters:
-      - description: Compute allocation ID
-        in: path
-        name: id
-        required: true
-        type: string
-      - description: Compute allocation resource ID
-        in: path
-        name: resourceId
-        required: true
-        type: string
-      - description: Mapping update payload
-        in: body
-        name: request
-        required: true
-        schema:
-          $ref: '#/definitions/updateAllocationResourceMappingRequest'
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/ComputeAllocationResourceMapping'
-        "400":
-          description: Bad Request
-          schema:
-            properties:
-              error:
-                type: string
-            type: object
-        "404":
-          description: Not Found
-          schema:
-            properties:
-              error:
-                type: string
-            type: object
-      security:
-      - BearerAuth: []
-      summary: Update a compute allocation -> resource mapping
       tags:
       - Compute Allocation Resources
   /compute-allocations/{id}/usages:
