@@ -107,17 +107,33 @@ func (c *Client) UpsertAssociation(a Association) error {
 	fetchedLimits := fetchedAssociation.Limits
 	upsertedLimits := a.Limits
 
-	if !tresSliceEqualUnordered(fetchedLimits.GrpTRES, upsertedLimits.GrpTRES) {
+	if !tresSliceEqualUnordered(fetchedLimits.GrpTRES, setTRES(upsertedLimits.GrpTRES)) {
 		slog.Error("Fetched association limits GrpTRES does not match upserted association limits GrpTRES", "got", fetchedLimits.GrpTRES, "want", upsertedLimits.GrpTRES)
 		return errors.New("fetched association limits GrpTRES does not match upserted association limits GrpTRES")
 	}
 
-	if !tresSliceEqualUnordered(fetchedLimits.GrpTRESMins, upsertedLimits.GrpTRESMins) {
+	if !tresSliceEqualUnordered(fetchedLimits.GrpTRESMins, setTRES(upsertedLimits.GrpTRESMins)) {
 		slog.Error("Fetched association limits GrpTRESMins does not match upserted association limits GrpTRESMins", "got", fetchedLimits.GrpTRESMins, "want", upsertedLimits.GrpTRESMins)
 		return errors.New("fetched association limits GrpTRESMins does not match upserted association limits GrpTRESMins")
 	}
 
+	if !HasTRES(fetchedLimits.MaxTRESPerJob, upsertedLimits.MaxTRESPerJob) {
+		slog.Error("Fetched association limits MaxTRESPerJob does not match upserted association limits MaxTRESPerJob", "got", fetchedLimits.MaxTRESPerJob, "want", upsertedLimits.MaxTRESPerJob)
+		return errors.New("fetched association limits MaxTRESPerJob does not match upserted association limits MaxTRESPerJob")
+	}
+
 	return nil
+}
+
+// setTRES drops the -1 counts that clear a limit, leaving the limits that remain set.
+func setTRES(list []TRES) []TRES {
+	return slices.DeleteFunc(slices.Clone(list), func(t TRES) bool { return t.Count < 0 })
+}
+
+// HasTRES reports whether got holds every limit want sets. It compares MaxTRESPerJob,
+// where SLURM reads a parent's limit back on a child that sets or clears none.
+func HasTRES(got, want []TRES) bool {
+	return !slices.ContainsFunc(want, func(t TRES) bool { return t.Count >= 0 && !slices.Contains(got, t) })
 }
 
 // tresSliceEqualUnordered reports whether two TRES slices contain the same

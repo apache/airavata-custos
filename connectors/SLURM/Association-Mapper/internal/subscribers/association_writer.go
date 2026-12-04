@@ -22,10 +22,10 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 
 	"github.com/apache/airavata-custos/connectors/SLURM/Rest-Client/pkg/client"
-	"github.com/apache/airavata-custos/pkg/events"
 	"github.com/apache/airavata-custos/pkg/models"
 	"github.com/apache/airavata-custos/pkg/service"
 )
@@ -45,10 +45,6 @@ func tresFor(resourceType string, count int64) client.TRES {
 // and reject the user's jobs. The reconciler retries these.
 var errNotProvisioned = errors.New("cluster account not provisioned yet")
 
-// errEmptyResourceType means the resource row has an empty resource_type. A
-// retry cannot fix the row, so the delivery is not retried.
-var errEmptyResourceType = fmt.Errorf("%w: resource type is empty", events.ErrPermanent)
-
 // assocKey identifies an association the way Slurm does. Cluster is not part
 // of it because callers scope their lookups to one cluster already.
 type assocKey struct {
@@ -65,23 +61,12 @@ func keyOf(a client.Association) assocKey {
 // Only the limits are compared: the key fields match by construction.
 func sameLimits(want, got client.Association) bool {
 	return sameTRES(want.Limits.GrpTRES, got.Limits.GrpTRES) &&
-		sameTRES(want.Limits.GrpTRESMins, got.Limits.GrpTRESMins)
+		sameTRES(want.Limits.GrpTRESMins, got.Limits.GrpTRESMins) &&
+		client.HasTRES(got.Limits.MaxTRESPerJob, want.Limits.MaxTRESPerJob)
 }
 
 func sameTRES(want, got []client.TRES) bool {
-	if len(want) != len(got) {
-		return false
-	}
-	counts := make(map[string]float64, len(want))
-	for _, t := range want {
-		counts[t.Type] = t.Count
-	}
-	for _, t := range got {
-		if c, ok := counts[t.Type]; !ok || c != t.Count {
-			return false
-		}
-	}
-	return true
+	return len(want) == len(got) && client.HasTRES(got, want)
 }
 
 // noAllocation is every user's default account. It runs no jobs, so a job names the allocation it charges,
@@ -98,7 +83,33 @@ func (a *AssociationSubscriber) writeAssociation(assoc client.Association) error
 	if err := a.slurmClient.SetDefaultAccount(assoc.Cluster, assoc.User, noAllocation); err != nil {
 		return fmt.Errorf("set default account: %w", err)
 	}
+	return a.upsertAssociation(assoc)
+}
+
+// upsertAssociation writes assoc, clearing the limits its live association holds and assoc leaves out.
+func (a *AssociationSubscriber) upsertAssociation(assoc client.Association) error {
+	current, err := a.slurmClient.ListAssociations(client.AssocFilter{Cluster: assoc.Cluster, Account: assoc.Account, User: assoc.User, Partition: assoc.Partition})
+	if err != nil {
+		return fmt.Errorf("list association: %w", err)
+	}
+	for _, c := range current {
+		if keyOf(c) == keyOf(assoc) {
+			assoc.Limits.GrpTRES = clearUnlisted(assoc.Limits.GrpTRES, c.Limits.GrpTRES)
+			assoc.Limits.GrpTRESMins = clearUnlisted(assoc.Limits.GrpTRESMins, c.Limits.GrpTRESMins)
+			assoc.Limits.MaxTRESPerJob = clearUnlisted(assoc.Limits.MaxTRESPerJob, c.Limits.MaxTRESPerJob)
+		}
+	}
 	return a.slurmClient.UpsertAssociation(assoc)
+}
+
+// clearUnlisted returns want plus a -1 count, which clears a limit in SLURM, for each TRES current limits and want does not.
+func clearUnlisted(want, current []client.TRES) []client.TRES {
+	for _, c := range current {
+		if !slices.ContainsFunc(want, func(t client.TRES) bool { return t.Type == c.Type && t.Name == c.Name }) {
+			want = append(want, client.TRES{Type: c.Type, Name: c.Name, Count: -1})
+		}
+	}
+	return want
 }
 
 // The event handlers use this. An event means something changed, so the
@@ -144,10 +155,36 @@ func (a *AssociationSubscriber) desiredAssociationForMembership(ctx context.Cont
 		return nil, errNotProvisioned
 	}
 
+	// SLURM keeps a user's QoS when the write leaves it out, so a member without its own gets the allocation's.
+	qos, err := a.qosGrants.MembershipQoS(ctx, membership.ID)
+	if err == nil && len(qos) == 0 {
+		qos, err = a.qosGrants.AllocationQoS(ctx, allocation.ID)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("get qos: %w", err)
+	}
 	return &client.Association{
 		Account: slurmAccount(allocation.Name),
 		Cluster: cluster.Name,
 		User:    csu.LocalUsername,
-		QoS:     []string{"normal"},
+		QoS:     qos,
+		Limits:  assocLimits(membership.ResourceLimits),
 	}, nil
+}
+
+// sameQoS reports whether got already grants want's QoS, in any order. SLURM
+// reads back inherited lists as its own, so an empty want always matches.
+func sameQoS(want, got client.Association) bool {
+	return len(want.QoS) == 0 || slices.Equal(slices.Sorted(slices.Values(want.QoS)), slices.Sorted(slices.Values(got.QoS)))
+}
+
+// assocLimits maps resource limits to SLURM association limits.
+func assocLimits(resourceLimits []models.ResourceLimit) client.AssocLimits {
+	var limits client.AssocLimits
+	for _, l := range resourceLimits {
+		limits.GrpTRES = appendLimit(limits.GrpTRES, l.ResourceType, l.Limit)
+		limits.GrpTRESMins = appendLimit(limits.GrpTRESMins, l.ResourceType, l.MaxMinutes)
+		limits.MaxTRESPerJob = appendLimit(limits.MaxTRESPerJob, l.ResourceType, l.MaxPerJob)
+	}
+	return limits
 }

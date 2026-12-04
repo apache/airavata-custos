@@ -67,6 +67,7 @@ type Association struct {
 	ID            int64  `json:"id_association,omitempty"`
 	// QoS is the list of QoS names permitted for this association
 	// (e.g. ["normal"]). Marshaled to the top-level `qos` field on the wire.
+	// The first is sent as the default; SLURM refuses a QoS list without its default.
 	QoS []string `json:"-"`
 	// Limits is a logical grouping — slurmrestd v0.0.41 actually encodes limits
 	// in a nested `max` object per-association. We translate between the two
@@ -131,15 +132,20 @@ type assocMaxTRESGp struct {
 // marshaling and response unmarshaling. `user` is emitted even when empty
 // because slurmrestd rejects payloads without it (error 9200).
 type assocWire struct {
-	Account       string    `json:"account"`
-	Cluster       string    `json:"cluster"`
-	User          string    `json:"user"`
-	Partition     string    `json:"partition,omitempty"`
-	ParentAccount string    `json:"parent_account,omitempty"`
-	IsDefault     *bool     `json:"is_default,omitempty"`
-	ID            int64     `json:"id_association,omitempty"`
-	QoS           []string  `json:"qos,omitempty"`
-	Max           *assocMax `json:"max,omitempty"`
+	Account       string        `json:"account"`
+	Cluster       string        `json:"cluster"`
+	User          string        `json:"user"`
+	Partition     string        `json:"partition,omitempty"`
+	ParentAccount string        `json:"parent_account,omitempty"`
+	IsDefault     *bool         `json:"is_default,omitempty"`
+	ID            int64         `json:"id_association,omitempty"`
+	QoS           []string      `json:"qos,omitempty"`
+	Default       *assocDefault `json:"default,omitempty"`
+	Max           *assocMax     `json:"max,omitempty"`
+}
+
+type assocDefault struct {
+	QoS string `json:"qos,omitempty"`
 }
 
 func (a Association) MarshalJSON() ([]byte, error) {
@@ -152,6 +158,9 @@ func (a Association) MarshalJSON() ([]byte, error) {
 		IsDefault:     a.IsDefault,
 		ID:            a.ID,
 		QoS:           a.QoS,
+	}
+	if len(a.QoS) > 0 {
+		w.Default = &assocDefault{QoS: a.QoS[0]}
 	}
 	m := &assocMax{}
 	touched := false
@@ -224,11 +233,11 @@ type QoS struct {
 	Name           string
 	Description    string
 	Priority       int64
-	MaxWallMinutes *int64 // MaxWall
+	MaxWallPerJob  *int64 // MaxWall
 	MaxJobsPerUser *int64 // MaxJobsPU
 	GrpTRES        []TRES
 	GrpTRESMins    []TRES
-	MaxTRES        []TRES // per job
+	MaxTRESPerJob  []TRES // per job
 	MaxTRESPerUser []TRES // MaxTRESPU
 }
 
@@ -279,8 +288,8 @@ func (q QoS) MarshalJSON() ([]byte, error) {
 	w.Name, w.Description, w.Priority = q.Name, q.Description, numPtr(&q.Priority)
 	m := &w.Limits.Max
 	m.Jobs.ActiveJobs.Per.User = limitNum(q.MaxJobsPerUser)
-	m.WallClock.Per.Job = limitNum(q.MaxWallMinutes)
-	m.TRES.Total, m.TRES.Minutes.Total, m.TRES.Per.Job, m.TRES.Per.User = q.GrpTRES, q.GrpTRESMins, q.MaxTRES, q.MaxTRESPerUser
+	m.WallClock.Per.Job = limitNum(q.MaxWallPerJob)
+	m.TRES.Total, m.TRES.Minutes.Total, m.TRES.Per.Job, m.TRES.Per.User = q.GrpTRES, q.GrpTRESMins, q.MaxTRESPerJob, q.MaxTRESPerUser
 	return json.Marshal(w)
 }
 
@@ -293,11 +302,11 @@ func (q *QoS) UnmarshalJSON(data []byte) error {
 	*q = QoS{
 		Name:           w.Name,
 		Description:    w.Description,
-		MaxWallMinutes: ptrNum(m.WallClock.Per.Job),
+		MaxWallPerJob:  ptrNum(m.WallClock.Per.Job),
 		MaxJobsPerUser: ptrNum(m.Jobs.ActiveJobs.Per.User),
 		GrpTRES:        m.TRES.Total,
 		GrpTRESMins:    m.TRES.Minutes.Total,
-		MaxTRES:        m.TRES.Per.Job,
+		MaxTRESPerJob:  m.TRES.Per.Job,
 		MaxTRESPerUser: m.TRES.Per.User,
 	}
 	if p := ptrNum(w.Priority); p != nil {

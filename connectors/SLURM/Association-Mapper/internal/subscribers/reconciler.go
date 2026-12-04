@@ -144,7 +144,7 @@ func (a *AssociationSubscriber) reconcileCluster(ctx context.Context, cluster mo
 			}
 			// A user without the no-allocation association predates it, so the write also moves their default.
 			_, hasDefault := existing[assocKey{account: noAllocation, user: record.User}]
-			if got, ok := existing[keyOf(*record)]; ok && sameLimits(*record, got) && hasDefault {
+			if got, ok := existing[keyOf(*record)]; ok && sameLimits(*record, got) && sameQoS(*record, got) && hasDefault {
 				continue
 			}
 			if err := a.writeAssociation(*record); err != nil {

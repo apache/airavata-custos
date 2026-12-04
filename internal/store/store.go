@@ -85,6 +85,8 @@ type ComputeClusterStore interface {
 	Create(ctx context.Context, tx *sql.Tx, c *models.ComputeCluster) error
 	// Update replaces mutable fields of an existing cluster within the provided transaction.
 	Update(ctx context.Context, tx *sql.Tx, c *models.ComputeCluster) error
+	// SetResourceLimits replaces the cluster's resource limits within the provided transaction.
+	SetResourceLimits(ctx context.Context, tx *sql.Tx, id string, limits []models.ResourceLimit) error
 	// Delete removes a cluster by ID within the provided transaction.
 	Delete(ctx context.Context, tx *sql.Tx, id string) error
 }
@@ -200,6 +202,8 @@ type ComputeAllocationStore interface {
 	Create(ctx context.Context, tx *sql.Tx, a *models.ComputeAllocation) error
 	// Update replaces mutable fields of an existing allocation within the provided transaction.
 	Update(ctx context.Context, tx *sql.Tx, a *models.ComputeAllocation) error
+	// SetResourceLimits replaces the allocation's resource limits within the provided transaction.
+	SetResourceLimits(ctx context.Context, tx *sql.Tx, id string, limits []models.ResourceLimit) error
 	// MarkGroupProvisioned stamps group_provisioned_at within the provided transaction and returns true only the first time.
 	MarkGroupProvisioned(ctx context.Context, tx *sql.Tx, id string, at time.Time) (bool, error)
 	// Delete removes an allocation by ID within the provided transaction.
@@ -413,6 +417,8 @@ type ComputeAllocationMembershipStore interface {
 	Create(ctx context.Context, tx *sql.Tx, m *models.ComputeAllocationMembership) error
 	// Update replaces mutable fields of an existing membership within the provided transaction.
 	Update(ctx context.Context, tx *sql.Tx, m *models.ComputeAllocationMembership) error
+	// SetResourceLimits replaces the member's resource limits within the provided transaction.
+	SetResourceLimits(ctx context.Context, tx *sql.Tx, id string, limits []models.ResourceLimit) error
 	// ReassignUser moves every membership owned by fromUserID over to toUserID,
 	// dropping fromUserID's rows on allocations where toUserID already has one.
 	ReassignUser(ctx context.Context, tx *sql.Tx, fromUserID, toUserID string) error

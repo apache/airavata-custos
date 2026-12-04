@@ -90,6 +90,32 @@ func (s *Server) updateComputeAllocationMembership(w http.ResponseWriter, r *htt
 	common.WriteJSON(w, http.StatusOK, updated)
 }
 
+// @Summary	Set a member's resource limits
+// @Description	Replaces the member's resource limits. The allocation's applies on each resource type left out.
+// @Tags	Compute Allocation Memberships
+// @Security	BearerAuth
+// @Accept	json
+// @Produce	json
+// @Param	id	path	string	true	"Membership ID"
+// @Param	request	body	setResourceLimitsRequest	true	"resource limits"
+// @Success	200	{object}	models.ComputeAllocationMembership
+// @Failure	400	{object}	object{error=string}
+// @Failure	404	{object}	object{error=string}
+// @Router	/compute-allocation-memberships/{id}/resource-limits [put]
+func (s *Server) setComputeAllocationMembershipResourceLimits(w http.ResponseWriter, r *http.Request) {
+	var body setResourceLimitsRequest
+	if err := common.DecodeJSON(r, &body); err != nil {
+		common.WriteError(w, http.StatusBadRequest, err)
+		return
+	}
+	m, err := s.svc.SetComputeAllocationMembershipResourceLimits(r.Context(), r.PathValue("id"), body.ResourceLimits)
+	if err != nil {
+		common.WriteServiceError(w, err)
+		return
+	}
+	common.WriteJSON(w, http.StatusOK, m)
+}
+
 // @Summary	Update a membership's status
 // @Tags	Compute Allocation Memberships
 // @Security	BearerAuth

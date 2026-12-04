@@ -92,7 +92,10 @@ Aggregating all `ComputeAllocationUsage` records for a given allocation yields t
 
 **ComputeAllocationMembership** controls which users can submit jobs against an allocation. Each membership has its own validity window and status, independent of the parent allocation.
 
-A member draws on the allocation's full resource grant.
+A member draws on the allocation's resource limits by default. Each of a membership's `ResourceLimits` caps the
+member on one resource type. A cluster, an allocation and a member share the one `ResourceLimit` shape, which counts
+units of the resource type: CPU cores, GPUs, MB of memory. A scheduler connector applies the limits; QoS belongs to
+the SLURM connector.
 
 ## Recording changes
 
@@ -141,4 +144,4 @@ allocation and each membership `INACTIVE`, and records a diff per allocation.
 | `ComputeAllocationChangeRequest`       | User-submitted request to modify an allocation.                |
 | `ComputeAllocationChangeRequestEvent`  | Lifecycle events on a change request.                          |
 | `ComputeAllocationUsage`              | Per-job, per-user resource consumption record.                 |
-| `ComputeAllocationMembership`          | User access to an allocation.                                  |
+| `ComputeAllocationMembership`          | User access to an allocation, with its own resource limits.    |

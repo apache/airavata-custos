@@ -28,8 +28,18 @@ const (
 )
 
 type ComputeCluster struct {
-	ID   string `json:"id"   db:"id"`
-	Name string `json:"name" db:"name"` // A human-readable name for the compute cluster, e.g., "Cluster A", "Cluster B", etc.
+	ID             string          `json:"id"              db:"id"`
+	Name           string          `json:"name"            db:"name"`            // A human-readable name for the compute cluster, e.g., "Cluster A", "Cluster B", etc.
+	ResourceLimits []ResourceLimit `json:"resource_limits" db:"resource_limits"` // Limits on the cluster as a whole.
+}
+
+// ResourceLimit caps one resource type on a cluster, an allocation or a member. A unit is one of the resource
+// type: a CPU core, a GPU, a MB of memory. A nil count sets no limit.
+type ResourceLimit struct {
+	ResourceType string `json:"resource_type"` // cpu, mem, gres/gpu
+	Limit        *int64 `json:"limit"`         // Held by all running jobs together
+	MaxMinutes   *int64 `json:"max_minutes"`   // Consumed by all jobs in total
+	MaxPerJob    *int64 `json:"max_per_job"`   // Held by one job
 }
 
 // ClusterAccessLevel is the user's access on the cluster, a regular login or
@@ -76,6 +86,8 @@ type ComputeAllocation struct {
 
 	PosixGroup         *string    `json:"posix_group" db:"posix_group"`                   // Fixed at creation; the group's name everywhere.
 	GroupProvisionedAt *time.Time `json:"group_provisioned_at" db:"group_provisioned_at"` // When the group gained its first member and so reached the cluster; nil until then.
+
+	ResourceLimits []ResourceLimit `json:"resource_limits" db:"resource_limits"`
 }
 
 // Typically store the a paritition information
@@ -152,4 +164,5 @@ type ComputeAllocationMembership struct {
 	StartTime           time.Time        `json:"start_time"            db:"start_time"`
 	EndTime             time.Time        `json:"end_time"              db:"end_time"`
 	MembershipStatus    AllocationStatus `json:"membership_status"     db:"membership_status"` // ACTIVE, INACTIVE, etc.
+	ResourceLimits      []ResourceLimit  `json:"resource_limits"       db:"resource_limits"`
 }

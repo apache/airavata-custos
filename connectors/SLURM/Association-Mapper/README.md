@@ -25,19 +25,35 @@ members lose theirs. Enable it on a SLURM cluster whose accounts Custos manages.
 
 ## How it works
 
-Events apply each change as it happens. A periodic sweep applies any change an event missed or applied too early.
+Events apply each change as it happens. A periodic sweep applies any member association change an event missed or applied too early.
 
 | Event | Action |
 |---|---|
 | `compute_allocation::create` | Create the SLURM account, named after the allocation in lowercase, under its organization |
-| `compute_allocation::update` | Remove all members' associations when the allocation leaves `ACTIVE`, restore them when it returns |
+| `compute_allocation::update` | Remove all members' associations when the allocation leaves `ACTIVE`; while `ACTIVE`, restore members' associations, then write the account's QoS and resource limits |
 | `compute_allocation::delete` | Remove all members' associations. The account stays, so its job history remains attributable. |
-| `compute_allocation_resource_mapping::create` | Set the account's `GrpTRES` and `GrpTRESMins` from the mapped resource amount and time |
 | `compute_allocation_membership::create` | Write the member's association |
-| `compute_allocation_membership::update` | Remove the association when the membership leaves `ACTIVE`, write it again when it returns |
+| `compute_allocation_membership::update` | Rewrite the association with the member's QoS and resource limits while `ACTIVE`; remove it otherwise |
 | `compute_allocation_membership::delete` | Remove the member's association on that allocation only |
+| `compute_cluster::update` | Write the cluster's resource limits on its `root` account |
+| `slurm_qos::create`, `::update` | Write the QoS, clearing TRES limits it no longer sets |
+| `slurm_qos::delete` | Delete the QoS |
+| `slurm_allocation_qos::update` | Write the account's QoS, as `compute_allocation::update` does |
+| `slurm_membership_qos::update` | Rewrite the member's association, as `compute_allocation_membership::update` does |
 
-An association uses QoS `normal` and no partition, so the cluster's partition settings decide where jobs run.
+An association has no partition, so the cluster's partition settings decide where jobs run. A member's association
+gets the member's own QoS, else the allocation's, and only the member's own resource limits; SLURM applies the
+account's limits above them. QoS names are global per slurmdbd. A resource limit maps to SLURM as:
+
+| Limit field | SLURM |
+|---|---|
+| `limit` | `GrpTRES` |
+| `max_minutes` | `GrpTRESMins` |
+| `max_per_job` | `MaxTRESPerJob` |
+| `max_per_user` (QoS only) | `MaxTRESPerUser` |
+
+The connector owns QoS: the `slurm_qos`, `slurm_allocation_qos` and `slurm_membership_qos` tables come from its
+migrations in `db/migrations`, and its routes sit under `/connectors/slurm` ([api/slurm.openapi.yaml](api/slurm.openapi.yaml)).
 
 Before writing an association, the connector makes `none` the user's default account. `none` runs no jobs, so each job
 must name the allocation it charges.
@@ -93,11 +109,11 @@ The event handlers write audit rows with `source=slurm`. The sweep writes none.
 | Entity | Event types |
 |---|---|
 | `compute_allocation` | `ComputeAllocationCreationSucceeded`, `ComputeAllocationCreationFailed`, `ComputeAllocationProvisioned`, `ComputeAllocationDeprovisioned`, `ComputeAllocationUpdateFailed`, `ComputeAllocationDeletionFailed` |
-| `compute_allocation_resource_mapping` | `ComputeAllocationResourceMappingCreationSucceeded`, `ComputeAllocationResourceMappingCreationFailed` |
+| `compute_cluster` | `ComputeClusterUpdateSucceeded`, `ComputeClusterUpdateFailed` |
+| `slurm_qos` | `SlurmQoSCreationSucceeded`, `SlurmQoSCreationFailed`, `SlurmQoSUpdateSucceeded`, `SlurmQoSUpdateFailed`, `SlurmQoSDeletionSucceeded`, `SlurmQoSDeletionFailed` |
 | `compute_allocation_membership` | `ComputeAllocationMembershipCreationSucceeded`, `ComputeAllocationMembershipCreationFailed`, `ComputeAllocationMembershipDeprovisioned`, `ComputeAllocationMembershipUpdateSucceeded`, `ComputeAllocationMembershipUpdateFailed`, `ComputeAllocationMembershipDeletionFailed` |
 
-The [event bus](../../../docs/architecture.md#event-bus) retries failed handlers. A resource with an empty
-`resource_type` fails at once, because a retry cannot fix it.
+The [event bus](../../../docs/architecture.md#event-bus) retries failed handlers.
 
 ## Troubleshooting
 

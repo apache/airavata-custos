@@ -4,7 +4,7 @@
 -- under the Apache License, Version 2.0.
 --
 -- Dev-only seed: populates rows the AMIE protocol does not produce
--- (resources, rates, mappings, usages, change requests). Apply
+-- (resources, rates, mappings, usages, change requests, member limit). Apply
 -- AFTER the AMIE baseline scenario has run so the referenced cluster +
 -- allocation UUIDs exist. Safe to re-apply (idempotent).
 
@@ -101,3 +101,15 @@ VALUES ('chreq-bl001-e1', 'chreq-bl001', 'CREATED', 'Change request submitted by
        ('chreq-bl001-e2', 'chreq-bl001', 'COMMENTED', 'PI reviewed and queued for approval.',
         '2026-06-13 11:30:00')
 ON CONFLICT DO NOTHING;
+
+-- ---------------------------------------------------------------------------
+-- Member resource limit (one example: cap a member's GPUs)
+-- ---------------------------------------------------------------------------
+UPDATE compute_allocation_memberships
+SET resource_limits = '[{"resource_type": "gres/gpu", "limit": 50, "max_minutes": 3600}]'
+WHERE id = (SELECT m.id
+            FROM compute_allocation_memberships m
+                     JOIN compute_allocations ca ON ca.id = m.compute_allocation_id
+                     JOIN projects p ON p.id = ca.project_id
+            WHERE p.title = 'Baseline Project 1'
+               OR p.originated_id = 'BL-001' LIMIT 1);

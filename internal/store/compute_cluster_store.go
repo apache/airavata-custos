@@ -39,7 +39,7 @@ func NewComputeClusterStore(db *sqlx.DB) ComputeClusterStore {
 func (s *pgComputeClusterStore) FindByID(ctx context.Context, id string) (*models.ComputeCluster, error) {
 	var c models.ComputeCluster
 	err := s.db.GetContext(ctx, &c,
-		`SELECT id, name FROM compute_clusters WHERE id = $1`, id)
+		`SELECT id, name, resource_limits FROM compute_clusters WHERE id = $1`, id)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, nil
@@ -52,7 +52,7 @@ func (s *pgComputeClusterStore) FindByID(ctx context.Context, id string) (*model
 func (s *pgComputeClusterStore) FindByName(ctx context.Context, name string) (*models.ComputeCluster, error) {
 	var c models.ComputeCluster
 	err := s.db.GetContext(ctx, &c,
-		`SELECT id, name FROM compute_clusters WHERE name = $1`, name)
+		`SELECT id, name, resource_limits FROM compute_clusters WHERE name = $1`, name)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, nil
@@ -65,7 +65,7 @@ func (s *pgComputeClusterStore) FindByName(ctx context.Context, name string) (*m
 func (s *pgComputeClusterStore) List(ctx context.Context) ([]models.ComputeCluster, error) {
 	var clusters []models.ComputeCluster
 	err := s.db.SelectContext(ctx, &clusters,
-		`SELECT id, name FROM compute_clusters ORDER BY name`)
+		`SELECT id, name, resource_limits FROM compute_clusters ORDER BY name`)
 	if err != nil {
 		return nil, err
 	}
@@ -83,6 +83,11 @@ func (s *pgComputeClusterStore) Update(ctx context.Context, tx *sql.Tx, c *model
 	_, err := tx.ExecContext(ctx,
 		`UPDATE compute_clusters SET name = $1 WHERE id = $2`,
 		c.Name, c.ID)
+	return err
+}
+
+func (s *pgComputeClusterStore) SetResourceLimits(ctx context.Context, tx *sql.Tx, id string, limits []models.ResourceLimit) error {
+	_, err := tx.ExecContext(ctx, `UPDATE compute_clusters SET resource_limits = $1 WHERE id = $2`, limits, id)
 	return err
 }
 

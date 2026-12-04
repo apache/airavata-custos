@@ -97,6 +97,7 @@ type ComputeClusterService interface {
 	GetComputeClusterByName(ctx context.Context, name string) (*models.ComputeCluster, error)
 	ListComputeClusters(ctx context.Context) ([]models.ComputeCluster, error)
 	UpdateComputeCluster(ctx context.Context, cluster *models.ComputeCluster) error
+	SetComputeClusterResourceLimits(ctx context.Context, id string, limits []models.ResourceLimit) (*models.ComputeCluster, error)
 	DeleteComputeCluster(ctx context.Context, id string) error
 }
 
@@ -127,6 +128,7 @@ type ComputeAllocationService interface {
 	ListComputeAllocationsForParticipant(ctx context.Context, userID string) ([]models.ComputeAllocation, error)
 	AllocationRoleForUser(ctx context.Context, allocationID, userID string) (models.ProjectRole, error)
 	UpdateComputeAllocation(ctx context.Context, alloc *models.ComputeAllocation) error
+	SetComputeAllocationResourceLimits(ctx context.Context, id string, limits []models.ResourceLimit) (*models.ComputeAllocation, error)
 	DeleteComputeAllocation(ctx context.Context, id string) error
 }
 
@@ -203,6 +205,7 @@ type ComputeAllocationMembershipService interface {
 	ListAllocationsForUser(ctx context.Context, userID string) ([]models.ComputeAllocationMembership, error)
 	UpdateComputeAllocationMembership(ctx context.Context, m *models.ComputeAllocationMembership) (*models.ComputeAllocationMembership, error)
 	UpdateMembershipStatus(ctx context.Context, id string, status models.AllocationStatus) (*models.ComputeAllocationMembership, error)
+	SetComputeAllocationMembershipResourceLimits(ctx context.Context, id string, limits []models.ResourceLimit) (*models.ComputeAllocationMembership, error)
 	DeleteComputeAllocationMembership(ctx context.Context, id string) error
 }
 

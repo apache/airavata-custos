@@ -109,6 +109,11 @@ func (b *Bus) ListSubscriptions(ctx context.Context) ([]Subscription, error) {
 	return out, nil
 }
 
+// SubscribeTyped registers a typed handler for a topic the subscriber defines itself.
+func SubscribeTyped[T any](b *Bus, subscriber string, topic EventType, handler func(context.Context, T) error) {
+	subscribeTyped(b, subscriber, topic, handler)
+}
+
 // subscribeTyped wraps a handler that takes the payload as T. The payload
 // comes as JSON from a delivery row, or as T or *T from PublishSync.
 func subscribeTyped[T any](b *Bus, subscriber string, topic EventType, handler func(context.Context, T) error) {

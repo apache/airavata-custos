@@ -19,6 +19,7 @@ CREATE TABLE IF NOT EXISTS compute_clusters
 (
     id         VARCHAR(255) NOT NULL,
     name       VARCHAR(255) NOT NULL,
+    resource_limits JSONB NOT NULL DEFAULT '[]', -- ResourceLimit rows; a null count is no limit.
     created_at TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     updated_at TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     PRIMARY KEY (id),

@@ -91,9 +91,9 @@ func (a *AssociationSubscriber) handleComputeAllocationMembershipCreated(ctx con
 	return nil
 }
 
-// handleComputeAllocationMembershipUpdated reacts to a membership-changing
-// state. Anything other than ACTIVE means the member should no longer be able
-// to submit, so the associations go; going back to ACTIVE re-grants them.
+// handleComputeAllocationMembershipUpdated rewrites an ACTIVE member's
+// association with their QoS and limits. Anything other than ACTIVE means the
+// member should no longer be able to submit, so the associations go.
 func (a *AssociationSubscriber) handleComputeAllocationMembershipUpdated(ctx context.Context, membership models.ComputeAllocationMembership) error {
 	ctx = audit.WithSource(ctx, "slurm")
 	ctx, span := tracing.Start(ctx, "slurm.compute_allocation_membership_update")
@@ -113,7 +113,7 @@ func (a *AssociationSubscriber) handleComputeAllocationMembershipUpdated(ctx con
 					"membership_id", membership.ID)
 				return nil
 			}
-			slog.ErrorContext(ctx, "Failed to upsert association for reactivated membership", "error", err)
+			slog.ErrorContext(ctx, "Failed to upsert association for updated membership", "error", err)
 			span.RecordError(err)
 			span.SetStatus(codes.Error, err.Error())
 			a.recordAuditEvent(ctx, "ComputeAllocationMembershipUpdateFailed", "compute_allocation_membership", membership.ID, "Failed to upsert association. Error: "+err.Error())

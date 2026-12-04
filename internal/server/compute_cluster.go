@@ -82,6 +82,32 @@ func (s *Server) listComputeClusters(w http.ResponseWriter, r *http.Request) {
 	common.WriteJSON(w, http.StatusOK, clusters)
 }
 
+// @Summary	Set the resource limits of a compute cluster
+// @Description	Replaces the cluster's resource limits. Every allocation on the cluster is bound by them.
+// @Tags	Compute Clusters
+// @Security	BearerAuth
+// @Accept	json
+// @Produce	json
+// @Param	id	path	string	true	"Compute cluster ID"
+// @Param	request	body	setResourceLimitsRequest	true	"resource limits"
+// @Success	200	{object}	models.ComputeCluster
+// @Failure	400	{object}	object{error=string}
+// @Failure	404	{object}	object{error=string}
+// @Router	/compute-clusters/{id}/resource-limits [put]
+func (s *Server) setComputeClusterResourceLimits(w http.ResponseWriter, r *http.Request) {
+	var body setResourceLimitsRequest
+	if err := common.DecodeJSON(r, &body); err != nil {
+		common.WriteError(w, http.StatusBadRequest, err)
+		return
+	}
+	c, err := s.svc.SetComputeClusterResourceLimits(r.Context(), r.PathValue("id"), body.ResourceLimits)
+	if err != nil {
+		common.WriteServiceError(w, err)
+		return
+	}
+	common.WriteJSON(w, http.StatusOK, c)
+}
+
 type createComputeClusterUserRequest struct {
 	ComputeClusterID string `json:"compute_cluster_id"`
 	UserID           string `json:"user_id"`
