@@ -36,10 +36,8 @@ Events apply each change as it happens. A periodic sweep applies any change an e
 | `compute_allocation_membership::create` | Write the member's association |
 | `compute_allocation_membership::update` | Remove the association when the membership leaves `ACTIVE`, write it again when it returns |
 | `compute_allocation_membership::delete` | Remove the member's association on that allocation only |
-| `compute_allocation_membership_resource_override::create` | Rewrite the member's association with limits from all of their overrides |
 
-An association uses QoS `normal` and no partition, so the cluster's partition settings decide where jobs run. Overrides
-on two GPU resources become one GPU limit, their sum. CPU and GPU limits stay separate.
+An association uses QoS `normal` and no partition, so the cluster's partition settings decide where jobs run.
 
 Before writing an association, the connector makes `none` the user's default account. `none` runs no jobs, so each job
 must name the allocation it charges.
@@ -96,8 +94,7 @@ The event handlers write audit rows with `source=slurm`. The sweep writes none.
 |---|---|
 | `compute_allocation` | `ComputeAllocationCreationSucceeded`, `ComputeAllocationCreationFailed`, `ComputeAllocationProvisioned`, `ComputeAllocationDeprovisioned`, `ComputeAllocationUpdateFailed`, `ComputeAllocationDeletionFailed` |
 | `compute_allocation_resource_mapping` | `ComputeAllocationResourceMappingCreationSucceeded`, `ComputeAllocationResourceMappingCreationFailed` |
-| `compute_allocation_membership` | `ComputeAllocationMembershipCreationSucceeded`, `ComputeAllocationMembershipCreationFailed`, `ComputeAllocationMembershipDeprovisioned`, `ComputeAllocationMembershipUpdateFailed`, `ComputeAllocationMembershipDeletionFailed` |
-| `compute_allocation_membership_resource_override` | `ComputeAllocationMembershipResourceOverrideCreationSucceeded`, `ComputeAllocationMembershipResourceOverrideCreationFailed` |
+| `compute_allocation_membership` | `ComputeAllocationMembershipCreationSucceeded`, `ComputeAllocationMembershipCreationFailed`, `ComputeAllocationMembershipDeprovisioned`, `ComputeAllocationMembershipUpdateSucceeded`, `ComputeAllocationMembershipUpdateFailed`, `ComputeAllocationMembershipDeletionFailed` |
 
 The [event bus](../../../docs/architecture.md#event-bus) retries failed handlers. A resource with an empty
 `resource_type` fails at once, because a retry cannot fix it.

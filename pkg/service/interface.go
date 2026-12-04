@@ -206,18 +206,6 @@ type ComputeAllocationMembershipService interface {
 	DeleteComputeAllocationMembership(ctx context.Context, id string) error
 }
 
-// ComputeAllocationMembershipResourceOverrideService exposes per-membership
-// resource overrides.
-type ComputeAllocationMembershipResourceOverrideService interface {
-	CreateComputeAllocationMembershipResourceOverride(ctx context.Context, o *models.ComputeAllocationMembershipResourceOverride) (*models.ComputeAllocationMembershipResourceOverride, error)
-	GetComputeAllocationMembershipResourceOverride(ctx context.Context, id string) (*models.ComputeAllocationMembershipResourceOverride, error)
-	GetComputeAllocationMembershipResourceOverrideByPair(ctx context.Context, membershipID, resourceID string) (*models.ComputeAllocationMembershipResourceOverride, error)
-	ListOverridesForMembership(ctx context.Context, membershipID string) ([]models.ComputeAllocationMembershipResourceOverride, error)
-	ListOverridesForResource(ctx context.Context, resourceID string) ([]models.ComputeAllocationMembershipResourceOverride, error)
-	UpdateComputeAllocationMembershipResourceOverride(ctx context.Context, o *models.ComputeAllocationMembershipResourceOverride) (*models.ComputeAllocationMembershipResourceOverride, error)
-	DeleteComputeAllocationMembershipResourceOverride(ctx context.Context, id string) error
-}
-
 // ComputeAllocationUsageService exposes usage accounting.
 type ComputeAllocationUsageService interface {
 	CreateComputeAllocationUsage(ctx context.Context, u *models.ComputeAllocationUsage) (*models.ComputeAllocationUsage, error)
@@ -320,7 +308,6 @@ type CoreService interface {
 	ComputeAllocationChangeRequestEventService
 	ComputeAllocationMembershipService
 	ProjectMembershipService
-	ComputeAllocationMembershipResourceOverrideService
 	ComputeAllocationUsageService
 	AuditEventService
 	UserPrivilegeService

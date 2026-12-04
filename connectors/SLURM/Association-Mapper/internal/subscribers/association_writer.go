@@ -117,8 +117,11 @@ func (a *AssociationSubscriber) upsertAssociationsForMembership(ctx context.Cont
 
 // Builds the member's association without writing it. It has no partition,
 // so the cluster's own partition settings decide where the member can run.
-// Returns nil when the allocation is not active.
+// Returns nil when the membership or allocation is not active.
 func (a *AssociationSubscriber) desiredAssociationForMembership(ctx context.Context, membership models.ComputeAllocationMembership) (*client.Association, error) {
+	if membership.MembershipStatus != models.ACTIVE {
+		return nil, nil
+	}
 	allocation, err := a.coreService.GetComputeAllocation(ctx, membership.ComputeAllocationID)
 	if err != nil {
 		return nil, fmt.Errorf("get compute allocation: %w", err)
@@ -141,49 +144,10 @@ func (a *AssociationSubscriber) desiredAssociationForMembership(ctx context.Cont
 		return nil, errNotProvisioned
 	}
 
-	overrides, err := a.coreService.ListOverridesForMembership(ctx, membership.ID)
-	if err != nil {
-		return nil, fmt.Errorf("list overrides for membership: %w", err)
-	}
-	limits, err := a.limitsFor(ctx, overrides)
-	if err != nil {
-		return nil, err
-	}
 	return &client.Association{
 		Account: slurmAccount(allocation.Name),
 		Cluster: cluster.Name,
 		User:    csu.LocalUsername,
 		QoS:     []string{"normal"},
-		Limits:  limits,
 	}, nil
-}
-
-// Builds the member's limits from their overrides. The association covers
-// every partition, so overrides on two GPU resources become one GPU limit,
-// their sum. CPU and GPU stay separate.
-func (a *AssociationSubscriber) limitsFor(ctx context.Context, overrides []models.ComputeAllocationMembershipResourceOverride) (client.AssocLimits, error) {
-	var limits client.AssocLimits
-	for _, o := range overrides {
-		resource, err := a.coreService.GetComputeAllocationResource(ctx, o.ComputeAllocationResourceID)
-		if err != nil {
-			return limits, fmt.Errorf("get compute allocation resource: %w", err)
-		}
-		if o.OverrideResourceAmount > 0 {
-			limits.GrpTRES = addTRES(limits.GrpTRES, tresFor(resource.ResourceType, o.OverrideResourceAmount))
-		}
-		if o.OverrideResourceTime > 0 {
-			limits.GrpTRESMins = addTRES(limits.GrpTRESMins, tresFor(resource.ResourceType, o.OverrideResourceTime))
-		}
-	}
-	return limits, nil
-}
-
-func addTRES(list []client.TRES, t client.TRES) []client.TRES {
-	for i := range list {
-		if list[i].Type == t.Type && list[i].Name == t.Name {
-			list[i].Count += t.Count
-			return list
-		}
-	}
-	return append(list, t)
 }

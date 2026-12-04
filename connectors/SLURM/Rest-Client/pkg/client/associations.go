@@ -23,6 +23,8 @@ import (
 	"log"
 	"log/slog"
 	"net/url"
+	"slices"
+	"strings"
 )
 
 type AssocFilter struct {
@@ -143,6 +145,8 @@ func (c *Client) DeleteAssociation(f AssocFilter) error {
 	if err != nil {
 		return err
 	}
+	// slurmrestd refuses to delete a user's partition-less association while a partition one remains, so those go first.
+	slices.SortStableFunc(matched, func(a, b Association) int { return strings.Compare(b.Partition, a.Partition) })
 	for _, assoc := range matched {
 		if assoc.User == "" {
 			continue
