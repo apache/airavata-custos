@@ -133,8 +133,8 @@ expectations:
             user_id: { from: "users.id where email=pat.madison@baseline.example.edu" } }
 
     compute_cluster_users:
-      # PI CCUs come from request_project_create; the merge dedups Sam's against
-      # Pat's. request_account_create packets add CCUs for Casey, Riley, Morgan.
+      # PI CCUs come from request_project_create; the reviewing admin keeps Pat's and
+      # drops Sam's. request_account_create packets add CCUs for Casey, Riley, Morgan.
       total_count: 4
       rows:
         - { compute_cluster_id: "${AMIE_CLUSTER_ID}",
@@ -176,11 +176,10 @@ expectations:
       CREATE_ALLOCATION: 3    # supplement-delivery still audits CREATE_ALLOCATION
       ATTACH_RESOURCE: 2      # one per allocation; supplement attach is a no-op
       CREATE_MEMBERSHIP: 5    # 2 PIs + 3 account_create
-      REPLY_HELD: 3           # each account_create waits for its cluster account approval
+      REPLY_HELD: 4           # each account_create waits for its cluster account approval, the merge for an admin
       REPLY_SENT: 11          # everything except inform_transaction_complete, each once
       PERSIST_DNS: 3          # 2 from data_*, 1 delete from request_user_modify
       UPDATE_PERSON: 1
-      MERGE_PERSONS: 1
       TRANSACTION_COMPLETE: 1
 
   processing_events:
@@ -308,9 +307,9 @@ verification_queries:
     sql: |
       SELECT event_type, entity_type, entity_id, details
       FROM audit_events
-      WHERE source = 'amie' AND event_type = 'MERGE_PERSONS';
+      WHERE source = 'core' AND event_type = 'USER_MERGED';
     expect:
-      one row, entity_type=user, details contains "merged <retiring_id> into <survivor_id>: <reason>"
+      one row, entity_type=user, entity_id=<survivor_id>, details name the admin and <retiring_id>
 
   - name: audit action counts
     sql: |

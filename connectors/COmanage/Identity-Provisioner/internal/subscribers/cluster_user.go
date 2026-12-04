@@ -34,9 +34,9 @@ import (
 	"github.com/apache/airavata-custos/pkg/service"
 )
 
-// Subscriber drives the orchestrator from three events,
-// ComputeClusterUserApproveEvent, ComputeClusterUserDeleteEvent, and UserOnboardedEvent.
-// Both are ignored if the user doesn't have a cluster account on `CustosClusterID`.
+// Subscriber drives the orchestrator from four events,
+// ComputeClusterUserApproveEvent, ComputeClusterUserDeleteEvent, UserOnboardedEvent, and UserMergeEvent.
+// All are ignored if the user doesn't have a cluster account on `CustosClusterID`.
 type Subscriber struct {
 	ops             provisioner
 	bus             *events.Bus
@@ -47,6 +47,7 @@ type Subscriber struct {
 // provisioner is what the subscriber needs from the orchestrator.
 type provisioner interface {
 	EnsureClusterAccount(ctx context.Context, cu *models.ComputeClusterUser) error
+	LinkUserToAccountPerson(ctx context.Context, cu *models.ComputeClusterUser) error
 	RemoveClusterAccount(ctx context.Context, cu *models.ComputeClusterUser) error
 	EnsureClusterAdminMembership(ctx context.Context, cu *models.ComputeClusterUser) error
 	EnsureAllocationGroup(ctx context.Context, a *models.ComputeAllocation) error
@@ -69,6 +70,7 @@ func (s *Subscriber) RegisterSubscribers(subscriber string) {
 	s.bus.SubscribeComputeClusterUserApproved(subscriber, s.handleClusterUserApproved)
 	s.bus.SubscribeComputeClusterUserDeleted(subscriber, s.handleClusterUserDeleted)
 	s.bus.SubscribeUserOnboarded(subscriber, s.handleUserOnboarded)
+	s.bus.SubscribeUserMerged(subscriber, s.handleUserMerged)
 
 	s.bus.SubscribeComputeAllocationCreated(subscriber, s.handleComputeAllocationChanged)
 	s.bus.SubscribeComputeAllocationUpdated(subscriber, s.handleComputeAllocationChanged)
@@ -92,6 +94,28 @@ func (s *Subscriber) handleClusterUserDeleted(ctx context.Context, cu models.Com
 		return err
 	}
 	return s.syncUserAllocations(ctx, cu.UserID)
+}
+
+// handleUserMerged keeps the survivor's account on the registry person holding it, so its uid stays,
+// then provisions again so that person gets the survivor's OIDC `sub`.
+func (s *Subscriber) handleUserMerged(ctx context.Context, merge models.UserMerge) error {
+	cu, err := s.core.GetComputeClusterUserByPair(ctx, s.custosClusterID, merge.SurvivingUserID)
+	if errors.Is(err, service.ErrNotFound) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if cu.ProvisionedAt == nil {
+		return nil
+	}
+	ctx = audit.WithSource(ctx, "comanage")
+	ctx, span := tracing.Start(ctx, "comanage.user_merged")
+	defer span.End()
+	if err := s.ops.LinkUserToAccountPerson(ctx, cu); err != nil {
+		return err
+	}
+	return s.ops.EnsureClusterAccount(ctx, cu)
 }
 
 // handleUserOnboarded re-runs provisioning once the `User` has a `sub`.

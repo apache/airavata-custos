@@ -269,8 +269,8 @@ func TestResolveCaller_DropsTheCachedCallerOnIdentityChange(t *testing.T) {
 			return svc.UpdateUserIdentity(ctx(), &models.UserIdentity{ID: id, OIDCSub: "sub-other"})
 		},
 		"user deleted": func(svc *Service, user, _, _ string) error { return svc.DeleteUser(ctx(), user) },
-		"user merged": func(svc *Service, user, other, _ string) error {
-			_, err := svc.MergeUsers(ctx(), other, user)
+		"user merged": func(svc *Service, user, other, id string) error {
+			_, err := svc.MergeUsers(ctx(), other, user, []string{userMergeOptionID(models.UserMergeUserIdentity, id)}, nil, "admin")
 			return err
 		},
 	}

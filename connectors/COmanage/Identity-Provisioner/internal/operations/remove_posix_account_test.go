@@ -23,12 +23,13 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/apache/airavata-custos/connectors/COmanage/Identity-Provisioner/internal/client"
 	"github.com/apache/airavata-custos/pkg/models"
 )
 
 // Make sure removing an account takes it off the person and deletes its primary group, binding first.
 func TestRemoveClusterAccount_RemovesTheAccountAndItsPrimaryGroup(t *testing.T) {
-	reg := &mockRegistry{account: "jdoe", userGroup: 55}
+	reg := accountHeldByPerson42()
 	srv := mockComanageServer(t, reg)
 	defer srv.Close()
 	core := adminCore()
@@ -50,9 +51,29 @@ func TestRemoveClusterAccount_RemovesTheAccountAndItsPrimaryGroup(t *testing.T) 
 	}
 }
 
+// Make sure the account is taken off the person holding it, not the person its user links to, as after a merge.
+func TestRemoveClusterAccount_EditsThePersonHoldingTheAccount(t *testing.T) {
+	srv := mockComanageServer(t, accountHeldByPerson42())
+	defer srv.Close()
+	core := &fakeCore{user: &models.User{ID: "user-1"}, identities: []models.UserIdentity{comanageLink("ui-own", "Person200")}}
+
+	cu := &models.ComputeClusterUser{ID: "ccu-1", UserID: "user-1", LocalUsername: "jdoe"}
+	if err := newOrchestratorForTest(t, srv, core, adminGroupName).RemoveClusterAccount(context.Background(), cu); err != nil {
+		t.Fatalf("RemoveClusterAccount: %v", err)
+	}
+
+	if !slices.ContainsFunc(core.auditEvents, func(e models.AuditEvent) bool {
+		return e.EventType == "ComanageClusterAccountRemoved" && strings.Contains(e.Details, "comanage_id=Person100099")
+	}) {
+		t.Errorf("account not removed from Person100099: %+v", core.auditEvents)
+	}
+}
+
 // Make sure removing an admin's account also takes the person out of the admin group.
 func TestRemoveClusterAccount_TakesAnAdminOutOfTheAdminGroup(t *testing.T) {
-	reg := &mockRegistry{account: "jdoe", adminGroup: adminGroupID, adminMember: true}
+	reg := accountHeldByPerson42()
+	reg.adminGroup = adminGroupID
+	reg.members = append(reg.members, client.CoGroupMemberListOne{Id: 9, CoGroupId: adminGroupID, Person: client.IdentifierParent{Type: "CO", Id: 42}, Member: true})
 	srv := mockComanageServer(t, reg)
 	defer srv.Close()
 
@@ -66,13 +87,13 @@ func TestRemoveClusterAccount_TakesAnAdminOutOfTheAdminGroup(t *testing.T) {
 	}
 }
 
-// Make sure a second run, with nothing left in the registry, writes nothing and does not fail.
+// Make sure a second run, with the primary group gone, writes nothing, even to an admin the user links to.
 func TestRemoveClusterAccount_SecondRunChangesNothing(t *testing.T) {
-	reg := &mockRegistry{}
+	reg := &mockRegistry{adminGroup: adminGroupID, adminMember: true}
 	srv := mockComanageServer(t, reg)
 	defer srv.Close()
 
-	cu := &models.ComputeClusterUser{ID: "ccu-1", UserID: "user-1", LocalUsername: "jdoe"}
+	cu := &models.ComputeClusterUser{ID: "ccu-1", UserID: "user-1", LocalUsername: "jdoe", AccessLevel: models.ClusterAccessAdmin}
 	if err := newOrchestratorForTest(t, srv, adminCore(), adminGroupName).RemoveClusterAccount(context.Background(), cu); err != nil {
 		t.Fatalf("RemoveClusterAccount: %v", err)
 	}

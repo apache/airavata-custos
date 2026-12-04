@@ -37,6 +37,9 @@ func (f *fakeOps) EnsureClusterAccount(_ context.Context, cu *models.ComputeClus
 	return nil
 }
 func (f *fakeOps) RemoveClusterAccount(context.Context, *models.ComputeClusterUser) error { return nil }
+func (f *fakeOps) LinkUserToAccountPerson(context.Context, *models.ComputeClusterUser) error {
+	return nil
+}
 func (f *fakeOps) EnsureClusterAdminMembership(_ context.Context, cu *models.ComputeClusterUser) error {
 	f.admins = append(f.admins, cu.ID)
 	return nil

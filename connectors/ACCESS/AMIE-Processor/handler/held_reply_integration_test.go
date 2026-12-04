@@ -81,7 +81,7 @@ func TestHeldReplies_ApprovalSendsHeldReplyOnce(t *testing.T) {
 	approvePendingAccounts(t, database, svc)
 
 	amie := &fakeAmieClient{}
-	held := NewHeldReplies(database, store.NewPacketStore(database), amie, newTestAuditService(database))
+	held := NewHeldReplies(database, store.NewPacketStore(database), store.NewEventStore(database), store.NewUserDNStore(database), amie, newTestAuditService(database))
 	account := reviewedAccount(t, svc, *pkt.HeldFor)
 	ctx, delivery := tracing.Start(context.Background(), "delivery")
 	for range 2 {
@@ -154,7 +154,7 @@ func TestHeldReplies_DenialSendsFailureWithReason(t *testing.T) {
 	}
 
 	amie := &fakeAmieClient{}
-	held := NewHeldReplies(database, store.NewPacketStore(database), amie, newTestAuditService(database))
+	held := NewHeldReplies(database, store.NewPacketStore(database), store.NewEventStore(database), store.NewUserDNStore(database), amie, newTestAuditService(database))
 	if err := held.denied(context.Background(), reviewedAccount(t, svc, *pkt.HeldFor)); err != nil {
 		t.Fatalf("denied: %v", err)
 	}
@@ -180,11 +180,26 @@ func TestHeldReplies_FailedSendKeepsPacketWaiting(t *testing.T) {
 	approvePendingAccounts(t, database, svc)
 
 	amie := &fakeAmieClient{FailWith: errors.New("simulated AMIE outage")}
-	held := NewHeldReplies(database, store.NewPacketStore(database), amie, newTestAuditService(database))
+	held := NewHeldReplies(database, store.NewPacketStore(database), store.NewEventStore(database), store.NewUserDNStore(database), amie, newTestAuditService(database))
 	if err := held.approved(context.Background(), reviewedAccount(t, svc, *pkt.HeldFor)); err == nil {
 		t.Fatal("expected an error when the reply fails")
 	}
 	if got := packetStatus(t, database, pkt.ID); got != model.PacketStatusWaitingApproval {
 		t.Errorf("packet status: got %s, want %s", got, model.PacketStatusWaitingApproval)
+	}
+}
+
+// Make sure a reply held on a cluster account review is not refused here: the account review answers it.
+func TestHeldReplies_RefuseLeavesAnAccountReviewWaiting(t *testing.T) {
+	database := setupTestDB(t)
+	pkt := holdAccountReply(t, database, newTestCoreService(database))
+
+	amie := &fakeAmieClient{}
+	held := NewHeldReplies(database, store.NewPacketStore(database), store.NewEventStore(database), store.NewUserDNStore(database), amie, newTestAuditService(database))
+	if err := held.Refuse(tracingtest.Context(), pkt.ID, "no"); !errors.Is(err, ErrPacketNotWaiting) {
+		t.Errorf("Refuse: got %v, want %v", err, ErrPacketNotWaiting)
+	}
+	if got := packetStatus(t, database, pkt.ID); got != model.PacketStatusWaitingApproval || len(amie.Replies) != 0 {
+		t.Errorf("packet status %s with %d replies, want %s with none", got, len(amie.Replies), model.PacketStatusWaitingApproval)
 	}
 }

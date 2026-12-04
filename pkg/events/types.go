@@ -44,6 +44,7 @@ const (
 	UserUpdateEvent    EventType = "user::update"
 	UserDeleteEvent    EventType = "user::delete"
 	UserOnboardedEvent EventType = "user::onboarded"
+	UserMergeEvent     EventType = "user::merge"
 )
 
 // Organization lifecycle message types.

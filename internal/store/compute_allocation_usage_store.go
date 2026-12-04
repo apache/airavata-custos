@@ -143,3 +143,19 @@ func (s *pgComputeAllocationUsageStore) Delete(ctx context.Context, tx *sql.Tx, 
 	_, err := tx.ExecContext(ctx, `DELETE FROM compute_allocation_usages WHERE id = $1`, id)
 	return err
 }
+
+func (s *pgComputeAllocationUsageStore) DeleteByAllocationAndUser(ctx context.Context, tx *sql.Tx, allocationID, userID string) error {
+	_, err := tx.ExecContext(ctx, `DELETE FROM compute_allocation_usages WHERE compute_allocation_id = $1 AND user_id = $2`, allocationID, userID)
+	return err
+}
+
+func (s *pgComputeAllocationUsageStore) ReassignUser(ctx context.Context, tx *sql.Tx, fromUserID, toUserID string) error {
+	_, err := tx.ExecContext(ctx, `UPDATE compute_allocation_usages SET user_id = $1 WHERE user_id = $2`, toUserID, fromUserID)
+	return err
+}
+
+func (s *pgComputeAllocationUsageStore) SumByUserTx(ctx context.Context, tx *sql.Tx, userID string) (usages []UserAllocationUsage, err error) {
+	err = (&sqlx.Tx{Tx: tx, Mapper: s.db.Mapper}).SelectContext(ctx, &usages, `SELECT compute_allocation_id, user_id, count(*) AS records,
+		sum(used_su_amount) AS su FROM compute_allocation_usages WHERE user_id = $1 GROUP BY 1, 2 ORDER BY 1`, userID)
+	return
+}

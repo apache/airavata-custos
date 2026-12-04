@@ -108,6 +108,11 @@ func (s *pgStorageStore) Users(ctx context.Context, tx *sql.Tx, userID string) (
 	return
 }
 
+func (s *pgStorageStore) ReleaseByUser(ctx context.Context, tx *sql.Tx, userID string) error {
+	_, err := tx.ExecContext(ctx, `UPDATE storages SET status = 'pending_deletion', user_id = NULL WHERE user_id = $1`, userID)
+	return err
+}
+
 func (s *pgStorageStore) Retire(ctx context.Context, tx *sql.Tx, scope StorageScope, claimedClusterIDs []string, keptTypes []models.StorageType, desired []models.Storage) error {
 	var desiredClusterIDs, desiredPaths []string
 	for _, st := range desired {

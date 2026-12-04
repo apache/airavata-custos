@@ -226,13 +226,35 @@ func (s *Server) updateUser(w http.ResponseWriter, r *http.Request) {
 	common.WriteJSON(w, http.StatusOK, updated)
 }
 
+// @Summary	List the choices of a user merge
+// @Description	Returns every item the two users hold, grouped into choices of which the merged user keeps one option; a lone option is kept or dropped, except an allocation membership, which is kept. An item both users hold alike is one option.
+// @Tags	Users
+// @Security	BearerAuth
+// @Produce	json
+// @Param	surviving_user_id	query	string	true	"Surviving user ID"
+// @Param	retiring_user_id	query	string	true	"Retiring user ID"
+// @Success	200	{array}	[]models.UserMergeOption
+// @Failure	400	{object}	object{error=string}
+// @Router	/users/merge [get]
+func (s *Server) listUserMergeChoices(w http.ResponseWriter, r *http.Request) {
+	choices, err := s.svc.UserMergeChoices(r.Context(), r.URL.Query().Get("surviving_user_id"), r.URL.Query().Get("retiring_user_id"))
+	if err != nil {
+		common.WriteServiceError(w, err)
+		return
+	}
+	common.WriteJSON(w, http.StatusOK, choices)
+}
+
 type mergeUsersRequest struct {
 	SurvivingUserID string `json:"surviving_user_id"`
 	RetiringUserID  string `json:"retiring_user_id"`
+	// Kept and Dropped name every option of GET /users/merge once.
+	Kept    []string `json:"kept"`
+	Dropped []string `json:"dropped"`
 }
 
 // @Summary	Merge two users
-// @Description	Merges the retiring user into the surviving user; the surviving record is returned.
+// @Description	Merges the retiring user into the surviving user on the caller's confirmation. The survivor ends with the kept items and the dropped ones are deleted; the surviving record is returned.
 // @Tags	Users
 // @Security	BearerAuth
 // @Accept	json
@@ -243,12 +265,16 @@ type mergeUsersRequest struct {
 // @Failure	404	{object}	object{error=string}
 // @Router	/users/merge [post]
 func (s *Server) mergeUsers(w http.ResponseWriter, r *http.Request) {
+	caller := common.RequireCaller(w, r)
+	if caller == nil {
+		return
+	}
 	var req mergeUsersRequest
 	if err := common.DecodeJSON(r, &req); err != nil {
 		common.WriteError(w, http.StatusBadRequest, err)
 		return
 	}
-	survivor, err := s.svc.MergeUsers(r.Context(), req.SurvivingUserID, req.RetiringUserID)
+	survivor, err := s.svc.MergeUsers(r.Context(), req.SurvivingUserID, req.RetiringUserID, req.Kept, req.Dropped, caller.UserID)
 	if err != nil {
 		common.WriteServiceError(w, err)
 		return

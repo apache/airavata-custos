@@ -50,3 +50,9 @@ func (b *Bus) SubscribeUserDeleted(subscriber string, handler UserHandler) {
 func (b *Bus) SubscribeUserOnboarded(subscriber string, handler UserHandler) {
 	subscribeTyped(b, subscriber, UserOnboardedEvent, handler)
 }
+
+type UserMergeHandler func(ctx context.Context, merge models.UserMerge) error
+
+func (b *Bus) SubscribeUserMerged(subscriber string, handler UserMergeHandler) {
+	subscribeTyped(b, subscriber, UserMergeEvent, handler)
+}

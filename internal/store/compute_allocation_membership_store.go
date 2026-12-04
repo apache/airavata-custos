@@ -134,17 +134,6 @@ func (s *pgComputeAllocationMembershipStore) Update(ctx context.Context, tx *sql
 }
 
 func (s *pgComputeAllocationMembershipStore) ReassignUser(ctx context.Context, tx *sql.Tx, fromUserID, toUserID string) error {
-	if _, err := tx.ExecContext(ctx,
-		`DELETE FROM compute_allocation_memberships
-		 WHERE user_id = $1
-		   AND compute_allocation_id IN (
-		       SELECT compute_allocation_id FROM (
-		           SELECT compute_allocation_id FROM compute_allocation_memberships WHERE user_id = $2
-		       ) AS s
-		   )`,
-		fromUserID, toUserID); err != nil {
-		return err
-	}
 	_, err := tx.ExecContext(ctx,
 		`UPDATE compute_allocation_memberships SET user_id = $1 WHERE user_id = $2`,
 		toUserID, fromUserID)

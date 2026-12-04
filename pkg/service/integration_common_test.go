@@ -105,6 +105,12 @@ func seedUser(t *testing.T, database *sqlx.DB, email string) string {
 	return userID
 }
 
+// seedNamedUser seeds a user whose email starts with name and is unique.
+func seedNamedUser(t *testing.T, database *sqlx.DB, name string) string {
+	t.Helper()
+	return seedUser(t, database, name+"-"+uuid.NewString()+"@example.edu")
+}
+
 // seedPrivilegesGrant directly inserts an active grant of privileges:grant for
 // userID. Bypasses the service guards so tests can stand up a granter without
 // a chicken-and-egg dependency.

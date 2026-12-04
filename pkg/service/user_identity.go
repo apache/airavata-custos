@@ -187,14 +187,16 @@ func (s *Service) DeleteUserIdentity(ctx context.Context, id string) error {
 	if e == nil {
 		return ErrNotFound
 	}
-	if err := s.inTx(ctx, func(tx *sql.Tx) error {
-		if err := s.userIdentities.Delete(ctx, tx, id); err != nil {
-			return err
-		}
-		return s.eventBus.Publish(ctx, tx, events.UserIdentityDeleteEvent, e)
-	}); err != nil {
+	if err := s.inTx(ctx, func(tx *sql.Tx) error { return s.deleteUserIdentityTx(ctx, tx, *e) }); err != nil {
 		return fmt.Errorf("delete user identity: %w", err)
 	}
 	s.InvalidateAllIdentities()
 	return nil
+}
+
+func (s *Service) deleteUserIdentityTx(ctx context.Context, tx *sql.Tx, e models.UserIdentity) error {
+	if err := s.userIdentities.Delete(ctx, tx, e.ID); err != nil {
+		return err
+	}
+	return s.eventBus.Publish(ctx, tx, events.UserIdentityDeleteEvent, e)
 }

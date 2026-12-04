@@ -1101,6 +1101,40 @@ definitions:
       total:
         type: integer
     type: object
+  UserMergeItemKind:
+    enum:
+    - user_identity
+    - compute_cluster_user
+    - compute_allocation_membership
+    - project_role
+    - privilege
+    - role
+    - agreement_acceptance
+    - compute_allocation_usage
+    type: string
+    x-enum-varnames:
+    - UserMergeUserIdentity
+    - UserMergeComputeClusterUser
+    - UserMergeComputeAllocationMembership
+    - UserMergeProjectRole
+    - UserMergePrivilege
+    - UserMergeRole
+    - UserMergeAgreementAcceptance
+    - UserMergeComputeAllocationUsage
+  UserMergeOption:
+    properties:
+      detail:
+        type: string
+      id:
+        type: string
+      kind:
+        $ref: '#/definitions/UserMergeItemKind'
+      label:
+        type: string
+      user_id:
+        description: The user who holds it.
+        type: string
+    type: object
   UserPrivilege:
     properties:
       granted_at:
@@ -1283,6 +1317,15 @@ definitions:
     type: object
   mergeUsersRequest:
     properties:
+      dropped:
+        items:
+          type: string
+        type: array
+      kept:
+        description: Kept and Dropped name every option of GET /users/merge once.
+        items:
+          type: string
+        type: array
       retiring_user_id:
         type: string
       surviving_user_id:
@@ -6666,11 +6709,51 @@ paths:
       tags:
       - User Identities
   /users/merge:
+    get:
+      description: Returns every item the two users hold, grouped into choices of
+        which the merged user keeps one option; a lone option is kept or dropped,
+        except an allocation membership, which is kept. An item both users hold alike
+        is one option.
+      parameters:
+      - description: Surviving user ID
+        in: query
+        name: surviving_user_id
+        required: true
+        type: string
+      - description: Retiring user ID
+        in: query
+        name: retiring_user_id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              items:
+                $ref: '#/definitions/UserMergeOption'
+              type: array
+            type: array
+        "400":
+          description: Bad Request
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: List the choices of a user merge
+      tags:
+      - Users
     post:
       consumes:
       - application/json
-      description: Merges the retiring user into the surviving user; the surviving
-        record is returned.
+      description: Merges the retiring user into the surviving user on the caller's
+        confirmation. The survivor ends with the kept items and the dropped ones are
+        deleted; the surviving record is returned.
       parameters:
       - description: Merge payload
         in: body

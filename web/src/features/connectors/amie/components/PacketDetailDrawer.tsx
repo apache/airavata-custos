@@ -107,6 +107,30 @@ function StateMachineBreadcrumb({ packet }: { packet: Packet }) {
   );
 }
 
+// What a held reply waits on: a person merge on the two users' merge, any other packet on its cluster account review.
+function HeldReplyNotice({ type }: { type: string }) {
+  const [waitsOn, href, label] =
+    type === "request_person_merge"
+      ? [
+          "an admin merges the two users, or refuses it by resolving this packet",
+          "/admin/users/management",
+          "Merge users",
+        ]
+      : [
+          "an admin reviews the cluster account",
+          "/admin/users/account-approvals",
+          "Review cluster accounts",
+        ];
+  return (
+    <div className="rounded-md bg-[color:var(--tone-warn-bg)] p-3 text-sm text-[color:var(--tone-warn-fg)]">
+      The reply to ACCESS is held until {waitsOn}.{" "}
+      <Link href={href} className="font-medium underline">
+        {label}
+      </Link>
+    </div>
+  );
+}
+
 function OverviewTab({ packet }: { packet: Packet }) {
   return (
     <div className="space-y-4">
@@ -130,17 +154,10 @@ function OverviewTab({ packet }: { packet: Packet }) {
         <dt className="text-muted-foreground">Updated</dt>
         <dd className="tabular-nums">{formatDate(packet.updated_at)}</dd>
       </dl>
-      {packet.status === "WAITING_APPROVAL" ? (
-        <div className="rounded-md bg-[color:var(--tone-warn-bg)] p-3 text-sm text-[color:var(--tone-warn-fg)]">
-          The reply to ACCESS is held until an admin reviews the cluster account.{" "}
-          <Link href="/admin/users/account-approvals" className="font-medium underline">
-            Review cluster accounts
-          </Link>
-        </div>
-      ) : null}
+      {packet.status === "WAITING_APPROVAL" ? <HeldReplyNotice type={packet.type} /> : null}
       {packet.status === "REFUSED" ? (
         <div className="rounded-md bg-muted p-3 text-sm text-muted-foreground">
-          An admin denied the cluster account. ACCESS was sent a failure with the reason.
+          An admin refused this request. ACCESS was sent a failure with the reason.
         </div>
       ) : null}
       {packet.last_error ? (

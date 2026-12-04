@@ -218,27 +218,48 @@ paths:
       - AMIE Packets
   /connectors/amie/packets/{id}/resolve:
     post:
+      consumes:
+      - application/json
       parameters:
       - description: AMIE packet ID
         in: path
         name: id
         required: true
         type: string
+      - description: Reason sent to ACCESS
+        in: body
+        name: body
+        required: true
+        schema:
+          properties:
+            reason:
+              type: string
+          type: object
       produces:
       - application/json
       responses:
-        "501":
-          description: Not Implemented
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/PacketResponse'
+        "400":
+          description: Missing reason
           schema:
             properties:
               error:
                 type: string
-              message:
+            type: object
+        "409":
+          description: Packet is not a waiting person merge
+          schema:
+            properties:
+              error:
                 type: string
             type: object
       security:
       - BearerAuth: []
-      summary: Resolve an AMIE packet (not yet implemented)
+      summary: 'Refuse a waiting AMIE person merge: ACCESS is sent a failure that
+        carries the reason'
       tags:
       - AMIE Packets
   /connectors/amie/packets/{id}/retry:

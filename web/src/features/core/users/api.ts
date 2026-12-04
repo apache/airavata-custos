@@ -25,12 +25,15 @@ import {
 } from "@/features/core/identity/schemas";
 import type { PostUsersByIdRolesData } from "@/generated/core/types.gen";
 import {
+  type MergeUsersRequest,
   type Role,
   type User,
   type UserIdentity,
   type UserListResponse,
+  type UserMergeOption,
   type UserRole,
   zGetUsersByIdResponse,
+  zGetUsersMergeResponse,
   zGetUsersResponse,
   zUser,
   zUserRole,
@@ -42,6 +45,10 @@ import type { UserListParams } from "./types";
 export async function createUser(payload: CreateUserPayload): Promise<User> {
   const body = createUserPayloadSchema.parse(payload);
   return zUser.parse(await apiFetch("/users", { method: "POST", body }));
+}
+
+export async function mergeUsers(body: MergeUsersRequest): Promise<User> {
+  return zUser.parse(await apiFetch("/users/merge", { method: "POST", body }));
 }
 
 export async function listUsers(params: UserListParams = {}): Promise<UserListResponse> {
@@ -74,6 +81,17 @@ export async function listRolesForUser(userId: string): Promise<UserRole[]> {
 
 export async function listUserIdentities(userId: string): Promise<UserIdentity[]> {
   return userIdentitiesResponseSchema.parse(await apiFetch(`/users/${userId}/user-identities`));
+}
+
+export async function listUserMergeChoices(
+  survivingUserId: string,
+  retiringUserId: string,
+): Promise<UserMergeOption[][]> {
+  const query = new URLSearchParams({
+    surviving_user_id: survivingUserId,
+    retiring_user_id: retiringUserId,
+  });
+  return zGetUsersMergeResponse.parse(await apiFetch(`/users/merge?${query}`));
 }
 
 export async function listDirectPrivileges(userId: string): Promise<UserPrivilege[]> {

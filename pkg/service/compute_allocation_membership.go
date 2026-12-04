@@ -227,13 +227,15 @@ func (s *Service) DeleteComputeAllocationMembership(ctx context.Context, id stri
 	if existing == nil {
 		return ErrNotFound
 	}
-	if err := s.inTx(ctx, func(tx *sql.Tx) error {
-		if err := s.memberships.Delete(ctx, tx, id); err != nil {
-			return err
-		}
-		return s.eventBus.Publish(ctx, tx, events.ComputeAllocationMembershipDeleteEvent, existing)
-	}); err != nil {
+	if err := s.inTx(ctx, func(tx *sql.Tx) error { return s.deleteComputeAllocationMembershipTx(ctx, tx, *existing) }); err != nil {
 		return fmt.Errorf("delete compute allocation membership: %w", err)
 	}
 	return nil
+}
+
+func (s *Service) deleteComputeAllocationMembershipTx(ctx context.Context, tx *sql.Tx, m models.ComputeAllocationMembership) error {
+	if err := s.memberships.Delete(ctx, tx, m.ID); err != nil {
+		return err
+	}
+	return s.eventBus.Publish(ctx, tx, events.ComputeAllocationMembershipDeleteEvent, m)
 }

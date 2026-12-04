@@ -38,7 +38,9 @@ import {
   listRolesCatalog,
   listRolesForUser,
   listUserIdentities,
+  listUserMergeChoices,
   listUsers,
+  mergeUsers,
   removeUserRole,
   updatePendingUserEmail,
 } from "./api";
@@ -137,6 +139,31 @@ export function useCreateUser() {
   return useMutation({
     mutationFn: (payload: CreateUserPayload) => createUser(payload),
     onSuccess: () => client.invalidateQueries({ queryKey: userKeys.all }),
+  });
+}
+
+export function useMergeUsers() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: mergeUsers,
+    onSuccess: () =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: userKeys.all }),
+        client.invalidateQueries({ queryKey: clusterAccountKeys.all }),
+        client.invalidateQueries({ queryKey: ["allocations"] }),
+        client.invalidateQueries({ queryKey: ["projects"] }),
+      ]),
+  });
+}
+
+// The choices of merging the two users; no data until both are chosen.
+export function useUserMergeChoices(survivor: User | undefined, retiring: User | undefined) {
+  const [survivingId, retiringId] = [survivor?.id, retiring?.id];
+  return useQuery({
+    queryKey: [...userKeys.all, "merge", survivingId, retiringId],
+    queryFn:
+      survivingId && retiringId ? () => listUserMergeChoices(survivingId, retiringId) : skipToken,
+    staleTime: 0,
   });
 }
 
