@@ -22,6 +22,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/apache/airavata-custos/connectors/SLURM/Association-Mapper/internal/qos"
 	"github.com/apache/airavata-custos/connectors/SLURM/Rest-Client/pkg/client"
 	"github.com/apache/airavata-custos/pkg/events"
 	"github.com/apache/airavata-custos/pkg/models"
@@ -41,22 +42,36 @@ type SlurmClient interface {
 	ListAssociations(f client.AssocFilter) ([]client.Association, error)
 	DeleteAssociation(f client.AssocFilter) error
 	DeleteUser(name string) error
+	GetQoS(name string) (*client.QoS, error)
+	UpsertQoS(q client.QoS) error
+	DeleteQoS(name string) error
+	ListTRES() ([]client.TRES, error)
+}
+
+// QoSGrants reads the QoS an allocation and a member are granted.
+type QoSGrants interface {
+	// AllocationQoS returns the allocation's QoS names, empty when it grants none.
+	AllocationQoS(ctx context.Context, allocationID string) ([]string, error)
+	// MembershipQoS returns the member's own QoS names, nil when it inherits the allocation's.
+	MembershipQoS(ctx context.Context, membershipID string) ([]string, error)
 }
 
 type AssociationSubscriber struct {
 	slurmClient       SlurmClient
 	eventBus          *events.Bus
 	coreService       service.CoreService
+	qosGrants         QoSGrants
 	reconcileInterval time.Duration
 	provisionGrace    time.Duration
 	name              string
 }
 
-func NewAssociationSubscriber(slurmClient SlurmClient, eventBus *events.Bus, coreService service.CoreService, reconcileInterval, provisionGrace time.Duration) *AssociationSubscriber {
+func NewAssociationSubscriber(slurmClient SlurmClient, eventBus *events.Bus, coreService service.CoreService, qosGrants QoSGrants, reconcileInterval, provisionGrace time.Duration) *AssociationSubscriber {
 	return &AssociationSubscriber{
 		slurmClient:       slurmClient,
 		eventBus:          eventBus,
 		coreService:       coreService,
+		qosGrants:         qosGrants,
 		reconcileInterval: reconcileInterval,
 		provisionGrace:    provisionGrace,
 	}
@@ -71,9 +86,14 @@ func (a *AssociationSubscriber) RegisterSubscribers(subscriber string) {
 	a.eventBus.SubscribeComputeAllocationMembershipCreated(subscriber, a.handleComputeAllocationMembershipCreated)
 	a.eventBus.SubscribeComputeAllocationMembershipUpdated(subscriber, a.handleComputeAllocationMembershipUpdated)
 	a.eventBus.SubscribeComputeAllocationMembershipDeleted(subscriber, a.handleComputeAllocationMembershipDeleted)
-	a.eventBus.SubscribeComputeAllocationMembershipResourceOverrideCreated(subscriber, a.handleComputeAllocationMembershipResourceOverrideCreated)
-	a.eventBus.SubscribeComputeAllocationResourceMappingCreated(subscriber, a.handleComputeAllocationResourceMappingCreated)
+	a.eventBus.SubscribeComputeClusterUpdated(subscriber, a.handleComputeClusterUpdated)
 	a.eventBus.SubscribeComputeClusterUserDeleted(subscriber, a.handleComputeClusterUserDeleted)
+	events.SubscribeTyped(a.eventBus, subscriber, qos.CreateEvent, a.handleQoSCreated)
+	events.SubscribeTyped(a.eventBus, subscriber, qos.UpdateEvent, a.handleQoSUpdated)
+	events.SubscribeTyped(a.eventBus, subscriber, qos.DeleteEvent, a.handleQoSDeleted)
+	// A grant change rewrites the same associations an allocation or membership update does.
+	events.SubscribeTyped(a.eventBus, subscriber, qos.AllocationGrantEvent, a.handleAllocationQoSGranted)
+	events.SubscribeTyped(a.eventBus, subscriber, qos.MembershipGrantEvent, a.handleMembershipQoSGranted)
 }
 
 func (a *AssociationSubscriber) recordAuditEvent(ctx context.Context, eventType, entityType, entityId, message string) {

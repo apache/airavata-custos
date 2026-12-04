@@ -17,7 +17,7 @@
 
 "use client";
 
-import type { ComputeAllocation } from "@/generated/core/zod.gen";
+import type { ComputeAllocation, ResourceLimitInput } from "@/generated/core/zod.gen";
 import {
   type QueryClient,
   skipToken,
@@ -43,7 +43,9 @@ import {
   listChangeRequestEvents,
   listChangeRequests,
   listUserMemberships,
+  setAllocationResourceLimits,
   rejectChangeRequest,
+  setMemberResourceLimits,
   setAllocationResources,
   setMemberStatus,
   submitChangeRequest,
@@ -145,6 +147,15 @@ export function useSetAllocationResources(allocationId: string) {
   });
 }
 
+export function useSetAllocationResourceLimits(allocationId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (resourceLimits: ResourceLimitInput[]) =>
+      setAllocationResourceLimits(allocationId, resourceLimits),
+    onSuccess: () => client.invalidateQueries({ queryKey: allocationKeys.detail(allocationId) }),
+  });
+}
+
 export function useAllocation(id: string | undefined) {
   return useQuery({
     queryKey: id ? allocationKeys.detail(id) : [...allocationKeys.all, "detail", "none"],
@@ -198,6 +209,20 @@ export function useAddMember(allocationId: string) {
   return useMutation({
     mutationFn: (payload: CreateMembershipPayload) => addMember(payload),
     onSuccess: () => invalidateMembers(client, allocationId),
+  });
+}
+
+export function useSetMemberResourceLimits(allocationId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      memberId,
+      resourceLimits,
+    }: {
+      memberId: string;
+      resourceLimits: ResourceLimitInput[];
+    }) => setMemberResourceLimits(memberId, resourceLimits),
+    onSettled: () => invalidateMembers(client, allocationId),
   });
 }
 

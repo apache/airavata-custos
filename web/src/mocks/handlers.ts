@@ -31,6 +31,7 @@ import { resourcesHandlers } from "./handlers/resources";
 import { rolesHandlers } from "./handlers/roles";
 import { serviceAccountsHandlers } from "./handlers/service-accounts";
 import { signerHandlers } from "./handlers/signer";
+import { slurmHandlers } from "./handlers/slurm";
 import { tracesHandlers } from "./handlers/traces";
 import { usersHandlers } from "./handlers/users";
 
@@ -49,6 +50,7 @@ export const handlers: RequestHandler[] = [
   ...eventsHandlers,
   ...amieHandlers,
   ...clustersHandlers,
+  ...slurmHandlers,
   ...resourcesHandlers,
   ...agreementsHandlers,
   ...serviceAccountsHandlers,

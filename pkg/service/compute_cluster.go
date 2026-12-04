@@ -38,6 +38,7 @@ func (s *Service) CreateComputeCluster(ctx context.Context, cluster *models.Comp
 	if cluster.ID == "" {
 		cluster.ID = newID()
 	}
+	cluster.ResourceLimits = []models.ResourceLimit{} // Set through their own route.
 
 	if existing, err := s.clusters.FindByName(ctx, cluster.Name); err != nil {
 		return nil, fmt.Errorf("lookup compute cluster by name: %w", err)
@@ -109,6 +110,26 @@ func (s *Service) UpdateComputeCluster(ctx context.Context, cluster *models.Comp
 	return nil
 }
 
+// SetComputeClusterResourceLimits replaces the cluster's resource limits and publishes the cluster update.
+func (s *Service) SetComputeClusterResourceLimits(ctx context.Context, id string, limits []models.ResourceLimit) (*models.ComputeCluster, error) {
+	cluster, err := s.GetComputeCluster(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if cluster.ResourceLimits, err = ValidResourceLimits(limits); err != nil {
+		return nil, err
+	}
+	if err := s.inTx(ctx, func(tx *sql.Tx) error {
+		if err := s.clusters.SetResourceLimits(ctx, tx, id, cluster.ResourceLimits); err != nil {
+			return err
+		}
+		return s.eventBus.Publish(ctx, tx, events.ComputeClusterUpdateEvent, cluster)
+	}); err != nil {
+		return nil, fmt.Errorf("set compute cluster resource limits: %w", err)
+	}
+	return cluster, nil
+}
+
 // DeleteComputeCluster removes a compute cluster by ID.
 func (s *Service) DeleteComputeCluster(ctx context.Context, id string) error {
 	if id == "" {
@@ -131,3 +152,23 @@ func (s *Service) DeleteComputeCluster(ctx context.Context, id string) error {
 	}
 	return nil
 }
+
+// ValidResourceLimits returns limits, empty for nil, after checking each names a distinct resource type and no count is negative.
+func ValidResourceLimits(limits []models.ResourceLimit) ([]models.ResourceLimit, error) {
+	if limits == nil {
+		return []models.ResourceLimit{}, nil
+	}
+	seen := map[string]bool{}
+	for _, l := range limits {
+		if l.ResourceType == "" || seen[l.ResourceType] {
+			return nil, fmt.Errorf("%w: each resource limit needs a distinct resource_type", ErrInvalidInput)
+		}
+		if negative(l.Limit) || negative(l.MaxMinutes) || negative(l.MaxPerJob) {
+			return nil, fmt.Errorf("%w: resource limit on %q must not be negative", ErrInvalidInput, l.ResourceType)
+		}
+		seen[l.ResourceType] = true
+	}
+	return limits, nil
+}
+
+func negative(n *int64) bool { return n != nil && *n < 0 }

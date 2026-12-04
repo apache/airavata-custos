@@ -30,8 +30,8 @@ import {
 
 export const eventKeys = {
   all: ["events"] as const,
-  deliveries: (status?: EventDeliveryStatus, subscriber?: string) =>
-    [...eventKeys.all, "deliveries", status ?? "ALL", subscriber ?? ""] as const,
+  deliveries: (status?: EventDeliveryStatus, subscriber?: string, conflict = false) =>
+    [...eventKeys.all, "deliveries", status ?? "ALL", subscriber ?? "", conflict] as const,
   delivery: (id: string) => [...eventKeys.all, "delivery", id] as const,
   subscriptions: () => [...eventKeys.all, "subscriptions"] as const,
   graph: () => [...eventKeys.all, "graph"] as const,
@@ -47,11 +47,18 @@ export function useUserName(id: string) {
   });
 }
 
-export function useDeliveries(status?: EventDeliveryStatus, subscriber?: string) {
+// conflict keeps only deliveries paused because the endpoint differs from Custos.
+export function useDeliveries(
+  status?: EventDeliveryStatus,
+  subscriber?: string,
+  conflict = false,
+  enabled = true,
+) {
   return useQuery({
-    queryKey: eventKeys.deliveries(status, subscriber),
-    queryFn: () => listDeliveries(status, subscriber),
+    queryKey: eventKeys.deliveries(status, subscriber, conflict),
+    queryFn: () => listDeliveries(status, subscriber, conflict),
     refetchOnWindowFocus: false,
+    enabled,
   });
 }
 
@@ -74,10 +81,14 @@ export function useSubscriptions() {
 export function useRetryDelivery() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: retryDelivery,
+    mutationFn: ({ id, override }: { id: string; override?: boolean }) =>
+      retryDelivery(id, override),
     onSettled: () => client.invalidateQueries({ queryKey: eventKeys.all }),
   });
 }
+
+export const useConflictedDeliveries = (enabled = true) =>
+  useDeliveries(undefined, undefined, true, enabled);
 
 export function useEventGraph() {
   return useQuery({

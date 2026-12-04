@@ -39,78 +39,78 @@ import (
 // mutating operation in a transaction so callers do not need to manage
 // *sql.Tx themselves.
 type Service struct {
-	db                  *sqlx.DB
-	eventBus            *events.Bus
-	reservedUsernames   map[string]bool
-	orgs                store.OrganizationStore
-	users               store.UserStore
-	projs               store.ProjectStore
-	clusters            store.ComputeClusterStore
-	clusterUsers        store.ComputeClusterUserStore
-	allocs              store.ComputeAllocationStore
-	resources           store.ComputeAllocationResourceStore
-	resourceMappings    store.ComputeAllocationResourceMappingStore
-	resourceRates       store.ComputeAllocationResourceRateStore
-	allocDiffs          store.ComputeAllocationDiffStore
-	changeRequests      store.ComputeAllocationChangeRequestStore
-	changeEvents        store.ComputeAllocationChangeRequestEventStore
-	memberships         store.ComputeAllocationMembershipStore
-	projMemberships     store.ProjectMembershipStore
-	membershipOverrides store.ComputeAllocationMembershipResourceOverrideStore
-	usages              store.ComputeAllocationUsageStore
-	userIdentities      store.UserIdentityStore
-	auditEvents         store.AuditEventStore
-	privileges          store.UserPrivilegeStore
-	roles               store.RoleStore
-	userRoles           store.UserRoleStore
-	agreements          store.UserAgreementStore
-	acceptances         store.UserAgreementAcceptanceStore
-	auditTraces         store.AuditTraceStore
-	serviceAccounts     store.ServiceAccountStore
-	storages            store.StorageStore
-	storageTargets      map[string]map[models.StorageType]models.StorageTarget
-	claimedClusters     map[string]StorageUsage
-	storageHolders      map[models.StorageType]StorageHolderOf
-	claimedMu           sync.RWMutex // connectors claim clusters while others already run
-	identityCache       *identityCache
+	db                *sqlx.DB
+	eventBus          *events.Bus
+	reservedUsernames map[string]bool
+	orgs              store.OrganizationStore
+	users             store.UserStore
+	projs             store.ProjectStore
+	clusters          store.ComputeClusterStore
+	clusterUsers      store.ComputeClusterUserStore
+	allocs            store.ComputeAllocationStore
+	resources         store.ComputeAllocationResourceStore
+	resourceMappings  store.ComputeAllocationResourceMappingStore
+	resourceRates     store.ComputeAllocationResourceRateStore
+	allocDiffs        store.ComputeAllocationDiffStore
+	changeRequests    store.ComputeAllocationChangeRequestStore
+	changeEvents      store.ComputeAllocationChangeRequestEventStore
+	memberships       store.ComputeAllocationMembershipStore
+	projMemberships   store.ProjectMembershipStore
+	usages            store.ComputeAllocationUsageStore
+	userIdentities    store.UserIdentityStore
+	auditEvents       store.AuditEventStore
+	privileges        store.UserPrivilegeStore
+	roles             store.RoleStore
+	userRoles         store.UserRoleStore
+	agreements        store.UserAgreementStore
+	acceptances       store.UserAgreementAcceptanceStore
+	auditTraces       store.AuditTraceStore
+	serviceAccounts   store.ServiceAccountStore
+	storages          store.StorageStore
+	appliedStates     store.ConnectorAppliedStateStore
+	storageTargets    map[string]map[models.StorageType]models.StorageTarget
+	claimedClusters   map[string]StorageUsage
+	storageHolders    map[models.StorageType]StorageHolderOf
+	claimedMu         sync.RWMutex // connectors claim clusters while others already run
+	identityCache     *identityCache
 }
 
 // New constructs a Service backed by the supplied database handle.
 // Stores are instantiated internally using the default PostgreSQL implementations.
 func New(database *sqlx.DB, eventBus *events.Bus) *Service {
 	return &Service{
-		db:                  database,
-		eventBus:            eventBus,
-		reservedUsernames:   map[string]bool{},
-		orgs:                store.NewOrganizationStore(database),
-		users:               store.NewUserStore(database),
-		projs:               store.NewProjectStore(database),
-		clusters:            store.NewComputeClusterStore(database),
-		clusterUsers:        store.NewComputeClusterUserStore(database),
-		allocs:              store.NewComputeAllocationStore(database),
-		resources:           store.NewComputeAllocationResourceStore(database),
-		resourceMappings:    store.NewComputeAllocationResourceMappingStore(database),
-		resourceRates:       store.NewComputeAllocationResourceRateStore(database),
-		allocDiffs:          store.NewComputeAllocationDiffStore(database),
-		changeRequests:      store.NewComputeAllocationChangeRequestStore(database),
-		changeEvents:        store.NewComputeAllocationChangeRequestEventStore(database),
-		memberships:         store.NewComputeAllocationMembershipStore(database),
-		projMemberships:     store.NewProjectMembershipStore(database),
-		membershipOverrides: store.NewComputeAllocationMembershipResourceOverrideStore(database),
-		usages:              store.NewComputeAllocationUsageStore(database),
-		userIdentities:      store.NewUserIdentityStore(database),
-		auditEvents:         store.NewAuditEventStore(database),
-		privileges:          store.NewUserPrivilegeStore(database),
-		roles:               store.NewRoleStore(database),
-		userRoles:           store.NewUserRoleStore(database),
-		agreements:          store.NewUserAgreementStore(database),
-		acceptances:         store.NewUserAgreementAcceptanceStore(database),
-		auditTraces:         store.NewAuditTraceStore(database),
-		serviceAccounts:     store.NewServiceAccountStore(database),
-		storages:            store.NewStorageStore(database),
-		claimedClusters:     map[string]StorageUsage{},
-		storageHolders:      map[models.StorageType]StorageHolderOf{},
-		identityCache:       newIdentityCache(),
+		db:                database,
+		eventBus:          eventBus,
+		reservedUsernames: map[string]bool{},
+		orgs:              store.NewOrganizationStore(database),
+		users:             store.NewUserStore(database),
+		projs:             store.NewProjectStore(database),
+		clusters:          store.NewComputeClusterStore(database),
+		clusterUsers:      store.NewComputeClusterUserStore(database),
+		allocs:            store.NewComputeAllocationStore(database),
+		resources:         store.NewComputeAllocationResourceStore(database),
+		resourceMappings:  store.NewComputeAllocationResourceMappingStore(database),
+		resourceRates:     store.NewComputeAllocationResourceRateStore(database),
+		allocDiffs:        store.NewComputeAllocationDiffStore(database),
+		changeRequests:    store.NewComputeAllocationChangeRequestStore(database),
+		changeEvents:      store.NewComputeAllocationChangeRequestEventStore(database),
+		memberships:       store.NewComputeAllocationMembershipStore(database),
+		projMemberships:   store.NewProjectMembershipStore(database),
+		usages:            store.NewComputeAllocationUsageStore(database),
+		userIdentities:    store.NewUserIdentityStore(database),
+		auditEvents:       store.NewAuditEventStore(database),
+		privileges:        store.NewUserPrivilegeStore(database),
+		roles:             store.NewRoleStore(database),
+		userRoles:         store.NewUserRoleStore(database),
+		agreements:        store.NewUserAgreementStore(database),
+		acceptances:       store.NewUserAgreementAcceptanceStore(database),
+		auditTraces:       store.NewAuditTraceStore(database),
+		serviceAccounts:   store.NewServiceAccountStore(database),
+		storages:          store.NewStorageStore(database),
+		appliedStates:     store.NewConnectorAppliedStateStore(database),
+		claimedClusters:   map[string]StorageUsage{},
+		storageHolders:    map[models.StorageType]StorageHolderOf{},
+		identityCache:     newIdentityCache(),
 	}
 }
 
@@ -132,7 +132,6 @@ func NewWithStores(
 	allocDiffs store.ComputeAllocationDiffStore,
 	changeRequests store.ComputeAllocationChangeRequestStore,
 	changeEvents store.ComputeAllocationChangeRequestEventStore,
-	membershipOverrides store.ComputeAllocationMembershipResourceOverrideStore,
 	memberships store.ComputeAllocationMembershipStore,
 	projMemberships store.ProjectMembershipStore,
 	usages store.ComputeAllocationUsageStore,
@@ -145,37 +144,37 @@ func NewWithStores(
 	acceptances store.UserAgreementAcceptanceStore,
 ) *Service {
 	return &Service{
-		db:                  database,
-		eventBus:            eventBus,
-		orgs:                orgs,
-		users:               users,
-		projs:               projs,
-		clusters:            clusters,
-		clusterUsers:        clusterUsers,
-		allocs:              allocs,
-		resources:           resources,
-		resourceMappings:    resourceMappings,
-		resourceRates:       resourceRates,
-		allocDiffs:          allocDiffs,
-		changeRequests:      changeRequests,
-		changeEvents:        changeEvents,
-		membershipOverrides: membershipOverrides,
-		memberships:         memberships,
-		projMemberships:     projMemberships,
-		usages:              usages,
-		userIdentities:      userIdentities,
-		auditEvents:         auditEvents,
-		privileges:          privileges,
-		roles:               roles,
-		userRoles:           userRoles,
-		agreements:          agreements,
-		acceptances:         acceptances,
-		auditTraces:         store.NewAuditTraceStore(database),
-		serviceAccounts:     store.NewServiceAccountStore(database),
-		storages:            store.NewStorageStore(database),
-		claimedClusters:     map[string]StorageUsage{},
-		storageHolders:      map[models.StorageType]StorageHolderOf{},
-		identityCache:       newIdentityCache(),
+		db:               database,
+		eventBus:         eventBus,
+		orgs:             orgs,
+		users:            users,
+		projs:            projs,
+		clusters:         clusters,
+		clusterUsers:     clusterUsers,
+		allocs:           allocs,
+		resources:        resources,
+		resourceMappings: resourceMappings,
+		resourceRates:    resourceRates,
+		allocDiffs:       allocDiffs,
+		changeRequests:   changeRequests,
+		changeEvents:     changeEvents,
+		memberships:      memberships,
+		projMemberships:  projMemberships,
+		usages:           usages,
+		userIdentities:   userIdentities,
+		auditEvents:      auditEvents,
+		privileges:       privileges,
+		roles:            roles,
+		userRoles:        userRoles,
+		agreements:       agreements,
+		acceptances:      acceptances,
+		auditTraces:      store.NewAuditTraceStore(database),
+		serviceAccounts:  store.NewServiceAccountStore(database),
+		storages:         store.NewStorageStore(database),
+		appliedStates:    store.NewConnectorAppliedStateStore(database),
+		claimedClusters:  map[string]StorageUsage{},
+		storageHolders:   map[models.StorageType]StorageHolderOf{},
+		identityCache:    newIdentityCache(),
 	}
 }
 

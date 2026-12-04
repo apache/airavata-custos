@@ -31,6 +31,7 @@ const validMember = {
   start_time: "2026-04-01T00:00:00.000Z",
   end_time: "2027-03-31T00:00:00.000Z",
   membership_status: "ACTIVE" as const,
+  resource_limits: [],
   role: "MEMBER" as const,
 };
 

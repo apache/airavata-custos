@@ -90,6 +90,32 @@ func (s *Server) updateComputeAllocationMembership(w http.ResponseWriter, r *htt
 	common.WriteJSON(w, http.StatusOK, updated)
 }
 
+// @Summary	Set a member's resource limits
+// @Description	Replaces the member's resource limits. The allocation's applies on each resource type left out.
+// @Tags	Compute Allocation Memberships
+// @Security	BearerAuth
+// @Accept	json
+// @Produce	json
+// @Param	id	path	string	true	"Membership ID"
+// @Param	request	body	setResourceLimitsRequest	true	"resource limits"
+// @Success	200	{object}	models.ComputeAllocationMembership
+// @Failure	400	{object}	object{error=string}
+// @Failure	404	{object}	object{error=string}
+// @Router	/compute-allocation-memberships/{id}/resource-limits [put]
+func (s *Server) setComputeAllocationMembershipResourceLimits(w http.ResponseWriter, r *http.Request) {
+	var body setResourceLimitsRequest
+	if err := common.DecodeJSON(r, &body); err != nil {
+		common.WriteError(w, http.StatusBadRequest, err)
+		return
+	}
+	m, err := s.svc.SetComputeAllocationMembershipResourceLimits(r.Context(), r.PathValue("id"), body.ResourceLimits)
+	if err != nil {
+		common.WriteServiceError(w, err)
+		return
+	}
+	common.WriteJSON(w, http.StatusOK, m)
+}
+
 // @Summary	Update a membership's status
 // @Tags	Compute Allocation Memberships
 // @Security	BearerAuth
@@ -170,121 +196,6 @@ func (s *Server) listMembersForAllocation(w http.ResponseWriter, r *http.Request
 // @Router	/users/{id}/compute-allocation-memberships [get]
 func (s *Server) listAllocationsForUser(w http.ResponseWriter, r *http.Request) {
 	rows, err := s.svc.ListAllocationsForUser(r.Context(), r.PathValue("id"))
-	if err != nil {
-		common.WriteServiceError(w, err)
-		return
-	}
-	common.WriteJSON(w, http.StatusOK, rows)
-}
-
-// @Summary	Create a membership resource override
-// @Tags	Membership Resource Overrides
-// @Security	BearerAuth
-// @Accept	json
-// @Produce	json
-// @Param	request	body	models.ComputeAllocationMembershipResourceOverride	true	"Override payload"
-// @Success	201	{object}	models.ComputeAllocationMembershipResourceOverride
-// @Failure	400	{object}	object{error=string}
-// @Router	/compute-allocation-membership-resource-overrides [post]
-func (s *Server) createComputeAllocationMembershipResourceOverride(w http.ResponseWriter, r *http.Request) {
-	var o models.ComputeAllocationMembershipResourceOverride
-	if err := common.DecodeJSON(r, &o); err != nil {
-		common.WriteError(w, http.StatusBadRequest, err)
-		return
-	}
-	created, err := s.svc.CreateComputeAllocationMembershipResourceOverride(r.Context(), &o)
-	if err != nil {
-		common.WriteServiceError(w, err)
-		return
-	}
-	common.WriteJSON(w, http.StatusCreated, created)
-}
-
-// @Summary	Get a membership resource override
-// @Tags	Membership Resource Overrides
-// @Security	BearerAuth
-// @Produce	json
-// @Param	id	path	string	true	"Override ID"
-// @Success	200	{object}	models.ComputeAllocationMembershipResourceOverride
-// @Failure	404	{object}	object{error=string}
-// @Router	/compute-allocation-membership-resource-overrides/{id} [get]
-func (s *Server) getComputeAllocationMembershipResourceOverride(w http.ResponseWriter, r *http.Request) {
-	o, err := s.svc.GetComputeAllocationMembershipResourceOverride(r.Context(), r.PathValue("id"))
-	if err != nil {
-		common.WriteServiceError(w, err)
-		return
-	}
-	common.WriteJSON(w, http.StatusOK, o)
-}
-
-// @Summary	Update a membership resource override
-// @Tags	Membership Resource Overrides
-// @Security	BearerAuth
-// @Accept	json
-// @Produce	json
-// @Param	id	path	string	true	"Override ID"
-// @Param	request	body	models.ComputeAllocationMembershipResourceOverride	true	"Override payload"
-// @Success	200	{object}	models.ComputeAllocationMembershipResourceOverride
-// @Failure	400	{object}	object{error=string}
-// @Failure	404	{object}	object{error=string}
-// @Router	/compute-allocation-membership-resource-overrides/{id} [put]
-func (s *Server) updateComputeAllocationMembershipResourceOverride(w http.ResponseWriter, r *http.Request) {
-	var o models.ComputeAllocationMembershipResourceOverride
-	if err := common.DecodeJSON(r, &o); err != nil {
-		common.WriteError(w, http.StatusBadRequest, err)
-		return
-	}
-	o.ID = r.PathValue("id")
-	updated, err := s.svc.UpdateComputeAllocationMembershipResourceOverride(r.Context(), &o)
-	if err != nil {
-		common.WriteServiceError(w, err)
-		return
-	}
-	common.WriteJSON(w, http.StatusOK, updated)
-}
-
-// @Summary	Delete a membership resource override
-// @Tags	Membership Resource Overrides
-// @Security	BearerAuth
-// @Param	id	path	string	true	"Override ID"
-// @Success	204	"No Content"
-// @Failure	404	{object}	object{error=string}
-// @Router	/compute-allocation-membership-resource-overrides/{id} [delete]
-func (s *Server) deleteComputeAllocationMembershipResourceOverride(w http.ResponseWriter, r *http.Request) {
-	if err := s.svc.DeleteComputeAllocationMembershipResourceOverride(r.Context(), r.PathValue("id")); err != nil {
-		common.WriteServiceError(w, err)
-		return
-	}
-	w.WriteHeader(http.StatusNoContent)
-}
-
-// @Summary	List resource overrides for a membership
-// @Tags	Membership Resource Overrides
-// @Security	BearerAuth
-// @Produce	json
-// @Param	id	path	string	true	"Membership ID"
-// @Success	200	{array}	models.ComputeAllocationMembershipResourceOverride
-// @Failure	404	{object}	object{error=string}
-// @Router	/compute-allocation-memberships/{id}/resource-overrides [get]
-func (s *Server) listOverridesForMembership(w http.ResponseWriter, r *http.Request) {
-	rows, err := s.svc.ListOverridesForMembership(r.Context(), r.PathValue("id"))
-	if err != nil {
-		common.WriteServiceError(w, err)
-		return
-	}
-	common.WriteJSON(w, http.StatusOK, rows)
-}
-
-// @Summary	List membership overrides referencing a resource
-// @Tags	Membership Resource Overrides
-// @Security	BearerAuth
-// @Produce	json
-// @Param	id	path	string	true	"Compute allocation resource ID"
-// @Success	200	{array}	models.ComputeAllocationMembershipResourceOverride
-// @Failure	404	{object}	object{error=string}
-// @Router	/compute-allocation-resources/{id}/membership-overrides [get]
-func (s *Server) listOverridesForResource(w http.ResponseWriter, r *http.Request) {
-	rows, err := s.svc.ListOverridesForResource(r.Context(), r.PathValue("id"))
 	if err != nil {
 		common.WriteServiceError(w, err)
 		return

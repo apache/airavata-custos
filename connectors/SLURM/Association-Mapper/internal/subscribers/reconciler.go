@@ -101,14 +101,12 @@ func (a *AssociationSubscriber) reconcileCluster(ctx context.Context, cluster mo
 		return
 	}
 
-	// One read per cluster. On failure fall back to writing every
-	// association, which costs extra calls but still converges.
 	existing, err := a.existingAssociations(ctx, cluster.Name)
 	health.Record(a.name, cluster.ID, err)
 	if err != nil {
-		slog.WarnContext(ctx, "Association reconciler: could not read current associations, writing unconditionally",
+		slog.WarnContext(ctx, "Association reconciler: could not read current associations, skipping cluster",
 			"cluster", cluster.Name, "error", err)
-		existing = nil
+		return
 	}
 
 	desired := make(map[assocKey]struct{})
@@ -125,9 +123,6 @@ func (a *AssociationSubscriber) reconcileCluster(ctx context.Context, cluster mo
 			return
 		}
 		for _, membership := range memberships {
-			if membership.MembershipStatus != models.ACTIVE {
-				continue
-			}
 			record, err := a.desiredAssociationForMembership(ctx, membership)
 			if errors.Is(err, errNotProvisioned) {
 				continue
@@ -147,12 +142,18 @@ func (a *AssociationSubscriber) reconcileCluster(ctx context.Context, cluster mo
 			if !a.readyForAssociation(csu) {
 				continue
 			}
-			// A user without the no-allocation association predates it, so the write also moves their default.
-			_, hasDefault := existing[assocKey{account: noAllocation, user: record.User}]
-			if got, ok := existing[keyOf(*record)]; ok && sameLimits(*record, got) && hasDefault {
+			if err := a.clearDroppedLimits(ctx, record); err != nil {
+				slog.ErrorContext(ctx, "Association reconciler: failed to resolve desired association",
+					"membership_id", membership.ID, "error", err)
 				continue
 			}
-			if err := a.writeAssociation(*record); err != nil {
+			// A user without the no-allocation association predates it, so the write also moves their default.
+			_, hasDefault := existing[assocKey{account: noAllocation, user: record.User}]
+			if got, ok := existing[keyOf(*record)]; ok && !needsLimitUpdate(got, *record) && sameQoS(*record, got) && hasDefault {
+				continue
+			}
+			// A conflict has no delivery to pause here; the member's next event surfaces it.
+			if err := a.writeAssociation(ctx, *record); err != nil {
 				slog.ErrorContext(ctx, "Association reconciler: failed to upsert association",
 					"membership_id", membership.ID, "error", err)
 				continue
@@ -191,14 +192,16 @@ func (a *AssociationSubscriber) pruneStaleAssociations(ctx context.Context, clus
 	}
 
 	removed := 0
-	for key, assoc := range existing {
+	for _, assoc := range existing {
 		if assoc.User == "" {
 			continue
 		}
 		if _, ok := managed[assoc.Account]; !ok {
 			continue
 		}
-		if _, ok := desired[key]; ok {
+		// Custos does not manage partitions, so only the account and user decide if an association is stale.
+		_, isActiveMember := desired[assocKey{account: assoc.Account, user: assoc.User}]
+		if isActiveMember {
 			continue
 		}
 		filter := client.AssocFilter{

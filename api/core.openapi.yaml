@@ -16,6 +16,10 @@ definitions:
         allOf:
         - $ref: '#/definitions/AllocationStatus'
         description: ACTIVE, INACTIVE, etc.
+      resource_limits:
+        items:
+          $ref: '#/definitions/ResourceLimit'
+        type: array
       role:
         type: string
       start_time:
@@ -228,6 +232,10 @@ definitions:
         type: string
       project_id:
         type: string
+      resource_limits:
+        items:
+          $ref: '#/definitions/ResourceLimit'
+        type: array
       start_time:
         type: string
       status:
@@ -329,27 +337,14 @@ definitions:
         allOf:
         - $ref: '#/definitions/AllocationStatus'
         description: ACTIVE, INACTIVE, etc.
+      resource_limits:
+        items:
+          $ref: '#/definitions/ResourceLimit'
+        type: array
       start_time:
         type: string
       user_id:
         type: string
-    type: object
-  ComputeAllocationMembershipResourceOverride:
-    properties:
-      compute_allocation_membership_id:
-        type: string
-      compute_allocation_resource_id:
-        type: string
-      id:
-        type: string
-      override_resource_amount:
-        description: The overridden amount of the resource for the user (e.g., number
-          of CPUs, GPUs).
-        type: integer
-      override_resource_time:
-        description: The overridden wall-clock time in minutes that the resource amount
-          is granted for.
-        type: integer
     type: object
   ComputeAllocationResource:
     properties:
@@ -378,14 +373,6 @@ definitions:
         type: string
       id:
         type: string
-      resource_amount:
-        description: Amount of the resource allocated to this allocation (e.g., number
-          of CPUs, GPUs).
-        type: integer
-      resource_time:
-        description: Wall-clock time in minutes that the allocated amount is granted
-          for.
-        type: integer
     type: object
   ComputeAllocationResourceRate:
     properties:
@@ -426,8 +413,6 @@ definitions:
       resource_type:
         description: 'TRES: cpu, gres/gpu'
         type: string
-      total_allocated:
-        type: integer
       total_used_su:
         type: number
     type: object
@@ -467,6 +452,11 @@ definitions:
         description: A human-readable name for the compute cluster, e.g., "Cluster
           A", "Cluster B", etc.
         type: string
+      resource_limits:
+        description: Limits on the cluster as a whole.
+        items:
+          $ref: '#/definitions/ResourceLimit'
+        type: array
     type: object
   ComputeClusterUser:
     properties:
@@ -496,6 +486,29 @@ definitions:
       user_id:
         type: string
     type: object
+  ConflictDiff:
+    properties:
+      custos:
+        type: string
+      endpoint:
+        type: string
+      ephemeral:
+        type: boolean
+      kind:
+        $ref: '#/definitions/ConflictKind'
+      property:
+        type: string
+    type: object
+  ConflictKind:
+    enum:
+    - only_on_endpoint
+    - missing_on_endpoint
+    - differs
+    type: string
+    x-enum-varnames:
+    - ConflictOnlyOnEndpoint
+    - ConflictMissingOnEndpoint
+    - ConflictDiffers
   ConnectorCheck:
     properties:
       checked_at:
@@ -544,6 +557,12 @@ definitions:
     properties:
       attempts:
         type: integer
+      conflict:
+        description: Conflict is set when the delivery failed because the endpoint
+          differs from Custos.
+        items:
+          $ref: '#/definitions/ConflictDiff'
+        type: array
       created_at:
         type: string
       event:
@@ -620,6 +639,12 @@ definitions:
     properties:
       attempts:
         type: integer
+      conflict:
+        description: Conflict is set when the delivery failed because the endpoint
+          differs from Custos.
+        items:
+          $ref: '#/definitions/ConflictDiff'
+        type: array
       created_at:
         type: string
       event:
@@ -775,6 +800,21 @@ definitions:
     - ProjectActive
     - ProjectInactive
     - ProjectDeleted
+  ResourceLimit:
+    properties:
+      limit:
+        description: Held by all running jobs together
+        type: integer
+      max_minutes:
+        description: Consumed by all jobs in total
+        type: integer
+      max_per_job:
+        description: Held by one job
+        type: integer
+      resource_type:
+        description: cpu, mem, gres/gpu
+        type: string
+    type: object
   Role:
     properties:
       created_at:
@@ -1229,10 +1269,6 @@ definitions:
     properties:
       compute_allocation_resource_id:
         type: string
-      resource_amount:
-        type: integer
-      resource_time:
-        type: integer
     type: object
   consentView:
     properties:
@@ -1356,6 +1392,12 @@ definitions:
       user:
         $ref: '#/definitions/actorView'
     type: object
+  retryEventDeliveryRequest:
+    properties:
+      override:
+        description: Override lets the run write over the endpoint's conflicting values.
+        type: boolean
+    type: object
   revokePrivilegeRequest:
     properties:
       reason:
@@ -1405,12 +1447,12 @@ definitions:
           type: string
         type: array
     type: object
-  updateAllocationResourceMappingRequest:
+  setResourceLimitsRequest:
     properties:
-      resource_amount:
-        type: integer
-      resource_time:
-        type: integer
+      resource_limits:
+        items:
+          $ref: '#/definitions/ResourceLimit'
+        type: array
     type: object
   updateProjectRequest:
     properties:
@@ -2478,126 +2520,6 @@ paths:
       summary: Get a compute allocation diff
       tags:
       - Compute Allocation Diffs
-  /compute-allocation-membership-resource-overrides:
-    post:
-      consumes:
-      - application/json
-      parameters:
-      - description: Override payload
-        in: body
-        name: request
-        required: true
-        schema:
-          $ref: '#/definitions/ComputeAllocationMembershipResourceOverride'
-      produces:
-      - application/json
-      responses:
-        "201":
-          description: Created
-          schema:
-            $ref: '#/definitions/ComputeAllocationMembershipResourceOverride'
-        "400":
-          description: Bad Request
-          schema:
-            properties:
-              error:
-                type: string
-            type: object
-      security:
-      - BearerAuth: []
-      summary: Create a membership resource override
-      tags:
-      - Membership Resource Overrides
-  /compute-allocation-membership-resource-overrides/{id}:
-    delete:
-      parameters:
-      - description: Override ID
-        in: path
-        name: id
-        required: true
-        type: string
-      responses:
-        "204":
-          description: No Content
-        "404":
-          description: Not Found
-          schema:
-            properties:
-              error:
-                type: string
-            type: object
-      security:
-      - BearerAuth: []
-      summary: Delete a membership resource override
-      tags:
-      - Membership Resource Overrides
-    get:
-      parameters:
-      - description: Override ID
-        in: path
-        name: id
-        required: true
-        type: string
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/ComputeAllocationMembershipResourceOverride'
-        "404":
-          description: Not Found
-          schema:
-            properties:
-              error:
-                type: string
-            type: object
-      security:
-      - BearerAuth: []
-      summary: Get a membership resource override
-      tags:
-      - Membership Resource Overrides
-    put:
-      consumes:
-      - application/json
-      parameters:
-      - description: Override ID
-        in: path
-        name: id
-        required: true
-        type: string
-      - description: Override payload
-        in: body
-        name: request
-        required: true
-        schema:
-          $ref: '#/definitions/ComputeAllocationMembershipResourceOverride'
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/ComputeAllocationMembershipResourceOverride'
-        "400":
-          description: Bad Request
-          schema:
-            properties:
-              error:
-                type: string
-            type: object
-        "404":
-          description: Not Found
-          schema:
-            properties:
-              error:
-                type: string
-            type: object
-      security:
-      - BearerAuth: []
-      summary: Update a membership resource override
-      tags:
-      - Membership Resource Overrides
   /compute-allocation-memberships:
     post:
       consumes:
@@ -2718,23 +2640,38 @@ paths:
       summary: Update a compute allocation membership
       tags:
       - Compute Allocation Memberships
-  /compute-allocation-memberships/{id}/resource-overrides:
-    get:
+  /compute-allocation-memberships/{id}/resource-limits:
+    put:
+      consumes:
+      - application/json
+      description: Replaces the member's resource limits. The allocation's applies
+        on each resource type left out.
       parameters:
       - description: Membership ID
         in: path
         name: id
         required: true
         type: string
+      - description: resource limits
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/setResourceLimitsRequest'
       produces:
       - application/json
       responses:
         "200":
           description: OK
           schema:
-            items:
-              $ref: '#/definitions/ComputeAllocationMembershipResourceOverride'
-            type: array
+            $ref: '#/definitions/ComputeAllocationMembership'
+        "400":
+          description: Bad Request
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
         "404":
           description: Not Found
           schema:
@@ -2744,9 +2681,9 @@ paths:
             type: object
       security:
       - BearerAuth: []
-      summary: List resource overrides for a membership
+      summary: Set a member's resource limits
       tags:
-      - Membership Resource Overrides
+      - Compute Allocation Memberships
   /compute-allocation-memberships/{id}/status:
     put:
       consumes:
@@ -3039,35 +2976,6 @@ paths:
       summary: List compute allocations attached to a resource
       tags:
       - Compute Allocation Resources
-  /compute-allocation-resources/{id}/membership-overrides:
-    get:
-      parameters:
-      - description: Compute allocation resource ID
-        in: path
-        name: id
-        required: true
-        type: string
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            items:
-              $ref: '#/definitions/ComputeAllocationMembershipResourceOverride'
-            type: array
-        "404":
-          description: Not Found
-          schema:
-            properties:
-              error:
-                type: string
-            type: object
-      security:
-      - BearerAuth: []
-      summary: List membership overrides referencing a resource
-      tags:
-      - Membership Resource Overrides
   /compute-allocation-resources/{id}/rates:
     get:
       parameters:
@@ -3498,6 +3406,50 @@ paths:
       summary: List members of a compute allocation
       tags:
       - Compute Allocation Memberships
+  /compute-allocations/{id}/resource-limits:
+    put:
+      consumes:
+      - application/json
+      description: Replaces the allocation's resource limits. Members inherit each
+        one unless they set their own.
+      parameters:
+      - description: Compute allocation ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: resource limits
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/setResourceLimitsRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/ComputeAllocation'
+        "400":
+          description: Bad Request
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Set the resource limits of a compute allocation
+      tags:
+      - Compute Allocations
   /compute-allocations/{id}/resources:
     get:
       description: Callers without the allocations read privilege must hold a membership
@@ -3539,8 +3491,7 @@ paths:
     post:
       consumes:
       - application/json
-      description: Creates a mapping between a compute allocation and a resource (partition)
-        with a specific amount and wall-clock time grant.
+      description: Creates a mapping between a compute allocation and a resource (partition).
       parameters:
       - description: Compute allocation ID
         in: path
@@ -3644,52 +3595,6 @@ paths:
       security:
       - BearerAuth: []
       summary: Detach a resource from a compute allocation
-      tags:
-      - Compute Allocation Resources
-    put:
-      consumes:
-      - application/json
-      parameters:
-      - description: Compute allocation ID
-        in: path
-        name: id
-        required: true
-        type: string
-      - description: Compute allocation resource ID
-        in: path
-        name: resourceId
-        required: true
-        type: string
-      - description: Mapping update payload
-        in: body
-        name: request
-        required: true
-        schema:
-          $ref: '#/definitions/updateAllocationResourceMappingRequest'
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/ComputeAllocationResourceMapping'
-        "400":
-          description: Bad Request
-          schema:
-            properties:
-              error:
-                type: string
-            type: object
-        "404":
-          description: Not Found
-          schema:
-            properties:
-              error:
-                type: string
-            type: object
-      security:
-      - BearerAuth: []
-      summary: Update a compute allocation -> resource mapping
       tags:
       - Compute Allocation Resources
   /compute-allocations/{id}/usages:
@@ -4133,6 +4038,50 @@ paths:
       summary: Get a compute cluster by ID
       tags:
       - Compute Clusters
+  /compute-clusters/{id}/resource-limits:
+    put:
+      consumes:
+      - application/json
+      description: Replaces the cluster's resource limits. Every allocation on the
+        cluster is bound by them.
+      parameters:
+      - description: Compute cluster ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: resource limits
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/setResourceLimitsRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/ComputeCluster'
+        "400":
+          description: Bad Request
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Set the resource limits of a compute cluster
+      tags:
+      - Compute Clusters
   /compute-clusters/{id}/users:
     get:
       parameters:
@@ -4224,6 +4173,10 @@ paths:
         in: query
         name: subscriber
         type: string
+      - description: Only deliveries paused by a conflict with the endpoint
+        in: query
+        name: conflict
+        type: boolean
       - description: Page size (default 50, max 200)
         in: query
         name: limit
@@ -4283,19 +4236,34 @@ paths:
       - Events
   /events/deliveries/{id}/retry:
     post:
+      consumes:
+      - application/json
       description: Makes the delivery due again with a fresh attempt count and records
-        who retried it. The worker picks it up on its next pass.
+        who retried it. The worker picks it up on its next pass. With override, the
+        run writes over the endpoint's conflicting values.
       parameters:
       - description: Delivery id
         in: path
         name: id
         required: true
         type: string
+      - description: Retry options
+        in: body
+        name: request
+        schema:
+          $ref: '#/definitions/retryEventDeliveryRequest'
       produces:
       - application/json
       responses:
         "204":
           description: No Content
+        "400":
+          description: Malformed body
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
         "404":
           description: Delivery not found
           schema:
@@ -4304,7 +4272,7 @@ paths:
                 type: string
             type: object
         "409":
-          description: Delivery has not failed
+          description: Delivery has not failed, or has no conflict to override
           schema:
             properties:
               error:

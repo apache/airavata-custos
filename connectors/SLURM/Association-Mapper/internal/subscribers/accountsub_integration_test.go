@@ -19,7 +19,6 @@ package subscribers
 
 import (
 	"context"
-	"fmt"
 	operations "github.com/apache/airavata-custos/connectors/SLURM/Rest-Client/pkg/client"
 	"github.com/apache/airavata-custos/pkg/models"
 	"github.com/apache/airavata-custos/pkg/service"
@@ -61,7 +60,8 @@ func TestHandleComputeAllocationCreated(t *testing.T) {
 		},
 	}
 
-	associationSubscriber := NewAssociationSubscriber(client, nil, mockCoreService, 0, 0)
+	withAppliedStates(mockCoreService, nil)
+	associationSubscriber := NewAssociationSubscriber(client, nil, mockCoreService, fakeQoSGrants{}, 0, 0)
 
 	computeAccount := models.ComputeAllocation{
 		ID:               "test_compute_account_id",
@@ -124,7 +124,8 @@ func TestHandleComputeAllocationCreatedWrongCluster(t *testing.T) {
 		},
 	}
 
-	associationSubscriber := NewAssociationSubscriber(client, nil, mockCoreService, 0, 0)
+	withAppliedStates(mockCoreService, nil)
+	associationSubscriber := NewAssociationSubscriber(client, nil, mockCoreService, fakeQoSGrants{}, 0, 0)
 
 	computeAccount := models.ComputeAllocation{
 		ID:               "test_compute_account_id",
@@ -152,284 +153,96 @@ func TestHandleComputeAllocationCreatedWrongCluster(t *testing.T) {
 	client.DeleteAccount(computeAccount.Name) // clean up after test
 }
 
-func createAllocationMapping(client *operations.Client, mockCoreService *service.CoreServiceMock, clusterID string, clusterName string,
-	computeAllocationID string, computeAllocationName string,
-	projectID string, allocationMappingId string,
-	allocationResourceId string, partitionName string) error {
-
-	associationSubscriber := NewAssociationSubscriber(client, nil, mockCoreService, 0, 0)
-
-	computeAllocation := models.ComputeAllocation{
-		ID:               computeAllocationID,
-		Name:             computeAllocationName,
-		ProjectID:        projectID,
-		ComputeClusterID: clusterID,
-	}
-
-	associationSubscriber.handleComputeAllocationCreated(context.Background(), computeAllocation)
-
-	allAuditEvents, err := mockCoreService.ListAllAuditEvents(context.Background())
-
-	if err != nil {
-		return fmt.Errorf("Failed to list all audit events: %v", err)
-	}
-
-	if len(allAuditEvents) == 0 {
-		return fmt.Errorf("Expected at least one audit event after resource mapping creation, but got none")
-	}
-
-	if len(allAuditEvents) > 0 {
-		lastEvent := allAuditEvents[len(allAuditEvents)-1]
-		if lastEvent.EventType != "ComputeAllocationCreationSucceeded" {
-			return fmt.Errorf("Expected audit event type 'ComputeAllocationCreationSucceeded', got '%s'", lastEvent.EventType)
-		}
-		if lastEvent.EntityID != computeAllocation.ID {
-			return fmt.Errorf("Expected audit event EntityID '%s', got '%s'", computeAllocation.ID, lastEvent.EntityID)
-		}
-	}
-
-	resourceMapping := models.ComputeAllocationResourceMapping{
-		ID:                          allocationMappingId,
-		ComputeAllocationID:         computeAllocation.ID,
-		ComputeAllocationResourceID: allocationResourceId,
-		ResourceAmount:              10,
-		ResourceTime:                100,
-	}
-
-	associationSubscriber.handleComputeAllocationResourceMappingCreated(context.Background(), resourceMapping)
-
-	allAuditEvents, err = mockCoreService.ListAllAuditEvents(context.Background())
-
-	if err != nil {
-		return fmt.Errorf("Failed to list all audit events: %v", err)
-	}
-
-	if len(allAuditEvents) == 0 {
-		return fmt.Errorf("Expected at least one audit event after resource mapping creation, but got none")
-	}
-	if len(allAuditEvents) > 0 {
-		lastEvent := allAuditEvents[len(allAuditEvents)-1]
-		if lastEvent.EventType != "ComputeAllocationResourceMappingCreationSucceeded" {
-			return fmt.Errorf("Expected audit event type 'ComputeAllocationResourceMappingCreationSucceeded', got '%s'", lastEvent.EventType)
-		}
-		if lastEvent.EntityID != resourceMapping.ID {
-			return fmt.Errorf("Expected audit event EntityID '%s', got '%s'", resourceMapping.ID, lastEvent.EntityID)
-		}
-	}
-
-	return nil
-}
-
-func TestHandleComputeAllocationResourceMappingCreated(t *testing.T) {
+// Make sure an allocation's TRES limits reach its SLURM account and a dropped one is cleared.
+func TestWriteAccountSyncsResourceLimits(t *testing.T) {
 	if !operations.IsLocalSlurmConfigAvailable() {
-		t.Skip("Skipping integration test for compute allocation creation subscription because local SLURM config is not available")
+		t.Skip("Skipping integration test for account TRES limits because local SLURM config is not available")
+	}
+	client := operations.New(os.Getenv("TEST_SLURM_API"), os.Getenv("TEST_SLURM_USER"), os.Getenv("TEST_SLURM_TOKEN"), os.Getenv("TEST_SLURM_API_VERSION"))
+	const clusterName, accountName = "artisan", "md-allocation"
+	defer client.DeleteAccount(accountName)
+	defer client.DeleteAssociation(operations.AssocFilter{Account: accountName})
+
+	allocation := models.ComputeAllocation{ID: "alloc-1", Name: accountName, ProjectID: "project-1", ComputeClusterID: "cluster-1",
+		ResourceLimits: []models.ResourceLimit{{ResourceType: "cpu", Limit: ptr(10), MaxMinutes: ptr(100), MaxPerJob: ptr(4)}}}
+	core := withAppliedStates(&service.CoreServiceMock{
+		GetComputeClusterFunc: func(context.Context, string) (*models.ComputeCluster, error) {
+			return &models.ComputeCluster{ID: "cluster-1", Name: clusterName}, nil
+		},
+		GetProjectFunc: func(_ context.Context, id string) (*models.Project, error) {
+			return &models.Project{ID: id, Status: "ACTIVE"}, nil
+		},
+		GetUserFunc: func(_ context.Context, id string) (*models.User, error) {
+			return &models.User{ID: id, OrganizationID: "org-1"}, nil
+		},
+		GetOrganizationFunc: func(_ context.Context, id string) (*models.Organization, error) {
+			return &models.Organization{ID: id, Name: "test_org"}, nil
+		},
+		GetComputeAllocationFunc: func(context.Context, string) (*models.ComputeAllocation, error) {
+			return &allocation, nil
+		},
+		CreateAuditEventFunc: func(_ context.Context, e *models.AuditEvent) (*models.AuditEvent, error) { return e, nil },
+	}, nil)
+	sub := NewAssociationSubscriber(client, nil, core, fakeQoSGrants{}, 0, 0)
+	if err := sub.handleComputeAllocationCreated(context.Background(), allocation); err != nil {
+		t.Fatalf("create allocation: %v", err)
 	}
 
-	apiUrl := os.Getenv("TEST_SLURM_API")
-	user := os.Getenv("TEST_SLURM_USER")
-	token := os.Getenv("TEST_SLURM_TOKEN")
-	apiVersion := os.Getenv("TEST_SLURM_API_VERSION")
-
-	client := operations.New(apiUrl, user, token, apiVersion)
-
-	clusterID := "cluster-001"
-	clusterName := "artisan"
-	projectID := "project-001"
-	computeAllocationID := "compute-allocation-001"
-	computeAllocationName := "md-allocation"
-	partitionName := "compute"
-	allocationResourceId := "allocation-resource-001"
-	allocationMappingId := "allocation-mapping-001"
-
-	defer client.DeleteAccount(computeAllocationName)                                      // clean up after test
-	defer client.DeleteAssociation(operations.AssocFilter{Account: computeAllocationName}) // clean up after test
-
-	auditEvents := make([]*models.AuditEvent, 0)
-
-	mockCoreService := &service.CoreServiceMock{
-		GetComputeClusterFunc: func(ctx context.Context, clusterID string) (*models.ComputeCluster, error) {
-			return &models.ComputeCluster{ID: clusterID, Name: clusterName}, nil
-		},
-		GetProjectFunc: func(ctx context.Context, id string) (*models.Project, error) {
-			return &models.Project{ID: id, Title: "PROJ001", Status: "ACTIVE"}, nil
-		},
-		GetUserFunc: func(ctx context.Context, id string) (*models.User, error) {
-			return &models.User{ID: id, OrganizationID: "GATECH"}, nil
-		},
-		GetOrganizationFunc: func(ctx context.Context, id string) (*models.Organization, error) {
-			return &models.Organization{ID: id, Name: "Georgia Institute of Technology"}, nil
-		},
-		CreateAuditEventFunc: func(ctx context.Context, event *models.AuditEvent) (*models.AuditEvent, error) {
-			auditEvents = append(auditEvents, event)
-			return event, nil
-		},
-		GetComputeAllocationFunc: func(ctx context.Context, id string) (*models.ComputeAllocation, error) {
-			return &models.ComputeAllocation{ID: id, Name: computeAllocationName, ComputeClusterID: clusterID}, nil
-		},
-		GetComputeAllocationResourceFunc: func(ctx context.Context, id string) (*models.ComputeAllocationResource, error) {
-			return &models.ComputeAllocationResource{ID: id, Name: partitionName, ResourceType: "cpu", ResourceAmount: 1000}, nil
-		},
-		ListAllAuditEventsFunc: func(ctx context.Context) ([]*models.AuditEvent, error) {
-			return auditEvents, nil
-		},
-	}
-
-	err := createAllocationMapping(client, mockCoreService, clusterID, clusterName,
-		computeAllocationID, computeAllocationName,
-		projectID, allocationMappingId, allocationResourceId,
-		partitionName)
-	if err != nil {
-		t.Fatalf("Failed to create allocation mapping: %v", err)
-	}
-
-}
-
-func TestHandleComputeAllocationResourceMappingWrongClusterCreated(t *testing.T) {
-
-	// Pass the wrong cluster name in the mock to simulate the case where the cluster
-	// associated with the compute allocation does not match any cluster in SLURM,
-	// which should result in a failure to create the association and an audit event
-	// being created for the failure
-
-	if !operations.IsLocalSlurmConfigAvailable() {
-		t.Skip("Skipping integration test for compute allocation creation subscription because local SLURM config is not available")
-	}
-
-	apiUrl := os.Getenv("TEST_SLURM_API")
-	user := os.Getenv("TEST_SLURM_USER")
-	token := os.Getenv("TEST_SLURM_TOKEN")
-	apiVersion := os.Getenv("TEST_SLURM_API_VERSION")
-
-	client := operations.New(apiUrl, user, token, apiVersion)
-
-	clusterID := "cluster-001"
-	clusterName := "wrong_cluster_name" // this is intentionally wrong to simulate the error case
-	projectID := "project-001"
-	computeAllocationID := "compute-allocation-001"
-	computeAllocationName := "md-allocation"
-	partitionName := "compute"
-	allocationResourceId := "allocation-resource-001"
-	allocationMappingId := "allocation-mapping-001"
-
-	defer client.DeleteAccount(computeAllocationName)                                      // clean up after test
-	defer client.DeleteAssociation(operations.AssocFilter{Account: computeAllocationName}) // clean up after test
-
-	auditEvents := make([]*models.AuditEvent, 0)
-
-	mockCoreService := &service.CoreServiceMock{
-		GetComputeClusterFunc: func(ctx context.Context, clusterID string) (*models.ComputeCluster, error) {
-			return &models.ComputeCluster{ID: clusterID, Name: clusterName}, nil
-		},
-		GetProjectFunc: func(ctx context.Context, id string) (*models.Project, error) {
-			return &models.Project{ID: id, Title: "PROJ001", Status: "ACTIVE"}, nil
-		},
-		GetUserFunc: func(ctx context.Context, id string) (*models.User, error) {
-			return &models.User{ID: id, OrganizationID: "GATECH"}, nil
-		},
-		GetOrganizationFunc: func(ctx context.Context, id string) (*models.Organization, error) {
-			return &models.Organization{ID: id, Name: "Georgia Institute of Technology"}, nil
-		},
-		CreateAuditEventFunc: func(ctx context.Context, event *models.AuditEvent) (*models.AuditEvent, error) {
-			auditEvents = append(auditEvents, event)
-			return event, nil
-		},
-		GetComputeAllocationFunc: func(ctx context.Context, id string) (*models.ComputeAllocation, error) {
-			return &models.ComputeAllocation{ID: id, Name: computeAllocationName, ComputeClusterID: clusterID}, nil
-		},
-		GetComputeAllocationResourceFunc: func(ctx context.Context, id string) (*models.ComputeAllocationResource, error) {
-			return &models.ComputeAllocationResource{ID: id, Name: partitionName, ResourceType: "cpu", ResourceAmount: 1000}, nil
-		},
-		ListAllAuditEventsFunc: func(ctx context.Context) ([]*models.AuditEvent, error) {
-			return auditEvents, nil
-		},
-	}
-
-	err := createAllocationMapping(client, mockCoreService, clusterID, clusterName,
-		computeAllocationID, computeAllocationName,
-		projectID, allocationMappingId, allocationResourceId,
-		partitionName)
-	if err != nil {
-		expectedErrorMsg := "Expected audit event type 'ComputeAllocationCreationSucceeded', got 'ComputeAllocationCreationFailed'"
-		if err.Error() != expectedErrorMsg {
-			t.Fatalf("Expected error message '%s', got '%s'", expectedErrorMsg, err.Error())
+	for _, limits := range [][]models.ResourceLimit{allocation.ResourceLimits, {{ResourceType: "cpu", Limit: ptr(20)}}} {
+		allocation.ResourceLimits = limits
+		if err := sub.writeAccount(context.Background(), allocation.ID); err != nil {
+			t.Fatalf("write account: %v", err)
 		}
-	} else {
-		t.Fatal("Expected error due to wrong cluster name, but got nil")
+	}
+	assocs, err := client.ListAssociations(operations.AssocFilter{Account: accountName, Cluster: clusterName})
+	if err != nil || len(assocs) == 0 {
+		t.Fatalf("list associations: %v %v", assocs, err)
+	}
+	got := assocs[0].Limits
+	if len(got.GrpTRES) != 1 || got.GrpTRES[0].Count != 20 || len(got.GrpTRESMins) != 0 || len(got.MaxTRESPerJob) != 0 {
+		t.Fatalf("limits = %+v, want only GrpTRES cpu=20", got)
 	}
 }
 
-func TestHandleComputeAllocationResourceMappingWrongResourceTypeCreated(t *testing.T) {
-
-	// Passing the wrong resource type in the mock to simulate the case where the
-	// resource type of the allocation resource is not compatible with SLURM,
-	// which should result in a failure to create the association and an audit event
-	// being created for the failure
-
+func TestWriteRootAccountSyncsResourceLimits(t *testing.T) {
 	if !operations.IsLocalSlurmConfigAvailable() {
-		t.Skip("Skipping integration test for compute allocation creation subscription because local SLURM config is not available")
+		t.Skip("Skipping integration test for root TRES limits because local SLURM config is not available")
 	}
-
-	apiUrl := os.Getenv("TEST_SLURM_API")
-	user := os.Getenv("TEST_SLURM_USER")
-	token := os.Getenv("TEST_SLURM_TOKEN")
-	apiVersion := os.Getenv("TEST_SLURM_API_VERSION")
-
-	client := operations.New(apiUrl, user, token, apiVersion)
-
-	clusterID := "cluster-001"
-	clusterName := "artisan"
-	projectID := "project-001"
-	computeAllocationID := "compute-allocation-001"
-	computeAllocationName := "md-allocation"
-	partitionName := "compute"
-	allocationResourceId := "allocation-resource-001"
-	allocationMappingId := "allocation-mapping-001"
-
-	defer client.DeleteAccount(computeAllocationName)                                      // clean up after test
-	defer client.DeleteAssociation(operations.AssocFilter{Account: computeAllocationName}) // clean up after test
-
-	auditEvents := make([]*models.AuditEvent, 0)
-
-	mockCoreService := &service.CoreServiceMock{
-		GetComputeClusterFunc: func(ctx context.Context, clusterID string) (*models.ComputeCluster, error) {
-			return &models.ComputeCluster{ID: clusterID, Name: clusterName}, nil
-		},
-		GetProjectFunc: func(ctx context.Context, id string) (*models.Project, error) {
-			return &models.Project{ID: id, Title: "PROJ001", Status: "ACTIVE"}, nil
-		},
-		GetUserFunc: func(ctx context.Context, id string) (*models.User, error) {
-			return &models.User{ID: id, OrganizationID: "GATECH"}, nil
-		},
-		GetOrganizationFunc: func(ctx context.Context, id string) (*models.Organization, error) {
-			return &models.Organization{ID: id, Name: "Georgia Institute of Technology"}, nil
-		},
-		CreateAuditEventFunc: func(ctx context.Context, event *models.AuditEvent) (*models.AuditEvent, error) {
-			auditEvents = append(auditEvents, event)
-			return event, nil
-		},
-		GetComputeAllocationFunc: func(ctx context.Context, id string) (*models.ComputeAllocation, error) {
-			return &models.ComputeAllocation{ID: id, Name: computeAllocationName, ComputeClusterID: clusterID}, nil
-		},
-		GetComputeAllocationResourceFunc: func(ctx context.Context, id string) (*models.ComputeAllocationResource, error) {
-			// Return a resource type that is not compatible with SLURM to simulate the error case where the
-			//resource mapping creation fails due to invalid resource type. Test cluster does not have gpu
-			return &models.ComputeAllocationResource{ID: id, Name: partitionName, ResourceType: "gpu", ResourceAmount: 1000}, nil
-		},
-		ListAllAuditEventsFunc: func(ctx context.Context) ([]*models.AuditEvent, error) {
-			return auditEvents, nil
-		},
-	}
-
-	err := createAllocationMapping(client, mockCoreService, clusterID, clusterName,
-		computeAllocationID, computeAllocationName,
-		projectID, allocationMappingId, allocationResourceId,
-		partitionName)
-	if err != nil {
-		expectedErrorMsg := "Expected audit event type 'ComputeAllocationResourceMappingCreationSucceeded', got 'ComputeAllocationResourceMappingCreationFailed'"
-		if err.Error() != expectedErrorMsg {
-			t.Fatalf("Expected error message '%s', got '%s'", expectedErrorMsg, err.Error())
+	client := operations.New(os.Getenv("TEST_SLURM_API"), os.Getenv("TEST_SLURM_USER"), os.Getenv("TEST_SLURM_TOKEN"), os.Getenv("TEST_SLURM_API_VERSION"))
+	const clusterName = "artisan"
+	cluster := models.ComputeCluster{ID: "cluster-1", Name: clusterName, ResourceLimits: []models.ResourceLimit{{ResourceType: "cpu", Limit: ptr(1000), MaxMinutes: ptr(100000)}}}
+	core := withAppliedStates(&service.CoreServiceMock{
+		GetComputeClusterFunc: func(context.Context, string) (*models.ComputeCluster, error) { return &cluster, nil },
+	}, nil)
+	sub := NewAssociationSubscriber(client, nil, core, fakeQoSGrants{}, 0, 0)
+	root := func() operations.AssocLimits {
+		assocs, err := client.ListAssociations(operations.AssocFilter{Account: "root", Cluster: clusterName})
+		if err != nil {
+			t.Fatalf("list associations: %v", err)
 		}
-	} else {
-		t.Fatal("Expected error due to wrong resource type, but got nil")
+		for _, a := range assocs {
+			if a.User == "" && a.Partition == "" {
+				return a.Limits
+			}
+		}
+		t.Fatalf("no root account association in %+v", assocs)
+		return operations.AssocLimits{}
+	}
+	defer func() {
+		cluster.ResourceLimits = nil
+		if err := sub.writeRootAccount(context.Background(), cluster.ID); err != nil {
+			t.Errorf("clear root limits: %v", err)
+		}
+	}()
+
+	if err := sub.writeRootAccount(context.Background(), cluster.ID); err != nil {
+		t.Fatalf("write root account: %v", err)
+	}
+	cluster.ResourceLimits = []models.ResourceLimit{{ResourceType: "cpu", Limit: ptr(2000)}}
+	if err := sub.writeRootAccount(context.Background(), cluster.ID); err != nil {
+		t.Fatalf("rewrite root account: %v", err)
+	}
+	if got := root(); len(got.GrpTRES) != 1 || got.GrpTRES[0].Count != 2000 || len(got.GrpTRESMins) != 0 {
+		t.Fatalf("root limits = %+v, want only GrpTRES cpu=2000", got)
 	}
 }

@@ -46,6 +46,7 @@ const members = [
     email: "mina@sample.example.edu",
     role: "MEMBER",
     membership_status: "ACTIVE",
+    resource_limits: [{ resource_type: "gres/gpu", limit: 8 }],
   },
 ];
 
@@ -57,6 +58,7 @@ vi.mock("../queries", () => ({
   useAllocationMembers: () => ({ data: members, isLoading: false, error: null, refetch: vi.fn() }),
   useAddMember: () => mutation,
   useSetMemberStatus: () => mutation,
+  useSetMemberResourceLimits: () => mutation,
 }));
 vi.mock("@/features/core/projects/queries", () => ({
   useUpdateProjectMember: () => mutation,
@@ -78,6 +80,7 @@ const allocation: ComputeAllocation = {
   end_time: "2027-03-31T00:00:00Z",
   posix_group: null,
   group_provisioned_at: null,
+  resource_limits: [],
 };
 
 describe("<AllocationMembersTab />", () => {
@@ -105,5 +108,19 @@ describe("<AllocationMembersTab />", () => {
     expect(screen.getByRole("button", { name: "Deactivate Mina Frey" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Edit Mina Frey" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "+ Add member" })).toBeDisabled();
+  });
+
+  it("shows the member's own limits and a connector's column", () => {
+    render(
+      <AllocationMembersTab
+        allocation={allocation}
+        canEditAccess
+        canEditRoles
+        canSearchUsers
+        extraColumns={[{ key: "extra", header: "Extra", cell: (row) => `extra ${row.id}` }]}
+      />,
+    );
+    expect(screen.getByText("Limit: gres/gpu=8")).toBeInTheDocument();
+    expect(screen.getByText("extra m-3")).toBeInTheDocument();
   });
 });

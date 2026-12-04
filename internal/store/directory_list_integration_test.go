@@ -182,7 +182,7 @@ func TestDeliveryListFilters(t *testing.T) {
 	}
 	deliveries := NewEventDeliveryStore(database)
 	for subscriber, want := range map[string]int{"slurm": 2, "comanage": 1, "": 3} {
-		rows, err := deliveries.ListDeliveries(context.Background(), "", subscriber, 50)
+		rows, err := deliveries.ListDeliveries(context.Background(), DeliveryListFilter{Subscriber: subscriber, Limit: 50})
 		if err != nil {
 			t.Fatalf("list deliveries: %v", err)
 		}

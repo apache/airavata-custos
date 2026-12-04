@@ -32,6 +32,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
 
+	"github.com/apache/airavata-custos/internal/store"
 	"github.com/apache/airavata-custos/pkg/models"
 )
 
@@ -187,7 +188,7 @@ func newClusterUser(t *testing.T, svc *Service, database *sqlx.DB) *models.Compu
 
 func countDeliveries(t *testing.T, svc *Service) int {
 	t.Helper()
-	rows, err := svc.EventBus().ListDeliveries(ctx(), "", "", 10)
+	rows, err := svc.EventBus().ListDeliveries(ctx(), store.DeliveryListFilter{Limit: 10})
 	if err != nil {
 		t.Fatalf("list deliveries: %v", err)
 	}

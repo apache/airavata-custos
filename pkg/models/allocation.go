@@ -28,8 +28,18 @@ const (
 )
 
 type ComputeCluster struct {
-	ID   string `json:"id"   db:"id"`
-	Name string `json:"name" db:"name"` // A human-readable name for the compute cluster, e.g., "Cluster A", "Cluster B", etc.
+	ID             string          `json:"id"              db:"id"`
+	Name           string          `json:"name"            db:"name"`            // A human-readable name for the compute cluster, e.g., "Cluster A", "Cluster B", etc.
+	ResourceLimits []ResourceLimit `json:"resource_limits" db:"resource_limits"` // Limits on the cluster as a whole.
+}
+
+// ResourceLimit caps one resource type on a cluster, an allocation or a member. A unit is one of the resource
+// type: a CPU core, a GPU, a MB of memory. A nil count sets no limit.
+type ResourceLimit struct {
+	ResourceType string `json:"resource_type"` // cpu, mem, gres/gpu
+	Limit        *int64 `json:"limit"`         // Held by all running jobs together
+	MaxMinutes   *int64 `json:"max_minutes"`   // Consumed by all jobs in total
+	MaxPerJob    *int64 `json:"max_per_job"`   // Held by one job
 }
 
 // ClusterAccessLevel is the user's access on the cluster, a regular login or
@@ -76,6 +86,8 @@ type ComputeAllocation struct {
 
 	PosixGroup         *string    `json:"posix_group" db:"posix_group"`                   // Fixed at creation; the group's name everywhere.
 	GroupProvisionedAt *time.Time `json:"group_provisioned_at" db:"group_provisioned_at"` // When the group gained its first member and so reached the cluster; nil until then.
+
+	ResourceLimits []ResourceLimit `json:"resource_limits" db:"resource_limits"`
 }
 
 // Typically store the a paritition information
@@ -92,8 +104,6 @@ type ComputeAllocationResourceMapping struct {
 	ID                          string `json:"id"                             db:"id"`
 	ComputeAllocationID         string `json:"compute_allocation_id"          db:"compute_allocation_id"`
 	ComputeAllocationResourceID string `json:"compute_allocation_resource_id" db:"compute_allocation_resource_id"`
-	ResourceAmount              int64  `json:"resource_amount"                db:"resource_amount"` // Amount of the resource allocated to this allocation (e.g., number of CPUs, GPUs).
-	ResourceTime                int64  `json:"resource_time"                  db:"resource_time"`   // Wall-clock time in minutes that the allocated amount is granted for.
 }
 
 type ComputeAllocationResourceRate struct {
@@ -145,14 +155,6 @@ type ComputeAllocationUsage struct { // Represents the usage of a compute alloca
 	ComputeAllocationResourceID string    `json:"compute_allocation_resource_id" db:"compute_allocation_resource_id"` // The specific resource consumed, e.g., 20 CPU hours, 10 GPU hours, etc.
 }
 
-type ComputeAllocationMembershipResourceOverride struct {
-	ID                            string `json:"id"                             db:"id"`
-	ComputeAllocationMembershipID string `json:"compute_allocation_membership_id" db:"compute_allocation_membership_id"`
-	ComputeAllocationResourceID   string `json:"compute_allocation_resource_id" db:"compute_allocation_resource_id"`
-	OverrideResourceAmount        int64  `json:"override_resource_amount"         db:"override_resource_amount"` // The overridden amount of the resource for the user (e.g., number of CPUs, GPUs).
-	OverrideResourceTime          int64  `json:"override_resource_time"           db:"override_resource_time"`   // The overridden wall-clock time in minutes that the resource amount is granted for.
-}
-
 type ComputeAllocationMembership struct {
 	ID                  string           `json:"id"                    db:"id"`
 	ComputeAllocationID string           `json:"compute_allocation_id" db:"compute_allocation_id"`
@@ -160,4 +162,5 @@ type ComputeAllocationMembership struct {
 	StartTime           time.Time        `json:"start_time"            db:"start_time"`
 	EndTime             time.Time        `json:"end_time"              db:"end_time"`
 	MembershipStatus    AllocationStatus `json:"membership_status"     db:"membership_status"` // ACTIVE, INACTIVE, etc.
+	ResourceLimits      []ResourceLimit  `json:"resource_limits"       db:"resource_limits"`
 }

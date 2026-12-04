@@ -351,6 +351,10 @@ Nothing is lost when the server restarts or a handler fails.
 Event types are typed constants in `pkg/events/types.go`, such as `UserCreateEvent` (`user::create`). Each entity
 has a file of typed subscribe helpers, for example `user_subscribe.go` and `compute_cluster_user_subscribe.go`.
 The helpers, such as `SubscribeUserCreated` and `SubscribeComputeClusterUserApproved`, decode the payload for you.
+
+A connector that owns an entity defines its own event types beside it, publishes them with `Bus.Publish` in the
+same transaction as the write, and subscribes with `events.SubscribeTyped`. The SLURM Association-Mapper does this
+for QoS in `internal/qos`.
 Renaming an event needs a migration of its stored name ([event bus](../architecture.md#event-bus)).
 
 **Subscribing.** Register inside `LoadConnector`, under your connector's`Type` name. 
@@ -386,6 +390,9 @@ Rules for a handler:
 - **Wrap `events.ErrPermanent` when a retry cannot help**, for example a row
   with data the handler can never use. The delivery fails at once instead of
   retrying for hours.
+- **Return an `events.ConflictError` when the endpoint changed what you last
+  applied.** The delivery pauses with its diffs until an admin re-checks or
+  overrides; `events.ConflictOverridden(ctx)` tells the handler to write over them.
 - **Be safe to run twice for the same event.** A retry, a crash before the
   outcome is recorded, or a restart can each call the handler again. Check
   before you create, and make an update set the final state rather than add

@@ -193,7 +193,8 @@ through a role (`roles`, `role_privileges`, `user_roles`). `coreService.Effectiv
 
 `pkg/events.Bus` stores events in three core tables: `event_subscriptions`, `events` and `event_deliveries`. There
 is no external broker. A subscriber is a connector, named by its `Type` constant. Subscriptions are saved, so an
-event published while a connector is not loaded gets a delivery row and waits for it.
+event published while a connector is not loaded gets a delivery row and waits for it. A connector records what it
+last applied to each endpoint object in `connector_applied_states`.
 
 | Setting                          | Value                                           |
 |----------------------------------|-------------------------------------------------|
@@ -202,6 +203,7 @@ event published while a connector is not loaded gets a delivery row and waits fo
 | Retry backoff                    | 30 seconds, doubling up to 1 hour               |
 | Attempts                         | 10                                              |
 | Fail without retry               | The handler's error wraps `events.ErrPermanent` |
+| Pause for an admin               | The handler returns an `events.ConflictError`   |
 
 Event names are stored in `event_subscriptions` and `events`. Renaming an `EventType` therefore needs a core
 migration that renames both. Without it, pending deliveries under the old name find no handler and stay due. Once
@@ -219,7 +221,7 @@ delivery attempt, under the event's trace. Four endpoints expose the bus:
 | Endpoint                             | Use                                                                                          |
 |--------------------------------------|----------------------------------------------------------------------------------------------|
 | `GET /events/deliveries`             | List deliveries                                                                              |
-| `POST /events/deliveries/{id}/retry` | Retry a failed delivery                                                                      |
+| `POST /events/deliveries/{id}/retry` | Retry a failed delivery; `{"override": true}` writes over its conflict                       |
 | `GET /events/subscriptions`          | Show which subscribers are loaded                                                            |
 | `GET /events/graph`                  | Show which events lead to which ([how it is built](../internal/server/eventgraph/README.md)) |
 

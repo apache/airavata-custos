@@ -25,21 +25,36 @@ members lose theirs. Enable it on a SLURM cluster whose accounts Custos manages.
 
 ## How it works
 
-Events apply each change as it happens. A periodic sweep applies any change an event missed or applied too early.
+Events apply each change as it happens. A periodic sweep applies any member association change an event missed or applied too early.
 
 | Event | Action |
 |---|---|
 | `compute_allocation::create` | Create the SLURM account, named after the allocation in lowercase, under its organization |
-| `compute_allocation::update` | Remove all members' associations when the allocation leaves `ACTIVE`, restore them when it returns |
+| `compute_allocation::update` | Remove all members' associations when the allocation leaves `ACTIVE`; while `ACTIVE`, restore members' associations, then write the account's QoS and resource limits |
 | `compute_allocation::delete` | Remove all members' associations. The account stays, so its job history remains attributable. |
-| `compute_allocation_resource_mapping::create` | Set the account's `GrpTRES` and `GrpTRESMins` from the mapped resource amount and time |
 | `compute_allocation_membership::create` | Write the member's association |
-| `compute_allocation_membership::update` | Remove the association when the membership leaves `ACTIVE`, write it again when it returns |
+| `compute_allocation_membership::update` | Rewrite the association with the member's QoS and resource limits while `ACTIVE`; remove it otherwise |
 | `compute_allocation_membership::delete` | Remove the member's association on that allocation only |
-| `compute_allocation_membership_resource_override::create` | Rewrite the member's association with limits from all of their overrides |
+| `compute_cluster::update` | Write the cluster's resource limits on its `root` account |
+| `slurm_qos::create`, `::update` | Write the QoS, clearing TRES limits it no longer sets |
+| `slurm_qos::delete` | Delete the QoS |
+| `slurm_allocation_qos::update` | Write the account's QoS, as `compute_allocation::update` does |
+| `slurm_membership_qos::update` | Rewrite the member's association, as `compute_allocation_membership::update` does |
 
-An association uses QoS `normal` and no partition, so the cluster's partition settings decide where jobs run. Overrides
-on two GPU resources become one GPU limit, their sum. CPU and GPU limits stay separate.
+An association has no partition, so the cluster's partition settings decide where jobs run. A member's association
+gets the member's own QoS, else the allocation's, and only the member's own resource limits; SLURM applies the
+account's limits above them. QoS names are global per slurmdbd. Writes keep TRES limits
+set outside Custos. A resource limit maps to SLURM as:
+
+| Limit field | SLURM |
+|---|---|
+| `limit` | `GrpTRES` |
+| `max_minutes` | `GrpTRESMins` |
+| `max_per_job` | `MaxTRESPerJob` |
+| `max_per_user` (QoS only) | `MaxTRESPerUser` |
+
+The connector owns QoS: the `slurm_qos`, `slurm_allocation_qos` and `slurm_membership_qos` tables come from its
+migrations in `db/migrations`, and its routes sit under `/connectors/slurm` ([api/slurm.openapi.yaml](api/slurm.openapi.yaml)).
 
 Before writing an association, the connector makes `none` the user's default account. `none` runs no jobs, so each job
 must name the allocation it charges.
@@ -55,6 +70,14 @@ The sweep runs at startup, then every `association_reconcile_interval`. Per clus
 with those the allocations call for. It writes what is missing or drifted and removes stale member associations. It
 skips associations on accounts Custos does not manage and the account-level records that carry an allocation's limits.
 An empty desired set usually means a failed lookup, so the sweep removes nothing and logs a warning.
+
+## Conflicts
+
+Each association and QoS write first reads the object from SLURM. Custos records what it last applied to each object.
+A property SLURM changed since then is a conflict. An object Custos has no record for has none, so its first write takes
+it over. A conflict pauses the event's delivery with its diffs, shown under Resources, Conflicts. An admin fixes SLURM and
+re-checks, or allows Custos to override. A TRES type SLURM does not know comes from `slurm.conf`, so an override cannot
+fix it. The sweep skips conflicts; the next event surfaces them.
 
 ## Configuration
 
@@ -95,12 +118,11 @@ The event handlers write audit rows with `source=slurm`. The sweep writes none.
 | Entity | Event types |
 |---|---|
 | `compute_allocation` | `ComputeAllocationCreationSucceeded`, `ComputeAllocationCreationFailed`, `ComputeAllocationProvisioned`, `ComputeAllocationDeprovisioned`, `ComputeAllocationUpdateFailed`, `ComputeAllocationDeletionFailed` |
-| `compute_allocation_resource_mapping` | `ComputeAllocationResourceMappingCreationSucceeded`, `ComputeAllocationResourceMappingCreationFailed` |
-| `compute_allocation_membership` | `ComputeAllocationMembershipCreationSucceeded`, `ComputeAllocationMembershipCreationFailed`, `ComputeAllocationMembershipDeprovisioned`, `ComputeAllocationMembershipUpdateFailed`, `ComputeAllocationMembershipDeletionFailed` |
-| `compute_allocation_membership_resource_override` | `ComputeAllocationMembershipResourceOverrideCreationSucceeded`, `ComputeAllocationMembershipResourceOverrideCreationFailed` |
+| `compute_cluster` | `ComputeClusterUpdateSucceeded`, `ComputeClusterUpdateFailed` |
+| `slurm_qos` | `SlurmQoSCreationSucceeded`, `SlurmQoSCreationFailed`, `SlurmQoSUpdateSucceeded`, `SlurmQoSUpdateFailed`, `SlurmQoSDeletionSucceeded`, `SlurmQoSDeletionFailed` |
+| `compute_allocation_membership` | `ComputeAllocationMembershipCreationSucceeded`, `ComputeAllocationMembershipCreationFailed`, `ComputeAllocationMembershipDeprovisioned`, `ComputeAllocationMembershipUpdateSucceeded`, `ComputeAllocationMembershipUpdateFailed`, `ComputeAllocationMembershipDeletionFailed` |
 
-The [event bus](../../../docs/architecture.md#event-bus) retries failed handlers. A resource with an empty
-`resource_type` fails at once, because a retry cannot fix it.
+The [event bus](../../../docs/architecture.md#event-bus) retries failed handlers.
 
 ## Troubleshooting
 

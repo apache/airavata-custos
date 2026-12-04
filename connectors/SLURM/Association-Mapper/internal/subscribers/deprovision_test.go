@@ -19,6 +19,7 @@ package subscribers
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -36,7 +37,7 @@ func deactivatedMembership() models.ComputeAllocationMembership {
 func TestMembershipDeactivationRemovesAssociations(t *testing.T) {
 	core := coreMock(mockOpts{provisionedAt: ago(time.Minute)})
 	slurm := &fakeSlurmClient{}
-	NewAssociationSubscriber(slurm, nil, core, 0, 0).
+	NewAssociationSubscriber(slurm, nil, core, fakeQoSGrants{}, 0, 0).
 		handleComputeAllocationMembershipUpdated(context.Background(), deactivatedMembership())
 
 	got := slurm.allDeletes()
@@ -59,7 +60,7 @@ func TestMembershipDeactivationRemovesAssociations(t *testing.T) {
 func TestMembershipReactivationRestoresAssociations(t *testing.T) {
 	core := coreMock(mockOpts{provisionedAt: ago(time.Minute)})
 	slurm := &fakeSlurmClient{}
-	NewAssociationSubscriber(slurm, nil, core, 0, 0).
+	NewAssociationSubscriber(slurm, nil, core, fakeQoSGrants{}, 0, 0).
 		handleComputeAllocationMembershipUpdated(context.Background(), testMembership())
 
 	if n := len(slurm.allDeletes()); n != 0 {
@@ -73,7 +74,7 @@ func TestMembershipReactivationRestoresAssociations(t *testing.T) {
 func TestMembershipDeletionRemovesAssociations(t *testing.T) {
 	core := coreMock(mockOpts{provisionedAt: ago(time.Minute)})
 	slurm := &fakeSlurmClient{}
-	NewAssociationSubscriber(slurm, nil, core, 0, 0).
+	NewAssociationSubscriber(slurm, nil, core, fakeQoSGrants{}, 0, 0).
 		handleComputeAllocationMembershipDeleted(context.Background(), testMembership())
 
 	got := slurm.allDeletes()
@@ -102,7 +103,7 @@ func TestMembershipDeletionWithMissingRecordsSucceeds(t *testing.T) {
 			core := coreMock(mockOpts{provisionedAt: ago(time.Minute)})
 			gone(core)
 			slurm := &fakeSlurmClient{}
-			err := NewAssociationSubscriber(slurm, nil, core, 0, 0).
+			err := NewAssociationSubscriber(slurm, nil, core, fakeQoSGrants{}, 0, 0).
 				handleComputeAllocationMembershipDeleted(context.Background(), testMembership())
 			if err != nil {
 				t.Fatalf("expected success, got %v", err)
@@ -120,7 +121,7 @@ func TestAllocationDeactivationRemovesAllAssociations(t *testing.T) {
 	alloc := models.ComputeAllocation{
 		ID: "alloc-1", Name: "test-alloc", ComputeClusterID: "cluster-1", Status: models.INACTIVE,
 	}
-	NewAssociationSubscriber(slurm, nil, core, 0, 0).
+	NewAssociationSubscriber(slurm, nil, core, fakeQoSGrants{}, 0, 0).
 		handleComputeAllocationUpdated(context.Background(), alloc)
 
 	got := slurm.allDeletes()
@@ -144,14 +145,38 @@ func TestAllocationReactivationRestoresMemberAssociations(t *testing.T) {
 	alloc := models.ComputeAllocation{
 		ID: "alloc-1", Name: "test-alloc", ComputeClusterID: "cluster-1", Status: models.ACTIVE,
 	}
-	NewAssociationSubscriber(slurm, nil, core, 0, 0).
+	NewAssociationSubscriber(slurm, nil, core, fakeQoSGrants{}, 0, 0).
 		handleComputeAllocationUpdated(context.Background(), alloc)
 
 	if n := len(slurm.allDeletes()); n != 0 {
 		t.Fatalf("an active allocation must not be deprovisioned, got %d deletes", n)
 	}
-	if n := len(slurm.all()); n != 1 {
-		t.Fatalf("expected the active member's association to be restored, got %d writes", n)
+	if w := slurm.all(); len(w) != 2 || w[0].User != "testuser" || w[1].User != "" {
+		t.Fatalf("expected the active member's association then the account written, got %+v", w)
+	}
+}
+
+// Make sure a member that cannot be restored does not hold back the account's own QoS and limits.
+func TestAllocationUpdateWritesAccountDespiteFailedMember(t *testing.T) {
+	core := coreMock(mockOpts{
+		provisionedAt: ago(time.Minute),
+		memberships:   []models.ComputeAllocationMembership{testMembership()},
+	})
+	core.GetComputeClusterUserByPairFunc = func(context.Context, string, string) (*models.ComputeClusterUser, error) {
+		return nil, errors.New("core unavailable")
+	}
+	slurm := &fakeSlurmClient{}
+	alloc := models.ComputeAllocation{
+		ID: "alloc-1", Name: "test-alloc", ComputeClusterID: "cluster-1", Status: models.ACTIVE,
+	}
+	err := NewAssociationSubscriber(slurm, nil, core, fakeQoSGrants{}, 0, 0).
+		handleComputeAllocationUpdated(context.Background(), alloc)
+
+	if err == nil {
+		t.Fatalf("expected the failed member reported")
+	}
+	if w := slurm.all(); len(w) != 1 || w[0].User != "" {
+		t.Fatalf("expected the account association written, got %+v", w)
 	}
 }
 
@@ -165,11 +190,11 @@ func TestAllocationReactivationSkipsUnprovisionedMembers(t *testing.T) {
 	alloc := models.ComputeAllocation{
 		ID: "alloc-1", Name: "test-alloc", ComputeClusterID: "cluster-1", Status: models.ACTIVE,
 	}
-	NewAssociationSubscriber(slurm, nil, core, 0, 0).
+	NewAssociationSubscriber(slurm, nil, core, fakeQoSGrants{}, 0, 0).
 		handleComputeAllocationUpdated(context.Background(), alloc)
 
-	if n := len(slurm.all()); n != 0 {
-		t.Fatalf("expected no association for an unprovisioned account, got %d", n)
+	if w := slurm.all(); len(w) != 1 || w[0].User != "" {
+		t.Fatalf("expected only the account association written, got %+v", w)
 	}
 }
 
@@ -179,7 +204,7 @@ func TestAllocationDeletionRemovesAllAssociations(t *testing.T) {
 	alloc := models.ComputeAllocation{
 		ID: "alloc-1", Name: "test-alloc", ComputeClusterID: "cluster-1", Status: models.ACTIVE,
 	}
-	NewAssociationSubscriber(slurm, nil, core, 0, 0).
+	NewAssociationSubscriber(slurm, nil, core, fakeQoSGrants{}, 0, 0).
 		handleComputeAllocationDeleted(context.Background(), alloc)
 
 	got := slurm.allDeletes()
@@ -201,7 +226,7 @@ func TestReconcilerRemovesStaleAssociation(t *testing.T) {
 		// left behind by a membership that is gone
 		{Account: "test-alloc", Cluster: "testcluster", User: "ghost"},
 	}}
-	NewAssociationSubscriber(slurm, nil, core, 0, 0).reconcile(context.Background())
+	NewAssociationSubscriber(slurm, nil, core, fakeQoSGrants{}, 0, 0).reconcile(context.Background())
 
 	got := slurm.allDeletes()
 	if len(got) != 1 {
@@ -222,7 +247,7 @@ func TestReconcilerDoesNotPruneWhenNothingIsDesired(t *testing.T) {
 	slurm := &fakeSlurmClient{existing: []client.Association{
 		{Account: "test-alloc", Cluster: "testcluster", User: "testuser"},
 	}}
-	NewAssociationSubscriber(slurm, nil, core, 0, 0).reconcile(context.Background())
+	NewAssociationSubscriber(slurm, nil, core, fakeQoSGrants{}, 0, 0).reconcile(context.Background())
 
 	if n := len(slurm.allDeletes()); n != 0 {
 		t.Fatalf("an empty desired set must not revoke anything, got %d deletes", n)
@@ -239,7 +264,7 @@ func TestReconcilerLeavesUnmanagedAccountsAlone(t *testing.T) {
 	slurm := &fakeSlurmClient{existing: []client.Association{
 		{Account: "someone-elses-account", Cluster: "testcluster", User: "outsider"},
 	}}
-	NewAssociationSubscriber(slurm, nil, core, 0, 0).reconcile(context.Background())
+	NewAssociationSubscriber(slurm, nil, core, fakeQoSGrants{}, 0, 0).reconcile(context.Background())
 
 	if n := len(slurm.allDeletes()); n != 0 {
 		t.Fatalf("an unmanaged account must not be touched, got %d deletes", n)
@@ -257,7 +282,7 @@ func TestReconcilerLeavesAccountLevelAssociationsAlone(t *testing.T) {
 		{Account: "test-alloc", Cluster: "testcluster", User: "testuser"},
 		{Account: "test-alloc", Cluster: "testcluster", User: ""}, // account-level
 	}}
-	NewAssociationSubscriber(slurm, nil, core, 0, 0).reconcile(context.Background())
+	NewAssociationSubscriber(slurm, nil, core, fakeQoSGrants{}, 0, 0).reconcile(context.Background())
 
 	if n := len(slurm.allDeletes()); n != 0 {
 		t.Fatalf("account-level associations must not be pruned, got %d deletes", n)
@@ -274,7 +299,7 @@ func TestReconcilerDoesNotPruneAssociationsInsideGrace(t *testing.T) {
 	slurm := &fakeSlurmClient{existing: []client.Association{
 		{Account: "test-alloc", Cluster: "testcluster", User: "testuser"},
 	}}
-	NewAssociationSubscriber(slurm, nil, core, 0, 0).reconcile(context.Background())
+	NewAssociationSubscriber(slurm, nil, core, fakeQoSGrants{}, 0, 0).reconcile(context.Background())
 
 	if n := len(slurm.allDeletes()); n != 0 {
 		t.Fatalf("a member inside the grace must keep their association, got %d deletes", n)
@@ -292,7 +317,7 @@ func TestReconcilerRemovesAssociationsForInactiveAllocation(t *testing.T) {
 	slurm := &fakeSlurmClient{existing: []client.Association{
 		{Account: "test-alloc", Cluster: "testcluster", User: "testuser"},
 	}}
-	NewAssociationSubscriber(slurm, nil, core, 0, 0).reconcile(context.Background())
+	NewAssociationSubscriber(slurm, nil, core, fakeQoSGrants{}, 0, 0).reconcile(context.Background())
 
 	// Desired is empty for an inactive allocation, so the empty-desired guard
 	// holds and nothing is revoked. The event handler does that job.

@@ -27,6 +27,7 @@ CREATE TABLE IF NOT EXISTS compute_allocations
     end_time           TIMESTAMPTZ(6) NOT NULL,
     posix_group        VARCHAR(32)  NULL,
     group_provisioned_at TIMESTAMPTZ(6) NULL,
+    resource_limits    JSONB        NOT NULL DEFAULT '[]',
     created_at         TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     updated_at         TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     PRIMARY KEY (id),
@@ -59,8 +60,6 @@ CREATE TABLE IF NOT EXISTS compute_allocation_resource_mappings
     id                             VARCHAR(255) NOT NULL,
     compute_allocation_id          VARCHAR(255) NOT NULL,
     compute_allocation_resource_id VARCHAR(255) NOT NULL,
-    resource_amount                BIGINT       NOT NULL DEFAULT 0,
-    resource_time                  BIGINT       NOT NULL DEFAULT 0,
     created_at                     TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     PRIMARY KEY (id),
     CONSTRAINT uq_carm_pair UNIQUE (compute_allocation_id, compute_allocation_resource_id),
@@ -146,6 +145,7 @@ CREATE TABLE IF NOT EXISTS compute_allocation_memberships
     start_time            TIMESTAMPTZ(6) NOT NULL,
     end_time              TIMESTAMPTZ(6) NOT NULL,
     membership_status     VARCHAR(64)  NOT NULL,
+    resource_limits       JSONB        NOT NULL DEFAULT '[]',
     created_at            TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     PRIMARY KEY (id),
     CONSTRAINT uq_compute_allocation_memberships_allocation_user UNIQUE (compute_allocation_id, user_id),
@@ -174,24 +174,6 @@ CREATE INDEX IF NOT EXISTS idx_compute_allocation_usages_user ON compute_allocat
 CREATE INDEX IF NOT EXISTS idx_compute_allocation_usages_job ON compute_allocation_usages (job_id);
 CREATE INDEX IF NOT EXISTS idx_compute_allocation_usages_resource ON compute_allocation_usages (compute_allocation_resource_id);
 
-CREATE TABLE IF NOT EXISTS compute_allocation_membership_resource_overrides
-(
-    id                               VARCHAR(255) NOT NULL,
-    compute_allocation_membership_id VARCHAR(255) NOT NULL,
-    compute_allocation_resource_id   VARCHAR(255) NOT NULL,
-    override_resource_amount         BIGINT       NOT NULL DEFAULT 0,
-    override_resource_time           BIGINT       NOT NULL DEFAULT 0,
-    created_at                       TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
-    updated_at                       TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
-    PRIMARY KEY (id),
-    CONSTRAINT uq_camro_membership_resource UNIQUE (compute_allocation_membership_id, compute_allocation_resource_id),
-    CONSTRAINT fk_camro_membership FOREIGN KEY (compute_allocation_membership_id)
-        REFERENCES compute_allocation_memberships (id) ON DELETE CASCADE,
-    CONSTRAINT fk_camro_resource FOREIGN KEY (compute_allocation_resource_id)
-        REFERENCES compute_allocation_resources (id) ON DELETE CASCADE
-);
-CREATE INDEX IF NOT EXISTS idx_camro_resource ON compute_allocation_membership_resource_overrides (compute_allocation_resource_id);
-
 CREATE OR REPLACE TRIGGER trg_compute_allocations_updated_at
     BEFORE UPDATE ON compute_allocations
     FOR EACH ROW EXECUTE FUNCTION set_updated_at();
@@ -202,10 +184,6 @@ CREATE OR REPLACE TRIGGER trg_compute_allocation_resources_updated_at
 
 CREATE OR REPLACE TRIGGER trg_compute_allocation_resource_rates_updated_at
     BEFORE UPDATE ON compute_allocation_resource_rates
-    FOR EACH ROW EXECUTE FUNCTION set_updated_at();
-
-CREATE OR REPLACE TRIGGER trg_compute_allocation_membership_resource_overrides_updated_at
-    BEFORE UPDATE ON compute_allocation_membership_resource_overrides
     FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 
 -- One row per role: the PI and tags are project-wide (compute_allocation_id

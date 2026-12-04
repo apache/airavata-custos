@@ -30,6 +30,7 @@ const allocation: ComputeAllocation = {
   end_time: "2027-03-31T00:00:00.000Z",
   posix_group: null,
   group_provisioned_at: null,
+  resource_limits: [],
 };
 
 vi.mock("../queries", () => ({

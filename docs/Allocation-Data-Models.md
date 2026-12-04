@@ -66,8 +66,7 @@ A single project can bundle multiple compute allocations — for example, one al
 
 **ComputeAllocationResource** represents a specific type of computing unit available within a cluster — for example, "GPU B200", "GPU RTX6000", or "CPU". Each resource records its type and the quantity allocated.
 
-Resources are linked to allocations through **ComputeAllocationResourceMapping**, which is a many-to-many join: a single allocation can include multiple resource types, and the same resource definition can appear across allocations. Each mapping sets the amount
-granted (`ResourceAmount`, such as a number of GPUs) and the wall-clock time (`ResourceTime`, in minutes).
+Resources are linked to allocations through **ComputeAllocationResourceMapping**, which is a many-to-many join: a single allocation can include multiple resource types, and the same resource definition can appear across allocations. Limits on an allocation live in its `ResourceLimits`.
 
 **ComputeAllocationResourceRate** defines the SU conversion rate for a given resource over a time window. This is the mechanism that normalizes raw resource consumption into the common SU currency. Usage in SUs is
 the raw amount times the rate. For example:
@@ -92,9 +91,10 @@ Aggregating all `ComputeAllocationUsage` records for a given allocation yields t
 
 **ComputeAllocationMembership** controls which users can submit jobs against an allocation. Each membership has its own validity window and status, independent of the parent allocation.
 
-A member draws on the allocation's full resource grant by default. A **ComputeAllocationMembershipResourceOverride**
-caps one member on one resource: `OverrideResourceAmount` replaces the mapping's amount and `OverrideResourceTime` its
-time in minutes.
+A member draws on the allocation's resource limits by default. Each of a membership's `ResourceLimits` caps the
+member on one resource type. A cluster, an allocation and a member share the one `ResourceLimit` shape, which counts
+units of the resource type: CPU cores, GPUs, MB of memory. A scheduler connector applies the limits; QoS belongs to
+the SLURM connector.
 
 ## Recording changes
 
@@ -143,5 +143,4 @@ allocation and each membership `INACTIVE`, and records a diff per allocation.
 | `ComputeAllocationChangeRequest`       | User-submitted request to modify an allocation.                |
 | `ComputeAllocationChangeRequestEvent`  | Lifecycle events on a change request.                          |
 | `ComputeAllocationUsage`              | Per-job, per-user resource consumption record.                 |
-| `ComputeAllocationMembership`          | User access to an allocation.                                  |
-| `ComputeAllocationMembershipResourceOverride` | A per-member cap on one resource's amount and time.     |
+| `ComputeAllocationMembership`          | User access to an allocation, with its own resource limits.    |

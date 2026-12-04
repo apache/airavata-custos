@@ -17,8 +17,10 @@
 
 import {
   type ComputeCluster,
+  type ResourceLimitInput,
   zGetComputeClustersByIdResponse,
   zGetComputeClustersResponse,
+  zPutComputeClustersByIdResourceLimitsResponse,
 } from "@/generated/core/zod.gen";
 import { apiFetch } from "@/shared/api/client";
 
@@ -30,4 +32,15 @@ export async function listClusters(): Promise<ComputeCluster[]> {
 export async function getCluster(id: string): Promise<ComputeCluster> {
   const raw = await apiFetch(`/compute-clusters/${id}`);
   return zGetComputeClustersByIdResponse.parse(raw);
+}
+
+export async function setClusterResourceLimits(
+  clusterId: string,
+  resourceLimits: ResourceLimitInput[],
+): Promise<ComputeCluster> {
+  const raw = await apiFetch(`/compute-clusters/${clusterId}/resource-limits`, {
+    method: "PUT",
+    body: { resource_limits: resourceLimits },
+  });
+  return zPutComputeClustersByIdResourceLimitsResponse.parse(raw);
 }

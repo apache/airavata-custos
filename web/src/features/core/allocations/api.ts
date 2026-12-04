@@ -23,6 +23,7 @@ import {
   type ComputeAllocationMembership,
   type ComputeAllocationResource,
   type ComputeAllocationUsage,
+  type ResourceLimitInput,
   zGetComputeAllocationChangeRequestsByIdEventsResponse,
   zGetComputeAllocationsByIdDiffsResponse,
   zGetComputeAllocationsByIdResourcesResponse,
@@ -33,6 +34,8 @@ import {
   zGetUsersByIdComputeAllocationMembershipsResponse,
   zPostComputeAllocationMembershipsResponse,
   zPostComputeAllocationsResponse,
+  zPutComputeAllocationMembershipsByIdResourceLimitsResponse,
+  zPutComputeAllocationsByIdResourceLimitsResponse,
 } from "@/generated/core/zod.gen";
 import { apiFetch } from "@/shared/api/client";
 import {
@@ -95,6 +98,15 @@ export async function setAllocationResources(id: string, resourceIds: string[]):
   await apiFetch(`/compute-allocations/${id}/resources`, { method: "PUT", body });
 }
 
+export async function setAllocationResourceLimits(
+  id: string,
+  resourceLimits: ResourceLimitInput[],
+): Promise<ComputeAllocation> {
+  const body = { resource_limits: resourceLimits };
+  const raw = await apiFetch(`/compute-allocations/${id}/resource-limits`, { method: "PUT", body });
+  return zPutComputeAllocationsByIdResourceLimitsResponse.parse(raw);
+}
+
 export async function listAllocationDiffs(id: string): Promise<ComputeAllocationDiff[]> {
   const raw = await apiFetch(`/compute-allocations/${id}/diffs`);
   return zGetComputeAllocationsByIdDiffsResponse.parse(raw ?? []);
@@ -124,6 +136,18 @@ export async function addMember(
     body: validated,
   });
   return zPostComputeAllocationMembershipsResponse.parse(raw);
+}
+
+export async function setMemberResourceLimits(
+  id: string,
+  resourceLimits: ResourceLimitInput[],
+): Promise<ComputeAllocationMembership> {
+  const body = { resource_limits: resourceLimits };
+  const raw = await apiFetch(`/compute-allocation-memberships/${id}/resource-limits`, {
+    method: "PUT",
+    body,
+  });
+  return zPutComputeAllocationMembershipsByIdResourceLimitsResponse.parse(raw);
 }
 
 export async function setMemberStatus(id: string, status: MemberStatus): Promise<void> {

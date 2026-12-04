@@ -31,6 +31,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/apache/airavata-custos/internal/store"
 	"github.com/apache/airavata-custos/pkg/events"
 	"github.com/apache/airavata-custos/pkg/models"
 )
@@ -92,7 +93,7 @@ func TestMergeUsers_KeepsTheAccountsTheAdminKept(t *testing.T) {
 			t.Errorf("kept account %s: got %+v, %v, want owner %s", cu.LocalUsername, after, err, survivor)
 		}
 	}
-	deliveries, err := svc.EventBus().ListDeliveries(ctx(), "", "", 10)
+	deliveries, err := svc.EventBus().ListDeliveries(ctx(), store.DeliveryListFilter{Limit: 10})
 	if err != nil {
 		t.Fatalf("list deliveries: %v", err)
 	}

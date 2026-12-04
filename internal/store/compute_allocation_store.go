@@ -38,7 +38,7 @@ func NewComputeAllocationStore(db *sqlx.DB) ComputeAllocationStore {
 	return &pgComputeAllocationStore{db: db}
 }
 
-const computeAllocationColumns = `id, project_id, name, status, compute_cluster_id, initial_su_amount, start_time, end_time, posix_group, group_provisioned_at`
+const computeAllocationColumns = `id, project_id, name, status, compute_cluster_id, initial_su_amount, start_time, end_time, posix_group, group_provisioned_at, resource_limits`
 
 func (s *pgComputeAllocationStore) FindByID(ctx context.Context, id string) (*models.ComputeAllocation, error) {
 	var a models.ComputeAllocation
@@ -89,8 +89,8 @@ func (s *pgComputeAllocationStore) FindByCluster(ctx context.Context, clusterID 
 func (s *pgComputeAllocationStore) Create(ctx context.Context, tx *sql.Tx, a *models.ComputeAllocation) error {
 	_, err := tx.ExecContext(ctx,
 		`INSERT INTO compute_allocations (`+computeAllocationColumns+`)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
-		a.ID, a.ProjectID, a.Name, string(a.Status), a.ComputeClusterID, a.InitialSUAmount, a.StartTime, a.EndTime, a.PosixGroup, a.GroupProvisionedAt)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+		a.ID, a.ProjectID, a.Name, string(a.Status), a.ComputeClusterID, a.InitialSUAmount, a.StartTime, a.EndTime, a.PosixGroup, a.GroupProvisionedAt, a.ResourceLimits)
 	return err
 }
 
@@ -107,6 +107,11 @@ func (s *pgComputeAllocationStore) Update(ctx context.Context, tx *sql.Tx, a *mo
 
 func (s *pgComputeAllocationStore) Delete(ctx context.Context, tx *sql.Tx, id string) error {
 	_, err := tx.ExecContext(ctx, `DELETE FROM compute_allocations WHERE id = $1`, id)
+	return err
+}
+
+func (s *pgComputeAllocationStore) SetResourceLimits(ctx context.Context, tx *sql.Tx, id string, limits []models.ResourceLimit) error {
+	_, err := tx.ExecContext(ctx, `UPDATE compute_allocations SET resource_limits = $1 WHERE id = $2`, limits, id)
 	return err
 }
 

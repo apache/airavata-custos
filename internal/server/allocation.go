@@ -69,6 +69,36 @@ func (s *Server) getComputeAllocation(w http.ResponseWriter, r *http.Request) {
 	common.WriteJSON(w, http.StatusOK, a)
 }
 
+type setResourceLimitsRequest struct {
+	ResourceLimits []models.ResourceLimit `json:"resource_limits"`
+}
+
+// @Summary	Set the resource limits of a compute allocation
+// @Description	Replaces the allocation's resource limits. Members inherit each one unless they set their own.
+// @Tags	Compute Allocations
+// @Security	BearerAuth
+// @Accept	json
+// @Produce	json
+// @Param	id	path	string	true	"Compute allocation ID"
+// @Param	request	body	setResourceLimitsRequest	true	"resource limits"
+// @Success	200	{object}	models.ComputeAllocation
+// @Failure	400	{object}	object{error=string}
+// @Failure	404	{object}	object{error=string}
+// @Router	/compute-allocations/{id}/resource-limits [put]
+func (s *Server) setComputeAllocationResourceLimits(w http.ResponseWriter, r *http.Request) {
+	var body setResourceLimitsRequest
+	if err := common.DecodeJSON(r, &body); err != nil {
+		common.WriteError(w, http.StatusBadRequest, err)
+		return
+	}
+	alloc, err := s.svc.SetComputeAllocationResourceLimits(r.Context(), r.PathValue("id"), body.ResourceLimits)
+	if err != nil {
+		common.WriteServiceError(w, err)
+		return
+	}
+	common.WriteJSON(w, http.StatusOK, alloc)
+}
+
 // @Summary	Delete a compute allocation
 // @Description	Removes the allocation with its memberships, resources and usage.
 // @Tags	Compute Allocations

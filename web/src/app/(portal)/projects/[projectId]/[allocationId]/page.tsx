@@ -15,11 +15,11 @@
 // specific language governing permissions and limitations
 // under the License.
 
-import { AllocationDetail } from "@/features/core/allocations/components/AllocationDetail";
+import { AllocationDetailContainer } from "./AllocationDetailContainer";
 
 export default async function AllocationDetailPage(props: {
   params: Promise<{ allocationId: string }>;
 }) {
   const { allocationId } = await props.params;
-  return <AllocationDetail allocationId={allocationId} />;
+  return <AllocationDetailContainer allocationId={allocationId} />;
 }

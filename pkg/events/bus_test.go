@@ -32,6 +32,7 @@ import (
 	"github.com/jmoiron/sqlx"
 
 	"github.com/apache/airavata-custos/internal/db"
+	"github.com/apache/airavata-custos/internal/store"
 	"github.com/apache/airavata-custos/internal/tracing"
 	"github.com/apache/airavata-custos/internal/tracing/tracingtest"
 	"github.com/apache/airavata-custos/pkg/models"
@@ -45,7 +46,7 @@ func clusterUser() *models.ComputeClusterUser {
 
 func onlyDelivery(t *testing.T, bus *Bus, status models.EventDeliveryStatus) models.PendingDelivery {
 	t.Helper()
-	rows, err := bus.store.ListDeliveries(context.Background(), status, "", 10)
+	rows, err := bus.store.ListDeliveries(context.Background(), store.DeliveryListFilter{Status: status, Limit: 10})
 	if err != nil {
 		t.Fatalf("list deliveries: %v", err)
 	}
@@ -263,6 +264,90 @@ func TestPermanentErrorFailsWithoutRetry(t *testing.T) {
 
 	if d := onlyDelivery(t, bus, models.EventDeliveryFailed); d.Attempts != 1 {
 		t.Fatalf("expected 1 attempt, got %d", d.Attempts)
+	}
+}
+
+// Make sure a conflict fails the delivery at once with its diffs, and a retry
+// with override clears them, lets the next run write over them, and audits the override.
+func TestConflictPausesDeliveryUntilOverride(t *testing.T) {
+	database := setupTestDB(t)
+	bus := newBus(t, database)
+	diff := models.ConflictDiff{Property: "QoS", Custos: "normal", Endpoint: "debug", Kind: models.ConflictDiffers}
+	bus.SubscribeComputeClusterUserCreated(subscriberTest, func(ctx context.Context, _ models.ComputeClusterUser) error {
+		if ConflictOverridden(ctx) {
+			return nil
+		}
+		return fmt.Errorf("upsert: %w", &ConflictError{Diffs: models.ConflictDiffs{diff}})
+	})
+
+	publish(t, tracingtest.Context(), bus, ComputeClusterUserCreateEvent, clusterUser())
+	bus.deliverDue(context.Background())
+
+	failed := onlyDelivery(t, bus, models.EventDeliveryFailed)
+	if failed.Attempts != 1 || len(failed.Conflict) != 1 || failed.Conflict[0] != diff {
+		t.Fatalf("expected 1 attempt with the diff, got %d attempts and %+v", failed.Attempts, failed.Conflict)
+	}
+	if rows, err := bus.store.ListDeliveries(context.Background(), store.DeliveryListFilter{ConflictOnly: true, Limit: 10}); err != nil || len(rows) != 1 {
+		t.Fatalf("expected the conflict filter to list the delivery, got %d (err %v)", len(rows), err)
+	}
+
+	if err := bus.RetryDelivery(tracingtest.Context(), failed.ID, "admin-1", true); err != nil {
+		t.Fatalf("retry: %v", err)
+	}
+	pending := onlyDelivery(t, bus, models.EventDeliveryPending)
+	if pending.Conflict != nil || !pending.OverrideConflict {
+		t.Fatalf("expected the conflict cleared and the override set, got %+v override %v", pending.Conflict, pending.OverrideConflict)
+	}
+	bus.deliverDue(context.Background())
+	onlyDelivery(t, bus, models.EventDeliverySucceeded)
+
+	rows := auditRows(t, database, failed.ID)
+	if len(rows) != 3 || rows[1].EventType != auditDeliveryRetried || !strings.Contains(rows[1].Details, `"override_conflict":true`) {
+		t.Fatalf("expected the retry row to record the override, got %+v", rows)
+	}
+}
+
+// Make sure an override covers one run only, and a delivery without a conflict cannot be overridden.
+func TestOverrideCoversOneRun(t *testing.T) {
+	database := setupTestDB(t)
+	bus := newBus(t, database)
+	runs := 0
+	bus.SubscribeComputeClusterUserCreated(subscriberTest, func(ctx context.Context, _ models.ComputeClusterUser) error {
+		runs++
+		if runs == 1 {
+			return &ConflictError{Diffs: models.ConflictDiffs{{Property: "QoS", Custos: "normal", Endpoint: "debug", Kind: models.ConflictDiffers}}}
+		}
+		if ConflictOverridden(ctx) {
+			return errors.New("transient")
+		}
+		return nil
+	})
+
+	publish(t, tracingtest.Context(), bus, ComputeClusterUserCreateEvent, clusterUser())
+	bus.deliverDue(context.Background())
+	failed := onlyDelivery(t, bus, models.EventDeliveryFailed)
+	if err := bus.RetryDelivery(tracingtest.Context(), failed.ID, "admin-1", true); err != nil {
+		t.Fatalf("retry: %v", err)
+	}
+	bus.deliverDue(context.Background())
+	if d := onlyDelivery(t, bus, models.EventDeliveryPending); d.OverrideConflict {
+		t.Fatalf("expected the retry after a transient failure to drop the override")
+	}
+}
+
+// Make sure a retry with override is refused for a delivery that failed without a conflict.
+func TestOverrideNeedsAConflict(t *testing.T) {
+	database := setupTestDB(t)
+	bus := newBus(t, database)
+	bus.SubscribeComputeClusterUserCreated(subscriberTest, func(context.Context, models.ComputeClusterUser) error {
+		return fmt.Errorf("broken: %w", ErrPermanent)
+	})
+
+	publish(t, tracingtest.Context(), bus, ComputeClusterUserCreateEvent, clusterUser())
+	bus.deliverDue(context.Background())
+	failed := onlyDelivery(t, bus, models.EventDeliveryFailed)
+	if err := bus.RetryDelivery(tracingtest.Context(), failed.ID, "admin-1", true); !errors.Is(err, ErrNoConflict) {
+		t.Fatalf("expected ErrNoConflict, got %v", err)
 	}
 }
 

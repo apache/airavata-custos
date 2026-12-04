@@ -22,8 +22,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 
+	"github.com/apache/airavata-custos/internal/store"
 	"github.com/apache/airavata-custos/pkg/common"
 	"github.com/apache/airavata-custos/pkg/events"
 	"github.com/apache/airavata-custos/pkg/models"
@@ -41,6 +43,7 @@ const (
 // @Produce	json
 // @Param	status	query	string	false	"PENDING | SUCCEEDED | FAILED"
 // @Param	subscriber	query	string	false	"Only deliveries to this connector"
+// @Param	conflict	query	boolean	false	"Only deliveries paused by a conflict with the endpoint"
 // @Param	limit	query	integer	false	"Page size (default 50, max 200)"
 // @Success	200	{object}	object{items=[]models.PendingDelivery}
 // @Failure	400	{object}	object{error=string}	"Invalid status or limit"
@@ -58,7 +61,12 @@ func (s *Server) listEventDeliveries(w http.ResponseWriter, r *http.Request) {
 		common.WriteError(w, http.StatusBadRequest, fmt.Errorf("limit must be between 1 and %d", maxDeliveryLimit))
 		return
 	}
-	rows, err := s.svc.EventBus().ListDeliveries(r.Context(), status, r.URL.Query().Get("subscriber"), limit)
+	rows, err := s.svc.EventBus().ListDeliveries(r.Context(), store.DeliveryListFilter{
+		Status:       status,
+		Subscriber:   r.URL.Query().Get("subscriber"),
+		ConflictOnly: r.URL.Query().Get("conflict") == "true",
+		Limit:        limit,
+	})
 	if err != nil {
 		common.WriteServiceError(w, err)
 		return
@@ -87,28 +95,42 @@ func (s *Server) getEventDelivery(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// retryEventDeliveryRequest is optional; an empty body is a plain retry.
+type retryEventDeliveryRequest struct {
+	// Override lets the run write over the endpoint's conflicting values.
+	Override bool `json:"override"`
+}
+
 // @Summary	Retry a failed event delivery
-// @Description	Makes the delivery due again with a fresh attempt count and records who retried it. The worker picks it up on its next pass.
+// @Description	Makes the delivery due again with a fresh attempt count and records who retried it. The worker picks it up on its next pass. With override, the run writes over the endpoint's conflicting values.
 // @Tags	Events
 // @Security	BearerAuth
+// @Accept	json
 // @Produce	json
 // @Param	id	path	string	true	"Delivery id"
+// @Param	request	body	retryEventDeliveryRequest	false	"Retry options"
 // @Success	204
+// @Failure	400	{object}	object{error=string}	"Malformed body"
 // @Failure	404	{object}	object{error=string}	"Delivery not found"
-// @Failure	409	{object}	object{error=string}	"Delivery has not failed"
+// @Failure	409	{object}	object{error=string}	"Delivery has not failed, or has no conflict to override"
 // @Router	/events/deliveries/{id}/retry [post]
 func (s *Server) retryEventDelivery(w http.ResponseWriter, r *http.Request) {
 	caller := common.RequireCaller(w, r)
 	if caller == nil {
 		return
 	}
-	err := s.svc.EventBus().RetryDelivery(r.Context(), r.PathValue("id"), caller.UserID)
+	var req retryEventDeliveryRequest
+	if err := common.DecodeJSON(r, &req); err != nil && !errors.Is(err, io.EOF) {
+		common.WriteError(w, http.StatusBadRequest, err)
+		return
+	}
+	err := s.svc.EventBus().RetryDelivery(r.Context(), r.PathValue("id"), caller.UserID, req.Override)
 	switch {
 	case err == nil:
 		w.WriteHeader(http.StatusNoContent)
 	case errors.Is(err, events.ErrDeliveryNotFound):
 		common.WriteError(w, http.StatusNotFound, err)
-	case errors.Is(err, events.ErrDeliveryNotFailed):
+	case errors.Is(err, events.ErrDeliveryNotFailed), errors.Is(err, events.ErrNoConflict):
 		common.WriteError(w, http.StatusConflict, err)
 	default:
 		common.WriteServiceError(w, err)

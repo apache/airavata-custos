@@ -72,6 +72,54 @@ export function ConfirmDialog({
   );
 }
 
+// A dialog around a form that saves through one mutation. Mount it only while open.
+export function SaveDialog({
+  title,
+  description,
+  save,
+  canSave = true,
+  onOpenChange,
+  onSave,
+  children,
+}: {
+  title: string;
+  description: string;
+  save: { isPending: boolean; error: Error | null };
+  canSave?: boolean;
+  onOpenChange: (open: boolean) => void;
+  onSave: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <Dialog open onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{title}</DialogTitle>
+          <DialogDescription>{description}</DialogDescription>
+        </DialogHeader>
+        <form
+          className="space-y-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            onSave();
+          }}
+        >
+          {children}
+          {save.error ? <p className="text-destructive text-sm">{save.error.message}</p> : null}
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={save.isPending || !canSave}>
+              {save.isPending ? "Saving…" : "Save"}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 // Deletes a record after confirmation, then leaves its now-missing page.
 export function DeleteButton({
   noun,
