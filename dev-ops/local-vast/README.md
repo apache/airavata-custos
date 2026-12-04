@@ -28,21 +28,27 @@ tested end to end: Custos → COmanage → LDAP → directories users see on the
 | `POST /api/folders/create_folder/` | Creates the directory, owner and group resolved through NSS, mode applied exactly, setgid included (VMS drops it); `503` if it exists or an owner is unknown |
 | `POST /api/folders/stat_path/` | Owner, group and type if the path exists, else `503` |
 | `DELETE /api/folders/delete_folder/` | Moves the directory into `.trash` beside it, as VAST's trash does |
-| `POST`, `GET /api/quotas/`, `DELETE /api/quotas/{id}/` | Recorded in memory, not enforced; `used_capacity` is the size of the files under the path |
-| `POST /api/views/` | `exportfs -o $EXPORT_OPTIONS $EXPORT_TO:<path>` |
+| `POST`, `GET /api/quotas/`, `DELETE /api/quotas/{id}/` | Recorded in the store, not enforced; `used_capacity` is the size of the files under the path |
+| `POST /api/views/` | `exportfs -o $EXPORT_OPTIONS $EXPORT_TO:<path>`, recorded in the store |
 | `GET /api/views/` | `exportfs -s`, each export as a view whose id is its directory's inode |
-| `DELETE /api/views/{id}/` | `exportfs -u` of that export; the directory stays |
+| `DELETE /api/views/{id}/` | `exportfs -u` of that export, dropped from the store; the directory stays |
 | `GET /api/viewpolicies/` | A policy with id 1 for any name |
+
+The store is SQLite at `$DB` (default `/var/lib/local-vast/local-vast.db`). A reboot or `exportfs -r` drops runtime
+exports; local-vast exports every stored view again when it starts, which the unit does after nfs-server starts or
+restarts. After `exportfs -r` or `systemctl reload nfs-server`, restart local-vast. A stored view whose directory is
+gone stays in the store and is logged at each start.
 
 ## Install
 
 ```sh
-GOOS=linux GOARCH=amd64 go build -o local-vast ./dev-ops/local-vast
+GOOS=linux GOARCH=amd64 go -C dev-ops/local-vast build -o ../../local-vast .
 scp local-vast dev-ops/local-vast/local-vast.service <host>:
 ssh <host> sudo install -m 755 local-vast /usr/local/bin/
 ssh <host> sudo install -m 644 local-vast.service /etc/systemd/system/
 # /etc/local-vast.env, mode 600: VAST_USER=..., VAST_PASSWORD=..., LISTEN=<private ip>:8080
 #   and EXPORT_TO=<cluster subnet> for the host's NFS server, optionally EXPORT_OPTIONS (default rw,sync,no_subtree_check,root_squash)
+#   and DB (default /var/lib/local-vast/local-vast.db)
 ssh <host> sudo systemctl enable --now local-vast
 ```
 
