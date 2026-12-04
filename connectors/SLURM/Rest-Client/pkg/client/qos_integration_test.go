@@ -19,6 +19,7 @@ package client
 
 import (
 	"os"
+	"slices"
 	"testing"
 )
 
@@ -78,5 +79,19 @@ func TestQoSRoundTrip_Integration(t *testing.T) {
 	}
 	if got, err := c.GetQoS(name); err != nil || got != nil {
 		t.Fatalf("after delete got %v %v", got, err)
+	}
+}
+
+func TestListTRES_Integration(t *testing.T) {
+	if !IsLocalSlurmConfigAvailable() {
+		t.Skip("Skipping integration test for TRES because local SLURM config is not available")
+	}
+	c := New(os.Getenv("TEST_SLURM_API"), os.Getenv("TEST_SLURM_USER"), os.Getenv("TEST_SLURM_TOKEN"), os.Getenv("TEST_SLURM_API_VERSION"))
+	tres, err := c.ListTRES()
+	if err != nil {
+		t.Fatalf("list: %v", err)
+	}
+	if !slices.ContainsFunc(tres, func(tres TRES) bool { return tres.Type == "cpu" }) {
+		t.Fatalf("expected cpu among %+v", tres)
 	}
 }

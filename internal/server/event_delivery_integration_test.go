@@ -29,6 +29,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/apache/airavata-custos/internal/store"
 	"github.com/apache/airavata-custos/internal/tracing/tracingtest"
 	"github.com/apache/airavata-custos/pkg/events"
 	"github.com/apache/airavata-custos/pkg/models"
@@ -46,7 +47,7 @@ func runWorkerUntil(t *testing.T, bus *events.Bus, status models.EventDeliverySt
 	go bus.Run(ctx)
 	deadline := time.Now().Add(5 * time.Second)
 	for time.Now().Before(deadline) {
-		rows, err := bus.ListDeliveries(context.Background(), status, "", 10)
+		rows, err := bus.ListDeliveries(context.Background(), store.DeliveryListFilter{Status: status, Limit: 10})
 		if err != nil {
 			t.Fatalf("list deliveries: %v", err)
 		}

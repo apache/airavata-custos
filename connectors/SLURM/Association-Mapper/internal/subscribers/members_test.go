@@ -46,6 +46,10 @@ type fakeSlurmClient struct {
 	qosUpserts   []client.QoS
 }
 
+func (f *fakeSlurmClient) ListTRES() ([]client.TRES, error) {
+	return []client.TRES{{Type: "cpu"}, {Type: "mem"}, {Type: "gres", Name: "gpu"}}, nil
+}
+
 func (f *fakeSlurmClient) GetQoS(string) (*client.QoS, error) { return f.qos, nil }
 
 func (f *fakeSlurmClient) UpsertQoS(q client.QoS) error {
@@ -109,7 +113,11 @@ type mockOpts struct {
 	unmanagedAccounts bool
 	provisionedAt     *time.Time
 	memberships       []models.ComputeAllocationMembership
+	applied           map[string]map[string]string // by target
 }
+
+// memberTarget is the applied-state target of testMembership's association.
+const memberTarget = "association/testcluster/test-alloc/testuser"
 
 func coreMock(o mockOpts) *service.CoreServiceMock {
 	allocStatus := o.allocationStatus
@@ -120,7 +128,7 @@ func coreMock(o mockOpts) *service.CoreServiceMock {
 	if allocName == "" {
 		allocName = "test-alloc"
 	}
-	return &service.CoreServiceMock{
+	return withAppliedStates(&service.CoreServiceMock{
 		GetComputeAllocationFunc: func(ctx context.Context, id string) (*models.ComputeAllocation, error) {
 			return &models.ComputeAllocation{ID: id, Name: allocName, ComputeClusterID: "cluster-1", Status: allocStatus}, nil
 		},
@@ -159,14 +167,29 @@ func coreMock(o mockOpts) *service.CoreServiceMock {
 		ListMembersForAllocationFunc: func(ctx context.Context, allocationID string) ([]store.MembershipWithUser, error) {
 			out := make([]store.MembershipWithUser, 0, len(o.memberships))
 			for _, m := range o.memberships {
-				out = append(out, store.MembershipWithUser{ComputeAllocationMembership: m})
+				out = append(out, store.MembershipWithUser{ComputeAllocationMembership: m, LocalUsername: "testuser"})
 			}
 			return out, nil
 		},
 		CreateAuditEventFunc: func(ctx context.Context, event *models.AuditEvent) (*models.AuditEvent, error) {
 			return event, nil
 		},
+	}, o.applied)
+}
+
+// withAppliedStates keeps the core's applied states in applied, by target.
+func withAppliedStates(core *service.CoreServiceMock, applied map[string]map[string]string) *service.CoreServiceMock {
+	if applied == nil {
+		applied = map[string]map[string]string{}
 	}
+	core.GetConnectorAppliedStateFunc = func(_ context.Context, _, target string) (map[string]string, error) {
+		return applied[target], nil
+	}
+	core.SetConnectorAppliedStateFunc = func(_ context.Context, _, target string, state map[string]string) error {
+		applied[target] = state
+		return nil
+	}
+	return core
 }
 
 func ago(d time.Duration) *time.Time {
@@ -334,6 +357,9 @@ func TestReconcilerWritesAssociationsForProvisionedMembers(t *testing.T) {
 
 	if n := len(slurm.all()); n != 1 {
 		t.Fatalf("expected the reconciler to write 1 association, got %d", n)
+	}
+	if qos := slurm.all()[0].QoS; qos != nil {
+		t.Errorf("expected no QoS, so the account's QoS is inherited; got %v", qos)
 	}
 }
 
@@ -505,6 +531,32 @@ func TestReconcilerKeepsPartitionAssociationsOfActiveMembers(t *testing.T) {
 	}
 }
 
+func TestReconcilerClearsDroppedLimit(t *testing.T) {
+	member := client.Association{Account: "test-alloc", Cluster: "testcluster", User: "testuser"}
+	core := coreMock(mockOpts{
+		provisionedAt: ago(time.Minute),
+		memberships:   []models.ComputeAllocationMembership{testMembership()},
+		applied:       map[string]map[string]string{assocTarget(member): {"GrpTRES cpu": "4"}},
+	})
+	none := client.Association{Account: noAllocation, Cluster: "testcluster", User: "testuser"}
+	member.Limits.GrpTRES = []client.TRES{{Type: "cpu", Count: 4}, {Type: "mem", Count: 1024}}
+	slurm := &fakeSlurmClient{existing: []client.Association{member, none}}
+	NewAssociationSubscriber(slurm, nil, core, fakeQoSGrants{}, 0, 0).reconcile(context.Background())
+
+	got := slurm.all()
+	want := []client.TRES{{Type: "cpu", Count: client.NoLimit}, {Type: "mem", Count: 1024}}
+	if len(got) != 1 || !slices.Equal(got[0].Limits.GrpTRES, want) {
+		t.Fatalf("expected cpu cleared and the mem limit set outside Custos kept, got %+v", got)
+	}
+
+	member.Limits.GrpTRES = []client.TRES{{Type: "mem", Count: 1024}}
+	slurm = &fakeSlurmClient{existing: []client.Association{member, none}}
+	NewAssociationSubscriber(slurm, nil, core, fakeQoSGrants{}, 0, 0).reconcile(context.Background())
+	if n := len(slurm.all()); n != 0 {
+		t.Fatalf("expected no rewrite once the limit is cleared, got %d writes", n)
+	}
+}
+
 // Drifted limits are repaired: same key, different limits, so it rewrites.
 func TestReconcilerRewritesAssociationWithDriftedLimits(t *testing.T) {
 	membership := testMembership()
@@ -512,6 +564,8 @@ func TestReconcilerRewritesAssociationWithDriftedLimits(t *testing.T) {
 	core := coreMock(mockOpts{
 		provisionedAt: ago(time.Minute),
 		memberships:   []models.ComputeAllocationMembership{membership},
+		// Custos last wrote it without limits.
+		applied: map[string]map[string]string{memberTarget: {}},
 	})
 	// Cluster has the association but without the member's limits.
 	slurm := &fakeSlurmClient{existing: []client.Association{{
@@ -554,12 +608,15 @@ func TestMemberQoSIsOwnElseAllocation(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			core := coreMock(mockOpts{provisionedAt: ago(time.Minute)})
-			membership := testMembership()
+			opts := mockOpts{provisionedAt: ago(time.Minute)}
 			slurm := &fakeSlurmClient{}
 			if tc.liveQoS != nil {
-				slurm.existing = []client.Association{{Account: "test-alloc", Cluster: "testcluster", User: "testuser", QoS: tc.liveQoS}}
+				live := client.Association{Account: "test-alloc", Cluster: "testcluster", User: "testuser", QoS: tc.liveQoS}
+				slurm.existing = []client.Association{live}
+				opts.applied = map[string]map[string]string{memberTarget: assocProps(live)}
 			}
+			core := coreMock(opts)
+			membership := testMembership()
 			sub := NewAssociationSubscriber(slurm, nil, core, fakeQoSGrants{allocation: tc.allocQoS, member: tc.memberQoS}, 0, 0)
 			if err := sub.handleComputeAllocationMembershipUpdated(context.Background(), membership); err != nil {
 				t.Fatalf("expected no error, got %v", err)
@@ -583,7 +640,8 @@ func TestMemberQoSIsOwnElseAllocation(t *testing.T) {
 func TestQoSWriteClearsDroppedTRES(t *testing.T) {
 	slurm := &fakeSlurmClient{qos: &client.QoS{Name: "long", GrpTRES: []client.TRES{{Type: "cpu", Count: 8}, {Type: "gres", Name: "gpu", Count: 2}}}}
 	q := qos.QoS{ID: "qos-1", Name: "long", ResourceLimits: []qos.ResourceLimit{{ResourceLimit: models.ResourceLimit{ResourceType: "cpu", Limit: ptr(16)}}}}
-	if err := NewAssociationSubscriber(slurm, nil, coreMock(mockOpts{}), fakeQoSGrants{}, 0, 0).handleQoSUpdated(context.Background(), q); err != nil {
+	core := coreMock(mockOpts{applied: map[string]map[string]string{"qos/long": qosProps(*slurm.qos)}})
+	if err := NewAssociationSubscriber(slurm, nil, core, fakeQoSGrants{}, 0, 0).handleQoSUpdated(context.Background(), q); err != nil {
 		t.Fatalf("expected no error, got %v", err)
 	}
 	got := slurm.qosUpserts[0].GrpTRES
@@ -608,9 +666,11 @@ func TestQoSCreateRefusesAnExistingSlurmQoS(t *testing.T) {
 	}
 }
 
-// Make sure a membership update that drops limits clears them on the member's association.
+// Make sure a membership update that drops limits clears the limits Custos applied on the member's association.
 func TestMembershipUpdateClearsDroppedLimit(t *testing.T) {
-	core := coreMock(mockOpts{provisionedAt: ago(time.Minute)})
+	core := coreMock(mockOpts{provisionedAt: ago(time.Minute), applied: map[string]map[string]string{
+		memberTarget: {"GrpTRES cpu": "4", "MaxTRESPerJob mem": "64"},
+	}})
 	slurm := &fakeSlurmClient{existing: []client.Association{{
 		Account: "test-alloc", Cluster: "testcluster", User: "testuser",
 		Limits: client.AssocLimits{GrpTRES: []client.TRES{{Type: "cpu", Count: 4}}, MaxTRESPerJob: []client.TRES{{Type: "mem", Count: 64}}},
@@ -628,48 +688,46 @@ func TestMembershipUpdateClearsDroppedLimit(t *testing.T) {
 }
 
 // Make sure a parent's MaxTRESPerJob that SLURM reads back on a member is not drift, and a changed one is.
-func TestSameLimitsAllowsInheritedMaxTRESPerJob(t *testing.T) {
+func TestNeedsLimitUpdateAllowsInheritedMaxTRESPerJob(t *testing.T) {
 	want, got := client.Association{}, client.Association{}
 	want.Limits.MaxTRESPerJob = []client.TRES{{Type: "cpu", Count: 4}}
 	got.Limits.MaxTRESPerJob = []client.TRES{{Type: "cpu", Count: 4}, {Type: "mem", Count: 64}}
-	if !sameLimits(want, got) {
+	if needsLimitUpdate(got, want) {
 		t.Errorf("inherited mem limit read as drift")
 	}
 	got.Limits.MaxTRESPerJob[0].Count = 8
-	if sameLimits(want, got) {
+	if !needsLimitUpdate(got, want) {
 		t.Errorf("changed cpu limit not read as drift")
 	}
 }
 
 // Make sure limits on two TRES of one type are compared by name.
-func TestSameLimitsComparesTRESByName(t *testing.T) {
-	want, got := client.Association{}, client.Association{}
-	want.Limits.GrpTRES = []client.TRES{{Type: "gres", Name: "gpu", Count: 2}, {Type: "gres", Name: "fpga", Count: 1}}
-	got.Limits.GrpTRES = []client.TRES{{Type: "gres", Name: "gpu", Count: 1}, {Type: "gres", Name: "fpga", Count: 1}}
-	if sameLimits(want, got) {
+func TestNeedsLimitUpdateComparesTRESByName(t *testing.T) {
+	current, desired := client.Association{}, client.Association{}
+	desired.Limits.GrpTRES = []client.TRES{{Type: "gres", Name: "gpu", Count: 2}, {Type: "gres", Name: "fpga", Count: 1}}
+	current.Limits.GrpTRES = []client.TRES{{Type: "gres", Name: "gpu", Count: 1}, {Type: "gres", Name: "fpga", Count: 1}}
+	if !needsLimitUpdate(current, desired) {
 		t.Errorf("changed gres/gpu limit not read as drift")
 	}
 }
 
-func ptr(v int64) *int64 { return &v }
-
-// Make sure the sweep clears limits SLURM still holds that Custos no longer sets.
-func TestReconcilerClearsLeftoverLimits(t *testing.T) {
-	core := coreMock(mockOpts{
-		provisionedAt: ago(time.Minute),
-		memberships:   []models.ComputeAllocationMembership{testMembership()},
-	})
-	slurm := &fakeSlurmClient{existing: []client.Association{{
-		Account: "test-alloc", Cluster: "testcluster", User: "testuser",
-		Limits: client.AssocLimits{GrpTRES: []client.TRES{{Type: "cpu", Count: 4}}},
-	}}}
-	NewAssociationSubscriber(slurm, nil, core, fakeQoSGrants{}, 0, 0).reconcile(context.Background())
-
-	got := slurm.all()
-	if len(got) != 1 {
-		t.Fatalf("expected the association to be rewritten, got %d writes", len(got))
-	}
-	if want := []client.TRES{{Type: "cpu", Count: -1}}; !slices.Equal(got[0].Limits.GrpTRES, want) {
-		t.Errorf("expected the leftover limit cleared, got %+v", got[0].Limits)
+// Make sure a per-job limit read back from the parent is not drift, while one SLURM set on the object is.
+func TestDriftIgnoresInheritedValues(t *testing.T) {
+	const cpu = "MaxTRESPerJob cpu"
+	inherited := props{cpu: "4"}
+	for name, tc := range map[string]struct {
+		live, applied, desired string
+		conflicts              int
+	}{
+		"sets own over inherited":   {live: "4", applied: "", desired: "8"},
+		"clears while inherited":    {live: "4", applied: "", desired: ""},
+		"own equals inherited":      {live: "4", applied: "4", desired: "8"},
+		"changed outside of Custos": {live: "16", applied: "", desired: "8", conflicts: 1},
+	} {
+		if got := drift(props{cpu: tc.live}, inherited, props{cpu: tc.applied}, props{cpu: tc.desired}); len(got) != tc.conflicts {
+			t.Errorf("%s: got %+v, want %d conflicts", name, got, tc.conflicts)
+		}
 	}
 }
+
+func ptr(v int64) *int64 { return &v }

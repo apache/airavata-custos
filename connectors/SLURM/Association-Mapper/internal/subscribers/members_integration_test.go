@@ -112,6 +112,7 @@ func TestHandleComputeAllocationMembershipCreated(t *testing.T) {
 		UserID:              "user-001",
 		ComputeAllocationID: computeAllocationID,
 	}
+	withAppliedStates(mockCoreService, nil)
 	associationSubscriber := NewAssociationSubscriber(client, nil, mockCoreService, fakeQoSGrants{}, 0, 0)
 	associationSubscriber.handleComputeAllocationMembershipCreated(context.Background(), *membership)
 

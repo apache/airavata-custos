@@ -480,7 +480,7 @@ func TestQoSAndResourceLimitsCRUDMatrix(t *testing.T) {
 		}
 	}
 
-	// A sweep changes nothing, and repairs a member SLURM drifted on.
+	// A sweep changes nothing, and leaves a member SLURM drifted on as a conflict.
 	sub.reconcile(bg)
 	m.expectAssoc("after sweep", account, user1, wantMember, sets[cur.ml], sets[cur.al])
 	m.expectAssoc("after sweep", account, user2, allocQoS[cur.aq], sets[3], sets[cur.al])
@@ -490,7 +490,9 @@ func TestQoSAndResourceLimitsCRUDMatrix(t *testing.T) {
 		t.Fatalf("drift: %v", err)
 	}
 	sub.reconcile(bg)
-	m.expectAssoc("sweep repairs drift", account, user1, wantMember, sets[cur.ml], sets[cur.al])
+	if got := m.assoc(account, user1); got == nil || !slices.Equal(got.QoS, []string{qc}) {
+		t.Errorf("sweep overwrote drift: %+v", got)
+	}
 
 	// Clears SLURM cannot apply, and deletes in use.
 	_, err = qosSvc.SetAllocationQoS(bg, alloc.ID, nil)

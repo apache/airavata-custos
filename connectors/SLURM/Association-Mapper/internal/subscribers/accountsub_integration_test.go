@@ -60,6 +60,7 @@ func TestHandleComputeAllocationCreated(t *testing.T) {
 		},
 	}
 
+	withAppliedStates(mockCoreService, nil)
 	associationSubscriber := NewAssociationSubscriber(client, nil, mockCoreService, fakeQoSGrants{}, 0, 0)
 
 	computeAccount := models.ComputeAllocation{
@@ -123,6 +124,7 @@ func TestHandleComputeAllocationCreatedWrongCluster(t *testing.T) {
 		},
 	}
 
+	withAppliedStates(mockCoreService, nil)
 	associationSubscriber := NewAssociationSubscriber(client, nil, mockCoreService, fakeQoSGrants{}, 0, 0)
 
 	computeAccount := models.ComputeAllocation{
@@ -163,7 +165,7 @@ func TestWriteAccountSyncsResourceLimits(t *testing.T) {
 
 	allocation := models.ComputeAllocation{ID: "alloc-1", Name: accountName, ProjectID: "project-1", ComputeClusterID: "cluster-1",
 		ResourceLimits: []models.ResourceLimit{{ResourceType: "cpu", Limit: ptr(10), MaxMinutes: ptr(100), MaxPerJob: ptr(4)}}}
-	core := &service.CoreServiceMock{
+	core := withAppliedStates(&service.CoreServiceMock{
 		GetComputeClusterFunc: func(context.Context, string) (*models.ComputeCluster, error) {
 			return &models.ComputeCluster{ID: "cluster-1", Name: clusterName}, nil
 		},
@@ -180,7 +182,7 @@ func TestWriteAccountSyncsResourceLimits(t *testing.T) {
 			return &allocation, nil
 		},
 		CreateAuditEventFunc: func(_ context.Context, e *models.AuditEvent) (*models.AuditEvent, error) { return e, nil },
-	}
+	}, nil)
 	sub := NewAssociationSubscriber(client, nil, core, fakeQoSGrants{}, 0, 0)
 	if err := sub.handleComputeAllocationCreated(context.Background(), allocation); err != nil {
 		t.Fatalf("create allocation: %v", err)
@@ -209,9 +211,9 @@ func TestWriteRootAccountSyncsResourceLimits(t *testing.T) {
 	client := operations.New(os.Getenv("TEST_SLURM_API"), os.Getenv("TEST_SLURM_USER"), os.Getenv("TEST_SLURM_TOKEN"), os.Getenv("TEST_SLURM_API_VERSION"))
 	const clusterName = "artisan"
 	cluster := models.ComputeCluster{ID: "cluster-1", Name: clusterName, ResourceLimits: []models.ResourceLimit{{ResourceType: "cpu", Limit: ptr(1000), MaxMinutes: ptr(100000)}}}
-	core := &service.CoreServiceMock{
+	core := withAppliedStates(&service.CoreServiceMock{
 		GetComputeClusterFunc: func(context.Context, string) (*models.ComputeCluster, error) { return &cluster, nil },
-	}
+	}, nil)
 	sub := NewAssociationSubscriber(client, nil, core, fakeQoSGrants{}, 0, 0)
 	root := func() operations.AssocLimits {
 		assocs, err := client.ListAssociations(operations.AssocFilter{Account: "root", Cluster: clusterName})
