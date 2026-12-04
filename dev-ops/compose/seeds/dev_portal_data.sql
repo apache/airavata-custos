@@ -30,16 +30,14 @@ ON CONFLICT DO NOTHING;
 -- Resource → Allocation mappings (one CPU mapping per baseline allocation,
 -- and one GPU mapping on BL-001 so the UI shows multi-resource state).
 -- ---------------------------------------------------------------------------
-INSERT INTO compute_allocation_resource_mappings (id, compute_allocation_id, compute_allocation_resource_id,
-                                                  resource_amount, resource_time)
-SELECT CONCAT('arm-cpu-', SUBSTRING(ca.id, 1, 8)), ca.id, 'res-cpu', 10000, 3600
+INSERT INTO compute_allocation_resource_mappings (id, compute_allocation_id, compute_allocation_resource_id)
+SELECT CONCAT('arm-cpu-', SUBSTRING(ca.id, 1, 8)), ca.id, 'res-cpu'
 FROM compute_allocations ca
 WHERE ca.compute_cluster_id = '00000000-0000-0000-0000-000000000001'
 ON CONFLICT DO NOTHING;
 
-INSERT INTO compute_allocation_resource_mappings (id, compute_allocation_id, compute_allocation_resource_id,
-                                                  resource_amount, resource_time)
-SELECT CONCAT('arm-gpu-', SUBSTRING(ca.id, 1, 8)), ca.id, 'res-gpu', 200, 3600
+INSERT INTO compute_allocation_resource_mappings (id, compute_allocation_id, compute_allocation_resource_id)
+SELECT CONCAT('arm-gpu-', SUBSTRING(ca.id, 1, 8)), ca.id, 'res-gpu'
 FROM compute_allocations ca
          JOIN projects p ON p.id = ca.project_id
 WHERE p.title = 'Baseline Project 1'

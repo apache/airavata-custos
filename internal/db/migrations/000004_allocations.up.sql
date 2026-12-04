@@ -60,8 +60,6 @@ CREATE TABLE IF NOT EXISTS compute_allocation_resource_mappings
     id                             VARCHAR(255) NOT NULL,
     compute_allocation_id          VARCHAR(255) NOT NULL,
     compute_allocation_resource_id VARCHAR(255) NOT NULL,
-    resource_amount                BIGINT       NOT NULL DEFAULT 0,
-    resource_time                  BIGINT       NOT NULL DEFAULT 0,
     created_at                     TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     PRIMARY KEY (id),
     CONSTRAINT uq_carm_pair UNIQUE (compute_allocation_id, compute_allocation_resource_id),

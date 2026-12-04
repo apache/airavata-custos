@@ -244,7 +244,6 @@ type AllocationListFilter struct {
 type ComputeAllocationResourceSummary struct {
 	models.ComputeAllocationResource
 	AllocationCount int64   `json:"allocation_count" db:"allocation_count"`
-	TotalAllocated  int64   `json:"total_allocated"  db:"total_allocated"`
 	TotalUsedSU     float64 `json:"total_used_su"    db:"total_used_su"`
 	RateCount       int64   `json:"rate_count"       db:"rate_count"`
 }
@@ -284,8 +283,6 @@ type ComputeAllocationResourceMappingStore interface {
 	FindAllocationsByResource(ctx context.Context, resourceID string) ([]models.ComputeAllocation, error)
 	// Create inserts a new mapping within the provided transaction.
 	Create(ctx context.Context, tx *sql.Tx, m *models.ComputeAllocationResourceMapping) error
-	// Update replaces mutable fields of an existing mapping within the provided transaction.
-	Update(ctx context.Context, tx *sql.Tx, m *models.ComputeAllocationResourceMapping) error
 	// DeleteByPair removes the mapping for a (allocation, resource) pair within the provided transaction.
 	DeleteByPair(ctx context.Context, tx *sql.Tx, allocationID, resourceID string) error
 }

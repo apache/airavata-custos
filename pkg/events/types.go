@@ -116,7 +116,6 @@ const (
 // ComputeAllocationResourceMapping lifecycle message types.
 const (
 	ComputeAllocationResourceMappingCreateEvent EventType = "compute_allocation_resource_mapping::create"
-	ComputeAllocationResourceMappingUpdateEvent EventType = "compute_allocation_resource_mapping::update"
 	ComputeAllocationResourceMappingDeleteEvent EventType = "compute_allocation_resource_mapping::delete"
 )
 

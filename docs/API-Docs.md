@@ -136,9 +136,9 @@ RES_ID=$(curl -s -X POST $BASE/compute-allocation-resources -H "$AUTH" -H "$JSON
   -d "{\"name\":\"debug\",\"resource_type\":\"cpu\",\"resource_amount\":24,\"compute_cluster_id\":\"$CLUSTER_ID\"}" \
   | jq -r .id)
 
-# Grant the allocation 24 units for 1440 minutes.
+# Grant the allocation the resource.
 curl -s -X POST $BASE/compute-allocations/$ALLOC_ID/resources -H "$AUTH" -H "$JSON" \
-  -d "{\"compute_allocation_resource_id\":\"$RES_ID\",\"resource_amount\":24,\"resource_time\":1440}" | jq
+  -d "{\"compute_allocation_resource_id\":\"$RES_ID\"}" | jq
 
 # Charge 2 SU per unit-hour during 2026.
 curl -s -X POST $BASE/compute-allocation-resource-rates -H "$AUTH" -H "$JSON" \

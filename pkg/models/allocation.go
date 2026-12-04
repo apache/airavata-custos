@@ -104,8 +104,6 @@ type ComputeAllocationResourceMapping struct {
 	ID                          string `json:"id"                             db:"id"`
 	ComputeAllocationID         string `json:"compute_allocation_id"          db:"compute_allocation_id"`
 	ComputeAllocationResourceID string `json:"compute_allocation_resource_id" db:"compute_allocation_resource_id"`
-	ResourceAmount              int64  `json:"resource_amount"                db:"resource_amount"` // Amount of the resource allocated to this allocation (e.g., number of CPUs, GPUs).
-	ResourceTime                int64  `json:"resource_time"                  db:"resource_time"`   // Wall-clock time in minutes that the allocated amount is granted for.
 }
 
 type ComputeAllocationResourceRate struct {
