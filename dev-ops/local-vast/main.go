@@ -117,13 +117,13 @@ func main() {
 		if err != nil {
 			return nil, err
 		}
+		defer rows.Close()
 		found := []map[string]any{}
 		for rows.Next() {
 			var id int64
 			var js []byte
 			var q map[string]any
 			if err := rows.Scan(&id, &js); err != nil {
-				rows.Close()
 				return nil, err
 			}
 			_ = json.Unmarshal(js, &q)
@@ -131,8 +131,7 @@ func main() {
 				found = append(found, q)
 			}
 		}
-		// Close before walking the trees, so other requests are not kept waiting on the one connection.
-		if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+		if err := rows.Err(); err != nil {
 			return nil, err
 		}
 		for _, q := range found {
@@ -148,10 +147,14 @@ func main() {
 	mux.HandleFunc("POST /api/views/", authed(func(_ *http.Request, body []byte) (any, error) {
 		var b struct{ Path string }
 		_ = json.Unmarshal(body, &b)
-		if _, err := exportfs("-o", options, exportTo+":"+b.Path); err != nil {
+		if !filepath.IsAbs(b.Path) {
+			return nil, fmt.Errorf("view path %q is not absolute", b.Path)
+		}
+		path := filepath.Clean(b.Path) // as exportfs -s reports it, so DELETE finds the row
+		if _, err := exportfs("-o", options, exportTo+":"+path); err != nil {
 			return nil, err
 		}
-		_, err := db.Exec("INSERT OR IGNORE INTO views (path) VALUES (?)", b.Path)
+		_, err := db.Exec("INSERT OR IGNORE INTO views (path) VALUES (?)", path)
 		return nil, err
 	}))
 	mux.HandleFunc("GET /api/views/", authed(func(r *http.Request, _ []byte) (any, error) {
@@ -164,11 +167,12 @@ func main() {
 		if err != nil || i < 0 {
 			return nil, cmp.Or(err, fmt.Errorf("no view %s", r.PathValue("id")))
 		}
+		// The row goes first, so a failed unexport leaves no row to restore and a retry finds the export again.
 		path := vs[i]["path"].(string)
-		if _, err := exportfs("-u", exportTo+":"+path); err != nil {
+		if _, err := db.Exec("DELETE FROM views WHERE path = ?", path); err != nil {
 			return nil, err
 		}
-		_, err = db.Exec("DELETE FROM views WHERE path = ?", path)
+		_, err = exportfs("-u", exportTo+":"+path)
 		return nil, err
 	}))
 	// Every policy name exists here, so the connector's startup check passes.
@@ -183,9 +187,6 @@ func main() {
 }
 
 func openStore(path string) (*sql.DB, error) {
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		return nil, err
-	}
 	db, err := sql.Open("sqlite", path)
 	if err != nil {
 		return nil, err
@@ -198,28 +199,21 @@ func openStore(path string) (*sql.DB, error) {
 
 // restoreViews exports every stored view; one whose directory is gone is logged and kept.
 func restoreViews(db *sql.DB, exportTo, options string) error {
-	rows, err := db.Query("SELECT path FROM views ORDER BY path")
+	rows, err := db.Query("SELECT path FROM views")
 	if err != nil {
 		return err
 	}
-	var paths []string
+	defer rows.Close()
 	for rows.Next() {
 		var p string
 		if err := rows.Scan(&p); err != nil {
 			return err
 		}
-		paths = append(paths, p)
-	}
-	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
-		return err
-	}
-	for _, p := range paths {
 		if _, err := exportfs("-o", options, exportTo+":"+p); err != nil {
 			log.Printf("local-vast: view %s not restored: %v", p, err)
 		}
 	}
-	log.Printf("local-vast: restored %d views", len(paths))
-	return nil
+	return rows.Err()
 }
 
 func createFolder(body []byte) error {

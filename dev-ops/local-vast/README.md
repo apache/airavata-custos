@@ -34,10 +34,8 @@ tested end to end: Custos → COmanage → LDAP → directories users see on the
 | `DELETE /api/views/{id}/` | `exportfs -u` of that export, dropped from the store; the directory stays |
 | `GET /api/viewpolicies/` | A policy with id 1 for any name |
 
-The store is SQLite at `$DB` (default `/var/lib/local-vast/local-vast.db`). A reboot or `exportfs -r` drops runtime
-exports; local-vast exports every stored view again when it starts, which the unit does after nfs-server starts or
-restarts. After `exportfs -r` or `systemctl reload nfs-server`, restart local-vast. A stored view whose directory is
-gone stays in the store and is logged at each start.
+The store is SQLite at `$DB`. local-vast exports every stored view again at start, which the unit runs after nfs-server
+starts or restarts; after `exportfs -r` or an nfs-server reload, restart local-vast.
 
 ## Install
 

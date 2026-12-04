@@ -9,6 +9,7 @@ PartOf=nfs-server.service
 [Service]
 EnvironmentFile=/etc/local-vast.env
 ExecStart=/usr/local/bin/local-vast
+StateDirectory=local-vast
 Restart=on-failure
 
 [Install]
