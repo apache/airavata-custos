@@ -17,10 +17,14 @@
 
 "use client";
 
+import {
+  resourceLimitsChanged,
+  resourceLimitsSummary,
+} from "@/features/core/clusters/components/ResourceLimitsEditor";
 import { useUpdateProjectMember } from "@/features/core/projects/queries";
 import { UserDetailsDrawer } from "@/features/core/users/components/UserDetailsDrawer";
 import type { ComputeAllocation } from "@/generated/core/zod.gen";
-import { requires } from "@/shared/casl/permissions";
+import { requires, requiresAny } from "@/shared/casl/permissions";
 import { DataTable, type DataTableColumn } from "@/shared/ui/DataTable";
 import { ErrorState } from "@/shared/ui/ErrorState";
 import { GuardedButton } from "@/shared/ui/GuardedButton";
@@ -29,7 +33,12 @@ import { StatusBadge } from "@/shared/ui/StatusBadge";
 import { Avatar, AvatarFallback } from "@/shared/ui/avatar";
 import * as React from "react";
 import { toast } from "sonner";
-import { useAddMember, useAllocationMembers, useSetMemberStatus } from "../queries";
+import {
+  useAddMember,
+  useAllocationMembers,
+  useSetMemberResourceLimits,
+  useSetMemberStatus,
+} from "../queries";
 import {
   type AllocationMembership,
   type AllocationMembershipRole,
@@ -44,6 +53,8 @@ export type AllocationMembersTabProps = {
   canEditAccess: boolean;
   canEditRoles: boolean;
   canSearchUsers: boolean;
+  // Columns a connector adds, shown before the actions.
+  extraColumns?: Array<DataTableColumn<AllocationMembership>> | undefined;
 };
 
 const ROLE_LABELS: Record<AllocationMembershipRole, string> = {
@@ -64,11 +75,13 @@ export function AllocationMembersTab({
   canEditAccess,
   canEditRoles,
   canSearchUsers,
+  extraColumns = [],
 }: AllocationMembersTabProps) {
   const query = useAllocationMembers(allocation.id);
   const addMutation = useAddMember(allocation.id);
   const roleMutation = useUpdateProjectMember(allocation.project_id);
   const statusMutation = useSetMemberStatus(allocation.id);
+  const accessMutation = useSetMemberResourceLimits(allocation.id);
   const [editing, setEditing] = React.useState<AllocationMembership | null>(null);
   const [viewing, setViewing] = React.useState<string | null>(null);
   const [adding, setAdding] = React.useState(false);
@@ -152,6 +165,14 @@ export function AllocationMembersTab({
       ),
     },
     {
+      key: "limits",
+      header: "Limits",
+      cell: (row) => (
+        <span className="text-xs">{resourceLimitsSummary(row.resource_limits) || "—"}</span>
+      ),
+    },
+    ...extraColumns,
+    {
       key: "actions",
       header: "",
       width: "11rem",
@@ -166,8 +187,8 @@ export function AllocationMembersTab({
             <GuardedButton
               variant="ghost"
               size="sm"
-              allowed={canEditRoles}
-              reason={requires("projectsWrite")}
+              allowed={canEditRoles || canEditAccess}
+              reason={requiresAny("projectsWrite", "allocationsWrite")}
               onClick={() => setEditing(row)}
               aria-label={`Edit ${row.display_name ?? row.user_id}`}
             >
@@ -195,12 +216,19 @@ export function AllocationMembersTab({
     },
   ];
 
-  function handleEditSubmit(payload: MemberEditPayload) {
+  async function handleEditSubmit({ role, resourceLimits }: MemberEditPayload) {
     if (!editing) return;
-    roleMutation.mutate(
-      { userId: editing.user_id, payload },
-      { onSuccess: () => setEditing(null), onError: (err) => toast.error(err.message) },
-    );
+    try {
+      if (canEditRoles && role !== editing.role) {
+        await roleMutation.mutateAsync({ userId: editing.user_id, payload: { role } });
+      }
+      if (canEditAccess && resourceLimitsChanged(resourceLimits, editing.resource_limits)) {
+        await accessMutation.mutateAsync({ memberId: editing.id, resourceLimits });
+      }
+      setEditing(null);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : String(err));
+    }
   }
 
   return (
@@ -221,7 +249,9 @@ export function AllocationMembersTab({
         member={editing}
         onClose={() => setEditing(null)}
         onSubmit={handleEditSubmit}
-        isPending={roleMutation.isPending}
+        isPending={roleMutation.isPending || accessMutation.isPending}
+        canEditRole={canEditRoles}
+        canEditResourceLimits={canEditAccess}
       />
       <AddMemberDialog
         open={adding}

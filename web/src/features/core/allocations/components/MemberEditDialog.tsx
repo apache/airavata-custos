@@ -17,6 +17,10 @@
 
 "use client";
 
+import {
+  ResourceLimitsEditor,
+  resourceLimitsPayload,
+} from "@/features/core/clusters/components/ResourceLimitsEditor";
 import { Button } from "@/shared/ui/button";
 import {
   Dialog,
@@ -26,6 +30,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/shared/ui/dialog";
+import type { ResourceLimit, ResourceLimitInput } from "@/generated/core/zod.gen";
 import { Label } from "@/shared/ui/label";
 import * as React from "react";
 import type { AllocationMembership } from "../schemas";
@@ -42,6 +47,8 @@ const ROLE_LABELS: Record<MemberRole, string> = {
 
 export type MemberEditPayload = {
   role: MemberRole;
+  // The allocation's limit applies on each resource left out.
+  resourceLimits: ResourceLimitInput[];
 };
 
 export type MemberEditDialogProps = {
@@ -49,14 +56,26 @@ export type MemberEditDialogProps = {
   onClose: () => void;
   onSubmit: (payload: MemberEditPayload) => void;
   isPending: boolean;
+  canEditRole: boolean;
+  // The Resource limits section shows only when set.
+  canEditResourceLimits: boolean;
 };
 
-export function MemberEditDialog({ member, onClose, onSubmit, isPending }: MemberEditDialogProps) {
+export function MemberEditDialog({
+  member,
+  onClose,
+  onSubmit,
+  isPending,
+  canEditRole,
+  canEditResourceLimits,
+}: MemberEditDialogProps) {
   const [role, setRole] = React.useState<MemberRole>("MEMBER");
+  const [limits, setLimits] = React.useState<ResourceLimit[]>([]);
 
   React.useEffect(() => {
     if (member) {
       setRole(member.role === "ALLOCATION_MANAGER" ? "ALLOCATION_MANAGER" : "MEMBER");
+      setLimits(member.resource_limits ?? []);
     }
   }, [member]);
 
@@ -71,7 +90,7 @@ export function MemberEditDialog({ member, onClose, onSubmit, isPending }: Membe
           className="space-y-4"
           onSubmit={(e) => {
             e.preventDefault();
-            onSubmit({ role });
+            onSubmit({ role, resourceLimits: resourceLimitsPayload(limits) });
           }}
         >
           <div className="space-y-2">
@@ -79,6 +98,7 @@ export function MemberEditDialog({ member, onClose, onSubmit, isPending }: Membe
             <select
               id="member-role"
               value={role}
+              disabled={!canEditRole}
               onChange={(e) => setRole(ROLES.find((r) => r === e.target.value) ?? role)}
               className="h-9 w-full rounded-md border bg-background px-3 text-sm"
             >
@@ -89,6 +109,12 @@ export function MemberEditDialog({ member, onClose, onSubmit, isPending }: Membe
               ))}
             </select>
           </div>
+          {canEditResourceLimits ? (
+            <fieldset className="space-y-2">
+              <legend className="text-sm font-medium">Resource limits</legend>
+              <ResourceLimitsEditor limits={limits} onChange={setLimits} />
+            </fieldset>
+          ) : null}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>
               Cancel

@@ -17,8 +17,9 @@
 
 "use client";
 
-import { skipToken, useQuery } from "@tanstack/react-query";
-import { getCluster, listClusters } from "./api";
+import { skipToken, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { ResourceLimitInput } from "@/generated/core/zod.gen";
+import { getCluster, listClusters, setClusterResourceLimits } from "./api";
 
 export const clusterKeys = {
   all: ["clusters"] as const,
@@ -46,5 +47,14 @@ export function useCluster(id: string | undefined) {
     queryKey: id ? clusterKeys.detail(id) : [...clusterKeys.all, "detail", "none"],
     queryFn: id ? () => getCluster(id) : skipToken,
     ...DEFAULTS,
+  });
+}
+
+export function useSetClusterResourceLimits(clusterId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (resourceLimits: ResourceLimitInput[]) =>
+      setClusterResourceLimits(clusterId, resourceLimits),
+    onSuccess: () => client.invalidateQueries({ queryKey: clusterKeys.detail(clusterId) }),
   });
 }

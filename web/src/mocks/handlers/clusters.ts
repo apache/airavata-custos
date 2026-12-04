@@ -20,6 +20,8 @@ import clusterUsersFixture from "@/features/core/clusters/__fixtures__/cluster-u
 import clustersFixture from "@/features/core/clusters/__fixtures__/clusters.json";
 import projects from "@/features/core/projects/__fixtures__/projects.json";
 import {
+  type ResourceLimit,
+  type ResourceLimitInput,
   zClusterAccountResponse,
   zComputeCluster,
   zComputeClusterUser,
@@ -32,6 +34,23 @@ import { matchesDirectoryFilter } from "./users";
 const clusters = z.array(zComputeCluster).parse(clustersFixture);
 const clusterUsers = z.array(zComputeClusterUser).parse(clusterUsersFixture);
 const clusterAccounts = z.array(zClusterAccountResponse).parse(clusterAccountsFixture);
+
+// A request's resource limits as the server returns them, unset counts null.
+export const storedResourceLimits = (
+  limits: Array<ResourceLimit | ResourceLimitInput> | undefined,
+): ResourceLimit[] =>
+  (limits ?? []).map((l) => ({
+    resource_type: l.resource_type ?? "",
+    limit: l.limit ?? null,
+    max_minutes: l.max_minutes ?? null,
+    max_per_job: l.max_per_job ?? null,
+  }));
+
+// The limits a resource-limits request sets; it leaves unset counts out.
+export const requestedResourceLimits = async (request: Request) =>
+  storedResourceLimits(
+    ((await request.json()) as { resource_limits?: ResourceLimitInput[] }).resource_limits,
+  );
 
 export const clustersHandlers = [
   http.get("*/api/v1/compute-clusters", () => HttpResponse.json(clusters)),
@@ -96,6 +115,16 @@ export const clustersHandlers = [
     const id = String(params.id);
     return HttpResponse.json(clusterUsers.filter((u) => u.compute_cluster_id === id));
   }),
+
+  http.put<{ id: string }>(
+    "*/api/v1/compute-clusters/:id/resource-limits",
+    async ({ params, request }) => {
+      const found = clusters.find((c) => c.id === String(params.id));
+      if (!found) return HttpResponse.json({ error: "cluster not found" }, { status: 404 });
+      found.resource_limits = await requestedResourceLimits(request);
+      return HttpResponse.json(found);
+    },
+  ),
 
   http.get<{ id: string }>("*/api/v1/users/:id/compute-cluster-users", ({ params }) => {
     const id = String(params.id);

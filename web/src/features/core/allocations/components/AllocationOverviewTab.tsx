@@ -18,6 +18,7 @@
 "use client";
 
 import { ClusterName } from "@/features/core/clusters/components/ClusterName";
+import { resourceLimitsSummary } from "@/features/core/clusters/components/ResourceLimitsEditor";
 import { ProjectPI } from "@/features/core/projects/components/ProjectPI";
 import { useProject } from "@/features/core/projects/queries";
 import { useEffectiveRate } from "@/features/core/resources/queries";
@@ -28,6 +29,7 @@ import { GuardedButton } from "@/shared/ui/GuardedButton";
 import Link from "next/link";
 import * as React from "react";
 import { useAllocationResources } from "../queries";
+import { AllocationLimitsDialog } from "./AllocationLimitsDialog";
 import { AllocationResourcesDialog } from "./AllocationResourcesDialog";
 
 export type AllocationOverviewTabProps = {
@@ -74,6 +76,7 @@ export function AllocationOverviewTab({ allocation, canEdit }: AllocationOvervie
   const project = useProject(allocation.project_id).data;
   const can = usePermissions();
   const [editing, setEditing] = React.useState(false);
+  const [editingLimits, setEditingLimits] = React.useState(false);
 
   return (
     <div className="space-y-6">
@@ -158,6 +161,25 @@ export function AllocationOverviewTab({ allocation, canEdit }: AllocationOvervie
         </dd>
       </dl>
 
+      <section className="space-y-3 rounded-lg border border-border p-4 text-sm">
+        <div className="flex items-center justify-between">
+          <h2 className="font-display text-base font-semibold text-foreground">Resource limits</h2>
+          <GuardedButton
+            variant="outline"
+            size="sm"
+            allowed={canEdit}
+            reason={requires("allocationsWrite")}
+            onClick={() => setEditingLimits(true)}
+          >
+            Edit
+          </GuardedButton>
+        </div>
+        <p>{resourceLimitsSummary(allocation.resource_limits) || "none"}</p>
+      </section>
+
+      {editingLimits ? (
+        <AllocationLimitsDialog allocation={allocation} onOpenChange={setEditingLimits} />
+      ) : null}
       {editing ? (
         <AllocationResourcesDialog
           allocation={allocation}
