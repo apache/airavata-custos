@@ -16,6 +16,10 @@ definitions:
         allOf:
         - $ref: '#/definitions/AllocationStatus'
         description: ACTIVE, INACTIVE, etc.
+      resource_limits:
+        items:
+          $ref: '#/definitions/ResourceLimit'
+        type: array
       role:
         type: string
       start_time:
@@ -228,6 +232,10 @@ definitions:
         type: string
       project_id:
         type: string
+      resource_limits:
+        items:
+          $ref: '#/definitions/ResourceLimit'
+        type: array
       start_time:
         type: string
       status:
@@ -329,6 +337,10 @@ definitions:
         allOf:
         - $ref: '#/definitions/AllocationStatus'
         description: ACTIVE, INACTIVE, etc.
+      resource_limits:
+        items:
+          $ref: '#/definitions/ResourceLimit'
+        type: array
       start_time:
         type: string
       user_id:
@@ -450,6 +462,11 @@ definitions:
         description: A human-readable name for the compute cluster, e.g., "Cluster
           A", "Cluster B", etc.
         type: string
+      resource_limits:
+        description: Limits on the cluster as a whole.
+        items:
+          $ref: '#/definitions/ResourceLimit'
+        type: array
     type: object
   ComputeClusterUser:
     properties:
@@ -758,6 +775,21 @@ definitions:
     - ProjectActive
     - ProjectInactive
     - ProjectDeleted
+  ResourceLimit:
+    properties:
+      limit:
+        description: Held by all running jobs together
+        type: integer
+      max_minutes:
+        description: Consumed by all jobs in total
+        type: integer
+      max_per_job:
+        description: Held by one job
+        type: integer
+      resource_type:
+        description: cpu, mem, gres/gpu
+        type: string
+    type: object
   Role:
     properties:
       created_at:
@@ -1386,6 +1418,13 @@ definitions:
       resource_ids:
         items:
           type: string
+        type: array
+    type: object
+  setResourceLimitsRequest:
+    properties:
+      resource_limits:
+        items:
+          $ref: '#/definitions/ResourceLimit'
         type: array
     type: object
   updateAllocationResourceMappingRequest:
@@ -2581,6 +2620,50 @@ paths:
       summary: Update a compute allocation membership
       tags:
       - Compute Allocation Memberships
+  /compute-allocation-memberships/{id}/resource-limits:
+    put:
+      consumes:
+      - application/json
+      description: Replaces the member's resource limits. The allocation's applies
+        on each resource type left out.
+      parameters:
+      - description: Membership ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: resource limits
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/setResourceLimitsRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/ComputeAllocationMembership'
+        "400":
+          description: Bad Request
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Set a member's resource limits
+      tags:
+      - Compute Allocation Memberships
   /compute-allocation-memberships/{id}/status:
     put:
       consumes:
@@ -3303,6 +3386,50 @@ paths:
       summary: List members of a compute allocation
       tags:
       - Compute Allocation Memberships
+  /compute-allocations/{id}/resource-limits:
+    put:
+      consumes:
+      - application/json
+      description: Replaces the allocation's resource limits. Members inherit each
+        one unless they set their own.
+      parameters:
+      - description: Compute allocation ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: resource limits
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/setResourceLimitsRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/ComputeAllocation'
+        "400":
+          description: Bad Request
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Set the resource limits of a compute allocation
+      tags:
+      - Compute Allocations
   /compute-allocations/{id}/resources:
     get:
       description: Callers without the allocations read privilege must hold a membership
@@ -3936,6 +4063,50 @@ paths:
       security:
       - BearerAuth: []
       summary: Get a compute cluster by ID
+      tags:
+      - Compute Clusters
+  /compute-clusters/{id}/resource-limits:
+    put:
+      consumes:
+      - application/json
+      description: Replaces the cluster's resource limits. Every allocation on the
+        cluster is bound by them.
+      parameters:
+      - description: Compute cluster ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: resource limits
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/setResourceLimitsRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/ComputeCluster'
+        "400":
+          description: Bad Request
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Set the resource limits of a compute cluster
       tags:
       - Compute Clusters
   /compute-clusters/{id}/users:

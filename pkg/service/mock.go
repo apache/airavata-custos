@@ -433,6 +433,15 @@ var _ CoreService = &CoreServiceMock{}
 //			RevokeRoleFromUserFunc: func(ctx context.Context, userID string, roleID string, revokerID string, reason string) error {
 //				panic("mock out the RevokeRoleFromUser method")
 //			},
+//			SetComputeAllocationMembershipResourceLimitsFunc: func(ctx context.Context, id string, limits []models.ResourceLimit) (*models.ComputeAllocationMembership, error) {
+//				panic("mock out the SetComputeAllocationMembershipResourceLimits method")
+//			},
+//			SetComputeAllocationResourceLimitsFunc: func(ctx context.Context, id string, limits []models.ResourceLimit) (*models.ComputeAllocation, error) {
+//				panic("mock out the SetComputeAllocationResourceLimits method")
+//			},
+//			SetComputeClusterResourceLimitsFunc: func(ctx context.Context, id string, limits []models.ResourceLimit) (*models.ComputeCluster, error) {
+//				panic("mock out the SetComputeClusterResourceLimits method")
+//			},
 //			UpdateAllocationResourceMappingFunc: func(ctx context.Context, allocationID string, resourceID string, resourceAmount int64, resourceTime int64) (*models.ComputeAllocationResourceMapping, error) {
 //				panic("mock out the UpdateAllocationResourceMapping method")
 //			},
@@ -916,6 +925,15 @@ type CoreServiceMock struct {
 
 	// RevokeRoleFromUserFunc mocks the RevokeRoleFromUser method.
 	RevokeRoleFromUserFunc func(ctx context.Context, userID string, roleID string, revokerID string, reason string) error
+
+	// SetComputeAllocationMembershipResourceLimitsFunc mocks the SetComputeAllocationMembershipResourceLimits method.
+	SetComputeAllocationMembershipResourceLimitsFunc func(ctx context.Context, id string, limits []models.ResourceLimit) (*models.ComputeAllocationMembership, error)
+
+	// SetComputeAllocationResourceLimitsFunc mocks the SetComputeAllocationResourceLimits method.
+	SetComputeAllocationResourceLimitsFunc func(ctx context.Context, id string, limits []models.ResourceLimit) (*models.ComputeAllocation, error)
+
+	// SetComputeClusterResourceLimitsFunc mocks the SetComputeClusterResourceLimits method.
+	SetComputeClusterResourceLimitsFunc func(ctx context.Context, id string, limits []models.ResourceLimit) (*models.ComputeCluster, error)
 
 	// UpdateAllocationResourceMappingFunc mocks the UpdateAllocationResourceMapping method.
 	UpdateAllocationResourceMappingFunc func(ctx context.Context, allocationID string, resourceID string, resourceAmount int64, resourceTime int64) (*models.ComputeAllocationResourceMapping, error)
@@ -2048,6 +2066,33 @@ type CoreServiceMock struct {
 			// Reason is the reason argument value.
 			Reason string
 		}
+		// SetComputeAllocationMembershipResourceLimits holds details about calls to the SetComputeAllocationMembershipResourceLimits method.
+		SetComputeAllocationMembershipResourceLimits []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// ID is the id argument value.
+			ID string
+			// Limits is the limits argument value.
+			Limits []models.ResourceLimit
+		}
+		// SetComputeAllocationResourceLimits holds details about calls to the SetComputeAllocationResourceLimits method.
+		SetComputeAllocationResourceLimits []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// ID is the id argument value.
+			ID string
+			// Limits is the limits argument value.
+			Limits []models.ResourceLimit
+		}
+		// SetComputeClusterResourceLimits holds details about calls to the SetComputeClusterResourceLimits method.
+		SetComputeClusterResourceLimits []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// ID is the id argument value.
+			ID string
+			// Limits is the limits argument value.
+			Limits []models.ResourceLimit
+		}
 		// UpdateAllocationResourceMapping holds details about calls to the UpdateAllocationResourceMapping method.
 		UpdateAllocationResourceMapping []struct {
 			// Ctx is the ctx argument value.
@@ -2372,6 +2417,9 @@ type CoreServiceMock struct {
 	lockResolveServiceAccount                                  sync.RWMutex
 	lockRevokePrivilege                                        sync.RWMutex
 	lockRevokeRoleFromUser                                     sync.RWMutex
+	lockSetComputeAllocationMembershipResourceLimits           sync.RWMutex
+	lockSetComputeAllocationResourceLimits                     sync.RWMutex
+	lockSetComputeClusterResourceLimits                        sync.RWMutex
 	lockUpdateAllocationResourceMapping                        sync.RWMutex
 	lockUpdateComputeAllocation                                sync.RWMutex
 	lockUpdateComputeAllocationChangeRequest                   sync.RWMutex
@@ -7532,6 +7580,126 @@ func (mock *CoreServiceMock) RevokeRoleFromUserCalls() []struct {
 	mock.lockRevokeRoleFromUser.RLock()
 	calls = mock.calls.RevokeRoleFromUser
 	mock.lockRevokeRoleFromUser.RUnlock()
+	return calls
+}
+
+// SetComputeAllocationMembershipResourceLimits calls SetComputeAllocationMembershipResourceLimitsFunc.
+func (mock *CoreServiceMock) SetComputeAllocationMembershipResourceLimits(ctx context.Context, id string, limits []models.ResourceLimit) (*models.ComputeAllocationMembership, error) {
+	if mock.SetComputeAllocationMembershipResourceLimitsFunc == nil {
+		panic("CoreServiceMock.SetComputeAllocationMembershipResourceLimitsFunc: method is nil but CoreService.SetComputeAllocationMembershipResourceLimits was just called")
+	}
+	callInfo := struct {
+		Ctx    context.Context
+		ID     string
+		Limits []models.ResourceLimit
+	}{
+		Ctx:    ctx,
+		ID:     id,
+		Limits: limits,
+	}
+	mock.lockSetComputeAllocationMembershipResourceLimits.Lock()
+	mock.calls.SetComputeAllocationMembershipResourceLimits = append(mock.calls.SetComputeAllocationMembershipResourceLimits, callInfo)
+	mock.lockSetComputeAllocationMembershipResourceLimits.Unlock()
+	return mock.SetComputeAllocationMembershipResourceLimitsFunc(ctx, id, limits)
+}
+
+// SetComputeAllocationMembershipResourceLimitsCalls gets all the calls that were made to SetComputeAllocationMembershipResourceLimits.
+// Check the length with:
+//
+//	len(mockedCoreService.SetComputeAllocationMembershipResourceLimitsCalls())
+func (mock *CoreServiceMock) SetComputeAllocationMembershipResourceLimitsCalls() []struct {
+	Ctx    context.Context
+	ID     string
+	Limits []models.ResourceLimit
+} {
+	var calls []struct {
+		Ctx    context.Context
+		ID     string
+		Limits []models.ResourceLimit
+	}
+	mock.lockSetComputeAllocationMembershipResourceLimits.RLock()
+	calls = mock.calls.SetComputeAllocationMembershipResourceLimits
+	mock.lockSetComputeAllocationMembershipResourceLimits.RUnlock()
+	return calls
+}
+
+// SetComputeAllocationResourceLimits calls SetComputeAllocationResourceLimitsFunc.
+func (mock *CoreServiceMock) SetComputeAllocationResourceLimits(ctx context.Context, id string, limits []models.ResourceLimit) (*models.ComputeAllocation, error) {
+	if mock.SetComputeAllocationResourceLimitsFunc == nil {
+		panic("CoreServiceMock.SetComputeAllocationResourceLimitsFunc: method is nil but CoreService.SetComputeAllocationResourceLimits was just called")
+	}
+	callInfo := struct {
+		Ctx    context.Context
+		ID     string
+		Limits []models.ResourceLimit
+	}{
+		Ctx:    ctx,
+		ID:     id,
+		Limits: limits,
+	}
+	mock.lockSetComputeAllocationResourceLimits.Lock()
+	mock.calls.SetComputeAllocationResourceLimits = append(mock.calls.SetComputeAllocationResourceLimits, callInfo)
+	mock.lockSetComputeAllocationResourceLimits.Unlock()
+	return mock.SetComputeAllocationResourceLimitsFunc(ctx, id, limits)
+}
+
+// SetComputeAllocationResourceLimitsCalls gets all the calls that were made to SetComputeAllocationResourceLimits.
+// Check the length with:
+//
+//	len(mockedCoreService.SetComputeAllocationResourceLimitsCalls())
+func (mock *CoreServiceMock) SetComputeAllocationResourceLimitsCalls() []struct {
+	Ctx    context.Context
+	ID     string
+	Limits []models.ResourceLimit
+} {
+	var calls []struct {
+		Ctx    context.Context
+		ID     string
+		Limits []models.ResourceLimit
+	}
+	mock.lockSetComputeAllocationResourceLimits.RLock()
+	calls = mock.calls.SetComputeAllocationResourceLimits
+	mock.lockSetComputeAllocationResourceLimits.RUnlock()
+	return calls
+}
+
+// SetComputeClusterResourceLimits calls SetComputeClusterResourceLimitsFunc.
+func (mock *CoreServiceMock) SetComputeClusterResourceLimits(ctx context.Context, id string, limits []models.ResourceLimit) (*models.ComputeCluster, error) {
+	if mock.SetComputeClusterResourceLimitsFunc == nil {
+		panic("CoreServiceMock.SetComputeClusterResourceLimitsFunc: method is nil but CoreService.SetComputeClusterResourceLimits was just called")
+	}
+	callInfo := struct {
+		Ctx    context.Context
+		ID     string
+		Limits []models.ResourceLimit
+	}{
+		Ctx:    ctx,
+		ID:     id,
+		Limits: limits,
+	}
+	mock.lockSetComputeClusterResourceLimits.Lock()
+	mock.calls.SetComputeClusterResourceLimits = append(mock.calls.SetComputeClusterResourceLimits, callInfo)
+	mock.lockSetComputeClusterResourceLimits.Unlock()
+	return mock.SetComputeClusterResourceLimitsFunc(ctx, id, limits)
+}
+
+// SetComputeClusterResourceLimitsCalls gets all the calls that were made to SetComputeClusterResourceLimits.
+// Check the length with:
+//
+//	len(mockedCoreService.SetComputeClusterResourceLimitsCalls())
+func (mock *CoreServiceMock) SetComputeClusterResourceLimitsCalls() []struct {
+	Ctx    context.Context
+	ID     string
+	Limits []models.ResourceLimit
+} {
+	var calls []struct {
+		Ctx    context.Context
+		ID     string
+		Limits []models.ResourceLimit
+	}
+	mock.lockSetComputeClusterResourceLimits.RLock()
+	calls = mock.calls.SetComputeClusterResourceLimits
+	mock.lockSetComputeClusterResourceLimits.RUnlock()
 	return calls
 }
 
