@@ -19,16 +19,17 @@
 // VAST-Provisioner calls, on a test cluster's file server. Folders become
 // real directories whose owners resolve through NSS, as VMS resolves them
 // through its directory provider; views become NFS exports and quotas are only recorded.
+// Views and quotas persist in SQLite; views are exported again at startup.
 package main
 
 import (
 	"cmp"
 	"crypto/rand"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"log"
-	"maps"
 	"net/http"
 	"os"
 	"os/exec"
@@ -36,9 +37,10 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"sync"
 	"syscall"
 	"time"
+
+	_ "modernc.org/sqlite"
 )
 
 func main() {
@@ -46,6 +48,13 @@ func main() {
 	exportTo, options := os.Getenv("EXPORT_TO"), cmp.Or(os.Getenv("EXPORT_OPTIONS"), "rw,sync,no_subtree_check,root_squash")
 	if user == "" || password == "" || exportTo == "" {
 		log.Fatal("local-vast: VAST_USER, VAST_PASSWORD and EXPORT_TO are required")
+	}
+	db, err := openStore(cmp.Or(os.Getenv("DB"), "/var/lib/local-vast/local-vast.db"))
+	if err != nil {
+		log.Fatal("local-vast: ", err)
+	}
+	if err := restoreViews(db, exportTo, options); err != nil {
+		log.Fatal("local-vast: ", err)
 	}
 	authed := func(h func(r *http.Request, body []byte) (any, error)) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {
@@ -60,8 +69,6 @@ func main() {
 			}
 		}
 	}
-	var mu sync.Mutex
-	quotas, lastQuotaID := []map[string]any{}, 0
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /api/token/", func(w http.ResponseWriter, r *http.Request) {
 		var b struct{ Username, Password string }
@@ -96,34 +103,58 @@ func main() {
 	mux.HandleFunc("POST /api/quotas/", authed(func(_ *http.Request, body []byte) (any, error) {
 		var q map[string]any
 		_ = json.Unmarshal(body, &q)
-		mu.Lock()
-		defer mu.Unlock()
-		lastQuotaID++
-		q["id"], q["tenant_id"] = lastQuotaID, cmp.Or(q["tenant_id"], any(1))
-		quotas = append(quotas, q)
-		return q, nil
+		q["tenant_id"] = cmp.Or(q["tenant_id"], any(1))
+		js, _ := json.Marshal(q)
+		res, err := db.Exec("INSERT INTO quotas (body) VALUES (?)", js)
+		if err != nil {
+			return nil, err
+		}
+		q["id"], err = res.LastInsertId()
+		return q, err
 	}))
 	mux.HandleFunc("GET /api/quotas/", authed(func(r *http.Request, _ []byte) (any, error) {
-		mu.Lock()
-		defer mu.Unlock()
-		found := slices.DeleteFunc(slices.Clone(quotas), func(q map[string]any) bool { return !matches(r, q) })
-		for i, q := range found {
-			found[i] = maps.Clone(q)
-			found[i]["used_capacity"] = used(fmt.Sprint(q["path"]))
+		rows, err := db.Query("SELECT id, body FROM quotas ORDER BY id")
+		if err != nil {
+			return nil, err
+		}
+		defer rows.Close()
+		found := []map[string]any{}
+		for rows.Next() {
+			var id int64
+			var js []byte
+			var q map[string]any
+			if err := rows.Scan(&id, &js); err != nil {
+				return nil, err
+			}
+			_ = json.Unmarshal(js, &q)
+			if q["id"] = id; matches(r, q) {
+				found = append(found, q)
+			}
+		}
+		if err := rows.Err(); err != nil {
+			return nil, err
+		}
+		for _, q := range found {
+			q["used_capacity"] = used(fmt.Sprint(q["path"]))
 		}
 		return found, nil
 	}))
 	mux.HandleFunc("DELETE /api/quotas/{id}/", authed(func(r *http.Request, _ []byte) (any, error) {
-		mu.Lock()
-		defer mu.Unlock()
-		quotas = slices.DeleteFunc(quotas, func(q map[string]any) bool { return fmt.Sprint(q["id"]) == r.PathValue("id") })
-		return nil, nil
+		_, err := db.Exec("DELETE FROM quotas WHERE id = ?", r.PathValue("id"))
+		return nil, err
 	}))
-	// Views are NFS exports to EXPORT_TO, identified by their directory's inode so nothing is stored.
+	// Views are NFS exports to EXPORT_TO, identified by their directory's inode; the store only remembers their paths.
 	mux.HandleFunc("POST /api/views/", authed(func(_ *http.Request, body []byte) (any, error) {
 		var b struct{ Path string }
 		_ = json.Unmarshal(body, &b)
-		_, err := exportfs("-o", options, exportTo+":"+b.Path)
+		if !filepath.IsAbs(b.Path) {
+			return nil, fmt.Errorf("view path %q is not absolute", b.Path)
+		}
+		path := filepath.Clean(b.Path) // as exportfs -s reports it, so DELETE finds the row
+		if _, err := exportfs("-o", options, exportTo+":"+path); err != nil {
+			return nil, err
+		}
+		_, err := db.Exec("INSERT OR IGNORE INTO views (path) VALUES (?)", path)
 		return nil, err
 	}))
 	mux.HandleFunc("GET /api/views/", authed(func(r *http.Request, _ []byte) (any, error) {
@@ -136,7 +167,12 @@ func main() {
 		if err != nil || i < 0 {
 			return nil, cmp.Or(err, fmt.Errorf("no view %s", r.PathValue("id")))
 		}
-		_, err = exportfs("-u", exportTo+":"+vs[i]["path"].(string))
+		// The row goes first, so a failed unexport leaves no row to restore and a retry finds the export again.
+		path := vs[i]["path"].(string)
+		if _, err := db.Exec("DELETE FROM views WHERE path = ?", path); err != nil {
+			return nil, err
+		}
+		_, err = exportfs("-u", exportTo+":"+path)
 		return nil, err
 	}))
 	// Every policy name exists here, so the connector's startup check passes.
@@ -148,6 +184,36 @@ func main() {
 		_ = json.NewEncoder(w).Encode([]map[string]any{{"id": 1, "name": r.URL.Query().Get("name")}})
 	})
 	log.Fatal(http.ListenAndServe(os.Getenv("LISTEN"), mux))
+}
+
+func openStore(path string) (*sql.DB, error) {
+	db, err := sql.Open("sqlite", path)
+	if err != nil {
+		return nil, err
+	}
+	db.SetMaxOpenConns(1)
+	_, err = db.Exec(`CREATE TABLE IF NOT EXISTS views (path TEXT PRIMARY KEY);
+		CREATE TABLE IF NOT EXISTS quotas (id INTEGER PRIMARY KEY AUTOINCREMENT, body TEXT NOT NULL)`)
+	return db, err
+}
+
+// restoreViews exports every stored view; one whose directory is gone is logged and kept.
+func restoreViews(db *sql.DB, exportTo, options string) error {
+	rows, err := db.Query("SELECT path FROM views")
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var p string
+		if err := rows.Scan(&p); err != nil {
+			return err
+		}
+		if _, err := exportfs("-o", options, exportTo+":"+p); err != nil {
+			log.Printf("local-vast: view %s not restored: %v", p, err)
+		}
+	}
+	return rows.Err()
 }
 
 func createFolder(body []byte) error {
