@@ -135,9 +135,6 @@ func (a *AssociationSubscriber) restoreAssociationsForAllocation(ctx context.Con
 	}
 	var failed int
 	for _, member := range members {
-		if member.MembershipStatus != models.ACTIVE {
-			continue
-		}
 		if err := a.upsertAssociationsForMembership(ctx, member.ComputeAllocationMembership); err != nil {
 			if errors.Is(err, errNotProvisioned) {
 				continue
