@@ -19,6 +19,7 @@ package subscribers
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 
@@ -26,12 +27,28 @@ import (
 	"github.com/apache/airavata-custos/connectors/SLURM/Rest-Client/pkg/client"
 	"github.com/apache/airavata-custos/internal/audit"
 	"github.com/apache/airavata-custos/internal/tracing"
+	"github.com/apache/airavata-custos/pkg/events"
+	"github.com/apache/airavata-custos/pkg/models"
+	"github.com/apache/airavata-custos/pkg/service"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 )
 
 func (a *AssociationSubscriber) handleQoSCreated(ctx context.Context, qos qos.QoS) error {
-	return a.writeQoSAudited(ctx, "create", "SlurmQoSCreation", "Created", qos, func() error { return a.writeQoS(qos) })
+	return a.writeQoSAudited(ctx, "create", "SlurmQoSCreation", "Created", qos, func() error { return a.createQoS(qos) })
+}
+
+// createQoS writes a new QoS, refusing a name SLURM already has with another description, since Custos does not own that QoS.
+// The same description is Custos's own earlier attempt, as on a retry after the write landed.
+func (a *AssociationSubscriber) createQoS(qos qos.QoS) error {
+	existing, err := a.slurmClient.GetQoS(qos.Name)
+	if err != nil {
+		return fmt.Errorf("get SLURM QoS: %w", err)
+	}
+	if existing != nil && existing.Description != qos.Description {
+		return fmt.Errorf("%w: SLURM already has QoS %q", events.ErrPermanent, qos.Name)
+	}
+	return a.writeQoS(qos)
 }
 
 func (a *AssociationSubscriber) handleQoSUpdated(ctx context.Context, qos qos.QoS) error {
@@ -97,4 +114,28 @@ func appendLimit(list []client.TRES, resourceType string, count *int64) []client
 		return list
 	}
 	return append(list, tresFor(resourceType, *count))
+}
+
+// handleAllocationQoSGranted syncs the allocation as it is now; the grant's copy may predate a status change.
+func (a *AssociationSubscriber) handleAllocationQoSGranted(ctx context.Context, granted models.ComputeAllocation) error {
+	allocation, err := a.coreService.GetComputeAllocation(ctx, granted.ID)
+	if errors.Is(err, service.ErrNotFound) {
+		return nil // Deleted since; its delete event removes the associations.
+	}
+	if err != nil {
+		return fmt.Errorf("get compute allocation: %w", err)
+	}
+	return a.handleComputeAllocationUpdated(ctx, *allocation)
+}
+
+// handleMembershipQoSGranted syncs the membership as it is now; the grant's copy may predate a status change.
+func (a *AssociationSubscriber) handleMembershipQoSGranted(ctx context.Context, granted models.ComputeAllocationMembership) error {
+	membership, err := a.coreService.GetComputeAllocationMembership(ctx, granted.ID)
+	if errors.Is(err, service.ErrNotFound) {
+		return nil // Deleted since; its delete event removes the associations.
+	}
+	if err != nil {
+		return fmt.Errorf("get compute allocation membership: %w", err)
+	}
+	return a.handleComputeAllocationMembershipUpdated(ctx, *membership)
 }

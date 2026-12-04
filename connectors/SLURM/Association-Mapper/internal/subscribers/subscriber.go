@@ -91,8 +91,8 @@ func (a *AssociationSubscriber) RegisterSubscribers(subscriber string) {
 	events.SubscribeTyped(a.eventBus, subscriber, qos.UpdateEvent, a.handleQoSUpdated)
 	events.SubscribeTyped(a.eventBus, subscriber, qos.DeleteEvent, a.handleQoSDeleted)
 	// A grant change rewrites the same associations an allocation or membership update does.
-	events.SubscribeTyped(a.eventBus, subscriber, qos.AllocationGrantEvent, a.handleComputeAllocationUpdated)
-	events.SubscribeTyped(a.eventBus, subscriber, qos.MembershipGrantEvent, a.handleComputeAllocationMembershipUpdated)
+	events.SubscribeTyped(a.eventBus, subscriber, qos.AllocationGrantEvent, a.handleAllocationQoSGranted)
+	events.SubscribeTyped(a.eventBus, subscriber, qos.MembershipGrantEvent, a.handleMembershipQoSGranted)
 }
 
 func (a *AssociationSubscriber) recordAuditEvent(ctx context.Context, eventType, entityType, entityId, message string) {

@@ -245,14 +245,20 @@ func (s *Service) deleteComputeAllocationMembershipTx(ctx context.Context, tx *s
 
 // SetComputeAllocationMembershipResourceLimits replaces the member's resource limits and publishes the membership update.
 func (s *Service) SetComputeAllocationMembershipResourceLimits(ctx context.Context, id string, limits []models.ResourceLimit) (*models.ComputeAllocationMembership, error) {
-	m, err := s.GetComputeAllocationMembership(ctx, id)
+	limits, err := ValidResourceLimits(limits)
 	if err != nil {
 		return nil, err
 	}
-	if m.ResourceLimits, err = ValidResourceLimits(limits); err != nil {
-		return nil, err
-	}
+	var m *models.ComputeAllocationMembership
 	if err := s.inTx(ctx, func(tx *sql.Tx) error {
+		// Locked, so the published membership carries the status a concurrent change commits first.
+		if m, err = s.memberships.FindByIDTx(ctx, tx, id); err != nil {
+			return err
+		}
+		if m == nil {
+			return ErrNotFound
+		}
+		m.ResourceLimits = limits
 		if err := s.memberships.SetResourceLimits(ctx, tx, id, m.ResourceLimits); err != nil {
 			return err
 		}

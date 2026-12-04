@@ -184,14 +184,20 @@ func (s *Service) UpdateComputeAllocationTx(ctx context.Context, tx *sql.Tx, all
 
 // SetComputeAllocationResourceLimits replaces the allocation's resource limits and publishes the allocation update.
 func (s *Service) SetComputeAllocationResourceLimits(ctx context.Context, id string, limits []models.ResourceLimit) (*models.ComputeAllocation, error) {
-	alloc, err := s.GetComputeAllocation(ctx, id)
+	limits, err := ValidResourceLimits(limits)
 	if err != nil {
 		return nil, err
 	}
-	if alloc.ResourceLimits, err = ValidResourceLimits(limits); err != nil {
-		return nil, err
-	}
+	var alloc *models.ComputeAllocation
 	if err := s.inTx(ctx, func(tx *sql.Tx) error {
+		// Locked, so the published allocation carries the status a concurrent change commits first.
+		if alloc, err = s.allocs.FindByIDTx(ctx, tx, id, store.UpdateLock); err != nil {
+			return err
+		}
+		if alloc == nil {
+			return ErrNotFound
+		}
+		alloc.ResourceLimits = limits
 		if err := s.allocs.SetResourceLimits(ctx, tx, id, alloc.ResourceLimits); err != nil {
 			return err
 		}
