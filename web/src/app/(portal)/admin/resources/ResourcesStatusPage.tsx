@@ -21,6 +21,9 @@ import { QoSTab } from "@/features/connectors/slurm/components/QoSTab";
 import { ClusterResourceLimits } from "@/features/core/clusters/components/ClusterResourceLimits";
 import { useClusters } from "@/features/core/clusters/queries";
 import { useConnectors } from "@/features/core/connectors/queries";
+import { ConflictsTab } from "@/features/core/events/components/ConflictsTab";
+import { useConflictedDeliveries } from "@/features/core/events/queries";
+import { usePermissions } from "@/shared/casl/permissions";
 import { relativeTime } from "@/features/core/events/utils";
 import { ResourcesTab } from "@/features/core/resources/components/ResourcesTab";
 import type { ConnectorCheck, ConnectorStatus } from "@/generated/core/zod.gen";
@@ -87,6 +90,8 @@ function latest(checks: ConnectorCheck[]): ConnectorCheck | undefined {
 export function ResourcesStatusPage() {
   const clusters = useClusters();
   const connectors = useConnectors();
+  const can = usePermissions();
+  const conflicts = useConflictedDeliveries(can.tracesRead);
   const checks = (connectors.data ?? []).flatMap((c) => c.checks ?? []);
   const [picked, setPicked] = React.useState<string>();
   const clusterId = picked ?? clusters.data?.[0]?.id;
@@ -182,6 +187,15 @@ export function ResourcesStatusPage() {
               </div>
             ),
           },
+          ...(can.tracesRead
+            ? [
+                {
+                  value: "conflicts",
+                  label: `Conflicts · ${conflicts.data?.length ?? 0}`,
+                  content: <ConflictsTab />,
+                },
+              ]
+            : []),
         ]}
       />
     </div>

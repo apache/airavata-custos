@@ -117,7 +117,7 @@ export function EventsPage() {
   async function handleRetry() {
     if (!openId) return;
     try {
-      await retry.mutateAsync(openId);
+      await retry.mutateAsync({ id: openId });
       toast.success("Retry started", { description: "The delivery will run again shortly." });
       setConfirmRetryOnOpen(false);
     } catch (err) {

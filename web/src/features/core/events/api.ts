@@ -32,10 +32,12 @@ export const DELIVERY_PAGE_SIZE = 200;
 export async function listDeliveries(
   status?: EventDeliveryStatus,
   subscriber?: string,
+  conflict = false,
 ): Promise<Delivery[]> {
   const params = new URLSearchParams({ limit: String(DELIVERY_PAGE_SIZE) });
   if (status) params.set("status", status);
   if (subscriber) params.set("subscriber", subscriber);
+  if (conflict) params.set("conflict", "true");
   const raw = await apiFetch(`/events/deliveries?${params.toString()}`);
   return deliveryListSchema.parse(raw).items;
 }
@@ -45,8 +47,12 @@ export async function getDelivery(id: string): Promise<DeliveryDetail> {
   return deliveryDetailSchema.parse(raw);
 }
 
-export async function retryDelivery(id: string): Promise<void> {
-  await apiFetch(`/events/deliveries/${encodeURIComponent(id)}/retry`, { method: "POST" });
+// override lets the run write over the endpoint's conflicting values.
+export async function retryDelivery(id: string, override = false): Promise<void> {
+  await apiFetch(`/events/deliveries/${encodeURIComponent(id)}/retry`, {
+    method: "POST",
+    body: { override },
+  });
 }
 
 // The name of the admin who retried a delivery. Falls back to the id when the

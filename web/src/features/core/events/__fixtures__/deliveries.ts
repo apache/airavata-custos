@@ -153,7 +153,67 @@ const notRunning: DeliveryDetail = {
   history: [],
 };
 
-export const deliveryFixtures: DeliveryDetail[] = [retrying, notRunning, succeeded, failed];
+// Paused because SLURM differs from Custos.
+const conflicted: DeliveryDetail = {
+  id: "dlv-conflict-1",
+  event_id: "evt-member-1",
+  subscriber: "slurm-association-mapper",
+  status: "FAILED",
+  attempts: 1,
+  next_run_at: "2026-10-02T09:30:00Z",
+  last_error: "upsert association: endpoint differs from Custos in 3 properties",
+  created_at: "2026-10-02T09:30:00Z",
+  finished_at: "2026-10-02T09:30:02Z",
+  conflict: [
+    {
+      property: "QoS",
+      custos: "normal",
+      endpoint: "debug, normal",
+      kind: "differs",
+      ephemeral: false,
+    },
+    {
+      property: "GrpTRES cpu",
+      custos: "64",
+      endpoint: "",
+      kind: "missing_on_endpoint",
+      ephemeral: false,
+    },
+    {
+      property: "TRES type",
+      custos: "gres/fpga",
+      endpoint: "",
+      kind: "missing_on_endpoint",
+      ephemeral: true,
+    },
+  ],
+  event: {
+    id: "evt-member-1",
+    event_type: "compute_allocation_membership::create",
+    payload: { id: "mem-1", user_id: "user-jdoe", compute_allocation_id: "alloc-1" },
+    source: "core",
+    trace_id: "",
+    span_id: "",
+    created_at: "2026-10-02T09:30:00Z",
+  },
+  history: [
+    attempt(
+      "dlv-conflict-1",
+      1,
+      "2026-10-02T09:30:02Z",
+      "endpoint differs from Custos in 3 properties",
+      "slurm-association-mapper",
+    ),
+  ],
+};
+
+export const deliveryFixtures: DeliveryDetail[] = [
+  retrying,
+  notRunning,
+  succeeded,
+  failed,
+  conflicted,
+];
 
 export const subscriptionFixtures: Subscription[] = [
   {

@@ -33,9 +33,13 @@ export const eventsHandlers = [
     const url = new URL(request.url);
     const status = url.searchParams.get("status");
     const subscriber = url.searchParams.get("subscriber");
+    const conflict = url.searchParams.get("conflict") === "true";
     const items = deliveries
       .filter(
-        (d) => (!status || d.status === status) && (!subscriber || d.subscriber === subscriber),
+        (d) =>
+          (!status || d.status === status) &&
+          (!subscriber || d.subscriber === subscriber) &&
+          (!conflict || Boolean(d.conflict?.length)),
       )
       .map(({ history: _history, ...row }) => row);
     return HttpResponse.json({ items });
@@ -47,7 +51,8 @@ export const eventsHandlers = [
     return HttpResponse.json(delivery);
   }),
 
-  http.post("/api/v1/events/deliveries/:id/retry", ({ params: { id } }) => {
+  http.post("/api/v1/events/deliveries/:id/retry", async ({ params: { id }, request }) => {
+    const { override } = (await request.json()) as { override: boolean };
     const delivery = deliveries.find((d) => d.id === id);
     if (!delivery) return HttpResponse.json({ error: "event delivery not found" }, { status: 404 });
     if (delivery.status !== "FAILED") {
@@ -63,6 +68,8 @@ export const eventsHandlers = [
         actor_id: "user-admin",
         previous_attempts: delivery.attempts,
         last_error: delivery.last_error,
+        override_conflict: override,
+        conflict: delivery.conflict,
       }),
       source: delivery.subscriber,
       trace_id: "",
@@ -71,6 +78,7 @@ export const eventsHandlers = [
     delivery.attempts = 0;
     delivery.next_run_at = now;
     delivery.finished_at = undefined;
+    delivery.conflict = undefined;
     return new HttpResponse(null, { status: 204 });
   }),
 
