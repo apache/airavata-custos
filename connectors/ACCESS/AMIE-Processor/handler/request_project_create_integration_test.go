@@ -589,22 +589,14 @@ func TestRequestProjectCreate_AttachesRegisteredResources(t *testing.T) {
 		t.Fatalf("Handle returned error: %v", err)
 	}
 
-	var mapping struct {
-		ComputeAllocationResourceID string `db:"compute_allocation_resource_id"`
-		ResourceAmount              int64  `db:"resource_amount"`
-		ResourceTime                int64  `db:"resource_time"`
-	}
-	if err := database.Get(&mapping,
-		"SELECT compute_allocation_resource_id, resource_amount, resource_time FROM compute_allocation_resource_mappings LIMIT 1",
+	var mappedResourceID string
+	if err := database.Get(&mappedResourceID,
+		"SELECT compute_allocation_resource_id FROM compute_allocation_resource_mappings LIMIT 1",
 	); err != nil {
 		t.Fatalf("read mapping: %v", err)
 	}
-	if mapping.ComputeAllocationResourceID != resource.ID {
-		t.Errorf("mapping.resource_id: got %q, want %q", mapping.ComputeAllocationResourceID, resource.ID)
-	}
-	// The packet carries no native amounts; the SU budget is the limit.
-	if mapping.ResourceAmount != 0 || mapping.ResourceTime != 0 {
-		t.Errorf("mapping caps: got (%d,%d), want (0,0)", mapping.ResourceAmount, mapping.ResourceTime)
+	if mappedResourceID != resource.ID {
+		t.Errorf("mapping.resource_id: got %q, want %q", mappedResourceID, resource.ID)
 	}
 	if got := countAuditActions(t, database, pkt.ID, model.AuditAttachResource); got != 1 {
 		t.Errorf("audit ATTACH_RESOURCE: got %d, want 1", got)

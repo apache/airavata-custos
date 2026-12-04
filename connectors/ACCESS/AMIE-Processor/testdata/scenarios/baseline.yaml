@@ -161,8 +161,8 @@ expectations:
       # supplement re-delivery does not duplicate.
       total_count: 2
       rows:
-        - { compute_allocation_resource_id: baseline-resource, resource_amount: 0, resource_time: 0 }
-        - { compute_allocation_resource_id: baseline-resource, resource_amount: 0, resource_time: 0 }
+        - { compute_allocation_resource_id: baseline-resource }
+        - { compute_allocation_resource_id: baseline-resource }
 
   audit_log:
     # audit_events (source='amie') and amie_audit_extras carry the same count;
@@ -216,11 +216,11 @@ seed_rows:
     minimum_count: 3        # CPU on both allocations, GPU on BL-001
     rows:
       - { compute_allocation_id: { from: "compute_allocations.id where name=BL-001" },
-          compute_allocation_resource_id: res-cpu, resource_amount: 10000 }
+          compute_allocation_resource_id: res-cpu }
       - { compute_allocation_id: { from: "compute_allocations.id where name=BL-002" },
-          compute_allocation_resource_id: res-cpu, resource_amount: 10000 }
+          compute_allocation_resource_id: res-cpu }
       - { compute_allocation_id: { from: "compute_allocations.id where name=BL-001" },
-          compute_allocation_resource_id: res-gpu, resource_amount: 200 }
+          compute_allocation_resource_id: res-gpu }
 
   compute_allocation_resource_rates:
     minimum_count: 2
