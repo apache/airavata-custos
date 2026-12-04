@@ -22,6 +22,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 
 	"github.com/apache/airavata-custos/connectors/SLURM/Association-Mapper/internal/qos"
 	"github.com/apache/airavata-custos/connectors/SLURM/Rest-Client/pkg/client"
@@ -35,12 +36,12 @@ import (
 )
 
 func (a *AssociationSubscriber) handleQoSCreated(ctx context.Context, qos qos.QoS) error {
-	return a.writeQoSAudited(ctx, "create", "SlurmQoSCreation", "Created", qos, func() error { return a.createQoS(qos) })
+	return a.writeQoSAudited(ctx, "create", "SlurmQoSCreation", "Created", qos, func(ctx context.Context) error { return a.createQoS(ctx, qos) })
 }
 
 // createQoS writes a new QoS, refusing a name SLURM already has with another description, since Custos does not own that QoS.
 // The same description is Custos's own earlier attempt, as on a retry after the write landed.
-func (a *AssociationSubscriber) createQoS(qos qos.QoS) error {
+func (a *AssociationSubscriber) createQoS(ctx context.Context, qos qos.QoS) error {
 	existing, err := a.slurmClient.GetQoS(qos.Name)
 	if err != nil {
 		return fmt.Errorf("get SLURM QoS: %w", err)
@@ -48,20 +49,20 @@ func (a *AssociationSubscriber) createQoS(qos qos.QoS) error {
 	if existing != nil && existing.Description != qos.Description {
 		return fmt.Errorf("%w: SLURM already has QoS %q", events.ErrPermanent, qos.Name)
 	}
-	return a.writeQoS(qos)
+	return a.writeQoS(ctx, qos)
 }
 
 func (a *AssociationSubscriber) handleQoSUpdated(ctx context.Context, qos qos.QoS) error {
-	return a.writeQoSAudited(ctx, "update", "SlurmQoSUpdate", "Updated", qos, func() error { return a.writeQoS(qos) })
+	return a.writeQoSAudited(ctx, "update", "SlurmQoSUpdate", "Updated", qos, func(ctx context.Context) error { return a.writeQoS(ctx, qos) })
 }
 
-func (a *AssociationSubscriber) writeQoSAudited(ctx context.Context, op, auditPrefix, done string, qos qos.QoS, write func() error) error {
+func (a *AssociationSubscriber) writeQoSAudited(ctx context.Context, op, auditPrefix, done string, qos qos.QoS, write func(context.Context) error) error {
 	ctx = audit.WithSource(ctx, "slurm")
 	ctx, span := tracing.Start(ctx, "slurm.qos_"+op)
 	defer span.End()
 	span.SetAttributes(attribute.String("slurm.cluster_id", qos.ComputeClusterID), attribute.String("slurm.qos", qos.Name))
 
-	if err := write(); err != nil {
+	if err := write(ctx); err != nil {
 		slog.ErrorContext(ctx, "Failed to "+op+" SLURM QoS", "error", err)
 		span.RecordError(err)
 		span.SetStatus(codes.Error, err.Error())
@@ -73,18 +74,23 @@ func (a *AssociationSubscriber) writeQoSAudited(ctx context.Context, op, auditPr
 }
 
 func (a *AssociationSubscriber) handleQoSDeleted(ctx context.Context, qos qos.QoS) error {
-	return a.writeQoSAudited(ctx, "delete", "SlurmQoSDeletion", "Deleted", qos, func() error { return a.slurmClient.DeleteQoS(qos.Name) })
+	return a.writeQoSAudited(ctx, "delete", "SlurmQoSDeletion", "Deleted", qos, func(context.Context) error { return a.slurmClient.DeleteQoS(qos.Name) })
 }
 
-// writeQoS upserts the QoS. SLURM merges TRES lists by type, so each TRES it
-// limits that qos no longer does is sent with -1 to clear it.
-func (a *AssociationSubscriber) writeQoS(qos qos.QoS) error {
+// writeQoS upserts the QoS. SLURM merges TRES lists by type, so each limit
+// Custos applied before and qos no longer sets is sent with -1 to clear it.
+func (a *AssociationSubscriber) writeQoS(ctx context.Context, qos qos.QoS) error {
 	current, err := a.slurmClient.GetQoS(qos.Name)
 	if err != nil {
 		return fmt.Errorf("get SLURM QoS: %w", err)
 	}
-	if current == nil {
-		current = &client.QoS{}
+	var live props
+	if current != nil {
+		live = qosProps(*current)
+	}
+	applied, err := a.coreService.GetConnectorAppliedState(ctx, a.name, qosTarget(qos.Name))
+	if err != nil {
+		return fmt.Errorf("get applied state: %w", err)
 	}
 	want := client.QoS{
 		Name:           qos.Name,
@@ -99,14 +105,17 @@ func (a *AssociationSubscriber) writeQoS(qos qos.QoS) error {
 		want.MaxTRESPerJob = appendLimit(want.MaxTRESPerJob, l.ResourceType, l.MaxPerJob)
 		want.MaxTRESPerUser = appendLimit(want.MaxTRESPerUser, l.ResourceType, l.MaxPerUser)
 	}
-	want.GrpTRES = clearUnlisted(want.GrpTRES, current.GrpTRES)
-	want.GrpTRESMins = clearUnlisted(want.GrpTRESMins, current.GrpTRESMins)
-	want.MaxTRESPerJob = clearUnlisted(want.MaxTRESPerJob, current.MaxTRESPerJob)
-	want.MaxTRESPerUser = clearUnlisted(want.MaxTRESPerUser, current.MaxTRESPerUser)
-	if err := a.slurmClient.UpsertQoS(want); err != nil {
-		return fmt.Errorf("upsert SLURM QoS: %w", err)
-	}
-	return nil
+	want.GrpTRES = clearDropped(want.GrpTRES, applied, "GrpTRES")
+	want.GrpTRESMins = clearDropped(want.GrpTRESMins, applied, "GrpTRESMins")
+	want.MaxTRESPerJob = clearDropped(want.MaxTRESPerJob, applied, "MaxTRESPerJob")
+	want.MaxTRESPerUser = clearDropped(want.MaxTRESPerUser, applied, "MaxTRESPerUser")
+	tres := slices.Concat(want.GrpTRES, want.GrpTRESMins, want.MaxTRESPerJob, want.MaxTRESPerUser)
+	return a.applyChecked(ctx, qosTarget(qos.Name), live, nil, qosProps(want), tres, func() error {
+		if err := a.slurmClient.UpsertQoS(want); err != nil {
+			return fmt.Errorf("upsert SLURM QoS: %w", err)
+		}
+		return nil
+	})
 }
 
 func appendLimit(list []client.TRES, resourceType string, count *int64) []client.TRES {

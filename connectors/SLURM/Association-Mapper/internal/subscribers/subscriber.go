@@ -45,6 +45,7 @@ type SlurmClient interface {
 	GetQoS(name string) (*client.QoS, error)
 	UpsertQoS(q client.QoS) error
 	DeleteQoS(name string) error
+	ListTRES() ([]client.TRES, error)
 }
 
 // QoSGrants reads the QoS an allocation and a member are granted.

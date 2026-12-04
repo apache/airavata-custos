@@ -142,12 +142,18 @@ func (a *AssociationSubscriber) reconcileCluster(ctx context.Context, cluster mo
 			if !a.readyForAssociation(csu) {
 				continue
 			}
-			// A user without the no-allocation association predates it, so the write also moves their default.
-			_, hasDefault := existing[assocKey{account: noAllocation, user: record.User}]
-			if got, ok := existing[keyOf(*record)]; ok && sameLimits(*record, got) && sameQoS(*record, got) && hasDefault {
+			if err := a.clearDroppedLimits(ctx, record); err != nil {
+				slog.ErrorContext(ctx, "Association reconciler: failed to resolve desired association",
+					"membership_id", membership.ID, "error", err)
 				continue
 			}
-			if err := a.writeAssociation(*record); err != nil {
+			// A user without the no-allocation association predates it, so the write also moves their default.
+			_, hasDefault := existing[assocKey{account: noAllocation, user: record.User}]
+			if got, ok := existing[keyOf(*record)]; ok && !needsLimitUpdate(got, *record) && sameQoS(*record, got) && hasDefault {
+				continue
+			}
+			// A conflict has no delivery to pause here; the member's next event surfaces it.
+			if err := a.writeAssociation(ctx, *record); err != nil {
 				slog.ErrorContext(ctx, "Association reconciler: failed to upsert association",
 					"membership_id", membership.ID, "error", err)
 				continue

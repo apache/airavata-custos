@@ -19,13 +19,16 @@ package subscribers
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"time"
 
 	"github.com/apache/airavata-custos/connectors/SLURM/Rest-Client/pkg/client"
 	"github.com/apache/airavata-custos/internal/audit"
 	"github.com/apache/airavata-custos/internal/tracing"
+	"github.com/apache/airavata-custos/pkg/events"
 	"github.com/apache/airavata-custos/pkg/models"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
@@ -143,6 +146,11 @@ func (a *AssociationSubscriber) handleComputeAllocationUpdated(ctx context.Conte
 		accountCtx, cancelAccount := context.WithTimeout(ctx, coreCallTimeout)
 		defer cancelAccount()
 		if err := a.writeAccount(accountCtx, computeAllocation.ID); err != nil {
+			// An override covers the members too, so their diffs show beside the account's.
+			accountConflict, isAccountConflict := errors.AsType[*events.ConflictError](err)
+			if memberConflict, ok := errors.AsType[*events.ConflictError](restoreErr); ok && isAccountConflict {
+				err = &events.ConflictError{Diffs: slices.Concat(accountConflict.Diffs, memberConflict.Diffs)}
+			}
 			slog.ErrorContext(ctx, "Failed to write SLURM account for active allocation", "error", err)
 			span.RecordError(err)
 			span.SetStatus(codes.Error, err.Error())
@@ -172,7 +180,7 @@ func (a *AssociationSubscriber) handleComputeAllocationUpdated(ctx context.Conte
 }
 
 // writeAccount sets the allocation's QoS and limits on its account association.
-// Limits SLURM holds there that the allocation leaves out are cleared; an empty QoS leaves SLURM's as is.
+// Limits Custos applied before and the allocation leaves out are cleared; an empty QoS leaves SLURM's as is.
 func (a *AssociationSubscriber) writeAccount(ctx context.Context, allocationID string) error {
 	allocation, err := a.coreService.GetComputeAllocation(ctx, allocationID)
 	if err != nil {
@@ -187,7 +195,10 @@ func (a *AssociationSubscriber) writeAccount(ctx context.Context, allocationID s
 		return fmt.Errorf("get allocation qos: %w", err)
 	}
 	assoc := client.Association{Account: slurmAccount(allocation.Name), Cluster: cluster.Name, QoS: qos, Limits: assocLimits(allocation.ResourceLimits)}
-	return a.upsertAssociation(assoc)
+	if err := a.clearDroppedLimits(ctx, &assoc); err != nil {
+		return err
+	}
+	return a.upsertAssociation(ctx, assoc, nil)
 }
 
 // handleComputeClusterUpdated sets the cluster's resource limits on its root account association.
@@ -211,13 +222,17 @@ func (a *AssociationSubscriber) handleComputeClusterUpdated(ctx context.Context,
 	return nil
 }
 
-// writeRootAccount sets the cluster's resource limits on its root account association, clearing those it leaves out.
+// writeRootAccount sets the cluster's resource limits on its root account association, clearing those Custos dropped.
 func (a *AssociationSubscriber) writeRootAccount(ctx context.Context, clusterID string) error {
 	cluster, err := a.coreService.GetComputeCluster(ctx, clusterID)
 	if err != nil {
 		return fmt.Errorf("get compute cluster: %w", err)
 	}
-	return a.upsertAssociation(client.Association{Account: "root", Cluster: cluster.Name, Limits: assocLimits(cluster.ResourceLimits)})
+	assoc := client.Association{Account: "root", Cluster: cluster.Name, Limits: assocLimits(cluster.ResourceLimits)}
+	if err := a.clearDroppedLimits(ctx, &assoc); err != nil {
+		return err
+	}
+	return a.upsertAssociation(ctx, assoc, nil)
 }
 
 func (a *AssociationSubscriber) handleComputeClusterUserDeleted(ctx context.Context, csu models.ComputeClusterUser) error {

@@ -25,6 +25,7 @@ import (
 	"slices"
 
 	"github.com/apache/airavata-custos/connectors/SLURM/Rest-Client/pkg/client"
+	"github.com/apache/airavata-custos/pkg/events"
 	"github.com/apache/airavata-custos/pkg/models"
 	"github.com/apache/airavata-custos/pkg/service"
 )
@@ -134,6 +135,8 @@ func (a *AssociationSubscriber) restoreAssociationsForAllocation(ctx context.Con
 		return fmt.Errorf("list members for allocation: %w", err)
 	}
 	var failed int
+	// Every member's diffs pause the one delivery, each property named by its member.
+	var conflicts models.ConflictDiffs
 	for _, member := range members {
 		if err := a.upsertAssociationsForMembership(ctx, member.ComputeAllocationMembership); err != nil {
 			if errors.Is(err, errNotProvisioned) {
@@ -142,7 +145,16 @@ func (a *AssociationSubscriber) restoreAssociationsForAllocation(ctx context.Con
 			failed++
 			slog.ErrorContext(ctx, "Failed to restore association for member",
 				"membership_id", member.ID, "allocation_id", allocation.ID, "error", err)
+			if conflict, ok := errors.AsType[*events.ConflictError](err); ok {
+				for _, d := range conflict.Diffs {
+					d.Property = member.LocalUsername + " " + d.Property
+					conflicts = append(conflicts, d)
+				}
+			}
 		}
+	}
+	if len(conflicts) > 0 {
+		return &events.ConflictError{Diffs: conflicts}
 	}
 	if failed > 0 {
 		return fmt.Errorf("%d of %d members could not be restored", failed, len(members))

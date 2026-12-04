@@ -43,7 +43,8 @@ Events apply each change as it happens. A periodic sweep applies any member asso
 
 An association has no partition, so the cluster's partition settings decide where jobs run. A member's association
 gets the member's own QoS, else the allocation's, and only the member's own resource limits; SLURM applies the
-account's limits above them. QoS names are global per slurmdbd. A resource limit maps to SLURM as:
+account's limits above them. QoS names are global per slurmdbd. Writes keep TRES limits
+set outside Custos. A resource limit maps to SLURM as:
 
 | Limit field | SLURM |
 |---|---|
@@ -69,6 +70,14 @@ The sweep runs at startup, then every `association_reconcile_interval`. Per clus
 with those the allocations call for. It writes what is missing or drifted and removes stale member associations. It
 skips associations on accounts Custos does not manage and the account-level records that carry an allocation's limits.
 An empty desired set usually means a failed lookup, so the sweep removes nothing and logs a warning.
+
+## Conflicts
+
+Each association and QoS write first reads the object from SLURM. Custos records what it last applied to each object.
+A property SLURM changed since then is a conflict. An object Custos has no record for has none, so its first write takes
+it over. A conflict pauses the event's delivery with its diffs, shown under Resources, Conflicts. An admin fixes SLURM and
+re-checks, or allows Custos to override. A TRES type SLURM does not know comes from `slurm.conf`, so an override cannot
+fix it. The sweep skips conflicts; the next event surfaces them.
 
 ## Configuration
 

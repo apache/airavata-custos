@@ -22,6 +22,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"time"
 
@@ -30,6 +31,7 @@ import (
 
 	"github.com/apache/airavata-custos/internal/audit"
 	"github.com/apache/airavata-custos/internal/db"
+	"github.com/apache/airavata-custos/internal/store"
 	"github.com/apache/airavata-custos/internal/tracing"
 	"github.com/apache/airavata-custos/pkg/models"
 )
@@ -40,7 +42,33 @@ var (
 
 	ErrDeliveryNotFound  = errors.New("event delivery not found")
 	ErrDeliveryNotFailed = errors.New("event delivery has not failed")
+	ErrNoConflict        = errors.New("event delivery has no conflict to override")
 )
+
+// ConflictError pauses a delivery because the endpoint differs from Custos.
+// It is permanent, so the delivery fails at once and keeps the diffs until an admin retries it.
+type ConflictError struct {
+	Diffs models.ConflictDiffs
+}
+
+func (e *ConflictError) Error() string {
+	return fmt.Sprintf("endpoint differs from Custos in %d properties", len(e.Diffs))
+}
+
+func (e *ConflictError) Unwrap() error { return ErrPermanent }
+
+type conflictOverrideKey struct{}
+
+// ConflictOverridden reports whether an admin allowed this run to write over the endpoint's diffs.
+func ConflictOverridden(ctx context.Context) bool {
+	overridden, _ := ctx.Value(conflictOverrideKey{}).(bool)
+	return overridden
+}
+
+// WithConflictOverride marks ctx as a run an admin allowed to write over the endpoint's diffs.
+func WithConflictOverride(ctx context.Context) context.Context {
+	return context.WithValue(ctx, conflictOverrideKey{}, true)
+}
 
 const (
 	pollInterval   = 10 * time.Second
@@ -173,6 +201,9 @@ func (b *Bus) deliver(ctx context.Context, row models.PendingDelivery) {
 	handlerCtx := context.WithoutCancel(ctx)
 	handlerCtx = tracing.ContextWithSpanContext(handlerCtx, row.Event.TraceID, row.Event.SpanID)
 	handlerCtx = audit.WithSource(handlerCtx, row.Event.Source)
+	if row.OverrideConflict {
+		handlerCtx = WithConflictOverride(handlerCtx)
+	}
 	handlerCtx, cancel := context.WithTimeout(handlerCtx, handlerTimeout)
 	defer cancel()
 	handlerCtx, span := tracing.Start(handlerCtx, "bus.deliver:"+row.Event.EventType)
@@ -194,7 +225,11 @@ func (b *Bus) deliver(ctx context.Context, row models.PendingDelivery) {
 			updateErr = b.store.MarkDeliverySucceeded(ctx, tx, row.ID, attempts, now)
 		case errors.Is(err, ErrPermanent) || attempts >= maxAttempts:
 			slog.ErrorContext(handlerCtx, "event delivery failed, no more retries", "subscriber", row.Subscriber, "topic", row.Event.EventType, "attempts", attempts, "error", err)
-			updateErr = b.store.MarkDeliveryFailed(ctx, tx, row.ID, attempts, err.Error(), now)
+			var diffs models.ConflictDiffs
+			if conflict, ok := errors.AsType[*ConflictError](err); ok {
+				diffs = conflict.Diffs
+			}
+			updateErr = b.store.MarkDeliveryFailed(ctx, tx, row.ID, attempts, err.Error(), diffs, now)
 		default:
 			next := now.Add(NextRetryDelay(attempts, retryBase, retryMax))
 			slog.WarnContext(handlerCtx, "event delivery failed, will retry", "subscriber", row.Subscriber, "topic", row.Event.EventType, "attempt", attempts, "next_run_at", next, "error", err)
@@ -212,9 +247,9 @@ func (b *Bus) deliver(ctx context.Context, row models.PendingDelivery) {
 	}
 }
 
-// ListDeliveries returns deliveries newest first. An empty status or subscriber means any.
-func (b *Bus) ListDeliveries(ctx context.Context, status models.EventDeliveryStatus, subscriber string, limit int) ([]models.PendingDelivery, error) {
-	return b.store.ListDeliveries(ctx, status, subscriber, limit)
+// ListDeliveries returns deliveries newest first.
+func (b *Bus) ListDeliveries(ctx context.Context, f store.DeliveryListFilter) ([]models.PendingDelivery, error) {
+	return b.store.ListDeliveries(ctx, f)
 }
 
 // CountDeliveriesBySubscriber returns how many deliveries each subscriber has in status.
@@ -239,8 +274,9 @@ func (b *Bus) GetDelivery(ctx context.Context, id string) (*models.DeliveryHisto
 }
 
 // RetryDelivery puts a failed delivery back to pending with the attempt count reset, so the worker delivers it again.
-// The audit row keeps who retried it and the attempts before the reset.
-func (b *Bus) RetryDelivery(ctx context.Context, id, actorID string) error {
+// overrideConflict lets that run write over the endpoint's diffs. The audit row keeps who retried it,
+// whether it was an override, and the attempts before the reset.
+func (b *Bus) RetryDelivery(ctx context.Context, id, actorID string, overrideConflict bool) error {
 	row, err := b.store.FindDeliveryByID(ctx, id)
 	if err != nil {
 		return err
@@ -251,23 +287,28 @@ func (b *Bus) RetryDelivery(ctx context.Context, id, actorID string) error {
 	if row.Status != models.EventDeliveryFailed {
 		return ErrDeliveryNotFailed
 	}
+	if overrideConflict && len(row.Conflict) == 0 {
+		return ErrNoConflict
+	}
 	now := time.Now().UTC()
 	return db.TxFn(ctx, b.db, func(tx *sql.Tx) error {
-		if err := b.store.ResetDeliveryToPending(ctx, tx, id, now); err != nil {
+		if err := b.store.ResetDeliveryToPending(ctx, tx, id, now, overrideConflict); err != nil {
 			return err
 		}
-		return b.auditEvents.Create(ctx, tx, retryAudit(ctx, *row, actorID, now))
+		return b.auditEvents.Create(ctx, tx, retryAudit(ctx, *row, actorID, overrideConflict, now))
 	})
 }
 
 // retryAudit builds the audit row for an admin retry. The trace id is the admin's request.
-func retryAudit(ctx context.Context, row models.PendingDelivery, actorID string, now time.Time) *models.AuditEvent {
+func retryAudit(ctx context.Context, row models.PendingDelivery, actorID string, overrideConflict bool, now time.Time) *models.AuditEvent {
 	body, _ := json.Marshal(map[string]any{
 		"subscriber":        row.Subscriber,
 		"event_type":        row.Event.EventType,
 		"actor_id":          actorID,
 		"previous_attempts": row.Attempts,
 		"last_error":        row.LastError,
+		"override_conflict": overrideConflict,
+		"conflict":          row.Conflict,
 	})
 	// Without a span the ids stay empty and the audit store rejects the row.
 	traceID, spanID, _ := tracing.IDsFromContext(ctx)

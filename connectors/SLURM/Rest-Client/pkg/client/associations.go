@@ -130,11 +130,16 @@ func setTRES(list []TRES) []TRES {
 	return slices.DeleteFunc(slices.Clone(list), func(t TRES) bool { return t.Count < 0 })
 }
 
+// NoLimit as a TRES count clears that limit on write.
+const NoLimit = -1
+
 // HasTRES reports whether got holds every limit want sets. It compares MaxTRESPerJob,
 // where SLURM reads a parent's limit back on a child that sets or clears none.
 func HasTRES(got, want []TRES) bool {
 	return !slices.ContainsFunc(want, func(t TRES) bool { return t.Count >= 0 && !slices.Contains(got, t) })
 }
+
+type tresKey struct{ typ, name string }
 
 // tresSliceEqualUnordered reports whether two TRES slices contain the same
 // elements regardless of order. nil and empty slices are treated as equal.
@@ -153,6 +158,39 @@ func tresSliceEqualUnordered(a, b []TRES) bool {
 		}
 	}
 	return true
+}
+
+// NeedsTRESUpdate reports if current differs from any limit desired sets or clears.
+// Limits only in current are ignored.
+func NeedsTRESUpdate(current, desired []TRES) bool {
+	inCurrent := make(map[tresKey]float64, len(current))
+	for _, t := range current {
+		inCurrent[tresKey{t.Type, t.Name}] = t.Count
+	}
+	for _, t := range desired {
+		count, isSet := inCurrent[tresKey{t.Type, t.Name}]
+		isAlreadyCleared := t.Count == NoLimit && !isSet
+		isSame := isSet && count == t.Count
+		if !isAlreadyCleared && !isSame {
+			return true
+		}
+	}
+	return false
+}
+
+// WithTRESSetOutside returns desired plus each current limit whose type and name desired does not set.
+func WithTRESSetOutside(current, desired []TRES) []TRES {
+	inDesired := make(map[tresKey]bool, len(desired))
+	for _, t := range desired {
+		inDesired[tresKey{t.Type, t.Name}] = true
+	}
+	merged := append([]TRES(nil), desired...)
+	for _, t := range current {
+		if !inDesired[tresKey{t.Type, t.Name}] {
+			merged = append(merged, t)
+		}
+	}
+	return merged
 }
 
 // DeleteAssociation deletes the user associations matching f one at a time, as slurmrestd requires.

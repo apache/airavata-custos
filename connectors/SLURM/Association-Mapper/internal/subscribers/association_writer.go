@@ -22,6 +22,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"slices"
 	"strings"
 
@@ -57,16 +58,12 @@ func keyOf(a client.Association) assocKey {
 	return assocKey{account: a.Account, user: a.User, partition: a.Partition}
 }
 
-// sameLimits reports whether two associations already carry the same limits.
-// Only the limits are compared: the key fields match by construction.
-func sameLimits(want, got client.Association) bool {
-	return sameTRES(want.Limits.GrpTRES, got.Limits.GrpTRES) &&
-		sameTRES(want.Limits.GrpTRESMins, got.Limits.GrpTRESMins) &&
-		client.HasTRES(got.Limits.MaxTRESPerJob, want.Limits.MaxTRESPerJob)
-}
-
-func sameTRES(want, got []client.TRES) bool {
-	return len(want) == len(got) && client.HasTRES(got, want)
+// Reports if the current SLURM association state needs an update to reach the desired state.
+// Limits set outside Custos are left as-is.
+func needsLimitUpdate(current, desired client.Association) bool {
+	return client.NeedsTRESUpdate(current.Limits.GrpTRES, desired.Limits.GrpTRES) ||
+		client.NeedsTRESUpdate(current.Limits.GrpTRESMins, desired.Limits.GrpTRESMins) ||
+		!client.HasTRES(current.Limits.MaxTRESPerJob, desired.Limits.MaxTRESPerJob)
 }
 
 // noAllocation is every user's default account. It runs no jobs, so a job names the allocation it charges,
@@ -74,42 +71,34 @@ func sameTRES(want, got []client.TRES) bool {
 const noAllocation = "none"
 
 // writeAssociation upserts a user's association after making noAllocation their default.
-func (a *AssociationSubscriber) writeAssociation(assoc client.Association) error {
-	noJobs := int64(0)
-	account := client.Account{Name: noAllocation, Description: "Default account; runs no jobs", GrpJobs: &noJobs}
-	if err := a.slurmClient.CreateAccount(account, assoc.Cluster); err != nil {
-		return fmt.Errorf("create %s account: %w", noAllocation, err)
-	}
-	if err := a.slurmClient.SetDefaultAccount(assoc.Cluster, assoc.User, noAllocation); err != nil {
-		return fmt.Errorf("set default account: %w", err)
-	}
-	return a.upsertAssociation(assoc)
+func (a *AssociationSubscriber) writeAssociation(ctx context.Context, assoc client.Association) error {
+	return a.upsertAssociation(ctx, assoc, func() error {
+		noJobs := int64(0)
+		account := client.Account{Name: noAllocation, Description: "Default account; runs no jobs", GrpJobs: &noJobs}
+		if err := a.slurmClient.CreateAccount(account, assoc.Cluster); err != nil {
+			return fmt.Errorf("create %s account: %w", noAllocation, err)
+		}
+		if err := a.slurmClient.SetDefaultAccount(assoc.Cluster, assoc.User, noAllocation); err != nil {
+			return fmt.Errorf("set default account: %w", err)
+		}
+		return nil
+	})
 }
 
-// upsertAssociation writes assoc, clearing the limits its live association holds and assoc leaves out.
-func (a *AssociationSubscriber) upsertAssociation(assoc client.Association) error {
-	current, err := a.slurmClient.ListAssociations(client.AssocFilter{Cluster: assoc.Cluster, Account: assoc.Account, User: assoc.User, Partition: assoc.Partition})
+// upsertAssociation runs prepare, if any, then writes assoc, unless SLURM changed it since Custos last applied it.
+func (a *AssociationSubscriber) upsertAssociation(ctx context.Context, assoc client.Association, prepare func() error) error {
+	live, err := a.liveAssociation(assoc)
 	if err != nil {
-		return fmt.Errorf("list association: %w", err)
+		return err
 	}
-	for _, c := range current {
-		if keyOf(c) == keyOf(assoc) {
-			assoc.Limits.GrpTRES = clearUnlisted(assoc.Limits.GrpTRES, c.Limits.GrpTRES)
-			assoc.Limits.GrpTRESMins = clearUnlisted(assoc.Limits.GrpTRESMins, c.Limits.GrpTRESMins)
-			assoc.Limits.MaxTRESPerJob = clearUnlisted(assoc.Limits.MaxTRESPerJob, c.Limits.MaxTRESPerJob)
+	return a.applyAssociation(ctx, assoc, live, func(write client.Association) error {
+		if prepare != nil {
+			if err := prepare(); err != nil {
+				return err
+			}
 		}
-	}
-	return a.slurmClient.UpsertAssociation(assoc)
-}
-
-// clearUnlisted returns want plus a -1 count, which clears a limit in SLURM, for each TRES current limits and want does not.
-func clearUnlisted(want, current []client.TRES) []client.TRES {
-	for _, c := range current {
-		if !slices.ContainsFunc(want, func(t client.TRES) bool { return t.Type == c.Type && t.Name == c.Name }) {
-			want = append(want, client.TRES{Type: c.Type, Name: c.Name, Count: -1})
-		}
-	}
-	return want
+		return a.slurmClient.UpsertAssociation(write)
+	})
 }
 
 // The event handlers use this. An event means something changed, so the
@@ -119,7 +108,10 @@ func (a *AssociationSubscriber) upsertAssociationsForMembership(ctx context.Cont
 	if err != nil || association == nil {
 		return err
 	}
-	if err := a.writeAssociation(*association); err != nil {
+	if err := a.clearDroppedLimits(ctx, association); err != nil {
+		return err
+	}
+	if err := a.writeAssociation(ctx, *association); err != nil {
 		return fmt.Errorf("upsert association: %w", err)
 	}
 	slog.InfoContext(ctx, "Upserted association", "association", *association)
@@ -172,6 +164,18 @@ func (a *AssociationSubscriber) desiredAssociationForMembership(ctx context.Cont
 	}, nil
 }
 
+// clearDroppedLimits adds a NoLimit to assoc for each limit Custos applied to it before and no longer sets.
+func (a *AssociationSubscriber) clearDroppedLimits(ctx context.Context, assoc *client.Association) error {
+	applied, err := a.coreService.GetConnectorAppliedState(ctx, a.name, assocTarget(*assoc))
+	if err != nil {
+		return fmt.Errorf("get applied state: %w", err)
+	}
+	assoc.Limits.GrpTRES = clearDropped(assoc.Limits.GrpTRES, applied, "GrpTRES")
+	assoc.Limits.GrpTRESMins = clearDropped(assoc.Limits.GrpTRESMins, applied, "GrpTRESMins")
+	assoc.Limits.MaxTRESPerJob = clearDropped(assoc.Limits.MaxTRESPerJob, applied, "MaxTRESPerJob")
+	return nil
+}
+
 // sameQoS reports whether got already grants want's QoS, in any order. SLURM
 // reads back inherited lists as its own, so an empty want always matches.
 func sameQoS(want, got client.Association) bool {
@@ -187,4 +191,17 @@ func assocLimits(resourceLimits []models.ResourceLimit) client.AssocLimits {
 		limits.MaxTRESPerJob = appendLimit(limits.MaxTRESPerJob, l.ResourceType, l.MaxPerJob)
 	}
 	return limits
+}
+
+// clearDropped adds a NoLimit for each limit Custos applied under limit that list no longer sets.
+func clearDropped(list []client.TRES, applied props, limit string) []client.TRES {
+	for _, property := range slices.Sorted(maps.Keys(applied)) {
+		value := applied[property]
+		key, ok := strings.CutPrefix(property, limit+" ")
+		if !ok || value == "" || slices.ContainsFunc(list, func(t client.TRES) bool { return tresKey(t) == key }) {
+			continue
+		}
+		list = append(list, tresFor(key, client.NoLimit))
+	}
+	return list
 }

@@ -290,6 +290,12 @@ type UserConsentService interface {
 	CompleteOnboarding(ctx context.Context, claims *identity.Claims, in OnboardingInput) (*models.User, error)
 }
 
+// ConnectorAppliedStateService exposes what a connector last wrote to each endpoint target.
+type ConnectorAppliedStateService interface {
+	GetConnectorAppliedState(ctx context.Context, subscriber, target string) (map[string]string, error)
+	SetConnectorAppliedState(ctx context.Context, subscriber, target string, state map[string]string) error
+}
+
 // CoreService is the aggregate of every domain interface this package exposes.
 // Most callers should depend on this, or — when they need only a slice of
 // the API — on the narrower per-domain interfaces above.
@@ -318,6 +324,7 @@ type CoreService interface {
 	UserAgreementService
 	UserConsentService
 	ServiceAccountService
+	ConnectorAppliedStateService
 }
 
 type ServiceAccountService interface {

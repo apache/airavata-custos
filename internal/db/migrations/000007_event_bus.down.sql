@@ -15,6 +15,7 @@
 -- specific language governing permissions and limitations
 -- under the License.
 
+DROP TABLE IF EXISTS connector_applied_states;
 DROP TABLE IF EXISTS event_deliveries;
 DROP TABLE IF EXISTS events;
 DROP TABLE IF EXISTS event_subscriptions;

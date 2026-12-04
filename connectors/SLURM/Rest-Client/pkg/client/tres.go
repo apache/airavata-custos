@@ -54,3 +54,16 @@ func ParseTRES(s string) ([]TRES, error) {
 	}
 	return out, nil
 }
+
+type tresResponse struct {
+	TRES []TRES `json:"TRES"`
+}
+
+// ListTRES returns the TRES types SLURM knows. They come from slurm.conf, so a restart can change them.
+func (c *Client) ListTRES() ([]TRES, error) {
+	var out tresResponse
+	if _, err := c.do("GET", "/slurmdb/v0.0."+c.apiVersion+"/tres", nil, &out); err != nil {
+		return nil, err
+	}
+	return out.TRES, nil
+}

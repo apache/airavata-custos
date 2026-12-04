@@ -67,6 +67,7 @@ type Service struct {
 	auditTraces       store.AuditTraceStore
 	serviceAccounts   store.ServiceAccountStore
 	storages          store.StorageStore
+	appliedStates     store.ConnectorAppliedStateStore
 	storageTargets    map[string]map[models.StorageType]models.StorageTarget
 	claimedClusters   map[string]StorageUsage
 	storageHolders    map[models.StorageType]StorageHolderOf
@@ -106,6 +107,7 @@ func New(database *sqlx.DB, eventBus *events.Bus) *Service {
 		auditTraces:       store.NewAuditTraceStore(database),
 		serviceAccounts:   store.NewServiceAccountStore(database),
 		storages:          store.NewStorageStore(database),
+		appliedStates:     store.NewConnectorAppliedStateStore(database),
 		claimedClusters:   map[string]StorageUsage{},
 		storageHolders:    map[models.StorageType]StorageHolderOf{},
 		identityCache:     newIdentityCache(),
@@ -169,6 +171,7 @@ func NewWithStores(
 		auditTraces:      store.NewAuditTraceStore(database),
 		serviceAccounts:  store.NewServiceAccountStore(database),
 		storages:         store.NewStorageStore(database),
+		appliedStates:    store.NewConnectorAppliedStateStore(database),
 		claimedClusters:  map[string]StorageUsage{},
 		storageHolders:   map[models.StorageType]StorageHolderOf{},
 		identityCache:    newIdentityCache(),

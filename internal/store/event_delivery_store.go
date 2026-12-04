@@ -29,7 +29,7 @@ import (
 )
 
 // Delivery columns with the event table joined in.
-const eventDeliveryWithEventColumns = `d.id, d.event_id, d.subscriber, d.status, d.attempts, d.next_run_at, d.last_error, d.created_at, d.finished_at,
+const eventDeliveryWithEventColumns = `d.id, d.event_id, d.subscriber, d.status, d.attempts, d.next_run_at, d.last_error, d.conflict, d.override_conflict, d.created_at, d.finished_at,
 	e.id AS "event.id", e.event_type AS "event.event_type", e.payload AS "event.payload", e.source AS "event.source", e.trace_id AS "event.trace_id", e.span_id AS "event.span_id", e.created_at AS "event.created_at"`
 
 type pgEventDeliveryStore struct {
@@ -122,7 +122,7 @@ func (s *pgEventDeliveryStore) FindDueDeliveries(ctx context.Context, now time.T
 	return rows, nil
 }
 
-func (s *pgEventDeliveryStore) ListDeliveries(ctx context.Context, status models.EventDeliveryStatus, subscriber string, limit int) ([]models.PendingDelivery, error) {
+func (s *pgEventDeliveryStore) ListDeliveries(ctx context.Context, f DeliveryListFilter) ([]models.PendingDelivery, error) {
 	// Not nil, so no rows encode as [] instead of null.
 	rows := []models.PendingDelivery{}
 	err := s.db.SelectContext(ctx, &rows,
@@ -130,9 +130,10 @@ func (s *pgEventDeliveryStore) ListDeliveries(ctx context.Context, status models
 		 FROM event_deliveries d JOIN events e ON e.id = d.event_id
 		 WHERE ($1 = '' OR d.status = $1)
 		   AND ($2 = '' OR d.subscriber = $2)
+		   AND (NOT $3 OR d.conflict IS NOT NULL)
 		 ORDER BY d.created_at DESC
-		 LIMIT $3`,
-		status, subscriber, limit)
+		 LIMIT $4`,
+		f.Status, f.Subscriber, f.ConflictOnly, f.Limit)
 	if err != nil {
 		return nil, err
 	}
@@ -168,26 +169,26 @@ func (s *pgEventDeliveryStore) MarkDeliverySucceeded(ctx context.Context, tx *sq
 func (s *pgEventDeliveryStore) MarkDeliveryRetry(ctx context.Context, tx *sql.Tx, id string, attempts int, nextRunAt time.Time, lastError string) error {
 	_, err := tx.ExecContext(ctx,
 		`UPDATE event_deliveries
-		 SET attempts = $1, next_run_at = $2, last_error = $3
+		 SET attempts = $1, next_run_at = $2, last_error = $3, override_conflict = FALSE
 		 WHERE id = $4`,
 		attempts, nextRunAt, lastError, id)
 	return err
 }
 
-func (s *pgEventDeliveryStore) MarkDeliveryFailed(ctx context.Context, tx *sql.Tx, id string, attempts int, lastError string, finishedAt time.Time) error {
+func (s *pgEventDeliveryStore) MarkDeliveryFailed(ctx context.Context, tx *sql.Tx, id string, attempts int, lastError string, conflict models.ConflictDiffs, finishedAt time.Time) error {
 	_, err := tx.ExecContext(ctx,
 		`UPDATE event_deliveries
-		 SET status = $1, attempts = $2, last_error = $3, finished_at = $4
-		 WHERE id = $5`,
-		models.EventDeliveryFailed, attempts, lastError, finishedAt, id)
+		 SET status = $1, attempts = $2, last_error = $3, conflict = $4, finished_at = $5, override_conflict = FALSE
+		 WHERE id = $6`,
+		models.EventDeliveryFailed, attempts, lastError, conflict, finishedAt, id)
 	return err
 }
 
-func (s *pgEventDeliveryStore) ResetDeliveryToPending(ctx context.Context, tx *sql.Tx, id string, nextRunAt time.Time) error {
+func (s *pgEventDeliveryStore) ResetDeliveryToPending(ctx context.Context, tx *sql.Tx, id string, nextRunAt time.Time, overrideConflict bool) error {
 	_, err := tx.ExecContext(ctx,
 		`UPDATE event_deliveries
-		 SET status = $1, attempts = 0, next_run_at = $2, finished_at = NULL
-		 WHERE id = $3`,
-		models.EventDeliveryPending, nextRunAt, id)
+		 SET status = $1, attempts = 0, next_run_at = $2, finished_at = NULL, conflict = NULL, override_conflict = $3
+		 WHERE id = $4`,
+		models.EventDeliveryPending, nextRunAt, overrideConflict, id)
 	return err
 }

@@ -18,7 +18,9 @@
 package models
 
 import (
+	"database/sql/driver"
 	"encoding/json"
+	"fmt"
 	"time"
 )
 
@@ -59,6 +61,50 @@ type EventDelivery struct {
 	LastError  *string             `json:"last_error,omitempty" db:"last_error"`
 	CreatedAt  time.Time           `json:"created_at" db:"created_at"`
 	FinishedAt *time.Time          `json:"finished_at,omitempty" db:"finished_at"`
+	// Conflict is set when the delivery failed because the endpoint differs from Custos.
+	Conflict         ConflictDiffs `json:"conflict,omitempty" db:"conflict"`
+	OverrideConflict bool          `json:"-" db:"override_conflict"`
+}
+
+type ConflictKind string
+
+const (
+	ConflictOnlyOnEndpoint    ConflictKind = "only_on_endpoint"
+	ConflictMissingOnEndpoint ConflictKind = "missing_on_endpoint"
+	ConflictDiffers           ConflictKind = "differs"
+)
+
+// ConflictDiff is one property where the endpoint differs from Custos. An
+// ephemeral diff comes from endpoint config an override cannot change.
+type ConflictDiff struct {
+	Property  string       `json:"property"`
+	Custos    string       `json:"custos"`
+	Endpoint  string       `json:"endpoint"`
+	Kind      ConflictKind `json:"kind"`
+	Ephemeral bool         `json:"ephemeral"`
+}
+
+// ConflictDiffs is stored as JSONB, NULL when empty.
+type ConflictDiffs []ConflictDiff
+
+func (c ConflictDiffs) Value() (driver.Value, error) {
+	if len(c) == 0 {
+		return nil, nil
+	}
+	return json.Marshal(c)
+}
+
+func (c *ConflictDiffs) Scan(src any) error {
+	if src == nil {
+		return nil
+	}
+	switch v := src.(type) {
+	case []byte:
+		return json.Unmarshal(v, c)
+	case string:
+		return json.Unmarshal([]byte(v), c)
+	}
+	return fmt.Errorf("scan conflict diffs: unexpected %T", src)
 }
 
 // PendingDelivery is a delivery joined with its event.

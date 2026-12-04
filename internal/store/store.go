@@ -443,6 +443,14 @@ type AuditEventStore interface {
 	Delete(ctx context.Context, tx *sql.Tx, id string) error
 }
 
+// DeliveryListFilter selects which deliveries EventDeliveryStore.ListDeliveries returns; an empty Status or Subscriber matches any.
+type DeliveryListFilter struct {
+	Status       models.EventDeliveryStatus
+	Subscriber   string
+	ConflictOnly bool // only deliveries that failed by a conflict
+	Limit        int
+}
+
 // EventDeliveryStore persists which subscriber listens to which event, each
 // published event, and each event on its way to each subscriber.
 type EventDeliveryStore interface {
@@ -464,18 +472,27 @@ type EventDeliveryStore interface {
 	// FindDueDeliveries returns pending deliveries for the given subscribers
 	// whose next_run_at is at or before now, oldest first, each with its event.
 	FindDueDeliveries(ctx context.Context, now time.Time, subscribers []string, limit int) ([]models.PendingDelivery, error)
-	// ListDeliveries returns deliveries newest first, each with its event. An empty status or subscriber means any.
-	ListDeliveries(ctx context.Context, status models.EventDeliveryStatus, subscriber string, limit int) ([]models.PendingDelivery, error)
+	// ListDeliveries returns deliveries newest first, each with its event.
+	ListDeliveries(ctx context.Context, f DeliveryListFilter) ([]models.PendingDelivery, error)
 	// CountDeliveriesBySubscriber returns how many deliveries each subscriber has in status.
 	CountDeliveriesBySubscriber(ctx context.Context, status models.EventDeliveryStatus) (map[string]int, error)
 	// MarkDeliverySucceeded records a successful delivery within the provided transaction.
 	MarkDeliverySucceeded(ctx context.Context, tx *sql.Tx, id string, attempts int, finishedAt time.Time) error
-	// MarkDeliveryRetry records a failed attempt and when to try again, within the provided transaction.
+	// MarkDeliveryRetry records a failed attempt and when to try again, and drops an override, within the provided transaction.
 	MarkDeliveryRetry(ctx context.Context, tx *sql.Tx, id string, attempts int, nextRunAt time.Time, lastError string) error
-	// MarkDeliveryFailed records that delivery has given up, within the provided transaction.
-	MarkDeliveryFailed(ctx context.Context, tx *sql.Tx, id string, attempts int, lastError string, finishedAt time.Time) error
-	// ResetDeliveryToPending makes a delivery due again with a fresh attempt count, within the provided transaction. The last error is kept.
-	ResetDeliveryToPending(ctx context.Context, tx *sql.Tx, id string, nextRunAt time.Time) error
+	// MarkDeliveryFailed records that delivery has given up, with the conflict that caused it if any, within the provided transaction.
+	MarkDeliveryFailed(ctx context.Context, tx *sql.Tx, id string, attempts int, lastError string, conflict models.ConflictDiffs, finishedAt time.Time) error
+	// ResetDeliveryToPending makes a delivery due again with a fresh attempt count, within the provided transaction.
+	// The last error is kept, the conflict is cleared, and overrideConflict lets the next run write over one.
+	ResetDeliveryToPending(ctx context.Context, tx *sql.Tx, id string, nextRunAt time.Time, overrideConflict bool) error
+}
+
+// ConnectorAppliedStateStore persists what each connector last wrote to each endpoint target.
+type ConnectorAppliedStateStore interface {
+	// Find returns the subscriber's last write to target, or nil if it never wrote one.
+	Find(ctx context.Context, subscriber, target string) (map[string]string, error)
+	// Save replaces the subscriber's last write to target.
+	Save(ctx context.Context, subscriber, target string, state map[string]string) error
 }
 
 // RoleStore covers role definitions and the privilege bundle each carries.
