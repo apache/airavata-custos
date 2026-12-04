@@ -34,7 +34,7 @@ import (
 // UserMergeChoices, the dropped ones are deleted. Picks that break the rules of
 // models.UserMergeOption are refused.
 //
-// A dropped identity, cluster account or membership publishes its delete event,
+// A dropped identity, compute cluster user or membership publishes its delete event,
 // so it is also removed outside Custos. Projects the retiring user leads move to
 // the survivor, and storages named after the retiring user are released for
 // deletion. The retiring user keeps nothing but its record, flipped to
@@ -161,7 +161,7 @@ func (s *Service) MergeUsersTx(ctx context.Context, tx *sql.Tx, survivingID, ret
 		// Storages are derived from accounts and memberships, so they follow the reassignment.
 		for _, cu := range held.accounts {
 			if !isKept(models.UserMergeComputeClusterUser, cu.ID) {
-				if err := s.ensureStoragesTx(ctx, tx, store.StorageScope{ClusterID: cu.ComputeClusterID}); err != nil {
+				if err := s.syncStoragesTx(ctx, tx, store.StorageScope{ClusterID: cu.ComputeClusterID}); err != nil {
 					return err
 				}
 			}
@@ -193,7 +193,7 @@ func (s *Service) MergeUsersTx(ctx context.Context, tx *sql.Tx, survivingID, ret
 			}
 			if isKept(models.UserMergeProjectRole, pm.ProjectID, pm.UserID) {
 				pm.UserID = survivingID
-				if err := s.projMemberships.Upsert(ctx, tx, &pm); err != nil {
+				if err := s.projMemberships.SetRole(ctx, tx, &pm); err != nil {
 					return err
 				}
 			}

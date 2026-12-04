@@ -46,12 +46,12 @@ type Subscriber struct {
 
 // provisioner is what the subscriber needs from the orchestrator.
 type provisioner interface {
-	EnsureClusterAccount(ctx context.Context, cu *models.ComputeClusterUser) error
+	ProvisionUnixClusterAccount(ctx context.Context, cu *models.ComputeClusterUser) error
 	LinkUserToAccountPerson(ctx context.Context, cu *models.ComputeClusterUser) error
-	RemoveClusterAccount(ctx context.Context, cu *models.ComputeClusterUser) error
-	EnsureClusterAdminMembership(ctx context.Context, cu *models.ComputeClusterUser) error
-	EnsureAllocationGroup(ctx context.Context, a *models.ComputeAllocation) error
-	RemoveAllocationGroup(ctx context.Context, a *models.ComputeAllocation) error
+	DeprovisionUnixClusterAccount(ctx context.Context, cu *models.ComputeClusterUser) error
+	ProvisionAdminGroupMembership(ctx context.Context, cu *models.ComputeClusterUser) error
+	ProvisionAllocationGroup(ctx context.Context, a *models.ComputeAllocation) error
+	DeprovisionAllocationGroup(ctx context.Context, a *models.ComputeAllocation) error
 }
 
 func NewSubscriber(c *client.Client, bus *events.Bus, core *service.Service, custosClusterID string) *Subscriber {
@@ -67,8 +67,8 @@ func NewSubscriber(c *client.Client, bus *events.Bus, core *service.Service, cus
 func (s *Subscriber) RegisterSubscribers(subscriber string) {
 	// Provisioning needs an approved account and an onboarded user approving the user agreement.
 	// Whichever of the `approve event` and the `onboarded event` comes second starts it.
-	s.bus.SubscribeComputeClusterUserApproved(subscriber, s.handleClusterUserApproved)
-	s.bus.SubscribeComputeClusterUserDeleted(subscriber, s.handleClusterUserDeleted)
+	s.bus.SubscribeComputeClusterUserApproved(subscriber, s.handleComputeClusterUserApproved)
+	s.bus.SubscribeComputeClusterUserDeleted(subscriber, s.handleComputeClusterUserDeleted)
 	s.bus.SubscribeUserOnboarded(subscriber, s.handleUserOnboarded)
 	s.bus.SubscribeUserMerged(subscriber, s.handleUserMerged)
 
@@ -80,16 +80,16 @@ func (s *Subscriber) RegisterSubscribers(subscriber string) {
 	s.bus.SubscribeComputeAllocationMembershipDeleted(subscriber, s.handleMembershipChanged)
 }
 
-// handleClusterUserDeleted removes the account from the registry.
+// handleComputeClusterUserDeleted removes the account from the registry.
 // An account that was never approved was never sent there, so it is skipped.
-func (s *Subscriber) handleClusterUserDeleted(ctx context.Context, cu models.ComputeClusterUser) error {
-	if cu.ComputeClusterID != s.custosClusterID || cu.ApprovalStatus != models.ClusterAccountApproved {
+func (s *Subscriber) handleComputeClusterUserDeleted(ctx context.Context, cu models.ComputeClusterUser) error {
+	if cu.ComputeClusterID != s.custosClusterID || cu.ApprovalStatus != models.ComputeClusterUserApproved {
 		return nil
 	}
 	ctx = audit.WithSource(ctx, "comanage")
 	ctx, span := tracing.Start(ctx, "comanage.cluster_user_deleted")
 	defer span.End()
-	if err := s.ops.RemoveClusterAccount(ctx, &cu); err != nil {
+	if err := s.ops.DeprovisionUnixClusterAccount(ctx, &cu); err != nil {
 		slog.ErrorContext(ctx, "comanage subscriber: RemovePOSIXAccount failed", "compute_cluster_user_id", cu.ID, "user_id", cu.UserID, "err", err)
 		return err
 	}
@@ -115,7 +115,7 @@ func (s *Subscriber) handleUserMerged(ctx context.Context, merge models.UserMerg
 	if err := s.ops.LinkUserToAccountPerson(ctx, cu); err != nil {
 		return err
 	}
-	return s.ops.EnsureClusterAccount(ctx, cu)
+	return s.ops.ProvisionUnixClusterAccount(ctx, cu)
 }
 
 // handleUserOnboarded re-runs provisioning once the `User` has a `sub`.
@@ -129,7 +129,7 @@ func (s *Subscriber) handleUserOnboarded(ctx context.Context, user models.User) 
 
 	cu, err := s.core.GetComputeClusterUserByPair(ctx, s.custosClusterID, user.ID)
 	if errors.Is(err, service.ErrNotFound) {
-		// Expected for portal admins, system users, and temp users, which have no compute cluster account.
+		// Expected for portal admins, system users, and temp users, which have no compute cluster user.
 		slog.DebugContext(ctx, "comanage subscriber: no cluster account to link the sub to", "user_id", user.ID, "cluster_id", s.custosClusterID)
 		return nil
 	}
@@ -137,14 +137,14 @@ func (s *Subscriber) handleUserOnboarded(ctx context.Context, user models.User) 
 		slog.ErrorContext(ctx, "comanage subscriber: cluster user lookup failed", "user_id", user.ID, "err", err)
 		return err
 	}
-	if err := s.ops.EnsureClusterAccount(ctx, cu); err != nil {
+	if err := s.ops.ProvisionUnixClusterAccount(ctx, cu); err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, err.Error())
 		slog.ErrorContext(ctx, "comanage subscriber: EnsurePOSIXAccount failed after onboarding", "compute_cluster_user_id", cu.ID, "user_id", user.ID, "err", err)
 		return err
 	}
-	if cu.AccessLevel == models.ClusterAccessAdmin && cu.ApprovalStatus == models.ClusterAccountApproved {
-		if err := s.ops.EnsureClusterAdminMembership(ctx, cu); err != nil {
+	if cu.AccessLevel == models.ClusterAccessAdmin && cu.ApprovalStatus == models.ComputeClusterUserApproved {
+		if err := s.ops.ProvisionAdminGroupMembership(ctx, cu); err != nil {
 			span.RecordError(err)
 			slog.ErrorContext(ctx, "comanage subscriber: EnsureClusterAdminMembership failed after onboarding", "compute_cluster_user_id", cu.ID, "user_id", user.ID, "err", err)
 			return err
@@ -153,7 +153,7 @@ func (s *Subscriber) handleUserOnboarded(ctx context.Context, user models.User) 
 	return s.syncUserAllocations(ctx, cu.UserID)
 }
 
-func (s *Subscriber) handleClusterUserApproved(ctx context.Context, cu models.ComputeClusterUser) error {
+func (s *Subscriber) handleComputeClusterUserApproved(ctx context.Context, cu models.ComputeClusterUser) error {
 	ctx = audit.WithSource(ctx, "comanage")
 	ctx, span := tracing.Start(ctx, "comanage.cluster_user_approved")
 	defer span.End()
@@ -189,7 +189,7 @@ func (s *Subscriber) handleClusterUserApproved(ctx context.Context, cu models.Co
 	})
 	// TODO: move to a transactional scope. In-process delivery loses events
 	// if the process crashes between the core commit and subscriber pickup.
-	if err := s.ops.EnsureClusterAccount(ctx, &cu); err != nil {
+	if err := s.ops.ProvisionUnixClusterAccount(ctx, &cu); err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, err.Error())
 		slog.ErrorContext(ctx, "comanage subscriber: EnsurePOSIXAccount failed", "compute_cluster_user_id", cu.ID, "user_id", cu.UserID, "err", err)
@@ -198,7 +198,7 @@ func (s *Subscriber) handleClusterUserApproved(ctx context.Context, cu models.Co
 	// A failed group join returns the error so the bus retries. The account
 	// already works without sudo in the meantime.
 	if cu.AccessLevel == models.ClusterAccessAdmin {
-		if err := s.ops.EnsureClusterAdminMembership(ctx, &cu); err != nil {
+		if err := s.ops.ProvisionAdminGroupMembership(ctx, &cu); err != nil {
 			span.RecordError(err)
 			slog.ErrorContext(ctx, "comanage subscriber: EnsureClusterAdminMembership failed", "compute_cluster_user_id", cu.ID, "user_id", cu.UserID, "err", err)
 			return err

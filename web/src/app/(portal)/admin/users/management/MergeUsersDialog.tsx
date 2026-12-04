@@ -34,7 +34,7 @@ import * as React from "react";
 
 const MERGE_ITEM_KINDS: { kind: UserMergeOption["kind"]; title: string }[] = [
   { kind: "user_identity", title: "Identities" },
-  { kind: "compute_cluster_user", title: "Cluster accounts" },
+  { kind: "compute_cluster_user", title: "Compute cluster users" },
   { kind: "compute_allocation_membership", title: "Allocation memberships" },
   { kind: "project_role", title: "Project roles" },
   { kind: "privilege", title: "Privileges" },
@@ -81,7 +81,7 @@ export function MergeUsersDialog({
           <DialogTitle>Merge users</DialogTitle>
           <DialogDescription>
             The surviving user ends with the selected items. The others are deleted, and a dropped
-            cluster account or membership is also removed from the cluster. Projects the retiring
+            compute cluster user or membership is also removed from the cluster. Projects the retiring
             user leads move to the surviving user, and the retiring user becomes MERGED. This cannot
             be undone, and your name is recorded as the admin who merged them.
           </DialogDescription>

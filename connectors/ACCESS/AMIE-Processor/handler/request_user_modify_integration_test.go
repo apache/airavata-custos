@@ -433,7 +433,7 @@ func TestRequestUserModify_DeleteHappyPath(t *testing.T) {
 		t.Errorf("user.status: got %q, want ACTIVE (delete on DNs must not change user lifecycle)", user.Status)
 	}
 
-	// UserIdentity row untouched (no DELETE_PERSON path for DN-only delete).
+	// UserIdentity row untouched.
 	if got := countRows(t, database, "user_identities"); got != 1 {
 		t.Errorf("user_identities: got %d, want 1", got)
 	}

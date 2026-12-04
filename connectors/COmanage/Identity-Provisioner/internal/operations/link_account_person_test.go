@@ -40,8 +40,27 @@ func comanageLink(id, personID string) models.UserIdentity {
 	return models.UserIdentity{ID: id, UserID: "user-1", Source: comanageIdentitySource, ExternalID: personID}
 }
 
-// Make sure a merged user holding both persons' links keeps only the link to the person holding the account.
+// Make sure a merged user's link to another person is replaced by a link to the person holding the account.
 func TestLinkUserToAccountPerson_LinksThePersonHoldingTheAccount(t *testing.T) {
+	srv := mockComanageServer(t, accountHeldByPerson42())
+	defer srv.Close()
+	core := &fakeCore{identities: []models.UserIdentity{comanageLink("ui-own", "Person200")}}
+
+	cu := &models.ComputeClusterUser{ID: "ccu-1", UserID: "user-1", LocalUsername: "jdoe"}
+	if err := newOrchestratorForTest(t, srv, core, "").LinkUserToAccountPerson(context.Background(), cu); err != nil {
+		t.Fatalf("LinkUserToAccountPerson: %v", err)
+	}
+
+	if !slices.Equal(core.deletedIdentities, []string{"ui-own"}) {
+		t.Errorf("deleted %v, want [ui-own]", core.deletedIdentities)
+	}
+	if core.writtenIdentity == nil || core.writtenIdentity.ExternalID != "Person100099" {
+		t.Errorf("written link %+v, want Person100099", core.writtenIdentity)
+	}
+}
+
+// Make sure a merged user holding both persons' links keeps only the link to the person holding the account.
+func TestLinkUserToAccountPerson_KeepsTheLinkToThePersonHoldingTheAccount(t *testing.T) {
 	srv := mockComanageServer(t, accountHeldByPerson42())
 	defer srv.Close()
 	core := &fakeCore{identities: []models.UserIdentity{comanageLink("ui-own", "Person200"), comanageLink("ui-moved", "Person100099")}}
@@ -54,7 +73,7 @@ func TestLinkUserToAccountPerson_LinksThePersonHoldingTheAccount(t *testing.T) {
 	if !slices.Equal(core.deletedIdentities, []string{"ui-own"}) {
 		t.Errorf("deleted %v, want [ui-own]", core.deletedIdentities)
 	}
-	if core.writtenIdentity == nil || core.writtenIdentity.ExternalID != "Person100099" {
-		t.Errorf("written link %+v, want Person100099", core.writtenIdentity)
+	if core.writtenIdentity != nil {
+		t.Errorf("written link %+v, want none", core.writtenIdentity)
 	}
 }
