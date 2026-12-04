@@ -21,6 +21,7 @@ import (
 	"context"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/apache/airavata-custos/pkg/models"
 	"github.com/apache/airavata-custos/pkg/service"
@@ -28,12 +29,17 @@ import (
 
 // fakeOps records the accounts it was asked to provision.
 type fakeOps struct {
-	provisioned []string
-	admins      []string
+	provisioned   []string
+	admins        []string
+	statusChanged []string
 }
 
 func (f *fakeOps) EnsureClusterAccount(_ context.Context, cu *models.ComputeClusterUser) error {
 	f.provisioned = append(f.provisioned, cu.ID)
+	return nil
+}
+func (f *fakeOps) ChangeClusterAccountStatus(_ context.Context, cu *models.ComputeClusterUser) error {
+	f.statusChanged = append(f.statusChanged, cu.ID)
 	return nil
 }
 func (f *fakeOps) RemoveClusterAccount(context.Context, *models.ComputeClusterUser) error { return nil }
@@ -121,5 +127,24 @@ func TestUserOnboarded_JoinsAdminGroupOnlyForApprovedAdminAccounts(t *testing.T)
 	// An admin account still awaiting approval does not.
 	if ops := signIn(models.ClusterAccessAdmin, models.ClusterAccountPending); len(ops.admins) != 0 {
 		t.Fatalf("pending admin account: admin group calls = %v, want none", ops.admins)
+	}
+}
+
+// Make sure a user update changes the status of a provisioned account only, and provisions nothing.
+func TestUserUpdated_ChangesTheStatusOfOnlyAProvisionedAccount(t *testing.T) {
+	for _, provisionedAt := range []*time.Time{nil, new(time.Time)} {
+		core := &service.CoreServiceMock{
+			GetComputeClusterUserByPairFunc: func(context.Context, string, string) (*models.ComputeClusterUser, error) {
+				return &models.ComputeClusterUser{ID: "cu1", UserID: "u1", ComputeClusterID: "c1", ProvisionedAt: provisionedAt}, nil
+			},
+		}
+		ops := &fakeOps{}
+		s := &Subscriber{ops: ops, core: core, custosClusterID: "c1"}
+		if err := s.handleUserUpdated(context.Background(), models.User{ID: "u1", Status: models.UserInactive}); err != nil {
+			t.Fatal(err)
+		}
+		if changed := len(ops.statusChanged) == 1; changed != (provisionedAt != nil) || len(ops.provisioned) != 0 {
+			t.Errorf("provisionedAt=%v: status changes = %v, provision calls = %v", provisionedAt, ops.statusChanged, ops.provisioned)
+		}
 	}
 }
