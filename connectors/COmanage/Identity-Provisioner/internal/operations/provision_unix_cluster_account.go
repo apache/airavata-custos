@@ -108,7 +108,7 @@ func (o *Orchestrator) provisionUnixClusterAccountImpl(ctx context.Context, cu *
 		return fmt.Errorf("extract CoPerson.meta.id: %w", err)
 	}
 
-	if err := o.provisionOIDCLinkage(ctx, cu, personID, composite, sub); err != nil {
+	if err := o.provisionOIDCSub(ctx, cu, personID, composite, sub); err != nil {
 		return err
 	}
 
@@ -201,10 +201,10 @@ func (o *Orchestrator) findOrCreateCoGroup(ctx context.Context, name string) (in
 	return id, nil
 }
 
-// provisionOIDCLinkage puts the `sub` on the person as an oidcsub identifier, which
+// provisionOIDCSub puts the `sub` on the person as an oidcsub identifier, which
 // is what the COmanage registry exports for ssh login matching.
 // A person provisioned before their first sign-in has no sub yet, so it is added here.
-func (o *Orchestrator) provisionOIDCLinkage(ctx context.Context, cu *models.ComputeClusterUser, personID string, composite json.RawMessage, sub string) error {
+func (o *Orchestrator) provisionOIDCSub(ctx context.Context, cu *models.ComputeClusterUser, personID string, composite json.RawMessage, sub string) error {
 	ctx, span := tracing.Start(ctx, "comanage.ensure_oidc_linkage")
 	defer span.End()
 

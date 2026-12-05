@@ -217,9 +217,9 @@ func transactionSuccessReply(message string) map[string]any {
 	}
 }
 
-// findOrCreateClusterUser returns the user's existing cluster mapping or
+// findOrCreateComputeClusterUser returns the user's existing ComputeClusterUser or
 // provisions a new one via the POSIX allocator.
-func findOrCreateClusterUser(ctx context.Context, svc *service.Service, clusterID, userID string) (*models.ComputeClusterUser, error) {
+func findOrCreateComputeClusterUser(ctx context.Context, svc *service.Service, clusterID, userID string) (*models.ComputeClusterUser, error) {
 	existing, err := svc.ListComputeClusterUsersByUser(ctx, userID)
 	if err != nil {
 		return nil, fmt.Errorf("list compute cluster users: %w", err)
@@ -229,7 +229,7 @@ func findOrCreateClusterUser(ctx context.Context, svc *service.Service, clusterI
 			return &a, nil
 		}
 	}
-	return allocateAndCreateClusterUser(ctx, svc, clusterID, userID)
+	return allocateComputeClusterUser(ctx, svc, clusterID, userID)
 }
 
 // amiePerson is the person a packet names in the fields with one prefix, "User" or "Pi".
@@ -238,7 +238,7 @@ type amiePerson struct {
 	isPI                                                   bool
 }
 
-func getPerson(body map[string]any, prefix string) amiePerson {
+func parsePerson(body map[string]any, prefix string) amiePerson {
 	return amiePerson{
 		GlobalID:  getString(body, prefix+"GlobalID"),
 		Email:     getString(body, prefix+"Email"),

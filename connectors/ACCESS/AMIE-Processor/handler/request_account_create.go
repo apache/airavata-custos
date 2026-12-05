@@ -69,7 +69,7 @@ func (h *RequestAccountCreateHandler) Handle(ctx context.Context, tx *sql.Tx, pa
 	if err := requireText(getString(body, "GrantNumber"), "GrantNumber"); err != nil {
 		return err
 	}
-	person := getPerson(body, "User")
+	person := parsePerson(body, "User")
 	if err := requireText(person.GlobalID, "UserGlobalID"); err != nil {
 		return err
 	}
@@ -111,7 +111,7 @@ func (h *RequestAccountCreateHandler) Handle(ctx context.Context, tx *sql.Tx, pa
 	}
 	allocation := allocations[0]
 
-	account, err := findOrCreateClusterUser(ctx, h.svc, h.clusterID, user.ID)
+	account, err := findOrCreateComputeClusterUser(ctx, h.svc, h.clusterID, user.ID)
 	if err != nil {
 		return fmt.Errorf("request_account_create: ensure compute cluster user: %w", err)
 	}

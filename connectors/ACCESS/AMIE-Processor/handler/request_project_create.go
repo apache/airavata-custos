@@ -71,7 +71,7 @@ func (h *RequestProjectCreateHandler) Handle(ctx context.Context, tx *sql.Tx, pa
 	if err := requireText(grantNumber, "GrantNumber"); err != nil {
 		return err
 	}
-	person := getPerson(body, "Pi")
+	person := parsePerson(body, "Pi")
 	if err := requireText(person.GlobalID, "PiGlobalID"); err != nil {
 		return err
 	}
@@ -97,11 +97,11 @@ func (h *RequestProjectCreateHandler) Handle(ctx context.Context, tx *sql.Tx, pa
 		return fmt.Errorf("request_project_create: audit CREATE_PERSON: %w", err)
 	}
 
-	piClusterUser, err := findOrCreateClusterUser(ctx, h.svc, h.clusterID, pi.ID)
+	piComputeClusterUser, err := findOrCreateComputeClusterUser(ctx, h.svc, h.clusterID, pi.ID)
 	if err != nil {
-		return fmt.Errorf("request_project_create: ensure PI cluster user: %w", err)
+		return fmt.Errorf("request_project_create: ensure PI compute cluster user: %w", err)
 	}
-	if err := h.auditSvc.Log(ctx, tx, packet.ID, eventID, model.AuditCreateAccount, "compute_cluster_user", piClusterUser.ID, piClusterUser.LocalUsername); err != nil {
+	if err := h.auditSvc.Log(ctx, tx, packet.ID, eventID, model.AuditCreateAccount, "compute_cluster_user", piComputeClusterUser.ID, piComputeClusterUser.LocalUsername); err != nil {
 		return fmt.Errorf("request_project_create: audit CREATE_ACCOUNT (PI): %w", err)
 	}
 
@@ -182,7 +182,7 @@ func (h *RequestProjectCreateHandler) Handle(ctx context.Context, tx *sql.Tx, pa
 		"ProjectID":         project.ID,
 		"GrantNumber":       grantNumber,
 		"PiPersonID":        pi.ID,
-		"PiRemoteSiteLogin": piClusterUser.LocalUsername,
+		"PiRemoteSiteLogin": piComputeClusterUser.LocalUsername,
 		"ResourceList":      getResourceList(body),
 	}
 
