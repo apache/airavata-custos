@@ -38,7 +38,6 @@ import (
 	"strconv"
 	"strings"
 	"syscall"
-	"time"
 
 	_ "modernc.org/sqlite"
 )
@@ -90,15 +89,28 @@ func main() {
 		st := fi.Sys().(*syscall.Stat_t)
 		return map[string]any{"owning_uid": st.Uid, "owning_gid": st.Gid, "is_directory": fi.IsDir()}, nil
 	}))
-	// VAST's trash keeps a deleted folder until it empties itself; here it moves into .trash beside it.
+	// A temp folder per delete lets the same path be deleted again at once.
 	mux.HandleFunc("DELETE /api/folders/delete_folder/", authed(func(_ *http.Request, body []byte) (any, error) {
 		var b struct{ Path string }
 		_ = json.Unmarshal(body, &b)
-		trash := filepath.Join(filepath.Dir(b.Path), ".trash")
+		out, err := exec.Command("findmnt", "-no", "TARGET", "--target", b.Path).Output()
+		mount := strings.TrimSpace(string(out))
+		if err != nil || mount == "" {
+			return nil, fmt.Errorf("no mount for %s: %v", b.Path, err)
+		}
+		trash := filepath.Join(mount, ".vast_trash")
 		if err := os.MkdirAll(trash, 0o700); err != nil {
 			return nil, err
 		}
-		return nil, os.Rename(b.Path, filepath.Join(trash, filepath.Base(b.Path)+"-"+strconv.FormatInt(time.Now().Unix(), 10)))
+		dir, err := os.MkdirTemp(trash, "")
+		if err != nil {
+			return nil, err
+		}
+		if err := os.Rename(b.Path, filepath.Join(dir, filepath.Base(b.Path))); err != nil {
+			return nil, errors.Join(err, os.Remove(dir))
+		}
+		go func() { log.Printf("local-vast: removing %s: %v", b.Path, os.RemoveAll(dir)) }()
+		return nil, nil
 	}))
 	mux.HandleFunc("POST /api/quotas/", authed(func(_ *http.Request, body []byte) (any, error) {
 		var q map[string]any
