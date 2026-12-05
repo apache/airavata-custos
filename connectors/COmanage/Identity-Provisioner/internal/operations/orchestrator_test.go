@@ -232,7 +232,7 @@ func TestProvisionUnixClusterAccount_CorrectsAutoAssignedPersonUID(t *testing.T)
 	}
 }
 
-func TestProvisionUnixClusterAccount_CreatesOIDCLinkage(t *testing.T) {
+func TestProvisionUnixClusterAccount_ProvisionsOIDCSub(t *testing.T) {
 	installRecorder(t)
 
 	var oidcPutBody string

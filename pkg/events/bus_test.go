@@ -323,7 +323,7 @@ func TestDeleteStaleKeepsSubscriptionsOfSubscribersThatDidNotLoad(t *testing.T) 
 	// A fresh process where "loaded" dropped the delete topic and "absent" did not start.
 	bus := newBus(t, database)
 	bus.SubscribeComputeClusterUserCreated("loaded", noop)
-	bus.deleteStaleSubscriptionsOnStart(context.Background())
+	bus.deleteStaleSubscriptions(context.Background())
 
 	subs, err := bus.store.ListSubscriptions(context.Background())
 	if err != nil {
