@@ -27,7 +27,7 @@ import (
 	"github.com/apache/airavata-custos/pkg/service"
 )
 
-func allocateAndCreateClusterUser(ctx context.Context, svc *service.Service, clusterID, userID string) (*models.ComputeClusterUser, error) {
+func allocateComputeClusterUser(ctx context.Context, svc *service.Service, clusterID, userID string) (*models.ComputeClusterUser, error) {
 	user, err := svc.GetUser(ctx, userID)
 	if err != nil {
 		return nil, fmt.Errorf("lookup user %q: %w", userID, err)

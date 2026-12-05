@@ -77,7 +77,7 @@ func (h *DataAccountCreateHandler) Handle(ctx context.Context, tx *sql.Tx, packe
 		}
 	}
 	if user != nil {
-		if err := ensureUserIdentity(ctx, h.svc, user.ID, personGlobalID); err != nil {
+		if err := findOrCreateUserIdentity(ctx, h.svc, user.ID, personGlobalID); err != nil {
 			return fmt.Errorf("data_account_create: ensure user identity: %w", err)
 		}
 		dns := getDNList(body)

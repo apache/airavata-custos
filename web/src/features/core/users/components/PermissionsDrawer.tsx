@@ -116,7 +116,7 @@ export function PermissionsDrawer({
   onClose,
 }: {
   user: UserAccountRow | null;
-  // Present when the viewer can read cluster accounts.
+  // Present when the viewer can read compute cluster users.
   clusterAccounts: ClusterAccountsView | undefined;
   rolesCatalog: Role[];
   canManageRoles: boolean;

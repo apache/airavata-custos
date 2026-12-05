@@ -107,11 +107,11 @@ type ComputeClusterUserStore interface {
 	// FindByUserTx returns the user's mappings locked FOR UPDATE in tx, ordered by compute_cluster_id.
 	FindByUserTx(ctx context.Context, tx *sql.Tx, userID string) ([]models.ComputeClusterUser, error)
 	// ListByApprovalStatus returns mappings joined with the user, cluster and allocation, plus the total. Empty status or filter fields match all.
-	ListByApprovalStatus(ctx context.Context, status models.ClusterAccountApproval, filter UserListFilter, limit, offset int) ([]ComputeClusterUserWithUser, int, error)
+	ListByApprovalStatus(ctx context.Context, status models.ComputeClusterUserApproval, filter UserListFilter, limit, offset int) ([]ComputeClusterUserWithUser, int, error)
 	// Create inserts a new mapping within the provided transaction.
 	Create(ctx context.Context, tx *sql.Tx, c *models.ComputeClusterUser) error
 	// Review records the admin's decision on the mapping within the provided transaction.
-	Review(ctx context.Context, tx *sql.Tx, id string, status models.ClusterAccountApproval, reviewedBy, note string, at time.Time) error
+	Review(ctx context.Context, tx *sql.Tx, id string, status models.ComputeClusterUserApproval, reviewedBy, note string, at time.Time) error
 	// Update replaces mutable fields of an existing mapping within the provided transaction.
 	Update(ctx context.Context, tx *sql.Tx, c *models.ComputeClusterUser) error
 	// MarkProvisioned stamps provisioned_at on the mapping within the provided transaction and returns true if it is successful and false if it already exists.
@@ -382,8 +382,8 @@ type ProjectMembershipStore interface {
 	FindByPair(ctx context.Context, projectID, userID string) (*models.ProjectMembership, error)
 	// IsParticipant reports whether the user has any role on the project.
 	IsParticipant(ctx context.Context, projectID, userID string) (bool, error)
-	// Upsert inserts the (project, user) row or sets its role.
-	Upsert(ctx context.Context, tx *sql.Tx, pm *models.ProjectMembership) error
+	// SetRole inserts the (project, user) row or sets its role.
+	SetRole(ctx context.Context, tx *sql.Tx, pm *models.ProjectMembership) error
 	// Delete removes the (project, user) row.
 	Delete(ctx context.Context, tx *sql.Tx, projectID, userID string) error
 	// FindByUser returns the user's stored roles (CO_PI or ALLOCATION_MANAGER), ordered by project_id.
@@ -504,8 +504,8 @@ type RoleStore interface {
 	Update(ctx context.Context, tx *sql.Tx, r *models.Role) error
 	Delete(ctx context.Context, tx *sql.Tx, id string) error
 	ListPrivileges(ctx context.Context, roleID string) ([]models.PrivilegeKey, error)
-	AddPrivilege(ctx context.Context, tx *sql.Tx, roleID string, privilege models.PrivilegeKey) error
-	RemovePrivilege(ctx context.Context, tx *sql.Tx, roleID string, privilege models.PrivilegeKey) error
+	GrantPrivilege(ctx context.Context, tx *sql.Tx, roleID string, privilege models.PrivilegeKey) error
+	RevokePrivilege(ctx context.Context, tx *sql.Tx, roleID string, privilege models.PrivilegeKey) error
 	HasPrivilege(ctx context.Context, tx *sql.Tx, roleID string, privilege models.PrivilegeKey) (bool, error)
 	CountRolesGrantingPrivilege(ctx context.Context, tx *sql.Tx, privilege models.PrivilegeKey) (int, error)
 }

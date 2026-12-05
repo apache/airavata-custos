@@ -32,7 +32,7 @@ import (
 	"github.com/apache/airavata-custos/pkg/posix"
 )
 
-func TestAllocateAndCreateClusterUser_CollisionRetry(t *testing.T) {
+func TestAllocateComputeClusterUser_CollisionRetry(t *testing.T) {
 	database := setupTestDB(t)
 	svc := newTestCoreService(database)
 	ctx := context.Background()
@@ -70,7 +70,7 @@ func TestAllocateAndCreateClusterUser_CollisionRetry(t *testing.T) {
 		wg.Add(1)
 		go func(idx int, userID string) {
 			defer wg.Done()
-			ccu, err := allocateAndCreateClusterUser(ctx, svc, testClusterID, userID)
+			ccu, err := allocateComputeClusterUser(ctx, svc, testClusterID, userID)
 			if err != nil {
 				results[idx] = result{err: err}
 				return
