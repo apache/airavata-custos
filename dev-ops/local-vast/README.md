@@ -27,7 +27,7 @@ tested end to end: Custos → COmanage → LDAP → directories users see on the
 | `POST /api/token/` | A token for `VAST_USER` / `VAST_PASSWORD`; anything else is `403` |
 | `POST /api/folders/create_folder/` | Creates the directory, owner and group resolved through NSS, mode applied exactly, setgid included (VMS drops it); `503` if it exists or an owner is unknown |
 | `POST /api/folders/stat_path/` | Owner, group and type if the path exists, else `503` |
-| `DELETE /api/folders/delete_folder/` | Moves the directory into `.trash` beside it, as VAST's trash does |
+| `DELETE /api/folders/delete_folder/` | Moves the directory into `.vast_trash` at its mount's root and removes it, as VAST's trash does |
 | `POST`, `GET /api/quotas/`, `DELETE /api/quotas/{id}/` | Recorded in the store, not enforced; `used_capacity` is the size of the files under the path |
 | `POST /api/views/` | `exportfs -o $EXPORT_OPTIONS $EXPORT_TO:<path>`, recorded in the store |
 | `GET /api/views/` | `exportfs -s`, each export as a view whose id is its directory's inode |
