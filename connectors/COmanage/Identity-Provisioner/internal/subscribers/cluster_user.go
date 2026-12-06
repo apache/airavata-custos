@@ -101,9 +101,15 @@ func (s *Subscriber) handleClusterUserDeleted(ctx context.Context, cu models.Com
 // handleUserMerged keeps the survivor's account on the registry person holding it, so its uid stays,
 // then provisions again so that person gets the survivor's OIDC `sub`.
 func (s *Subscriber) handleUserMerged(ctx context.Context, merge models.UserMerge) error {
-	cu, err := s.provisionedAccount(ctx, merge.SurvivingUserID)
-	if cu == nil {
+	cu, err := s.core.GetComputeClusterUserByPair(ctx, s.custosClusterID, merge.SurvivingUserID)
+	if errors.Is(err, service.ErrNotFound) {
+		return nil
+	}
+	if err != nil {
 		return err
+	}
+	if cu.ProvisionedAt == nil {
+		return nil
 	}
 	ctx = audit.WithSource(ctx, "comanage")
 	ctx, span := tracing.Start(ctx, "comanage.user_merged")
@@ -116,23 +122,17 @@ func (s *Subscriber) handleUserMerged(ctx context.Context, merge models.UserMerg
 
 // handleUserUpdated sets a provisioned account's registry status from the user's.
 func (s *Subscriber) handleUserUpdated(ctx context.Context, user models.User) error {
-	cu, err := s.provisionedAccount(ctx, user.ID)
-	if cu == nil {
+	cu, err := s.core.GetComputeClusterUserByPair(ctx, s.custosClusterID, user.ID)
+	if errors.Is(err, service.ErrNotFound) {
+		return nil
+	}
+	if err != nil || cu.ProvisionedAt == nil {
 		return err
 	}
 	ctx = audit.WithSource(ctx, "comanage")
 	ctx, span := tracing.Start(ctx, "comanage.user_updated")
 	defer span.End()
 	return s.ops.ChangeClusterAccountStatus(ctx, cu)
-}
-
-// provisionedAccount returns the user's provisioned account on the cluster, or nil.
-func (s *Subscriber) provisionedAccount(ctx context.Context, userID string) (*models.ComputeClusterUser, error) {
-	cu, err := s.core.GetComputeClusterUserByPair(ctx, s.custosClusterID, userID)
-	if errors.Is(err, service.ErrNotFound) || (err == nil && cu.ProvisionedAt == nil) {
-		return nil, nil
-	}
-	return cu, err
 }
 
 // handleUserOnboarded re-runs provisioning once the `User` has a `sub`.
