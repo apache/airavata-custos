@@ -286,7 +286,7 @@ func (h *RequestProjectCreateHandler) attachResource(ctx context.Context, tx *sq
 // (existing, created=false) on redelivery. The service rejects a second
 // distinct PI on the same allocation.
 func (h *RequestProjectCreateHandler) ensurePIMembership(ctx context.Context, tx *sql.Tx, allocation *models.ComputeAllocation, piID string) (*models.ComputeAllocationMembership, bool, error) {
-	existing, err := h.svc.ListMembersForAllocation(ctx, allocation.ID)
+	existing, err := h.svc.ListComputeAllocationMembershipsForAllocation(ctx, allocation.ID)
 	if err != nil {
 		return nil, false, fmt.Errorf("list memberships: %w", err)
 	}
@@ -301,7 +301,7 @@ func (h *RequestProjectCreateHandler) ensurePIMembership(ctx context.Context, tx
 		UserID:              piID,
 		StartTime:           allocation.StartTime,
 		EndTime:             allocation.EndTime,
-		MembershipStatus:    models.ACTIVE,
+		MembershipStatus:    models.ComputeAllocationMembershipActive,
 	})
 	if err != nil {
 		return nil, false, err
@@ -337,7 +337,7 @@ func (h *RequestProjectCreateHandler) changeAllocation(ctx context.Context, tx *
 		// NEW, TRANSFER, SUPPLEMENT, ADJUSTMENT, ADVANCE. The amount is signed, so a negative transfer deducts.
 		alloc.InitialSUAmount += su
 	}
-	alloc.Status = models.ACTIVE
+	alloc.Status = models.ComputeAllocationActive
 	if err := h.svc.UpdateComputeAllocationTx(ctx, tx, alloc); err != nil {
 		return nil, fmt.Errorf("change allocation: %w", err)
 	}
@@ -345,7 +345,7 @@ func (h *RequestProjectCreateHandler) changeAllocation(ctx context.Context, tx *
 		ComputeAllocationID: alloc.ID,
 		DiffType:            diffType,
 		NewSUAmount:         su,
-		Status:              models.ACTIVE,
+		Status:              models.ComputeAllocationActive,
 		Description:         fmt.Sprintf("AMIE %s of %g SUs", diffType, su),
 	}); err != nil {
 		return nil, fmt.Errorf("record allocation diff: %w", err)

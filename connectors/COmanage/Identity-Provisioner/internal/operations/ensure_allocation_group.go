@@ -40,7 +40,7 @@ func (o *Orchestrator) EnsureAllocationGroup(ctx context.Context, a *models.Comp
 		return err
 	}
 	if groupID == 0 {
-		if a.Status != models.ACTIVE {
+		if a.Status != models.ComputeAllocationActive {
 			return nil
 		}
 		if groupID, err = o.c.CreateCoGroup(*a.PosixGroup, "Custos allocation "+a.ID); err != nil {
@@ -66,13 +66,13 @@ func (o *Orchestrator) EnsureAllocationGroup(ctx context.Context, a *models.Comp
 		}
 	}
 
-	members, err := o.core.ListMembersForAllocation(ctx, a.ID)
+	members, err := o.core.ListComputeAllocationMembershipsForAllocation(ctx, a.ID)
 	if err != nil {
 		return err
 	}
 	want := map[int]bool{}
 	for _, m := range members {
-		if m.MembershipStatus != models.ACTIVE || m.ProvisionedAt == nil {
+		if m.MembershipStatus != models.ComputeAllocationMembershipActive || m.ProvisionedAt == nil {
 			continue
 		}
 		_, composite, err := o.findCoPerson(ctx, &models.User{ID: m.UserID, Email: m.Email})

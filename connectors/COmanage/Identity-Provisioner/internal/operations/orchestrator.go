@@ -43,7 +43,7 @@ type CoreService interface {
 	CreateAuditEvent(ctx context.Context, e *models.AuditEvent) (*models.AuditEvent, error)
 	MarkComputeClusterUserProvisioned(ctx context.Context, id string) error
 	MarkComputeAllocationGroupProvisioned(ctx context.Context, id string) error
-	ListMembersForAllocation(ctx context.Context, allocationID string) ([]store.MembershipWithUser, error)
+	ListComputeAllocationMembershipsForAllocation(ctx context.Context, allocationID string) ([]store.ComputeAllocationMembershipWithUser, error)
 }
 
 type Orchestrator struct {
@@ -58,7 +58,7 @@ func New(c *client.Client, core *service.Service) *Orchestrator {
 // EnsureClusterAccount creates the cluster account in the registry. An account
 // that is not approved is skipped, whichever event asked for it.
 func (o *Orchestrator) EnsureClusterAccount(ctx context.Context, cu *models.ComputeClusterUser) error {
-	if cu.ApprovalStatus != models.ClusterAccountApproved {
+	if cu.ApprovalStatus != models.ComputeClusterUserApproved {
 		return nil
 	}
 	ctx, span := tracing.Start(ctx, "comanage.ensure_posix_account")

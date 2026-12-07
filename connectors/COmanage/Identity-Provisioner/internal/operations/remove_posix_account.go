@@ -88,7 +88,7 @@ func (o *Orchestrator) removeAccountFromPerson(ctx context.Context, cu *models.C
 
 	// Left in place, the membership would give sudo to a later account of the
 	// same person.
-	if cu.AccessLevel != models.ClusterAccessAdmin {
+	if cu.AccessLevel != models.ComputeClusterUserAccessAdmin {
 		return nil
 	}
 	adminGroupID, err := o.c.FindCoGroupByName(o.c.Config().ClusterAdminGroup)

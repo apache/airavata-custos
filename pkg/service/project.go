@@ -139,7 +139,7 @@ func (s *Service) IsProjectParticipant(ctx context.Context, projectID, userID st
 	if projectID == "" || userID == "" {
 		return false, fmt.Errorf("%w: project id and user id are required", ErrInvalidInput)
 	}
-	ok, err := s.projMemberships.IsParticipant(ctx, projectID, userID)
+	ok, err := s.projectMemberships.IsParticipant(ctx, projectID, userID)
 	if err != nil {
 		return false, fmt.Errorf("check project participant: %w", err)
 	}

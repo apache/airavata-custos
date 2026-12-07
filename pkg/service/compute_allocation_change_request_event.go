@@ -54,7 +54,7 @@ func (s *Service) CreateComputeAllocationChangeRequestEvent(ctx context.Context,
 	}
 
 	if err := s.inTx(ctx, func(tx *sql.Tx) error {
-		return s.changeEvents.Create(ctx, tx, evt)
+		return s.changeRequestEvents.Create(ctx, tx, evt)
 	}); err != nil {
 		return nil, fmt.Errorf("create compute allocation change request event: %w", err)
 	}
@@ -64,7 +64,7 @@ func (s *Service) CreateComputeAllocationChangeRequestEvent(ctx context.Context,
 // GetComputeAllocationChangeRequestEvent retrieves an event by its ID.
 // Returns ErrNotFound when no event matches.
 func (s *Service) GetComputeAllocationChangeRequestEvent(ctx context.Context, id string) (*models.ComputeAllocationChangeRequestEvent, error) {
-	e, err := s.changeEvents.FindByID(ctx, id)
+	e, err := s.changeRequestEvents.FindByID(ctx, id)
 	if err != nil {
 		return nil, fmt.Errorf("get compute allocation change request event: %w", err)
 	}
@@ -74,26 +74,26 @@ func (s *Service) GetComputeAllocationChangeRequestEvent(ctx context.Context, id
 	return e, nil
 }
 
-// ListEventsForChangeRequest returns every event recorded against the given
+// ListComputeAllocationChangeRequestEvents returns every event recorded against the given
 // change request, ordered chronologically by timestamp.
-func (s *Service) ListEventsForChangeRequest(ctx context.Context, changeRequestID string) ([]models.ComputeAllocationChangeRequestEvent, error) {
+func (s *Service) ListComputeAllocationChangeRequestEvents(ctx context.Context, changeRequestID string) ([]models.ComputeAllocationChangeRequestEvent, error) {
 	if changeRequestID == "" {
 		return nil, fmt.Errorf("%w: compute_allocation_change_request_id is required", ErrInvalidInput)
 	}
-	rows, err := s.changeEvents.FindByChangeRequest(ctx, changeRequestID)
+	rows, err := s.changeRequestEvents.FindByChangeRequest(ctx, changeRequestID)
 	if err != nil {
 		return nil, fmt.Errorf("list events for change request: %w", err)
 	}
 	return rows, nil
 }
 
-// GetLatestEventForChangeRequest returns the most recent event for the given
+// GetLatestComputeAllocationChangeRequestEvent returns the most recent event for the given
 // change request. Returns ErrNotFound when the change request has no events.
-func (s *Service) GetLatestEventForChangeRequest(ctx context.Context, changeRequestID string) (*models.ComputeAllocationChangeRequestEvent, error) {
+func (s *Service) GetLatestComputeAllocationChangeRequestEvent(ctx context.Context, changeRequestID string) (*models.ComputeAllocationChangeRequestEvent, error) {
 	if changeRequestID == "" {
 		return nil, fmt.Errorf("%w: compute_allocation_change_request_id is required", ErrInvalidInput)
 	}
-	e, err := s.changeEvents.FindLatestByChangeRequest(ctx, changeRequestID)
+	e, err := s.changeRequestEvents.FindLatestByChangeRequest(ctx, changeRequestID)
 	if err != nil {
 		return nil, fmt.Errorf("get latest event for change request: %w", err)
 	}
@@ -111,7 +111,7 @@ func (s *Service) DeleteComputeAllocationChangeRequestEvent(ctx context.Context,
 		return fmt.Errorf("%w: compute allocation change request event id is required", ErrInvalidInput)
 	}
 	if err := s.inTx(ctx, func(tx *sql.Tx) error {
-		return s.changeEvents.Delete(ctx, tx, id)
+		return s.changeRequestEvents.Delete(ctx, tx, id)
 	}); err != nil {
 		return fmt.Errorf("delete compute allocation change request event: %w", err)
 	}

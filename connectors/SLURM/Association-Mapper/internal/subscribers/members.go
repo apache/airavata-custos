@@ -148,7 +148,7 @@ func (a *AssociationSubscriber) handleComputeAllocationMembershipUpdated(ctx con
 	fetchCtx, cancel := context.WithTimeout(ctx, coreCallTimeout)
 	defer cancel()
 
-	if membership.MembershipStatus == models.ACTIVE {
+	if membership.MembershipStatus == models.ComputeAllocationMembershipActive {
 		if err := a.upsertAssociationsForMembership(fetchCtx, membership); err != nil {
 			if errors.Is(err, errNotProvisioned) {
 				slog.InfoContext(ctx, "Cluster account not provisioned yet, leaving the association to the reconciler",

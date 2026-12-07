@@ -212,8 +212,8 @@ func (s *Server) deleteComputeAllocationChangeRequestEvent(w http.ResponseWriter
 // @Success	200	{array}	models.ComputeAllocationChangeRequestEvent
 // @Failure	404	{object}	object{error=string}
 // @Router	/compute-allocation-change-requests/{id}/events [get]
-func (s *Server) listEventsForChangeRequest(w http.ResponseWriter, r *http.Request) {
-	rows, err := s.svc.ListEventsForChangeRequest(r.Context(), r.PathValue("id"))
+func (s *Server) listComputeAllocationChangeRequestEvents(w http.ResponseWriter, r *http.Request) {
+	rows, err := s.svc.ListComputeAllocationChangeRequestEvents(r.Context(), r.PathValue("id"))
 	if err != nil {
 		common.WriteServiceError(w, err)
 		return
@@ -229,8 +229,8 @@ func (s *Server) listEventsForChangeRequest(w http.ResponseWriter, r *http.Reque
 // @Success	200	{object}	models.ComputeAllocationChangeRequestEvent
 // @Failure	404	{object}	object{error=string}
 // @Router	/compute-allocation-change-requests/{id}/events/latest [get]
-func (s *Server) getLatestEventForChangeRequest(w http.ResponseWriter, r *http.Request) {
-	evt, err := s.svc.GetLatestEventForChangeRequest(r.Context(), r.PathValue("id"))
+func (s *Server) getLatestComputeAllocationChangeRequestEvent(w http.ResponseWriter, r *http.Request) {
+	evt, err := s.svc.GetLatestComputeAllocationChangeRequestEvent(r.Context(), r.PathValue("id"))
 	if err != nil {
 		common.WriteServiceError(w, err)
 		return

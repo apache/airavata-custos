@@ -31,10 +31,10 @@ import (
 
 const computeAllocationMembershipColumns = "id, compute_allocation_id, user_id, start_time, end_time, membership_status"
 
-// MembershipWithUser is the result shape of the join-based list methods. Role
+// ComputeAllocationMembershipWithUser is the result shape of the join-based list methods. Role
 // is the user's project-wide role (MEMBER without one). Joined user fields stay
 // off the core ComputeAllocationMembership entity.
-type MembershipWithUser struct {
+type ComputeAllocationMembershipWithUser struct {
 	models.ComputeAllocationMembership
 	Role        string `db:"role"`
 	DisplayName string `db:"display_name"`
@@ -148,8 +148,8 @@ func (s *pgComputeAllocationMembershipStore) Delete(ctx context.Context, tx *sql
 // FindByAllocationWithUser returns memberships for an allocation joined with
 // users so each row carries display_name, email, and the user's project-wide
 // role (MEMBER without one).
-func (s *pgComputeAllocationMembershipStore) FindByAllocationWithUser(ctx context.Context, allocationID string) ([]MembershipWithUser, error) {
-	rows := []MembershipWithUser{}
+func (s *pgComputeAllocationMembershipStore) FindByAllocationWithUser(ctx context.Context, allocationID string) ([]ComputeAllocationMembershipWithUser, error) {
+	rows := []ComputeAllocationMembershipWithUser{}
 	err := s.db.SelectContext(ctx, &rows,
 		`SELECT m.id, m.compute_allocation_id, m.user_id, m.start_time, m.end_time, m.membership_status,
 		        COALESCE(r.role, 'MEMBER') AS role, `+displayNameSQL+`, u.email,

@@ -72,7 +72,7 @@ func (s *Service) CreateComputeAllocationChangeRequest(ctx context.Context, req 
 		if err := s.changeRequests.Create(ctx, tx, req); err != nil {
 			return err
 		}
-		return s.changeEvents.Create(ctx, tx, &models.ComputeAllocationChangeRequestEvent{
+		return s.changeRequestEvents.Create(ctx, tx, &models.ComputeAllocationChangeRequestEvent{
 			ID:                               newID(),
 			ComputeAllocationChangeRequestID: req.ID,
 			EventType:                        "CREATED",
@@ -194,7 +194,7 @@ func (s *Service) UpdateComputeAllocationChangeRequest(ctx context.Context, req 
 		if err := s.changeRequests.Update(ctx, tx, req); err != nil {
 			return err
 		}
-		if err := s.changeEvents.Create(ctx, tx, &models.ComputeAllocationChangeRequestEvent{
+		if err := s.changeRequestEvents.Create(ctx, tx, &models.ComputeAllocationChangeRequestEvent{
 			ID:                               newID(),
 			ComputeAllocationChangeRequestID: req.ID,
 			EventType:                        eventType,
@@ -208,7 +208,7 @@ func (s *Service) UpdateComputeAllocationChangeRequest(ctx context.Context, req 
 		}
 		diffStatus := req.RequestedStatus
 		if diffStatus == "" {
-			diffStatus = models.ACTIVE
+			diffStatus = models.ComputeAllocationActive
 		}
 		if _, err := s.CreateComputeAllocationDiffTx(ctx, tx, &models.ComputeAllocationDiff{
 			ComputeAllocationID: req.ComputeAllocationID,
@@ -241,7 +241,7 @@ func (s *Service) DeleteComputeAllocationChangeRequest(ctx context.Context, id s
 		return ErrNotFound
 	}
 	if err := s.inTx(ctx, func(tx *sql.Tx) error {
-		if err := s.changeEvents.Create(ctx, tx, &models.ComputeAllocationChangeRequestEvent{
+		if err := s.changeRequestEvents.Create(ctx, tx, &models.ComputeAllocationChangeRequestEvent{
 			ID:                               newID(),
 			ComputeAllocationChangeRequestID: id,
 			EventType:                        "DELETED",

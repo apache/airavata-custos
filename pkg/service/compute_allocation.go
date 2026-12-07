@@ -79,7 +79,7 @@ func (s *Service) CreateComputeAllocation(ctx context.Context, alloc *models.Com
 		alloc.ID = newID()
 	}
 	if alloc.Status == "" {
-		alloc.Status = models.ACTIVE
+		alloc.Status = models.ComputeAllocationActive
 	}
 
 	proj, err := s.projs.FindByID(ctx, alloc.ProjectID)

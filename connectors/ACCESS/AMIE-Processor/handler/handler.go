@@ -138,10 +138,10 @@ func ensureUserIdentity(ctx context.Context, svc *service.Service, userID, globa
 // reactivate sets an existing membership back to active. The spec says a
 // create packet for a known account also reactivates it.
 func reactivate(ctx context.Context, tx *sql.Tx, svc *service.Service, m models.ComputeAllocationMembership) (*models.ComputeAllocationMembership, error) {
-	if m.MembershipStatus == models.ACTIVE {
+	if m.MembershipStatus == models.ComputeAllocationMembershipActive {
 		return &m, nil
 	}
-	return svc.UpdateMembershipStatusTx(ctx, tx, m.ID, models.ACTIVE)
+	return svc.UpdateComputeAllocationMembershipStatusTx(ctx, tx, m.ID, models.ComputeAllocationMembershipActive)
 }
 
 // flipUserMemberships flips every ComputeAllocationMembership the user holds
@@ -149,7 +149,7 @@ func reactivate(ctx context.Context, tx *sql.Tx, svc *service.Service, m models.
 // the given status. Returns the rows that were updated. Silently returns an
 // empty slice when the project or user is unknown, the reply still goes back
 // to AMIE but no state changes.
-func flipUserMemberships(ctx context.Context, tx *sql.Tx, svc *service.Service, projectID, userID string, status models.AllocationStatus) ([]models.ComputeAllocationMembership, error) {
+func flipUserMemberships(ctx context.Context, tx *sql.Tx, svc *service.Service, projectID, userID string, status models.ComputeAllocationMembershipStatus) ([]models.ComputeAllocationMembership, error) {
 	project, err := svc.GetProject(ctx, projectID)
 	if err != nil {
 		if errors.Is(err, service.ErrNotFound) {
@@ -163,7 +163,7 @@ func flipUserMemberships(ctx context.Context, tx *sql.Tx, svc *service.Service, 
 	}
 	var updated []models.ComputeAllocationMembership
 	for _, a := range allocations {
-		members, err := svc.ListMembersForAllocation(ctx, a.ID)
+		members, err := svc.ListComputeAllocationMembershipsForAllocation(ctx, a.ID)
 		if err != nil {
 			return nil, fmt.Errorf("list memberships for allocation %s: %w", a.ID, err)
 		}
@@ -171,7 +171,7 @@ func flipUserMemberships(ctx context.Context, tx *sql.Tx, svc *service.Service, 
 			if m.UserID != userID {
 				continue
 			}
-			flipped, err := svc.UpdateMembershipStatusTx(ctx, tx, m.ID, status)
+			flipped, err := svc.UpdateComputeAllocationMembershipStatusTx(ctx, tx, m.ID, status)
 			if err != nil {
 				return nil, fmt.Errorf("update membership %s: %w", m.ID, err)
 			}

@@ -101,14 +101,14 @@ func (h *RequestProjectReactivateHandler) reactivateAllocationsAndPI(ctx context
 		return fmt.Errorf("list allocations: %w", err)
 	}
 	for _, a := range allocations {
-		a.Status = models.ACTIVE
+		a.Status = models.ComputeAllocationActive
 		if err := h.svc.UpdateComputeAllocationTx(ctx, tx, &a); err != nil {
 			return fmt.Errorf("reactivate allocation %s: %w", a.ID, err)
 		}
 		if _, err := h.svc.CreateComputeAllocationDiffTx(ctx, tx, &models.ComputeAllocationDiff{
 			ComputeAllocationID: a.ID,
 			DiffType:            "ALLOCATION_STATUS_CHANGE",
-			Status:              models.ACTIVE,
+			Status:              models.ComputeAllocationActive,
 			Description:         "Reactivated by AMIE request_project_reactivate",
 		}); err != nil {
 			return fmt.Errorf("record reactivate diff for %s: %w", a.ID, err)
@@ -116,7 +116,7 @@ func (h *RequestProjectReactivateHandler) reactivateAllocationsAndPI(ctx context
 		if project.ProjectPIID == "" {
 			continue
 		}
-		members, err := h.svc.ListMembersForAllocation(ctx, a.ID)
+		members, err := h.svc.ListComputeAllocationMembershipsForAllocation(ctx, a.ID)
 		if err != nil {
 			return fmt.Errorf("list memberships for allocation %s: %w", a.ID, err)
 		}
@@ -124,7 +124,7 @@ func (h *RequestProjectReactivateHandler) reactivateAllocationsAndPI(ctx context
 			if m.UserID != project.ProjectPIID {
 				continue
 			}
-			if _, err := h.svc.UpdateMembershipStatusTx(ctx, tx, m.ID, models.ACTIVE); err != nil {
+			if _, err := h.svc.UpdateComputeAllocationMembershipStatusTx(ctx, tx, m.ID, models.ComputeAllocationMembershipActive); err != nil {
 				return fmt.Errorf("reactivate PI membership %s: %w", m.ID, err)
 			}
 			if err := h.auditSvc.Log(ctx, tx, packet.ID, eventID, model.AuditReactivateMembership, "compute_allocation_membership", m.ID,

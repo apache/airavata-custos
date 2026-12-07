@@ -248,7 +248,7 @@ func (s *Service) desiredStorages(ctx context.Context, tx *sql.Tx, scope store.S
 		for _, typ := range slices.Sorted(maps.Keys(s.storageTargets[clusterID])) {
 			target := s.storageTargets[clusterID][typ]
 			for _, holder := range holdersOf(typ, target.Path) {
-				if holder.ClusterID != "" && holder.ClusterID != clusterID {
+				if holder.ComputeClusterID != "" && holder.ComputeClusterID != clusterID {
 					continue
 				}
 				values := map[string]string{"{user}": holder.Username, "{allocation}": holder.PosixGroup, "{name}": holder.Name}

@@ -30,9 +30,9 @@ const (
 	privilegeAuditRevoke = "PRIVILEGE_REVOKED"
 )
 
-// GrantPrivilege attaches privilege to userID. Caller (granterID) must hold
+// GrantUserPrivilege attaches privilege to userID. Caller (granterID) must hold
 // an active privileges:grant.
-func (s *Service) GrantPrivilege(ctx context.Context, userID string, privilege models.PrivilegeKey, granterID, reason string) (*models.UserPrivilege, error) {
+func (s *Service) GrantUserPrivilege(ctx context.Context, userID string, privilege models.PrivilegeKey, granterID, reason string) (*models.UserPrivilege, error) {
 	if userID == "" {
 		return nil, fmt.Errorf("%w: user_id is required", ErrInvalidInput)
 	}
@@ -56,14 +56,14 @@ func (s *Service) GrantPrivilege(ctx context.Context, userID string, privilege m
 		if err := s.assertGranterTx(ctx, tx, granterID); err != nil {
 			return err
 		}
-		existing, err := s.privileges.FindForUpdate(ctx, tx, userID, privilege)
+		existing, err := s.userPrivileges.FindForUpdate(ctx, tx, userID, privilege)
 		if err != nil {
 			return fmt.Errorf("lookup existing grant: %w", err)
 		}
 		if existing != nil {
 			return fmt.Errorf("%w: privilege %q is already active for user", ErrAlreadyExists, privilege)
 		}
-		if err := s.privileges.Create(ctx, tx, grant); err != nil {
+		if err := s.userPrivileges.Create(ctx, tx, grant); err != nil {
 			return fmt.Errorf("insert privilege grant: %w", err)
 		}
 		return s.writeAuditTx(ctx, tx, "user", privilegeAuditGrant, userID, map[string]any{
@@ -77,11 +77,11 @@ func (s *Service) GrantPrivilege(ctx context.Context, userID string, privilege m
 	return grant, nil
 }
 
-// RevokePrivilege removes the user's grant for privilege via DELETE. The
+// RevokeUserPrivilege removes the user's grant for privilege via DELETE. The
 // full revoke history (who, when, why) is captured in audit_events. The
 // meta-privilege (privileges:grant) cannot be self-revoked and cannot be
 // removed from the last holder.
-func (s *Service) RevokePrivilege(ctx context.Context, userID string, privilege models.PrivilegeKey, revokerID, reason string) error {
+func (s *Service) RevokeUserPrivilege(ctx context.Context, userID string, privilege models.PrivilegeKey, revokerID, reason string) error {
 	if userID == "" {
 		return fmt.Errorf("%w: user_id is required", ErrInvalidInput)
 	}
@@ -99,7 +99,7 @@ func (s *Service) RevokePrivilege(ctx context.Context, userID string, privilege 
 		if err := s.assertGranterTx(ctx, tx, revokerID); err != nil {
 			return err
 		}
-		existing, err := s.privileges.FindForUpdate(ctx, tx, userID, privilege)
+		existing, err := s.userPrivileges.FindForUpdate(ctx, tx, userID, privilege)
 		if err != nil {
 			return fmt.Errorf("lookup active grant: %w", err)
 		}
@@ -107,7 +107,7 @@ func (s *Service) RevokePrivilege(ctx context.Context, userID string, privilege 
 			return fmt.Errorf("%w: no active grant for privilege %q", ErrNotFound, privilege)
 		}
 		if privilege == models.PrivilegesGrant {
-			count, err := s.privileges.CountByPrivilege(ctx, tx, models.PrivilegesGrant)
+			count, err := s.userPrivileges.CountByPrivilege(ctx, tx, models.PrivilegesGrant)
 			if err != nil {
 				return fmt.Errorf("count meta holders: %w", err)
 			}
@@ -115,7 +115,7 @@ func (s *Service) RevokePrivilege(ctx context.Context, userID string, privilege 
 				return fmt.Errorf("%w: cannot revoke the last active %s", ErrInvalidInput, models.PrivilegesGrant)
 			}
 		}
-		if err := s.privileges.Delete(ctx, tx, userID, privilege); err != nil {
+		if err := s.userPrivileges.Delete(ctx, tx, userID, privilege); err != nil {
 			return fmt.Errorf("delete grant: %w", err)
 		}
 		return s.writeAuditTx(ctx, tx, "user", privilegeAuditRevoke, userID, map[string]any{
@@ -135,7 +135,7 @@ func (s *Service) HasPrivilege(ctx context.Context, userID string, privilege mod
 	if !models.IsKnownPrivilege(privilege) {
 		return false, fmt.Errorf("%w: unknown privilege %q", ErrInvalidInput, privilege)
 	}
-	direct, err := s.privileges.Find(ctx, userID, privilege)
+	direct, err := s.userPrivileges.Find(ctx, userID, privilege)
 	if err != nil {
 		return false, fmt.Errorf("lookup direct privilege: %w", err)
 	}
@@ -160,7 +160,7 @@ func (s *Service) ListUserPrivileges(ctx context.Context, userID string) ([]mode
 	if userID == "" {
 		return nil, fmt.Errorf("%w: user_id is required", ErrInvalidInput)
 	}
-	rows, err := s.privileges.ListByUser(ctx, userID)
+	rows, err := s.userPrivileges.ListByUser(ctx, userID)
 	if err != nil {
 		return nil, fmt.Errorf("list privileges: %w", err)
 	}
@@ -174,7 +174,7 @@ func (s *Service) EffectivePrivileges(ctx context.Context, userID string) ([]mod
 		return nil, fmt.Errorf("%w: user_id is required", ErrInvalidInput)
 	}
 	set := make(map[models.PrivilegeKey]struct{})
-	direct, err := s.privileges.ListByUser(ctx, userID)
+	direct, err := s.userPrivileges.ListByUser(ctx, userID)
 	if err != nil {
 		return nil, fmt.Errorf("list direct privileges: %w", err)
 	}
@@ -200,7 +200,7 @@ func (s *Service) ListPrivilegeHolders(ctx context.Context, privilege models.Pri
 	if !models.IsKnownPrivilege(privilege) {
 		return nil, fmt.Errorf("%w: unknown privilege %q", ErrInvalidInput, privilege)
 	}
-	rows, err := s.privileges.ListByPrivilege(ctx, privilege)
+	rows, err := s.userPrivileges.ListByPrivilege(ctx, privilege)
 	if err != nil {
 		return nil, fmt.Errorf("list privilege holders: %w", err)
 	}
