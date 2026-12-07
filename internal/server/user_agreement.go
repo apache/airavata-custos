@@ -127,7 +127,7 @@ func (s *Server) agreementDetail(ctx context.Context, a *models.UserAgreement) (
 // @Success	200	{array}	userAgreementListItem
 // @Failure	401	{object}	object{error=string}
 // @Failure	403	{object}	object{error=string}	"Caller lacks agreements:read"
-// @Router	/agreements [get]
+// @Router	/user-agreements [get]
 func (s *Server) listUserAgreements(w http.ResponseWriter, r *http.Request) {
 	rows, err := s.svc.ListUserAgreements(r.Context())
 	if err != nil {
@@ -155,7 +155,7 @@ func (s *Server) listUserAgreements(w http.ResponseWriter, r *http.Request) {
 // @Failure	401	{object}	object{error=string}
 // @Failure	403	{object}	object{error=string}	"Caller lacks agreements:read"
 // @Failure	404	{object}	object{error=string}
-// @Router	/agreements/{id} [get]
+// @Router	/user-agreements/{id} [get]
 func (s *Server) getUserAgreement(w http.ResponseWriter, r *http.Request) {
 	a, err := s.svc.GetUserAgreement(r.Context(), r.PathValue("id"))
 	if err != nil {
@@ -185,7 +185,7 @@ func (s *Server) writeAgreementDetail(w http.ResponseWriter, r *http.Request, st
 // @Failure	401	{object}	object{error=string}
 // @Failure	403	{object}	object{error=string}	"Caller lacks agreements:manage"
 // @Failure	409	{object}	object{error=string}	"That version already exists"
-// @Router	/agreements [post]
+// @Router	/user-agreements [post]
 func (s *Server) createUserAgreement(w http.ResponseWriter, r *http.Request) {
 	caller := common.RequireCaller(w, r)
 	if caller == nil {
@@ -218,7 +218,7 @@ func (s *Server) createUserAgreement(w http.ResponseWriter, r *http.Request) {
 // @Failure	403	{object}	object{error=string}	"Caller lacks agreements:manage"
 // @Failure	404	{object}	object{error=string}
 // @Failure	409	{object}	object{error=string}	"That version already exists"
-// @Router	/agreements/{id} [put]
+// @Router	/user-agreements/{id} [put]
 func (s *Server) updateUserAgreement(w http.ResponseWriter, r *http.Request) {
 	caller := common.RequireCaller(w, r)
 	if caller == nil {
@@ -246,7 +246,7 @@ func (s *Server) updateUserAgreement(w http.ResponseWriter, r *http.Request) {
 // @Failure	401	{object}	object{error=string}
 // @Failure	403	{object}	object{error=string}	"Caller lacks agreements:manage"
 // @Failure	404	{object}	object{error=string}
-// @Router	/agreements/{id} [delete]
+// @Router	/user-agreements/{id} [delete]
 func (s *Server) deleteUserAgreement(w http.ResponseWriter, r *http.Request) {
 	caller := common.RequireCaller(w, r)
 	if caller == nil {
@@ -270,7 +270,7 @@ func (s *Server) deleteUserAgreement(w http.ResponseWriter, r *http.Request) {
 // @Failure	401	{object}	object{error=string}
 // @Failure	403	{object}	object{error=string}	"Caller lacks agreements:manage"
 // @Failure	404	{object}	object{error=string}
-// @Router	/agreements/{id}/publish [post]
+// @Router	/user-agreements/{id}/publish [post]
 func (s *Server) publishUserAgreement(w http.ResponseWriter, r *http.Request) {
 	caller := common.RequireCaller(w, r)
 	if caller == nil {
@@ -296,7 +296,7 @@ func (s *Server) publishUserAgreement(w http.ResponseWriter, r *http.Request) {
 // @Failure	401	{object}	object{error=string}
 // @Failure	403	{object}	object{error=string}	"Caller lacks agreements:manage"
 // @Failure	404	{object}	object{error=string}
-// @Router	/agreements/{id}/remove [post]
+// @Router	/user-agreements/{id}/remove [post]
 func (s *Server) removeUserAgreement(w http.ResponseWriter, r *http.Request) {
 	caller := common.RequireCaller(w, r)
 	if caller == nil {
@@ -324,7 +324,7 @@ func (s *Server) removeUserAgreement(w http.ResponseWriter, r *http.Request) {
 // @Failure	401	{object}	object{error=string}
 // @Failure	403	{object}	object{error=string}	"Caller lacks agreements:read"
 // @Failure	404	{object}	object{error=string}
-// @Router	/agreements/{id}/acceptances [get]
+// @Router	/user-agreements/{id}/acceptances [get]
 func (s *Server) listUserAgreementAcceptances(w http.ResponseWriter, r *http.Request) {
 	ctx, id, q := r.Context(), r.PathValue("id"), r.URL.Query()
 	status := q.Get("status")
