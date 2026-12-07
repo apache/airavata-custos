@@ -14,7 +14,7 @@ definitions:
         type: string
       membership_status:
         allOf:
-        - $ref: '#/definitions/AllocationStatus'
+        - $ref: '#/definitions/ComputeAllocationMembershipStatus'
         description: ACTIVE, INACTIVE, etc.
       role:
         type: string
@@ -30,16 +30,6 @@ definitions:
       total_su_amount:
         type: number
     type: object
-  AllocationStatus:
-    enum:
-    - ACTIVE
-    - INACTIVE
-    - DELETED
-    type: string
-    x-enum-varnames:
-    - ACTIVE
-    - INACTIVE
-    - DELETED
   AuditEvent:
     properties:
       details:
@@ -72,12 +62,12 @@ definitions:
       trace_id:
         type: string
     type: object
-  CallerClusterAccount:
+  CallerComputeClusterUser:
     properties:
       access_level:
-        $ref: '#/definitions/ClusterAccessLevel'
+        $ref: '#/definitions/ComputeClusterUserAccessLevel'
       approval_status:
-        $ref: '#/definitions/ClusterAccountApproval'
+        $ref: '#/definitions/ComputeClusterUserApproval'
       cluster_name:
         type: string
       compute_cluster_id:
@@ -106,7 +96,7 @@ definitions:
     properties:
       cluster_accounts:
         items:
-          $ref: '#/definitions/CallerClusterAccount'
+          $ref: '#/definitions/CallerComputeClusterUser'
         type: array
       consent:
         $ref: '#/definitions/consentView'
@@ -133,77 +123,6 @@ definitions:
         type: array
       role:
         $ref: '#/definitions/Role'
-    type: object
-  ClusterAccessLevel:
-    enum:
-    - USER
-    - ADMIN
-    type: string
-    x-enum-varnames:
-    - ClusterAccessUser
-    - ClusterAccessAdmin
-  ClusterAccountApproval:
-    enum:
-    - PENDING
-    - APPROVED
-    - DENIED
-    type: string
-    x-enum-varnames:
-    - ClusterAccountPending
-    - ClusterAccountApproved
-    - ClusterAccountDenied
-  ClusterAccountListResponse:
-    properties:
-      items:
-        items:
-          $ref: '#/definitions/ClusterAccountResponse'
-        type: array
-      total:
-        type: integer
-    type: object
-  ClusterAccountResponse:
-    properties:
-      access_level:
-        $ref: '#/definitions/ClusterAccessLevel'
-      allocation_id:
-        type: string
-      allocation_name:
-        type: string
-      approval_status:
-        $ref: '#/definitions/ClusterAccountApproval'
-      cluster_name:
-        type: string
-      compute_cluster_id:
-        type: string
-      display_name:
-        type: string
-      email:
-        type: string
-      id:
-        type: string
-      local_username:
-        description: The username of the user on the compute cluster, which may be
-          different from their Airavata Custos username.
-        type: string
-      project_id:
-        type: string
-      provisioned_at:
-        description: When the account was provisioned into the registry; nil until
-          then.
-        type: string
-      requested_at:
-        type: string
-      review_note:
-        type: string
-      reviewed_at:
-        type: string
-      reviewed_by:
-        description: The admin who approved or denied the cluster account.
-        type: string
-      reviewer_name:
-        type: string
-      user_id:
-        type: string
     type: object
   ComputeAllocation:
     properties:
@@ -232,7 +151,7 @@ definitions:
         type: string
       status:
         allOf:
-        - $ref: '#/definitions/AllocationStatus'
+        - $ref: '#/definitions/ComputeAllocationStatus'
         description: ACTIVE, INACTIVE, DELETED, etc.
     type: object
   ComputeAllocationChangeRequest:
@@ -254,7 +173,7 @@ definitions:
         type: string
       requested_status:
         allOf:
-        - $ref: '#/definitions/AllocationStatus'
+        - $ref: '#/definitions/ComputeAllocationStatus'
         description: ACTIVE, INACTIVE, DELETED, etc.
       requested_su_amount:
         description: The requested allocation amount in SUs, e.g., 1200 SUs, etc.
@@ -302,7 +221,7 @@ definitions:
         type: number
       status:
         allOf:
-        - $ref: '#/definitions/AllocationStatus'
+        - $ref: '#/definitions/ComputeAllocationStatus'
         description: ACTIVE, INACTIVE, DELETED, etc.
       timestamp:
         description: The time when the diff was generated.
@@ -327,7 +246,7 @@ definitions:
         type: string
       membership_status:
         allOf:
-        - $ref: '#/definitions/AllocationStatus'
+        - $ref: '#/definitions/ComputeAllocationMembershipStatus'
         description: ACTIVE, INACTIVE, etc.
       start_time:
         type: string
@@ -351,6 +270,16 @@ definitions:
           is granted for.
         type: integer
     type: object
+  ComputeAllocationMembershipStatus:
+    enum:
+    - ACTIVE
+    - INACTIVE
+    - DELETED
+    type: string
+    x-enum-varnames:
+    - ComputeAllocationMembershipActive
+    - ComputeAllocationMembershipInactive
+    - ComputeAllocationMembershipDeleted
   ComputeAllocationResource:
     properties:
       compute_cluster_id:
@@ -431,6 +360,16 @@ definitions:
       total_used_su:
         type: number
     type: object
+  ComputeAllocationStatus:
+    enum:
+    - ACTIVE
+    - INACTIVE
+    - DELETED
+    type: string
+    x-enum-varnames:
+    - ComputeAllocationActive
+    - ComputeAllocationInactive
+    - ComputeAllocationDeleted
   ComputeAllocationUsage:
     properties:
       compute_allocation_id:
@@ -471,9 +410,9 @@ definitions:
   ComputeClusterUser:
     properties:
       access_level:
-        $ref: '#/definitions/ClusterAccessLevel'
+        $ref: '#/definitions/ComputeClusterUserAccessLevel'
       approval_status:
-        $ref: '#/definitions/ClusterAccountApproval'
+        $ref: '#/definitions/ComputeClusterUserApproval'
       compute_cluster_id:
         type: string
       id:
@@ -492,6 +431,77 @@ definitions:
         type: string
       reviewed_by:
         description: The admin who approved or denied the cluster account.
+        type: string
+      user_id:
+        type: string
+    type: object
+  ComputeClusterUserAccessLevel:
+    enum:
+    - USER
+    - ADMIN
+    type: string
+    x-enum-varnames:
+    - ComputeClusterUserAccessUser
+    - ComputeClusterUserAccessAdmin
+  ComputeClusterUserApproval:
+    enum:
+    - PENDING
+    - APPROVED
+    - DENIED
+    type: string
+    x-enum-varnames:
+    - ComputeClusterUserPending
+    - ComputeClusterUserApproved
+    - ComputeClusterUserDenied
+  ComputeClusterUserListResponse:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/ComputeClusterUserResponse'
+        type: array
+      total:
+        type: integer
+    type: object
+  ComputeClusterUserResponse:
+    properties:
+      access_level:
+        $ref: '#/definitions/ComputeClusterUserAccessLevel'
+      allocation_id:
+        type: string
+      allocation_name:
+        type: string
+      approval_status:
+        $ref: '#/definitions/ComputeClusterUserApproval'
+      cluster_name:
+        type: string
+      compute_cluster_id:
+        type: string
+      display_name:
+        type: string
+      email:
+        type: string
+      id:
+        type: string
+      local_username:
+        description: The username of the user on the compute cluster, which may be
+          different from their Airavata Custos username.
+        type: string
+      project_id:
+        type: string
+      provisioned_at:
+        description: When the account was provisioned into the registry; nil until
+          then.
+        type: string
+      requested_at:
+        type: string
+      review_note:
+        type: string
+      reviewed_at:
+        type: string
+      reviewed_by:
+        description: The admin who approved or denied the cluster account.
+        type: string
+      reviewer_name:
         type: string
       user_id:
         type: string
@@ -1291,7 +1301,7 @@ definitions:
       username:
         type: string
     type: object
-  denyClusterAccountRequest:
+  denyComputeClusterUserRequest:
     properties:
       note:
         type: string
@@ -1301,18 +1311,18 @@ definitions:
       email:
         type: string
     type: object
-  grantPrivilegeRequest:
-    properties:
-      privilege:
-        $ref: '#/definitions/PrivilegeKey'
-      reason:
-        type: string
-    type: object
   grantRoleRequest:
     properties:
       reason:
         type: string
       role_id:
+        type: string
+    type: object
+  grantUserPrivilegeRequest:
+    properties:
+      privilege:
+        $ref: '#/definitions/PrivilegeKey'
+      reason:
         type: string
     type: object
   mergeUsersRequest:
@@ -1356,12 +1366,12 @@ definitions:
       user:
         $ref: '#/definitions/actorView'
     type: object
-  revokePrivilegeRequest:
+  revokeRoleRequest:
     properties:
       reason:
         type: string
     type: object
-  revokeRoleRequest:
+  revokeUserPrivilegeRequest:
     properties:
       reason:
         type: string
@@ -2377,7 +2387,7 @@ paths:
         schema:
           properties:
             membership_status:
-              $ref: '#/definitions/AllocationStatus'
+              $ref: '#/definitions/ComputeAllocationMembershipStatus'
           type: object
       produces:
       - application/json
@@ -3447,7 +3457,7 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/ClusterAccountListResponse'
+            $ref: '#/definitions/ComputeClusterUserListResponse'
         "400":
           description: Bad Request
           schema:
@@ -3633,7 +3643,7 @@ paths:
         name: request
         required: true
         schema:
-          $ref: '#/definitions/denyClusterAccountRequest'
+          $ref: '#/definitions/denyComputeClusterUserRequest'
       produces:
       - application/json
       responses:
@@ -6389,7 +6399,7 @@ paths:
         name: request
         required: true
         schema:
-          $ref: '#/definitions/grantPrivilegeRequest'
+          $ref: '#/definitions/grantUserPrivilegeRequest'
       produces:
       - application/json
       responses:
@@ -6469,7 +6479,7 @@ paths:
         in: body
         name: request
         schema:
-          $ref: '#/definitions/revokePrivilegeRequest'
+          $ref: '#/definitions/revokeUserPrivilegeRequest'
       responses:
         "204":
           description: No Content
