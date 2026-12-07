@@ -34,8 +34,8 @@ import (
 	"github.com/apache/airavata-custos/pkg/service"
 )
 
-// Subscriber drives the orchestrator from four events,
-// ComputeClusterUserApproveEvent, ComputeClusterUserDeleteEvent, UserOnboardedEvent, and UserMergeEvent.
+// Subscriber drives the orchestrator from five events,
+// ComputeClusterUserApproveEvent, ComputeClusterUserDeleteEvent, UserOnboardedEvent, UserMergeEvent and UserUpdateEvent.
 // All are ignored if the user doesn't have a cluster account on `CustosClusterID`.
 type Subscriber struct {
 	ops             provisioner
@@ -48,6 +48,7 @@ type Subscriber struct {
 type provisioner interface {
 	EnsureClusterAccount(ctx context.Context, cu *models.ComputeClusterUser) error
 	LinkUserToAccountPerson(ctx context.Context, cu *models.ComputeClusterUser) error
+	ChangeClusterAccountStatus(ctx context.Context, cu *models.ComputeClusterUser) error
 	RemoveClusterAccount(ctx context.Context, cu *models.ComputeClusterUser) error
 	EnsureClusterAdminMembership(ctx context.Context, cu *models.ComputeClusterUser) error
 	EnsureAllocationGroup(ctx context.Context, a *models.ComputeAllocation) error
@@ -71,6 +72,7 @@ func (s *Subscriber) RegisterSubscribers(subscriber string) {
 	s.bus.SubscribeComputeClusterUserDeleted(subscriber, s.handleClusterUserDeleted)
 	s.bus.SubscribeUserOnboarded(subscriber, s.handleUserOnboarded)
 	s.bus.SubscribeUserMerged(subscriber, s.handleUserMerged)
+	s.bus.SubscribeUserUpdated(subscriber, s.handleUserUpdated)
 
 	s.bus.SubscribeComputeAllocationCreated(subscriber, s.handleComputeAllocationChanged)
 	s.bus.SubscribeComputeAllocationUpdated(subscriber, s.handleComputeAllocationChanged)
@@ -116,6 +118,21 @@ func (s *Subscriber) handleUserMerged(ctx context.Context, merge models.UserMerg
 		return err
 	}
 	return s.ops.EnsureClusterAccount(ctx, cu)
+}
+
+// handleUserUpdated sets a provisioned account's registry status from the user's.
+func (s *Subscriber) handleUserUpdated(ctx context.Context, user models.User) error {
+	cu, err := s.core.GetComputeClusterUserByPair(ctx, s.custosClusterID, user.ID)
+	if errors.Is(err, service.ErrNotFound) {
+		return nil
+	}
+	if err != nil || cu.ProvisionedAt == nil {
+		return err
+	}
+	ctx = audit.WithSource(ctx, "comanage")
+	ctx, span := tracing.Start(ctx, "comanage.user_updated")
+	defer span.End()
+	return s.ops.ChangeClusterAccountStatus(ctx, cu)
 }
 
 // handleUserOnboarded re-runs provisioning once the `User` has a `sub`.
