@@ -170,16 +170,16 @@ export const agreementsHandlers = [
     HttpResponse.json({ agreement_id: params["id"], accepted_at: new Date().toISOString() }),
   ),
 
-  http.get("*/api/v1/agreements", () =>
+  http.get("*/api/v1/user-agreements", () =>
     HttpResponse.json(agreements.map(({ created_by, published_by, removed_by, ...rest }) => rest)),
   ),
 
-  http.get("*/api/v1/agreements/:id", ({ params }) => {
+  http.get("*/api/v1/user-agreements/:id", ({ params }) => {
     const found = find(params["id"]);
     return found ? HttpResponse.json(found) : notFound();
   }),
 
-  http.get("*/api/v1/agreements/:id/acceptances", ({ params, request }) => {
+  http.get("*/api/v1/user-agreements/:id/acceptances", ({ params, request }) => {
     const url = new URL(request.url);
     const status = url.searchParams.get("status") ?? "accepted";
     const limit = Number(url.searchParams.get("limit") ?? 50);
@@ -192,7 +192,7 @@ export const agreementsHandlers = [
     });
   }),
 
-  http.post("*/api/v1/agreements", async ({ request }) => {
+  http.post("*/api/v1/user-agreements", async ({ request }) => {
     const body = (await request.json()) as AgreementDraft;
     if (versionTaken(body.version_label)) return conflict();
     const created: AgreementDetail = {
@@ -210,7 +210,7 @@ export const agreementsHandlers = [
     return HttpResponse.json(created, { status: 201 });
   }),
 
-  http.put("*/api/v1/agreements/:id", async ({ params, request }) => {
+  http.put("*/api/v1/user-agreements/:id", async ({ params, request }) => {
     const found = find(params["id"]);
     if (!found) return notFound();
     const body = (await request.json()) as AgreementDraft;
@@ -219,7 +219,7 @@ export const agreementsHandlers = [
     return HttpResponse.json(found);
   }),
 
-  http.post("*/api/v1/agreements/:id/publish", ({ params }) => {
+  http.post("*/api/v1/user-agreements/:id/publish", ({ params }) => {
     const found = find(params["id"]);
     if (!found) return notFound();
     Object.assign(found, {
@@ -230,7 +230,7 @@ export const agreementsHandlers = [
     return HttpResponse.json(found);
   }),
 
-  http.post("*/api/v1/agreements/:id/remove", ({ params }) => {
+  http.post("*/api/v1/user-agreements/:id/remove", ({ params }) => {
     const found = find(params["id"]);
     if (!found) return notFound();
     Object.assign(found, {
@@ -241,7 +241,7 @@ export const agreementsHandlers = [
     return HttpResponse.json(found);
   }),
 
-  http.delete("*/api/v1/agreements/:id", ({ params }) => {
+  http.delete("*/api/v1/user-agreements/:id", ({ params }) => {
     const found = find(params["id"]);
     if (!found) return notFound();
     agreements.splice(agreements.indexOf(found), 1);
