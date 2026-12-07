@@ -17,11 +17,12 @@
 
 import {
   zAllocationMembershipResponse,
-  zAllocationStatus,
   zComputeAllocation,
   zComputeAllocationChangeRequest,
   zComputeAllocationChangeRequestInput,
   zComputeAllocationMembershipInput,
+  zComputeAllocationMembershipStatus,
+  zComputeAllocationStatus,
 } from "@/generated/core/zod.gen";
 import { z } from "zod";
 
@@ -77,14 +78,14 @@ export const createMembershipPayloadSchema = zComputeAllocationMembershipInput.e
   user_id: z.string().min(1),
   start_time: z.string().min(1),
   end_time: z.string().min(1),
-  membership_status: zAllocationStatus.default("ACTIVE"),
+  membership_status: zComputeAllocationMembershipStatus.default("ACTIVE"),
 });
 export type CreateMembershipPayload = z.input<typeof createMembershipPayloadSchema>;
 
 export const createChangeRequestPayloadSchema = zComputeAllocationChangeRequestInput.extend({
   compute_allocation_id: z.string().min(1),
   requested_su_amount: z.number().nonnegative(),
-  requested_status: zAllocationStatus,
+  requested_status: zComputeAllocationStatus,
   reason: z.string().min(1),
   requester_id: z.string().min(1),
 });

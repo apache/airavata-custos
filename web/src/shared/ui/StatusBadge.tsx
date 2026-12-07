@@ -16,7 +16,7 @@
 // under the License.
 
 import type { ChangeRequestStatus } from "@/features/core/allocations/schemas";
-import type { AllocationStatus } from "@/generated/core/zod.gen";
+import type { ComputeAllocationStatus } from "@/generated/core/zod.gen";
 import { cn } from "@/lib/utils";
 
 export type StatusBadgeVariant =
@@ -76,7 +76,7 @@ export function StatusBadge({ variant, label, className }: StatusBadgeProps) {
 }
 
 export function statusBadgeVariantFromAllocationStatus(
-  status: AllocationStatus,
+  status: ComputeAllocationStatus,
 ): StatusBadgeVariant {
   if (status === "ACTIVE") return "active";
   if (status === "INACTIVE") return "inactive";

@@ -39,10 +39,10 @@ import signerCertificatesFixture from "@/features/core/signer/__fixtures__/certi
 import { certificateSchema } from "@/features/core/signer/schemas";
 import { zJob, zUsageSummary } from "@/generated/analytics/zod.gen";
 import {
-  zAllocationStatus,
   zComputeAllocationDiff,
   zComputeAllocationResource,
   zComputeAllocationResourceRate,
+  zComputeAllocationStatus,
   zComputeAllocationUsage,
   zComputeCluster,
   zComputeClusterUser,
@@ -73,9 +73,9 @@ describe("MSW fixtures pass current Zod schemas", () => {
     expect(result.success, JSON.stringify(result.error?.issues, null, 2)).toBe(true);
   });
 
-  it("allocation status fixture values validate against zAllocationStatus", () => {
+  it("allocation status fixture values validate against zComputeAllocationStatus", () => {
     const statuses = allocationsFixture.map((a) => a.status);
-    const result = z.array(zAllocationStatus).safeParse(statuses);
+    const result = z.array(zComputeAllocationStatus).safeParse(statuses);
     expect(result.success, JSON.stringify(result.error?.issues, null, 2)).toBe(true);
   });
 
