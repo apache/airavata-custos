@@ -88,7 +88,7 @@ func (f *fakeSlurmClient) all() []client.Association {
 
 type mockOpts struct {
 	allocationName    string
-	allocationStatus  models.AllocationStatus
+	allocationStatus  models.ComputeAllocationStatus
 	unmanagedAccounts bool
 	provisionedAt     *time.Time
 	resources         []models.ComputeAllocationResource
@@ -99,7 +99,7 @@ type mockOpts struct {
 func coreMock(o mockOpts) *service.CoreServiceMock {
 	allocStatus := o.allocationStatus
 	if allocStatus == "" {
-		allocStatus = models.ACTIVE
+		allocStatus = models.ComputeAllocationActive
 	}
 	resources := o.resources
 	if resources == nil {
@@ -159,10 +159,10 @@ func coreMock(o mockOpts) *service.CoreServiceMock {
 		ListAllocationsForUserFunc: func(ctx context.Context, userID string) ([]models.ComputeAllocationMembership, error) {
 			return o.memberships, nil
 		},
-		ListMembersForAllocationFunc: func(ctx context.Context, allocationID string) ([]store.MembershipWithUser, error) {
-			out := make([]store.MembershipWithUser, 0, len(o.memberships))
+		ListComputeAllocationMembershipsForAllocationFunc: func(ctx context.Context, allocationID string) ([]store.ComputeAllocationMembershipWithUser, error) {
+			out := make([]store.ComputeAllocationMembershipWithUser, 0, len(o.memberships))
 			for _, m := range o.memberships {
-				out = append(out, store.MembershipWithUser{ComputeAllocationMembership: m})
+				out = append(out, store.ComputeAllocationMembershipWithUser{ComputeAllocationMembership: m})
 			}
 			return out, nil
 		},
@@ -180,7 +180,7 @@ func ago(d time.Duration) *time.Time {
 func testMembership() models.ComputeAllocationMembership {
 	return models.ComputeAllocationMembership{
 		ID: "mem-1", ComputeAllocationID: "alloc-1", UserID: "user-1",
-		MembershipStatus: models.ACTIVE,
+		MembershipStatus: models.ComputeAllocationMembershipActive,
 	}
 }
 
@@ -394,7 +394,7 @@ func TestReconcilerWritesAssociationsForProvisionedMembers(t *testing.T) {
 // A member with no account on another cluster must not stop this cluster's pass.
 func TestReconcilerSkipsMembershipsOnUnprovisionedClusters(t *testing.T) {
 	elsewhere := models.ComputeAllocationMembership{
-		ID: "mem-2", ComputeAllocationID: "alloc-2", UserID: "user-1", MembershipStatus: models.ACTIVE,
+		ID: "mem-2", ComputeAllocationID: "alloc-2", UserID: "user-1", MembershipStatus: models.ComputeAllocationMembershipActive,
 	}
 	core := coreMock(mockOpts{
 		provisionedAt: ago(time.Minute),
@@ -425,7 +425,7 @@ func TestReconcilerSkipsMembershipsOnUnprovisionedClusters(t *testing.T) {
 // Another cluster's memberships are not written here.
 func TestReconcilerLeavesOtherClustersAssociations(t *testing.T) {
 	elsewhere := models.ComputeAllocationMembership{
-		ID: "mem-2", ComputeAllocationID: "alloc-2", UserID: "user-1", MembershipStatus: models.ACTIVE,
+		ID: "mem-2", ComputeAllocationID: "alloc-2", UserID: "user-1", MembershipStatus: models.ComputeAllocationMembershipActive,
 	}
 	core := coreMock(mockOpts{
 		provisionedAt: ago(time.Minute),
@@ -474,7 +474,7 @@ func TestReconcilerSkipsUnprovisionedAndTooFreshAccounts(t *testing.T) {
 
 func TestReconcilerSkipsInactiveMemberships(t *testing.T) {
 	inactive := testMembership()
-	inactive.MembershipStatus = models.INACTIVE
+	inactive.MembershipStatus = models.ComputeAllocationMembershipInactive
 	core := coreMock(mockOpts{
 		provisionedAt: ago(time.Minute),
 		memberships:   []models.ComputeAllocationMembership{inactive},

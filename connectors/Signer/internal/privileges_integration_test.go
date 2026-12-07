@@ -76,7 +76,7 @@ func TestSignerPrivileges_GrantableAndHeldBySuperAdmin(t *testing.T) {
 	if _, err := database.Exec("INSERT INTO users (id, organization_id, first_name, last_name, middle_name, email, status) SELECT $1, organization_id, 'Jane', 'Doe', '', 'jdoe@example.edu', $2 FROM users WHERE id = $3", operatorID, string(models.UserActive), adminID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := svc.GrantPrivilege(ctx, operatorID, CertificatesRead, adminID, "certificate audits"); err != nil {
+	if _, err := svc.GrantUserPrivilege(ctx, operatorID, CertificatesRead, adminID, "certificate audits"); err != nil {
 		t.Fatal(err)
 	}
 	operatorPrivs, err := svc.EffectivePrivileges(ctx, operatorID)

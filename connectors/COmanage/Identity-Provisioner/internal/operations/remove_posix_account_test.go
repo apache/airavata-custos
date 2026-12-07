@@ -77,7 +77,7 @@ func TestRemoveClusterAccount_TakesAnAdminOutOfTheAdminGroup(t *testing.T) {
 	srv := mockComanageServer(t, reg)
 	defer srv.Close()
 
-	cu := &models.ComputeClusterUser{ID: "ccu-1", UserID: "user-1", LocalUsername: "jdoe", AccessLevel: models.ClusterAccessAdmin}
+	cu := &models.ComputeClusterUser{ID: "ccu-1", UserID: "user-1", LocalUsername: "jdoe", AccessLevel: models.ComputeClusterUserAccessAdmin}
 	if err := newOrchestratorForTest(t, srv, adminCore(), adminGroupName).RemoveClusterAccount(context.Background(), cu); err != nil {
 		t.Fatalf("RemoveClusterAccount: %v", err)
 	}
@@ -93,7 +93,7 @@ func TestRemoveClusterAccount_SecondRunChangesNothing(t *testing.T) {
 	srv := mockComanageServer(t, reg)
 	defer srv.Close()
 
-	cu := &models.ComputeClusterUser{ID: "ccu-1", UserID: "user-1", LocalUsername: "jdoe", AccessLevel: models.ClusterAccessAdmin}
+	cu := &models.ComputeClusterUser{ID: "ccu-1", UserID: "user-1", LocalUsername: "jdoe", AccessLevel: models.ComputeClusterUserAccessAdmin}
 	if err := newOrchestratorForTest(t, srv, adminCore(), adminGroupName).RemoveClusterAccount(context.Background(), cu); err != nil {
 		t.Fatalf("RemoveClusterAccount: %v", err)
 	}

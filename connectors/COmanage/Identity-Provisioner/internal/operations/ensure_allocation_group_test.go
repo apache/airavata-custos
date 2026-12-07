@@ -30,7 +30,7 @@ import (
 
 func TestEnsureAllocationGroup_RemovesExtraAndDuplicateMemberRows(t *testing.T) {
 	name := "proj-grant"
-	alloc := &models.ComputeAllocation{ID: "alloc-1", Status: models.ACTIVE, PosixGroup: &name}
+	alloc := &models.ComputeAllocation{ID: "alloc-1", Status: models.ComputeAllocationActive, PosixGroup: &name}
 	row := func(id, person int) client.CoGroupMemberListOne {
 		return client.CoGroupMemberListOne{Id: id, CoGroupId: 55, Person: client.IdentifierParent{Type: "CO", Id: person}, Member: true}
 	}
@@ -39,8 +39,8 @@ func TestEnsureAllocationGroup_RemovesExtraAndDuplicateMemberRows(t *testing.T) 
 	defer srv.Close()
 	core := adminCore()
 	provisioned := time.Now()
-	core.members = []store.MembershipWithUser{
-		{ComputeAllocationMembership: models.ComputeAllocationMembership{UserID: "user-1", MembershipStatus: models.ACTIVE}, ProvisionedAt: &provisioned},
+	core.members = []store.ComputeAllocationMembershipWithUser{
+		{ComputeAllocationMembership: models.ComputeAllocationMembership{UserID: "user-1", MembershipStatus: models.ComputeAllocationMembershipActive}, ProvisionedAt: &provisioned},
 	}
 	if err := newOrchestratorForTest(t, srv, core, "").EnsureAllocationGroup(context.Background(), alloc); err != nil {
 		t.Fatalf("sync: %v", err)

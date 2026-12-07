@@ -29,7 +29,7 @@ import (
 	"github.com/apache/airavata-custos/pkg/models"
 )
 
-func TestGrantPrivilege_HappyPath(t *testing.T) {
+func TestGrantUserPrivilege_HappyPath(t *testing.T) {
 	database := setupTestDB(t)
 	svc := newTestService(database)
 
@@ -37,9 +37,9 @@ func TestGrantPrivilege_HappyPath(t *testing.T) {
 	target := seedUser(t, database, "target@example.edu")
 	seedPrivilegesGrant(t, database, granter)
 
-	grant, err := svc.GrantPrivilege(ctx(), target, models.ClustersRead, granter, "ops view")
+	grant, err := svc.GrantUserPrivilege(ctx(), target, models.ClustersRead, granter, "ops view")
 	if err != nil {
-		t.Fatalf("GrantPrivilege: %v", err)
+		t.Fatalf("GrantUserPrivilege: %v", err)
 	}
 	if grant.UserID != target || grant.Privilege != models.ClustersRead {
 		t.Errorf("grant payload mismatch: %+v", grant)
@@ -54,13 +54,13 @@ func TestGrantPrivilege_HappyPath(t *testing.T) {
 	}
 }
 
-func TestGrantPrivilege_RejectsGranterWithoutMeta(t *testing.T) {
+func TestGrantUserPrivilege_RejectsGranterWithoutMeta(t *testing.T) {
 	database := setupTestDB(t)
 	svc := newTestService(database)
 	granter := seedUser(t, database, "granter@example.edu")
 	target := seedUser(t, database, "target@example.edu")
 	// granter has NO privileges:grant.
-	_, err := svc.GrantPrivilege(ctx(), target, models.ClustersRead, granter, "")
+	_, err := svc.GrantUserPrivilege(ctx(), target, models.ClustersRead, granter, "")
 	if !errors.Is(err, ErrInvalidInput) {
 		t.Errorf("granter w/o meta: got err=%v, want ErrInvalidInput", err)
 	}
@@ -69,41 +69,41 @@ func TestGrantPrivilege_RejectsGranterWithoutMeta(t *testing.T) {
 	}
 }
 
-func TestGrantPrivilege_RejectsUnknownPrivilege(t *testing.T) {
+func TestGrantUserPrivilege_RejectsUnknownPrivilege(t *testing.T) {
 	svc := newTestService(setupTestDB(t))
-	_, err := svc.GrantPrivilege(ctx(), "u", "bogus:thing", "g", "")
+	_, err := svc.GrantUserPrivilege(ctx(), "u", "bogus:thing", "g", "")
 	if !errors.Is(err, ErrInvalidInput) {
 		t.Errorf("unknown privilege: got err=%v, want ErrInvalidInput", err)
 	}
 }
 
-func TestGrantPrivilege_DuplicateActiveReturnsAlreadyExists(t *testing.T) {
+func TestGrantUserPrivilege_DuplicateActiveReturnsAlreadyExists(t *testing.T) {
 	database := setupTestDB(t)
 	svc := newTestService(database)
 	granter := seedUser(t, database, "granter@example.edu")
 	target := seedUser(t, database, "target@example.edu")
 	seedPrivilegesGrant(t, database, granter)
 
-	if _, err := svc.GrantPrivilege(ctx(), target, models.ClustersRead, granter, ""); err != nil {
+	if _, err := svc.GrantUserPrivilege(ctx(), target, models.ClustersRead, granter, ""); err != nil {
 		t.Fatalf("first grant: %v", err)
 	}
-	_, err := svc.GrantPrivilege(ctx(), target, models.ClustersRead, granter, "")
+	_, err := svc.GrantUserPrivilege(ctx(), target, models.ClustersRead, granter, "")
 	if !errors.Is(err, ErrAlreadyExists) {
 		t.Errorf("duplicate grant: got err=%v, want ErrAlreadyExists", err)
 	}
 }
 
-func TestRevokePrivilege_HappyPath(t *testing.T) {
+func TestRevokeUserPrivilege_HappyPath(t *testing.T) {
 	database := setupTestDB(t)
 	svc := newTestService(database)
 	granter := seedUser(t, database, "granter@example.edu")
 	target := seedUser(t, database, "target@example.edu")
 	seedPrivilegesGrant(t, database, granter)
-	if _, err := svc.GrantPrivilege(ctx(), target, models.ClustersRead, granter, ""); err != nil {
+	if _, err := svc.GrantUserPrivilege(ctx(), target, models.ClustersRead, granter, ""); err != nil {
 		t.Fatalf("grant: %v", err)
 	}
-	if err := svc.RevokePrivilege(ctx(), target, models.ClustersRead, granter, "no longer needed"); err != nil {
-		t.Fatalf("RevokePrivilege: %v", err)
+	if err := svc.RevokeUserPrivilege(ctx(), target, models.ClustersRead, granter, "no longer needed"); err != nil {
+		t.Fatalf("RevokeUserPrivilege: %v", err)
 	}
 	if has, err := svc.HasPrivilege(ctx(), target, models.ClustersRead); err != nil || has {
 		t.Errorf("HasPrivilege after revoke: has=%v err=%v", has, err)
@@ -113,25 +113,25 @@ func TestRevokePrivilege_HappyPath(t *testing.T) {
 	}
 }
 
-func TestRevokePrivilege_RejectsSelfRevokeOfMeta(t *testing.T) {
+func TestRevokeUserPrivilege_RejectsSelfRevokeOfMeta(t *testing.T) {
 	database := setupTestDB(t)
 	svc := newTestService(database)
 	caller := seedUser(t, database, "caller@example.edu")
 	seedPrivilegesGrant(t, database, caller)
 
-	err := svc.RevokePrivilege(ctx(), caller, models.PrivilegesGrant, caller, "self")
+	err := svc.RevokeUserPrivilege(ctx(), caller, models.PrivilegesGrant, caller, "self")
 	if !errors.Is(err, ErrInvalidInput) {
 		t.Errorf("self-revoke meta: got err=%v, want ErrInvalidInput", err)
 	}
 }
 
-func TestRevokePrivilege_NoActiveGrant_ReturnsNotFound(t *testing.T) {
+func TestRevokeUserPrivilege_NoActiveGrant_ReturnsNotFound(t *testing.T) {
 	database := setupTestDB(t)
 	svc := newTestService(database)
 	granter := seedUser(t, database, "granter@example.edu")
 	target := seedUser(t, database, "target@example.edu")
 	seedPrivilegesGrant(t, database, granter)
-	err := svc.RevokePrivilege(ctx(), target, models.ClustersRead, granter, "")
+	err := svc.RevokeUserPrivilege(ctx(), target, models.ClustersRead, granter, "")
 	if !errors.Is(err, ErrNotFound) {
 		t.Errorf("revoke with no active grant: got err=%v, want ErrNotFound", err)
 	}
@@ -156,13 +156,13 @@ func TestListUserPrivileges_ReturnsActiveOnly(t *testing.T) {
 	granter := seedUser(t, database, "granter@example.edu")
 	target := seedUser(t, database, "target@example.edu")
 	seedPrivilegesGrant(t, database, granter)
-	if _, err := svc.GrantPrivilege(ctx(), target, models.ClustersWrite, granter, ""); err != nil {
+	if _, err := svc.GrantUserPrivilege(ctx(), target, models.ClustersWrite, granter, ""); err != nil {
 		t.Fatalf("grant: %v", err)
 	}
-	if _, err := svc.GrantPrivilege(ctx(), target, models.ClustersRead, granter, ""); err != nil {
+	if _, err := svc.GrantUserPrivilege(ctx(), target, models.ClustersRead, granter, ""); err != nil {
 		t.Fatalf("grant 2: %v", err)
 	}
-	if err := svc.RevokePrivilege(ctx(), target, models.ClustersRead, granter, ""); err != nil {
+	if err := svc.RevokeUserPrivilege(ctx(), target, models.ClustersRead, granter, ""); err != nil {
 		t.Fatalf("revoke: %v", err)
 	}
 	rows, err := svc.ListUserPrivileges(ctx(), target)
@@ -181,10 +181,10 @@ func TestListPrivilegeHolders(t *testing.T) {
 	a := seedUser(t, database, "a@example.edu")
 	b := seedUser(t, database, "b@example.edu")
 	seedPrivilegesGrant(t, database, granter)
-	if _, err := svc.GrantPrivilege(ctx(), a, models.ClustersRead, granter, ""); err != nil {
+	if _, err := svc.GrantUserPrivilege(ctx(), a, models.ClustersRead, granter, ""); err != nil {
 		t.Fatalf("grant a: %v", err)
 	}
-	if _, err := svc.GrantPrivilege(ctx(), b, models.ClustersRead, granter, ""); err != nil {
+	if _, err := svc.GrantUserPrivilege(ctx(), b, models.ClustersRead, granter, ""); err != nil {
 		t.Fatalf("grant b: %v", err)
 	}
 	rows, err := svc.ListPrivilegeHolders(ctx(), models.ClustersRead)

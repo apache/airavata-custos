@@ -62,7 +62,7 @@ func seedAllocation(t *testing.T, db *sqlx.DB, projectID, clusterID string, init
 		`INSERT INTO compute_allocations
 		     (id, project_id, name, status, compute_cluster_id, initial_su_amount, start_time, end_time)
 		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-		id, projectID, "alloc-"+id[:8], string(models.ACTIVE), clusterID, initialSU, start, end,
+		id, projectID, "alloc-"+id[:8], string(models.ComputeAllocationActive), clusterID, initialSU, start, end,
 	); err != nil {
 		t.Fatalf("seed allocation: %v", err)
 	}
@@ -76,7 +76,7 @@ func seedAllocMember(t *testing.T, db *sqlx.DB, allocID, userID string) {
 		`INSERT INTO compute_allocation_memberships
 		     (id, compute_allocation_id, user_id, start_time, end_time, membership_status)
 		 VALUES ($1, $2, $3, $4, $5, $6)`,
-		uuid.NewString(), allocID, userID, now, now.AddDate(1, 0, 0), string(models.ACTIVE),
+		uuid.NewString(), allocID, userID, now, now.AddDate(1, 0, 0), string(models.ComputeAllocationMembershipActive),
 	); err != nil {
 		t.Fatalf("seed alloc member: %v", err)
 	}
@@ -297,7 +297,7 @@ func TestUsageSummary_InactiveMember_404(t *testing.T) {
 		`INSERT INTO compute_allocation_memberships
 		     (id, compute_allocation_id, user_id, start_time, end_time, membership_status)
 		 VALUES ($1, $2, $3, $4, $5, $6)`,
-		uuid.NewString(), alloc, former, time.Now().UTC().AddDate(0, 0, -30), time.Now().UTC(), string(models.INACTIVE),
+		uuid.NewString(), alloc, former, time.Now().UTC().AddDate(0, 0, -30), time.Now().UTC(), string(models.ComputeAllocationMembershipInactive),
 	); err != nil {
 		t.Fatalf("seed inactive membership: %v", err)
 	}

@@ -205,7 +205,7 @@ func TestRequirePrivilege_WithGrant_200(t *testing.T) {
 	}
 }
 
-func TestGrantPrivilegeEndpoint_HappyPath(t *testing.T) {
+func TestGrantUserPrivilegeEndpoint_HappyPath(t *testing.T) {
 	database, svc, srv := setupTestStack(t)
 	granter := seedUser(t, database, "granter@example.edu")
 	target := seedUser(t, database, "target@example.edu")
@@ -230,7 +230,7 @@ func TestGrantPrivilegeEndpoint_HappyPath(t *testing.T) {
 	}
 }
 
-func TestGrantPrivilegeEndpoint_GranterWithoutMeta_403(t *testing.T) {
+func TestGrantUserPrivilegeEndpoint_GranterWithoutMeta_403(t *testing.T) {
 	database, _, srv := setupTestStack(t)
 	plain := seedUser(t, database, "plain@example.edu")
 	target := seedUser(t, database, "target@example.edu")
@@ -245,12 +245,12 @@ func TestGrantPrivilegeEndpoint_GranterWithoutMeta_403(t *testing.T) {
 	}
 }
 
-func TestRevokePrivilegeEndpoint_HappyPath(t *testing.T) {
+func TestRevokeUserPrivilegeEndpoint_HappyPath(t *testing.T) {
 	database, svc, srv := setupTestStack(t)
 	granter := seedUser(t, database, "granter@example.edu")
 	target := seedUser(t, database, "target@example.edu")
 	seedPrivilegesGrant(t, database, granter)
-	if _, err := svc.GrantPrivilege(tracingtest.Context(), target, models.ClustersRead, granter, ""); err != nil {
+	if _, err := svc.GrantUserPrivilege(tracingtest.Context(), target, models.ClustersRead, granter, ""); err != nil {
 		t.Fatalf("seed grant: %v", err)
 	}
 	body, _ := json.Marshal(map[string]any{"reason": "rotated"})
@@ -266,7 +266,7 @@ func TestRevokePrivilegeEndpoint_HappyPath(t *testing.T) {
 	}
 }
 
-func TestRevokePrivilegeEndpoint_SelfRevokeMeta_400(t *testing.T) {
+func TestRevokeUserPrivilegeEndpoint_SelfRevokeMeta_400(t *testing.T) {
 	database, _, srv := setupTestStack(t)
 	user := seedUser(t, database, "user@example.edu")
 	seedPrivilegesGrant(t, database, user)
@@ -284,7 +284,7 @@ func TestListUserPrivilegesEndpoint(t *testing.T) {
 	granter := seedUser(t, database, "granter@example.edu")
 	target := seedUser(t, database, "target@example.edu")
 	seedPrivilegesGrant(t, database, granter)
-	if _, err := svc.GrantPrivilege(tracingtest.Context(), target, models.ClustersRead, granter, ""); err != nil {
+	if _, err := svc.GrantUserPrivilege(tracingtest.Context(), target, models.ClustersRead, granter, ""); err != nil {
 		t.Fatalf("grant: %v", err)
 	}
 	rr := httptest.NewRecorder()
@@ -308,7 +308,7 @@ func TestListPrivilegeHoldersEndpoint(t *testing.T) {
 	granter := seedUser(t, database, "granter@example.edu")
 	target := seedUser(t, database, "target@example.edu")
 	seedPrivilegesGrant(t, database, granter)
-	if _, err := svc.GrantPrivilege(tracingtest.Context(), target, models.ClustersRead, granter, ""); err != nil {
+	if _, err := svc.GrantUserPrivilege(tracingtest.Context(), target, models.ClustersRead, granter, ""); err != nil {
 		t.Fatalf("grant: %v", err)
 	}
 	rr := httptest.NewRecorder()
