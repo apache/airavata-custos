@@ -25,8 +25,8 @@ import { AgreementEditor } from "../components/AgreementEditor";
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
 const server = setupServer(
-  http.get("*/api/v1/agreements", () => HttpResponse.json([])),
-  http.post("*/api/v1/agreements", () =>
+  http.get("*/api/v1/user-agreements", () => HttpResponse.json([])),
+  http.post("*/api/v1/user-agreements", () =>
     HttpResponse.json({ error: "version label already exists" }, { status: 409 }),
   ),
 );

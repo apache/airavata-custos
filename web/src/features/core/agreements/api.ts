@@ -35,11 +35,11 @@ import {
 export type AcceptanceParams = { status: AcceptanceStatus; limit: number; offset: number };
 
 export async function listAgreements(): Promise<AgreementListItem[]> {
-  return z.array(agreementListItemSchema).parse(await apiFetch("/agreements"));
+  return z.array(agreementListItemSchema).parse(await apiFetch("/user-agreements"));
 }
 
 export async function getAgreement(id: string): Promise<AgreementDetail> {
-  return agreementDetailSchema.parse(await apiFetch(`/agreements/${encodeURIComponent(id)}`));
+  return agreementDetailSchema.parse(await apiFetch(`/user-agreements/${encodeURIComponent(id)}`));
 }
 
 export async function listAcceptances(
@@ -47,34 +47,38 @@ export async function listAcceptances(
   { status, limit, offset }: AcceptanceParams,
 ): Promise<AcceptanceReport> {
   const qs = new URLSearchParams({ status, limit: String(limit), offset: String(offset) });
-  const raw = await apiFetch(`/agreements/${encodeURIComponent(id)}/acceptances?${qs}`);
+  const raw = await apiFetch(`/user-agreements/${encodeURIComponent(id)}/acceptances?${qs}`);
   return acceptanceReportSchema.parse(raw);
 }
 
 export async function createAgreement(body: AgreementDraft): Promise<AgreementDetail> {
-  return agreementDetailSchema.parse(await apiFetch("/agreements", { method: "POST", body }));
+  return agreementDetailSchema.parse(await apiFetch("/user-agreements", { method: "POST", body }));
 }
 
 export async function updateAgreement({
   id,
   ...body
 }: AgreementDraft & { id: string }): Promise<AgreementDetail> {
-  const raw = await apiFetch(`/agreements/${encodeURIComponent(id)}`, { method: "PUT", body });
+  const raw = await apiFetch(`/user-agreements/${encodeURIComponent(id)}`, { method: "PUT", body });
   return agreementDetailSchema.parse(raw);
 }
 
 export async function publishAgreement(id: string): Promise<AgreementDetail> {
-  const raw = await apiFetch(`/agreements/${encodeURIComponent(id)}/publish`, { method: "POST" });
+  const raw = await apiFetch(`/user-agreements/${encodeURIComponent(id)}/publish`, {
+    method: "POST",
+  });
   return agreementDetailSchema.parse(raw);
 }
 
 export async function removeAgreement(id: string): Promise<AgreementDetail> {
-  const raw = await apiFetch(`/agreements/${encodeURIComponent(id)}/remove`, { method: "POST" });
+  const raw = await apiFetch(`/user-agreements/${encodeURIComponent(id)}/remove`, {
+    method: "POST",
+  });
   return agreementDetailSchema.parse(raw);
 }
 
 export async function deleteAgreement(id: string): Promise<void> {
-  await apiFetch(`/agreements/${encodeURIComponent(id)}`, { method: "DELETE" });
+  await apiFetch(`/user-agreements/${encodeURIComponent(id)}`, { method: "DELETE" });
 }
 
 export async function getGateProfile() {
