@@ -106,11 +106,11 @@ const (
 	ComputeAllocationMembershipDeleteEvent EventType = "compute_allocation_membership::delete"
 )
 
-// ComputeAllocationMembershipResourceOverride lifecycle message types.
+// ComputeAllocationMembershipResourceQuota lifecycle message types.
 const (
-	ComputeAllocationMembershipResourceOverrideCreateEvent EventType = "compute_allocation_membership_resource_override::create"
-	ComputeAllocationMembershipResourceOverrideUpdateEvent EventType = "compute_allocation_membership_resource_override::update"
-	ComputeAllocationMembershipResourceOverrideDeleteEvent EventType = "compute_allocation_membership_resource_override::delete"
+	ComputeAllocationMembershipResourceQuotaCreateEvent EventType = "compute_allocation_membership_resource_quota::create"
+	ComputeAllocationMembershipResourceQuotaUpdateEvent EventType = "compute_allocation_membership_resource_quota::update"
+	ComputeAllocationMembershipResourceQuotaDeleteEvent EventType = "compute_allocation_membership_resource_quota::delete"
 )
 
 // ComputeAllocationResourceMapping lifecycle message types.

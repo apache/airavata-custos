@@ -188,7 +188,7 @@ yet. To populate it:
   accounts, and memberships. Follow
   [Run against the mock AMIE server](connectors/ACCESS/AMIE-Processor/README.md#run-against-the-mock-amie-server).
 - **Portal-only extras** (resources, rates, usage records, a pending change
-  request, a membership override) live in
+  request, a membership quota) live in
   [`dev-ops/compose/seeds/dev_portal_data.sql`](dev-ops/compose/seeds/dev_portal_data.sql).
   Apply after AMIE has run so the referenced allocation IDs exist.
 
