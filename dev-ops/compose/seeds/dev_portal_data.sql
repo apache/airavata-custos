@@ -106,8 +106,8 @@ ON CONFLICT DO NOTHING;
 -- Membership override (one example: cap a member's GPU resource amount)
 -- ---------------------------------------------------------------------------
 INSERT INTO compute_allocation_membership_resource_overrides
-(id, compute_allocation_membership_id, compute_allocation_resource_id, override_resource_amount, override_resource_time)
-SELECT CONCAT('over-', SUBSTRING(m.id, 1, 8)), m.id, 'res-gpu', 50, 3600
+(id, compute_allocation_membership_id, compute_allocation_resource_id, override_resource_amount)
+SELECT CONCAT('over-', SUBSTRING(m.id, 1, 8)), m.id, 'res-gpu', 50
 FROM compute_allocation_memberships m
          JOIN compute_allocations ca ON ca.id = m.compute_allocation_id
          JOIN projects p ON p.id = ca.project_id

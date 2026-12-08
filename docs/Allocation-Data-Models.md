@@ -93,8 +93,7 @@ Aggregating all `ComputeAllocationUsage` records for a given allocation yields t
 **ComputeAllocationMembership** controls which users can submit jobs against an allocation. Each membership has its own validity window and status, independent of the parent allocation.
 
 A member draws on the allocation's full resource grant by default. A **ComputeAllocationMembershipResourceOverride**
-caps one member on one resource: `OverrideResourceAmount` replaces the mapping's amount and `OverrideResourceTime` its
-time in minutes.
+caps one member on one resource: `OverrideResourceAmount` replaces the mapping's amount.
 
 ## Recording changes
 
@@ -144,4 +143,4 @@ allocation and each membership `INACTIVE`, and records a diff per allocation.
 | `ComputeAllocationChangeRequestEvent`  | Lifecycle events on a change request.                          |
 | `ComputeAllocationUsage`              | Per-job, per-user resource consumption record.                 |
 | `ComputeAllocationMembership`          | User access to an allocation.                                  |
-| `ComputeAllocationMembershipResourceOverride` | A per-member cap on one resource's amount and time.     |
+| `ComputeAllocationMembershipResourceOverride` | A per-member cap on one resource's amount.              |

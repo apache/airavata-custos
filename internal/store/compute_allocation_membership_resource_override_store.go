@@ -27,7 +27,7 @@ import (
 	"github.com/apache/airavata-custos/pkg/models"
 )
 
-const computeAllocationMembershipResourceOverrideColumns = "id, compute_allocation_membership_id, compute_allocation_resource_id, override_resource_amount, override_resource_time"
+const computeAllocationMembershipResourceOverrideColumns = "id, compute_allocation_membership_id, compute_allocation_resource_id, override_resource_amount"
 
 type pgComputeAllocationMembershipResourceOverrideStore struct {
 	db *sqlx.DB
@@ -99,9 +99,9 @@ func (s *pgComputeAllocationMembershipResourceOverrideStore) FindByResource(ctx 
 func (s *pgComputeAllocationMembershipResourceOverrideStore) Create(ctx context.Context, tx *sql.Tx, o *models.ComputeAllocationMembershipResourceOverride) error {
 	_, err := tx.ExecContext(ctx,
 		`INSERT INTO compute_allocation_membership_resource_overrides
-             (id, compute_allocation_membership_id, compute_allocation_resource_id, override_resource_amount, override_resource_time)
-         VALUES ($1, $2, $3, $4, $5)`,
-		o.ID, o.ComputeAllocationMembershipID, o.ComputeAllocationResourceID, o.OverrideResourceAmount, o.OverrideResourceTime)
+             (id, compute_allocation_membership_id, compute_allocation_resource_id, override_resource_amount)
+         VALUES ($1, $2, $3, $4)`,
+		o.ID, o.ComputeAllocationMembershipID, o.ComputeAllocationResourceID, o.OverrideResourceAmount)
 	return err
 }
 
@@ -110,10 +110,9 @@ func (s *pgComputeAllocationMembershipResourceOverrideStore) Update(ctx context.
 		`UPDATE compute_allocation_membership_resource_overrides
             SET compute_allocation_membership_id = $1,
                 compute_allocation_resource_id   = $2,
-                override_resource_amount         = $3,
-                override_resource_time           = $4
-          WHERE id = $5`,
-		o.ComputeAllocationMembershipID, o.ComputeAllocationResourceID, o.OverrideResourceAmount, o.OverrideResourceTime, o.ID)
+                override_resource_amount         = $3
+          WHERE id = $4`,
+		o.ComputeAllocationMembershipID, o.ComputeAllocationResourceID, o.OverrideResourceAmount, o.ID)
 	return err
 }
 

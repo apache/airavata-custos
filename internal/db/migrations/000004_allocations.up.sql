@@ -180,7 +180,6 @@ CREATE TABLE IF NOT EXISTS compute_allocation_membership_resource_overrides
     compute_allocation_membership_id VARCHAR(255) NOT NULL,
     compute_allocation_resource_id   VARCHAR(255) NOT NULL,
     override_resource_amount         BIGINT       NOT NULL DEFAULT 0,
-    override_resource_time           BIGINT       NOT NULL DEFAULT 0,
     created_at                       TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     updated_at                       TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     PRIMARY KEY (id),

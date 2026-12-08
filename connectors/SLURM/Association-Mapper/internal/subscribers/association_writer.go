@@ -171,9 +171,6 @@ func (a *AssociationSubscriber) limitsFor(ctx context.Context, overrides []model
 		if o.OverrideResourceAmount > 0 {
 			limits.GrpTRES = addTRES(limits.GrpTRES, tresFor(resource.ResourceType, o.OverrideResourceAmount))
 		}
-		if o.OverrideResourceTime > 0 {
-			limits.GrpTRESMins = addTRES(limits.GrpTRESMins, tresFor(resource.ResourceType, o.OverrideResourceTime))
-		}
 	}
 	return limits, nil
 }

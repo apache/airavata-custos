@@ -265,10 +265,6 @@ definitions:
         description: The overridden amount of the resource for the user (e.g., number
           of CPUs, GPUs).
         type: integer
-      override_resource_time:
-        description: The overridden wall-clock time in minutes that the resource amount
-          is granted for.
-        type: integer
     type: object
   ComputeAllocationMembershipStatus:
     enum:
