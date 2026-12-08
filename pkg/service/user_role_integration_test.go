@@ -112,7 +112,7 @@ func TestHasPrivilege_UnionsDirectAndRole(t *testing.T) {
 	seedPrivilege(t, database, granter, models.PrivilegesGrant)
 
 	// Grant direct hpc:write
-	if _, err := svc.GrantPrivilege(ctx(), target, models.ClustersWrite, granter, ""); err != nil {
+	if _, err := svc.GrantUserPrivilege(ctx(), target, models.ClustersWrite, granter, ""); err != nil {
 		t.Fatalf("direct grant: %v", err)
 	}
 	// Grant role with hpc:read

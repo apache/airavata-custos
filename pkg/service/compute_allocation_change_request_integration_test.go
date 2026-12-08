@@ -39,7 +39,7 @@ func TestApproveChangeRequestKeepsRequestedFields(t *testing.T) {
 	_, allocID := newClusterAllocation(t, svc, pi)
 
 	cr, err := svc.CreateComputeAllocationChangeRequest(ctx(), &models.ComputeAllocationChangeRequest{
-		ComputeAllocationID: allocID, RequesterID: pi, RequestedSUAmount: 1500, RequestedStatus: models.ACTIVE, Reason: "more compute",
+		ComputeAllocationID: allocID, RequesterID: pi, RequestedSUAmount: 1500, RequestedStatus: models.ComputeAllocationActive, Reason: "more compute",
 	})
 	if err != nil {
 		t.Fatalf("create: %v", err)
@@ -48,7 +48,7 @@ func TestApproveChangeRequestKeepsRequestedFields(t *testing.T) {
 	if err != nil {
 		t.Fatalf("approve: %v", err)
 	}
-	if got.RequestedSUAmount != 1500 || got.RequestedStatus != models.ACTIVE || got.Reason != "more compute" {
+	if got.RequestedSUAmount != 1500 || got.RequestedStatus != models.ComputeAllocationActive || got.Reason != "more compute" {
 		t.Fatalf("approved request lost its fields: %+v", got)
 	}
 }
@@ -59,7 +59,7 @@ func TestChangeRequestIsDecidedOnce(t *testing.T) {
 	pi := seedUser(t, database, fmt.Sprintf("cr-%s@example.edu", uuid.NewString()))
 	_, allocID := newClusterAllocation(t, svc, pi)
 	cr, err := svc.CreateComputeAllocationChangeRequest(ctx(), &models.ComputeAllocationChangeRequest{
-		ComputeAllocationID: allocID, RequesterID: pi, RequestedSUAmount: 1500, RequestedStatus: models.ACTIVE, Reason: "more compute",
+		ComputeAllocationID: allocID, RequesterID: pi, RequestedSUAmount: 1500, RequestedStatus: models.ComputeAllocationActive, Reason: "more compute",
 	})
 	if err != nil {
 		t.Fatalf("create: %v", err)

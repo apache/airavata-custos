@@ -99,9 +99,9 @@ func readyCore() *fakeCore {
 	provisioned := time.Now().Add(-time.Hour)
 	start, end := time.Now().Add(-time.Hour), time.Now().Add(time.Hour)
 	return &fakeCore{
-		account:     &models.ComputeClusterUser{LocalUsername: "jdoe", ApprovalStatus: models.ClusterAccountApproved, ProvisionedAt: &provisioned},
-		memberships: []models.ComputeAllocationMembership{{ComputeAllocationID: "a1", MembershipStatus: models.ACTIVE, StartTime: start, EndTime: end}},
-		allocation:  models.ComputeAllocation{ComputeClusterID: testClusterID, Status: models.ACTIVE, StartTime: start, EndTime: end},
+		account:     &models.ComputeClusterUser{LocalUsername: "jdoe", ApprovalStatus: models.ComputeClusterUserApproved, ProvisionedAt: &provisioned},
+		memberships: []models.ComputeAllocationMembership{{ComputeAllocationID: "a1", MembershipStatus: models.ComputeAllocationMembershipActive, StartTime: start, EndTime: end}},
+		allocation:  models.ComputeAllocation{ComputeClusterID: testClusterID, Status: models.ComputeAllocationActive, StartTime: start, EndTime: end},
 	}
 }
 
@@ -237,12 +237,12 @@ func TestGenerate_RefusesWithoutAccountOrAllocation(t *testing.T) {
 		code   string
 	}{
 		{"no cluster account", func(c *fakeCore) { c.account = nil }, "no_cluster_account"},
-		{"account not approved", func(c *fakeCore) { c.account.ApprovalStatus = models.ClusterAccountPending }, "cluster_account_not_ready"},
+		{"account not approved", func(c *fakeCore) { c.account.ApprovalStatus = models.ComputeClusterUserPending }, "cluster_account_not_ready"},
 		{"account not provisioned", func(c *fakeCore) { c.account.ProvisionedAt = nil }, "cluster_account_not_ready"},
 		{"no memberships", func(c *fakeCore) { c.memberships = nil }, "no_active_allocation"},
 		{"membership expired", expired, "no_active_allocation"},
 		{"allocation on another cluster", func(c *fakeCore) { c.allocation.ComputeClusterID = "other" }, "no_active_allocation"},
-		{"allocation inactive", func(c *fakeCore) { c.allocation.Status = models.INACTIVE }, "no_active_allocation"},
+		{"allocation inactive", func(c *fakeCore) { c.allocation.Status = models.ComputeAllocationInactive }, "no_active_allocation"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

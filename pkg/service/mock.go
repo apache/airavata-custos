@@ -232,11 +232,11 @@ var _ CoreService = &CoreServiceMock{}
 //			GetEffectiveRateForResourceFunc: func(ctx context.Context, resourceID string, at time.Time) (*models.ComputeAllocationResourceRate, error) {
 //				panic("mock out the GetEffectiveRateForResource method")
 //			},
+//			GetLatestComputeAllocationChangeRequestEventFunc: func(ctx context.Context, changeRequestID string) (*models.ComputeAllocationChangeRequestEvent, error) {
+//				panic("mock out the GetLatestComputeAllocationChangeRequestEvent method")
+//			},
 //			GetLatestDiffForAllocationFunc: func(ctx context.Context, allocationID string) (*models.ComputeAllocationDiff, error) {
 //				panic("mock out the GetLatestDiffForAllocation method")
-//			},
-//			GetLatestEventForChangeRequestFunc: func(ctx context.Context, changeRequestID string) (*models.ComputeAllocationChangeRequestEvent, error) {
-//				panic("mock out the GetLatestEventForChangeRequest method")
 //			},
 //			GetOIDCIdentityFunc: func(ctx context.Context, userID string) (*models.UserIdentity, error) {
 //				panic("mock out the GetOIDCIdentity method")
@@ -286,11 +286,11 @@ var _ CoreService = &CoreServiceMock{}
 //			GetUserIdentityBySourceAndExternalIDFunc: func(ctx context.Context, source string, externalID string) (*models.UserIdentity, error) {
 //				panic("mock out the GetUserIdentityBySourceAndExternalID method")
 //			},
-//			GrantPrivilegeFunc: func(ctx context.Context, userID string, privilege models.PrivilegeKey, granterID string, reason string) (*models.UserPrivilege, error) {
-//				panic("mock out the GrantPrivilege method")
-//			},
 //			GrantRoleToUserFunc: func(ctx context.Context, userID string, roleID string, granterID string, reason string) (*models.UserRole, error) {
 //				panic("mock out the GrantRoleToUser method")
+//			},
+//			GrantUserPrivilegeFunc: func(ctx context.Context, userID string, privilege models.PrivilegeKey, granterID string, reason string) (*models.UserPrivilege, error) {
+//				panic("mock out the GrantUserPrivilege method")
 //			},
 //			HasPrivilegeFunc: func(ctx context.Context, userID string, privilege models.PrivilegeKey) (bool, error) {
 //				panic("mock out the HasPrivilege method")
@@ -325,6 +325,12 @@ var _ CoreService = &CoreServiceMock{}
 //			ListChangeRequestsForAllocationFunc: func(ctx context.Context, allocationID string) ([]models.ComputeAllocationChangeRequest, error) {
 //				panic("mock out the ListChangeRequestsForAllocation method")
 //			},
+//			ListComputeAllocationChangeRequestEventsFunc: func(ctx context.Context, changeRequestID string) ([]models.ComputeAllocationChangeRequestEvent, error) {
+//				panic("mock out the ListComputeAllocationChangeRequestEvents method")
+//			},
+//			ListComputeAllocationMembershipsForAllocationFunc: func(ctx context.Context, allocationID string) ([]store.ComputeAllocationMembershipWithUser, error) {
+//				panic("mock out the ListComputeAllocationMembershipsForAllocation method")
+//			},
 //			ListComputeAllocationResourceSummariesFunc: func(ctx context.Context) ([]store.ComputeAllocationResourceSummary, error) {
 //				panic("mock out the ListComputeAllocationResourceSummaries method")
 //			},
@@ -354,12 +360,6 @@ var _ CoreService = &CoreServiceMock{}
 //			},
 //			ListDiffsForAllocationFunc: func(ctx context.Context, allocationID string) ([]models.ComputeAllocationDiff, error) {
 //				panic("mock out the ListDiffsForAllocation method")
-//			},
-//			ListEventsForChangeRequestFunc: func(ctx context.Context, changeRequestID string) ([]models.ComputeAllocationChangeRequestEvent, error) {
-//				panic("mock out the ListEventsForChangeRequest method")
-//			},
-//			ListMembersForAllocationFunc: func(ctx context.Context, allocationID string) ([]store.MembershipWithUser, error) {
-//				panic("mock out the ListMembersForAllocation method")
 //			},
 //			ListMembersForProjectFunc: func(ctx context.Context, projectID string) ([]store.ProjectMember, error) {
 //				panic("mock out the ListMembersForProject method")
@@ -445,11 +445,11 @@ var _ CoreService = &CoreServiceMock{}
 //			ResolveServiceAccountFunc: func(ctx context.Context, token string) (*models.ServiceAccount, error) {
 //				panic("mock out the ResolveServiceAccount method")
 //			},
-//			RevokePrivilegeFunc: func(ctx context.Context, userID string, privilege models.PrivilegeKey, revokerID string, reason string) error {
-//				panic("mock out the RevokePrivilege method")
-//			},
 //			RevokeRoleFromUserFunc: func(ctx context.Context, userID string, roleID string, revokerID string, reason string) error {
 //				panic("mock out the RevokeRoleFromUser method")
+//			},
+//			RevokeUserPrivilegeFunc: func(ctx context.Context, userID string, privilege models.PrivilegeKey, revokerID string, reason string) error {
+//				panic("mock out the RevokeUserPrivilege method")
 //			},
 //			UpdateAllocationResourceMappingFunc: func(ctx context.Context, allocationID string, resourceID string, resourceAmount int64, resourceTime int64) (*models.ComputeAllocationResourceMapping, error) {
 //				panic("mock out the UpdateAllocationResourceMapping method")
@@ -466,6 +466,9 @@ var _ CoreService = &CoreServiceMock{}
 //			UpdateComputeAllocationMembershipResourceOverrideFunc: func(ctx context.Context, o *models.ComputeAllocationMembershipResourceOverride) (*models.ComputeAllocationMembershipResourceOverride, error) {
 //				panic("mock out the UpdateComputeAllocationMembershipResourceOverride method")
 //			},
+//			UpdateComputeAllocationMembershipStatusFunc: func(ctx context.Context, id string, status models.ComputeAllocationMembershipStatus) (*models.ComputeAllocationMembership, error) {
+//				panic("mock out the UpdateComputeAllocationMembershipStatus method")
+//			},
 //			UpdateComputeAllocationResourceFunc: func(ctx context.Context, resource *models.ComputeAllocationResource) error {
 //				panic("mock out the UpdateComputeAllocationResource method")
 //			},
@@ -477,9 +480,6 @@ var _ CoreService = &CoreServiceMock{}
 //			},
 //			UpdateComputeClusterUserFunc: func(ctx context.Context, cu *models.ComputeClusterUser) error {
 //				panic("mock out the UpdateComputeClusterUser method")
-//			},
-//			UpdateMembershipStatusFunc: func(ctx context.Context, id string, status models.AllocationStatus) (*models.ComputeAllocationMembership, error) {
-//				panic("mock out the UpdateMembershipStatus method")
 //			},
 //			UpdateOrganizationFunc: func(ctx context.Context, org *models.Organization) error {
 //				panic("mock out the UpdateOrganization method")
@@ -737,11 +737,11 @@ type CoreServiceMock struct {
 	// GetEffectiveRateForResourceFunc mocks the GetEffectiveRateForResource method.
 	GetEffectiveRateForResourceFunc func(ctx context.Context, resourceID string, at time.Time) (*models.ComputeAllocationResourceRate, error)
 
+	// GetLatestComputeAllocationChangeRequestEventFunc mocks the GetLatestComputeAllocationChangeRequestEvent method.
+	GetLatestComputeAllocationChangeRequestEventFunc func(ctx context.Context, changeRequestID string) (*models.ComputeAllocationChangeRequestEvent, error)
+
 	// GetLatestDiffForAllocationFunc mocks the GetLatestDiffForAllocation method.
 	GetLatestDiffForAllocationFunc func(ctx context.Context, allocationID string) (*models.ComputeAllocationDiff, error)
-
-	// GetLatestEventForChangeRequestFunc mocks the GetLatestEventForChangeRequest method.
-	GetLatestEventForChangeRequestFunc func(ctx context.Context, changeRequestID string) (*models.ComputeAllocationChangeRequestEvent, error)
 
 	// GetOIDCIdentityFunc mocks the GetOIDCIdentity method.
 	GetOIDCIdentityFunc func(ctx context.Context, userID string) (*models.UserIdentity, error)
@@ -791,11 +791,11 @@ type CoreServiceMock struct {
 	// GetUserIdentityBySourceAndExternalIDFunc mocks the GetUserIdentityBySourceAndExternalID method.
 	GetUserIdentityBySourceAndExternalIDFunc func(ctx context.Context, source string, externalID string) (*models.UserIdentity, error)
 
-	// GrantPrivilegeFunc mocks the GrantPrivilege method.
-	GrantPrivilegeFunc func(ctx context.Context, userID string, privilege models.PrivilegeKey, granterID string, reason string) (*models.UserPrivilege, error)
-
 	// GrantRoleToUserFunc mocks the GrantRoleToUser method.
 	GrantRoleToUserFunc func(ctx context.Context, userID string, roleID string, granterID string, reason string) (*models.UserRole, error)
+
+	// GrantUserPrivilegeFunc mocks the GrantUserPrivilege method.
+	GrantUserPrivilegeFunc func(ctx context.Context, userID string, privilege models.PrivilegeKey, granterID string, reason string) (*models.UserPrivilege, error)
 
 	// HasPrivilegeFunc mocks the HasPrivilege method.
 	HasPrivilegeFunc func(ctx context.Context, userID string, privilege models.PrivilegeKey) (bool, error)
@@ -830,6 +830,12 @@ type CoreServiceMock struct {
 	// ListChangeRequestsForAllocationFunc mocks the ListChangeRequestsForAllocation method.
 	ListChangeRequestsForAllocationFunc func(ctx context.Context, allocationID string) ([]models.ComputeAllocationChangeRequest, error)
 
+	// ListComputeAllocationChangeRequestEventsFunc mocks the ListComputeAllocationChangeRequestEvents method.
+	ListComputeAllocationChangeRequestEventsFunc func(ctx context.Context, changeRequestID string) ([]models.ComputeAllocationChangeRequestEvent, error)
+
+	// ListComputeAllocationMembershipsForAllocationFunc mocks the ListComputeAllocationMembershipsForAllocation method.
+	ListComputeAllocationMembershipsForAllocationFunc func(ctx context.Context, allocationID string) ([]store.ComputeAllocationMembershipWithUser, error)
+
 	// ListComputeAllocationResourceSummariesFunc mocks the ListComputeAllocationResourceSummaries method.
 	ListComputeAllocationResourceSummariesFunc func(ctx context.Context) ([]store.ComputeAllocationResourceSummary, error)
 
@@ -859,12 +865,6 @@ type CoreServiceMock struct {
 
 	// ListDiffsForAllocationFunc mocks the ListDiffsForAllocation method.
 	ListDiffsForAllocationFunc func(ctx context.Context, allocationID string) ([]models.ComputeAllocationDiff, error)
-
-	// ListEventsForChangeRequestFunc mocks the ListEventsForChangeRequest method.
-	ListEventsForChangeRequestFunc func(ctx context.Context, changeRequestID string) ([]models.ComputeAllocationChangeRequestEvent, error)
-
-	// ListMembersForAllocationFunc mocks the ListMembersForAllocation method.
-	ListMembersForAllocationFunc func(ctx context.Context, allocationID string) ([]store.MembershipWithUser, error)
 
 	// ListMembersForProjectFunc mocks the ListMembersForProject method.
 	ListMembersForProjectFunc func(ctx context.Context, projectID string) ([]store.ProjectMember, error)
@@ -950,11 +950,11 @@ type CoreServiceMock struct {
 	// ResolveServiceAccountFunc mocks the ResolveServiceAccount method.
 	ResolveServiceAccountFunc func(ctx context.Context, token string) (*models.ServiceAccount, error)
 
-	// RevokePrivilegeFunc mocks the RevokePrivilege method.
-	RevokePrivilegeFunc func(ctx context.Context, userID string, privilege models.PrivilegeKey, revokerID string, reason string) error
-
 	// RevokeRoleFromUserFunc mocks the RevokeRoleFromUser method.
 	RevokeRoleFromUserFunc func(ctx context.Context, userID string, roleID string, revokerID string, reason string) error
+
+	// RevokeUserPrivilegeFunc mocks the RevokeUserPrivilege method.
+	RevokeUserPrivilegeFunc func(ctx context.Context, userID string, privilege models.PrivilegeKey, revokerID string, reason string) error
 
 	// UpdateAllocationResourceMappingFunc mocks the UpdateAllocationResourceMapping method.
 	UpdateAllocationResourceMappingFunc func(ctx context.Context, allocationID string, resourceID string, resourceAmount int64, resourceTime int64) (*models.ComputeAllocationResourceMapping, error)
@@ -971,6 +971,9 @@ type CoreServiceMock struct {
 	// UpdateComputeAllocationMembershipResourceOverrideFunc mocks the UpdateComputeAllocationMembershipResourceOverride method.
 	UpdateComputeAllocationMembershipResourceOverrideFunc func(ctx context.Context, o *models.ComputeAllocationMembershipResourceOverride) (*models.ComputeAllocationMembershipResourceOverride, error)
 
+	// UpdateComputeAllocationMembershipStatusFunc mocks the UpdateComputeAllocationMembershipStatus method.
+	UpdateComputeAllocationMembershipStatusFunc func(ctx context.Context, id string, status models.ComputeAllocationMembershipStatus) (*models.ComputeAllocationMembership, error)
+
 	// UpdateComputeAllocationResourceFunc mocks the UpdateComputeAllocationResource method.
 	UpdateComputeAllocationResourceFunc func(ctx context.Context, resource *models.ComputeAllocationResource) error
 
@@ -982,9 +985,6 @@ type CoreServiceMock struct {
 
 	// UpdateComputeClusterUserFunc mocks the UpdateComputeClusterUser method.
 	UpdateComputeClusterUserFunc func(ctx context.Context, cu *models.ComputeClusterUser) error
-
-	// UpdateMembershipStatusFunc mocks the UpdateMembershipStatus method.
-	UpdateMembershipStatusFunc func(ctx context.Context, id string, status models.AllocationStatus) (*models.ComputeAllocationMembership, error)
 
 	// UpdateOrganizationFunc mocks the UpdateOrganization method.
 	UpdateOrganizationFunc func(ctx context.Context, org *models.Organization) error
@@ -1579,19 +1579,19 @@ type CoreServiceMock struct {
 			// At is the at argument value.
 			At time.Time
 		}
+		// GetLatestComputeAllocationChangeRequestEvent holds details about calls to the GetLatestComputeAllocationChangeRequestEvent method.
+		GetLatestComputeAllocationChangeRequestEvent []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// ChangeRequestID is the changeRequestID argument value.
+			ChangeRequestID string
+		}
 		// GetLatestDiffForAllocation holds details about calls to the GetLatestDiffForAllocation method.
 		GetLatestDiffForAllocation []struct {
 			// Ctx is the ctx argument value.
 			Ctx context.Context
 			// AllocationID is the allocationID argument value.
 			AllocationID string
-		}
-		// GetLatestEventForChangeRequest holds details about calls to the GetLatestEventForChangeRequest method.
-		GetLatestEventForChangeRequest []struct {
-			// Ctx is the ctx argument value.
-			Ctx context.Context
-			// ChangeRequestID is the changeRequestID argument value.
-			ChangeRequestID string
 		}
 		// GetOIDCIdentity holds details about calls to the GetOIDCIdentity method.
 		GetOIDCIdentity []struct {
@@ -1711,19 +1711,6 @@ type CoreServiceMock struct {
 			// ExternalID is the externalID argument value.
 			ExternalID string
 		}
-		// GrantPrivilege holds details about calls to the GrantPrivilege method.
-		GrantPrivilege []struct {
-			// Ctx is the ctx argument value.
-			Ctx context.Context
-			// UserID is the userID argument value.
-			UserID string
-			// Privilege is the privilege argument value.
-			Privilege models.PrivilegeKey
-			// GranterID is the granterID argument value.
-			GranterID string
-			// Reason is the reason argument value.
-			Reason string
-		}
 		// GrantRoleToUser holds details about calls to the GrantRoleToUser method.
 		GrantRoleToUser []struct {
 			// Ctx is the ctx argument value.
@@ -1732,6 +1719,19 @@ type CoreServiceMock struct {
 			UserID string
 			// RoleID is the roleID argument value.
 			RoleID string
+			// GranterID is the granterID argument value.
+			GranterID string
+			// Reason is the reason argument value.
+			Reason string
+		}
+		// GrantUserPrivilege holds details about calls to the GrantUserPrivilege method.
+		GrantUserPrivilege []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// UserID is the userID argument value.
+			UserID string
+			// Privilege is the privilege argument value.
+			Privilege models.PrivilegeKey
 			// GranterID is the granterID argument value.
 			GranterID string
 			// Reason is the reason argument value.
@@ -1818,6 +1818,20 @@ type CoreServiceMock struct {
 			// AllocationID is the allocationID argument value.
 			AllocationID string
 		}
+		// ListComputeAllocationChangeRequestEvents holds details about calls to the ListComputeAllocationChangeRequestEvents method.
+		ListComputeAllocationChangeRequestEvents []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// ChangeRequestID is the changeRequestID argument value.
+			ChangeRequestID string
+		}
+		// ListComputeAllocationMembershipsForAllocation holds details about calls to the ListComputeAllocationMembershipsForAllocation method.
+		ListComputeAllocationMembershipsForAllocation []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// AllocationID is the allocationID argument value.
+			AllocationID string
+		}
 		// ListComputeAllocationResourceSummaries holds details about calls to the ListComputeAllocationResourceSummaries method.
 		ListComputeAllocationResourceSummaries []struct {
 			// Ctx is the ctx argument value.
@@ -1879,20 +1893,6 @@ type CoreServiceMock struct {
 		}
 		// ListDiffsForAllocation holds details about calls to the ListDiffsForAllocation method.
 		ListDiffsForAllocation []struct {
-			// Ctx is the ctx argument value.
-			Ctx context.Context
-			// AllocationID is the allocationID argument value.
-			AllocationID string
-		}
-		// ListEventsForChangeRequest holds details about calls to the ListEventsForChangeRequest method.
-		ListEventsForChangeRequest []struct {
-			// Ctx is the ctx argument value.
-			Ctx context.Context
-			// ChangeRequestID is the changeRequestID argument value.
-			ChangeRequestID string
-		}
-		// ListMembersForAllocation holds details about calls to the ListMembersForAllocation method.
-		ListMembersForAllocation []struct {
 			// Ctx is the ctx argument value.
 			Ctx context.Context
 			// AllocationID is the allocationID argument value.
@@ -2108,19 +2108,6 @@ type CoreServiceMock struct {
 			// Token is the token argument value.
 			Token string
 		}
-		// RevokePrivilege holds details about calls to the RevokePrivilege method.
-		RevokePrivilege []struct {
-			// Ctx is the ctx argument value.
-			Ctx context.Context
-			// UserID is the userID argument value.
-			UserID string
-			// Privilege is the privilege argument value.
-			Privilege models.PrivilegeKey
-			// RevokerID is the revokerID argument value.
-			RevokerID string
-			// Reason is the reason argument value.
-			Reason string
-		}
 		// RevokeRoleFromUser holds details about calls to the RevokeRoleFromUser method.
 		RevokeRoleFromUser []struct {
 			// Ctx is the ctx argument value.
@@ -2129,6 +2116,19 @@ type CoreServiceMock struct {
 			UserID string
 			// RoleID is the roleID argument value.
 			RoleID string
+			// RevokerID is the revokerID argument value.
+			RevokerID string
+			// Reason is the reason argument value.
+			Reason string
+		}
+		// RevokeUserPrivilege holds details about calls to the RevokeUserPrivilege method.
+		RevokeUserPrivilege []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// UserID is the userID argument value.
+			UserID string
+			// Privilege is the privilege argument value.
+			Privilege models.PrivilegeKey
 			// RevokerID is the revokerID argument value.
 			RevokerID string
 			// Reason is the reason argument value.
@@ -2175,6 +2175,15 @@ type CoreServiceMock struct {
 			// O is the o argument value.
 			O *models.ComputeAllocationMembershipResourceOverride
 		}
+		// UpdateComputeAllocationMembershipStatus holds details about calls to the UpdateComputeAllocationMembershipStatus method.
+		UpdateComputeAllocationMembershipStatus []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// ID is the id argument value.
+			ID string
+			// Status is the status argument value.
+			Status models.ComputeAllocationMembershipStatus
+		}
 		// UpdateComputeAllocationResource holds details about calls to the UpdateComputeAllocationResource method.
 		UpdateComputeAllocationResource []struct {
 			// Ctx is the ctx argument value.
@@ -2202,15 +2211,6 @@ type CoreServiceMock struct {
 			Ctx context.Context
 			// Cu is the cu argument value.
 			Cu *models.ComputeClusterUser
-		}
-		// UpdateMembershipStatus holds details about calls to the UpdateMembershipStatus method.
-		UpdateMembershipStatus []struct {
-			// Ctx is the ctx argument value.
-			Ctx context.Context
-			// ID is the id argument value.
-			ID string
-			// Status is the status argument value.
-			Status models.AllocationStatus
 		}
 		// UpdateOrganization holds details about calls to the UpdateOrganization method.
 		UpdateOrganization []struct {
@@ -2398,8 +2398,8 @@ type CoreServiceMock struct {
 	lockGetComputeClusterUserByClusterAndLocalUsername         sync.RWMutex
 	lockGetComputeClusterUserByPair                            sync.RWMutex
 	lockGetEffectiveRateForResource                            sync.RWMutex
+	lockGetLatestComputeAllocationChangeRequestEvent           sync.RWMutex
 	lockGetLatestDiffForAllocation                             sync.RWMutex
-	lockGetLatestEventForChangeRequest                         sync.RWMutex
 	lockGetOIDCIdentity                                        sync.RWMutex
 	lockGetOrganization                                        sync.RWMutex
 	lockGetOrganizationByOriginatedID                          sync.RWMutex
@@ -2416,8 +2416,8 @@ type CoreServiceMock struct {
 	lockGetUserIdentity                                        sync.RWMutex
 	lockGetUserIdentityByOIDCSub                               sync.RWMutex
 	lockGetUserIdentityBySourceAndExternalID                   sync.RWMutex
-	lockGrantPrivilege                                         sync.RWMutex
 	lockGrantRoleToUser                                        sync.RWMutex
+	lockGrantUserPrivilege                                     sync.RWMutex
 	lockHasPrivilege                                           sync.RWMutex
 	lockIsProjectParticipant                                   sync.RWMutex
 	lockIssueServiceAccountSecret                              sync.RWMutex
@@ -2429,6 +2429,8 @@ type CoreServiceMock struct {
 	lockListAuditEventsByEventType                             sync.RWMutex
 	lockListChangeRequestsByRequester                          sync.RWMutex
 	lockListChangeRequestsForAllocation                        sync.RWMutex
+	lockListComputeAllocationChangeRequestEvents               sync.RWMutex
+	lockListComputeAllocationMembershipsForAllocation          sync.RWMutex
 	lockListComputeAllocationResourceSummaries                 sync.RWMutex
 	lockListComputeAllocationResources                         sync.RWMutex
 	lockListComputeAllocationResourcesByTypeAndCluster         sync.RWMutex
@@ -2439,8 +2441,6 @@ type CoreServiceMock struct {
 	lockListComputeClusterUsersByUser                          sync.RWMutex
 	lockListComputeClusters                                    sync.RWMutex
 	lockListDiffsForAllocation                                 sync.RWMutex
-	lockListEventsForChangeRequest                             sync.RWMutex
-	lockListMembersForAllocation                               sync.RWMutex
 	lockListMembersForProject                                  sync.RWMutex
 	lockListOverridesForMembership                             sync.RWMutex
 	lockListOverridesForResource                               sync.RWMutex
@@ -2469,18 +2469,18 @@ type CoreServiceMock struct {
 	lockRemovePrivilegeFromRole                                sync.RWMutex
 	lockRemoveUserAgreement                                    sync.RWMutex
 	lockResolveServiceAccount                                  sync.RWMutex
-	lockRevokePrivilege                                        sync.RWMutex
 	lockRevokeRoleFromUser                                     sync.RWMutex
+	lockRevokeUserPrivilege                                    sync.RWMutex
 	lockUpdateAllocationResourceMapping                        sync.RWMutex
 	lockUpdateComputeAllocation                                sync.RWMutex
 	lockUpdateComputeAllocationChangeRequest                   sync.RWMutex
 	lockUpdateComputeAllocationMembership                      sync.RWMutex
 	lockUpdateComputeAllocationMembershipResourceOverride      sync.RWMutex
+	lockUpdateComputeAllocationMembershipStatus                sync.RWMutex
 	lockUpdateComputeAllocationResource                        sync.RWMutex
 	lockUpdateComputeAllocationResourceRate                    sync.RWMutex
 	lockUpdateComputeCluster                                   sync.RWMutex
 	lockUpdateComputeClusterUser                               sync.RWMutex
-	lockUpdateMembershipStatus                                 sync.RWMutex
 	lockUpdateOrganization                                     sync.RWMutex
 	lockUpdatePendingUserEmail                                 sync.RWMutex
 	lockUpdateProject                                          sync.RWMutex
@@ -5140,6 +5140,42 @@ func (mock *CoreServiceMock) GetEffectiveRateForResourceCalls() []struct {
 	return calls
 }
 
+// GetLatestComputeAllocationChangeRequestEvent calls GetLatestComputeAllocationChangeRequestEventFunc.
+func (mock *CoreServiceMock) GetLatestComputeAllocationChangeRequestEvent(ctx context.Context, changeRequestID string) (*models.ComputeAllocationChangeRequestEvent, error) {
+	if mock.GetLatestComputeAllocationChangeRequestEventFunc == nil {
+		panic("CoreServiceMock.GetLatestComputeAllocationChangeRequestEventFunc: method is nil but CoreService.GetLatestComputeAllocationChangeRequestEvent was just called")
+	}
+	callInfo := struct {
+		Ctx             context.Context
+		ChangeRequestID string
+	}{
+		Ctx:             ctx,
+		ChangeRequestID: changeRequestID,
+	}
+	mock.lockGetLatestComputeAllocationChangeRequestEvent.Lock()
+	mock.calls.GetLatestComputeAllocationChangeRequestEvent = append(mock.calls.GetLatestComputeAllocationChangeRequestEvent, callInfo)
+	mock.lockGetLatestComputeAllocationChangeRequestEvent.Unlock()
+	return mock.GetLatestComputeAllocationChangeRequestEventFunc(ctx, changeRequestID)
+}
+
+// GetLatestComputeAllocationChangeRequestEventCalls gets all the calls that were made to GetLatestComputeAllocationChangeRequestEvent.
+// Check the length with:
+//
+//	len(mockedCoreService.GetLatestComputeAllocationChangeRequestEventCalls())
+func (mock *CoreServiceMock) GetLatestComputeAllocationChangeRequestEventCalls() []struct {
+	Ctx             context.Context
+	ChangeRequestID string
+} {
+	var calls []struct {
+		Ctx             context.Context
+		ChangeRequestID string
+	}
+	mock.lockGetLatestComputeAllocationChangeRequestEvent.RLock()
+	calls = mock.calls.GetLatestComputeAllocationChangeRequestEvent
+	mock.lockGetLatestComputeAllocationChangeRequestEvent.RUnlock()
+	return calls
+}
+
 // GetLatestDiffForAllocation calls GetLatestDiffForAllocationFunc.
 func (mock *CoreServiceMock) GetLatestDiffForAllocation(ctx context.Context, allocationID string) (*models.ComputeAllocationDiff, error) {
 	if mock.GetLatestDiffForAllocationFunc == nil {
@@ -5173,42 +5209,6 @@ func (mock *CoreServiceMock) GetLatestDiffForAllocationCalls() []struct {
 	mock.lockGetLatestDiffForAllocation.RLock()
 	calls = mock.calls.GetLatestDiffForAllocation
 	mock.lockGetLatestDiffForAllocation.RUnlock()
-	return calls
-}
-
-// GetLatestEventForChangeRequest calls GetLatestEventForChangeRequestFunc.
-func (mock *CoreServiceMock) GetLatestEventForChangeRequest(ctx context.Context, changeRequestID string) (*models.ComputeAllocationChangeRequestEvent, error) {
-	if mock.GetLatestEventForChangeRequestFunc == nil {
-		panic("CoreServiceMock.GetLatestEventForChangeRequestFunc: method is nil but CoreService.GetLatestEventForChangeRequest was just called")
-	}
-	callInfo := struct {
-		Ctx             context.Context
-		ChangeRequestID string
-	}{
-		Ctx:             ctx,
-		ChangeRequestID: changeRequestID,
-	}
-	mock.lockGetLatestEventForChangeRequest.Lock()
-	mock.calls.GetLatestEventForChangeRequest = append(mock.calls.GetLatestEventForChangeRequest, callInfo)
-	mock.lockGetLatestEventForChangeRequest.Unlock()
-	return mock.GetLatestEventForChangeRequestFunc(ctx, changeRequestID)
-}
-
-// GetLatestEventForChangeRequestCalls gets all the calls that were made to GetLatestEventForChangeRequest.
-// Check the length with:
-//
-//	len(mockedCoreService.GetLatestEventForChangeRequestCalls())
-func (mock *CoreServiceMock) GetLatestEventForChangeRequestCalls() []struct {
-	Ctx             context.Context
-	ChangeRequestID string
-} {
-	var calls []struct {
-		Ctx             context.Context
-		ChangeRequestID string
-	}
-	mock.lockGetLatestEventForChangeRequest.RLock()
-	calls = mock.calls.GetLatestEventForChangeRequest
-	mock.lockGetLatestEventForChangeRequest.RUnlock()
 	return calls
 }
 
@@ -5800,54 +5800,6 @@ func (mock *CoreServiceMock) GetUserIdentityBySourceAndExternalIDCalls() []struc
 	return calls
 }
 
-// GrantPrivilege calls GrantPrivilegeFunc.
-func (mock *CoreServiceMock) GrantPrivilege(ctx context.Context, userID string, privilege models.PrivilegeKey, granterID string, reason string) (*models.UserPrivilege, error) {
-	if mock.GrantPrivilegeFunc == nil {
-		panic("CoreServiceMock.GrantPrivilegeFunc: method is nil but CoreService.GrantPrivilege was just called")
-	}
-	callInfo := struct {
-		Ctx       context.Context
-		UserID    string
-		Privilege models.PrivilegeKey
-		GranterID string
-		Reason    string
-	}{
-		Ctx:       ctx,
-		UserID:    userID,
-		Privilege: privilege,
-		GranterID: granterID,
-		Reason:    reason,
-	}
-	mock.lockGrantPrivilege.Lock()
-	mock.calls.GrantPrivilege = append(mock.calls.GrantPrivilege, callInfo)
-	mock.lockGrantPrivilege.Unlock()
-	return mock.GrantPrivilegeFunc(ctx, userID, privilege, granterID, reason)
-}
-
-// GrantPrivilegeCalls gets all the calls that were made to GrantPrivilege.
-// Check the length with:
-//
-//	len(mockedCoreService.GrantPrivilegeCalls())
-func (mock *CoreServiceMock) GrantPrivilegeCalls() []struct {
-	Ctx       context.Context
-	UserID    string
-	Privilege models.PrivilegeKey
-	GranterID string
-	Reason    string
-} {
-	var calls []struct {
-		Ctx       context.Context
-		UserID    string
-		Privilege models.PrivilegeKey
-		GranterID string
-		Reason    string
-	}
-	mock.lockGrantPrivilege.RLock()
-	calls = mock.calls.GrantPrivilege
-	mock.lockGrantPrivilege.RUnlock()
-	return calls
-}
-
 // GrantRoleToUser calls GrantRoleToUserFunc.
 func (mock *CoreServiceMock) GrantRoleToUser(ctx context.Context, userID string, roleID string, granterID string, reason string) (*models.UserRole, error) {
 	if mock.GrantRoleToUserFunc == nil {
@@ -5893,6 +5845,54 @@ func (mock *CoreServiceMock) GrantRoleToUserCalls() []struct {
 	mock.lockGrantRoleToUser.RLock()
 	calls = mock.calls.GrantRoleToUser
 	mock.lockGrantRoleToUser.RUnlock()
+	return calls
+}
+
+// GrantUserPrivilege calls GrantUserPrivilegeFunc.
+func (mock *CoreServiceMock) GrantUserPrivilege(ctx context.Context, userID string, privilege models.PrivilegeKey, granterID string, reason string) (*models.UserPrivilege, error) {
+	if mock.GrantUserPrivilegeFunc == nil {
+		panic("CoreServiceMock.GrantUserPrivilegeFunc: method is nil but CoreService.GrantUserPrivilege was just called")
+	}
+	callInfo := struct {
+		Ctx       context.Context
+		UserID    string
+		Privilege models.PrivilegeKey
+		GranterID string
+		Reason    string
+	}{
+		Ctx:       ctx,
+		UserID:    userID,
+		Privilege: privilege,
+		GranterID: granterID,
+		Reason:    reason,
+	}
+	mock.lockGrantUserPrivilege.Lock()
+	mock.calls.GrantUserPrivilege = append(mock.calls.GrantUserPrivilege, callInfo)
+	mock.lockGrantUserPrivilege.Unlock()
+	return mock.GrantUserPrivilegeFunc(ctx, userID, privilege, granterID, reason)
+}
+
+// GrantUserPrivilegeCalls gets all the calls that were made to GrantUserPrivilege.
+// Check the length with:
+//
+//	len(mockedCoreService.GrantUserPrivilegeCalls())
+func (mock *CoreServiceMock) GrantUserPrivilegeCalls() []struct {
+	Ctx       context.Context
+	UserID    string
+	Privilege models.PrivilegeKey
+	GranterID string
+	Reason    string
+} {
+	var calls []struct {
+		Ctx       context.Context
+		UserID    string
+		Privilege models.PrivilegeKey
+		GranterID string
+		Reason    string
+	}
+	mock.lockGrantUserPrivilege.RLock()
+	calls = mock.calls.GrantUserPrivilege
+	mock.lockGrantUserPrivilege.RUnlock()
 	return calls
 }
 
@@ -6300,6 +6300,78 @@ func (mock *CoreServiceMock) ListChangeRequestsForAllocationCalls() []struct {
 	return calls
 }
 
+// ListComputeAllocationChangeRequestEvents calls ListComputeAllocationChangeRequestEventsFunc.
+func (mock *CoreServiceMock) ListComputeAllocationChangeRequestEvents(ctx context.Context, changeRequestID string) ([]models.ComputeAllocationChangeRequestEvent, error) {
+	if mock.ListComputeAllocationChangeRequestEventsFunc == nil {
+		panic("CoreServiceMock.ListComputeAllocationChangeRequestEventsFunc: method is nil but CoreService.ListComputeAllocationChangeRequestEvents was just called")
+	}
+	callInfo := struct {
+		Ctx             context.Context
+		ChangeRequestID string
+	}{
+		Ctx:             ctx,
+		ChangeRequestID: changeRequestID,
+	}
+	mock.lockListComputeAllocationChangeRequestEvents.Lock()
+	mock.calls.ListComputeAllocationChangeRequestEvents = append(mock.calls.ListComputeAllocationChangeRequestEvents, callInfo)
+	mock.lockListComputeAllocationChangeRequestEvents.Unlock()
+	return mock.ListComputeAllocationChangeRequestEventsFunc(ctx, changeRequestID)
+}
+
+// ListComputeAllocationChangeRequestEventsCalls gets all the calls that were made to ListComputeAllocationChangeRequestEvents.
+// Check the length with:
+//
+//	len(mockedCoreService.ListComputeAllocationChangeRequestEventsCalls())
+func (mock *CoreServiceMock) ListComputeAllocationChangeRequestEventsCalls() []struct {
+	Ctx             context.Context
+	ChangeRequestID string
+} {
+	var calls []struct {
+		Ctx             context.Context
+		ChangeRequestID string
+	}
+	mock.lockListComputeAllocationChangeRequestEvents.RLock()
+	calls = mock.calls.ListComputeAllocationChangeRequestEvents
+	mock.lockListComputeAllocationChangeRequestEvents.RUnlock()
+	return calls
+}
+
+// ListComputeAllocationMembershipsForAllocation calls ListComputeAllocationMembershipsForAllocationFunc.
+func (mock *CoreServiceMock) ListComputeAllocationMembershipsForAllocation(ctx context.Context, allocationID string) ([]store.ComputeAllocationMembershipWithUser, error) {
+	if mock.ListComputeAllocationMembershipsForAllocationFunc == nil {
+		panic("CoreServiceMock.ListComputeAllocationMembershipsForAllocationFunc: method is nil but CoreService.ListComputeAllocationMembershipsForAllocation was just called")
+	}
+	callInfo := struct {
+		Ctx          context.Context
+		AllocationID string
+	}{
+		Ctx:          ctx,
+		AllocationID: allocationID,
+	}
+	mock.lockListComputeAllocationMembershipsForAllocation.Lock()
+	mock.calls.ListComputeAllocationMembershipsForAllocation = append(mock.calls.ListComputeAllocationMembershipsForAllocation, callInfo)
+	mock.lockListComputeAllocationMembershipsForAllocation.Unlock()
+	return mock.ListComputeAllocationMembershipsForAllocationFunc(ctx, allocationID)
+}
+
+// ListComputeAllocationMembershipsForAllocationCalls gets all the calls that were made to ListComputeAllocationMembershipsForAllocation.
+// Check the length with:
+//
+//	len(mockedCoreService.ListComputeAllocationMembershipsForAllocationCalls())
+func (mock *CoreServiceMock) ListComputeAllocationMembershipsForAllocationCalls() []struct {
+	Ctx          context.Context
+	AllocationID string
+} {
+	var calls []struct {
+		Ctx          context.Context
+		AllocationID string
+	}
+	mock.lockListComputeAllocationMembershipsForAllocation.RLock()
+	calls = mock.calls.ListComputeAllocationMembershipsForAllocation
+	mock.lockListComputeAllocationMembershipsForAllocation.RUnlock()
+	return calls
+}
+
 // ListComputeAllocationResourceSummaries calls ListComputeAllocationResourceSummariesFunc.
 func (mock *CoreServiceMock) ListComputeAllocationResourceSummaries(ctx context.Context) ([]store.ComputeAllocationResourceSummary, error) {
 	if mock.ListComputeAllocationResourceSummariesFunc == nil {
@@ -6649,78 +6721,6 @@ func (mock *CoreServiceMock) ListDiffsForAllocationCalls() []struct {
 	mock.lockListDiffsForAllocation.RLock()
 	calls = mock.calls.ListDiffsForAllocation
 	mock.lockListDiffsForAllocation.RUnlock()
-	return calls
-}
-
-// ListEventsForChangeRequest calls ListEventsForChangeRequestFunc.
-func (mock *CoreServiceMock) ListEventsForChangeRequest(ctx context.Context, changeRequestID string) ([]models.ComputeAllocationChangeRequestEvent, error) {
-	if mock.ListEventsForChangeRequestFunc == nil {
-		panic("CoreServiceMock.ListEventsForChangeRequestFunc: method is nil but CoreService.ListEventsForChangeRequest was just called")
-	}
-	callInfo := struct {
-		Ctx             context.Context
-		ChangeRequestID string
-	}{
-		Ctx:             ctx,
-		ChangeRequestID: changeRequestID,
-	}
-	mock.lockListEventsForChangeRequest.Lock()
-	mock.calls.ListEventsForChangeRequest = append(mock.calls.ListEventsForChangeRequest, callInfo)
-	mock.lockListEventsForChangeRequest.Unlock()
-	return mock.ListEventsForChangeRequestFunc(ctx, changeRequestID)
-}
-
-// ListEventsForChangeRequestCalls gets all the calls that were made to ListEventsForChangeRequest.
-// Check the length with:
-//
-//	len(mockedCoreService.ListEventsForChangeRequestCalls())
-func (mock *CoreServiceMock) ListEventsForChangeRequestCalls() []struct {
-	Ctx             context.Context
-	ChangeRequestID string
-} {
-	var calls []struct {
-		Ctx             context.Context
-		ChangeRequestID string
-	}
-	mock.lockListEventsForChangeRequest.RLock()
-	calls = mock.calls.ListEventsForChangeRequest
-	mock.lockListEventsForChangeRequest.RUnlock()
-	return calls
-}
-
-// ListMembersForAllocation calls ListMembersForAllocationFunc.
-func (mock *CoreServiceMock) ListMembersForAllocation(ctx context.Context, allocationID string) ([]store.MembershipWithUser, error) {
-	if mock.ListMembersForAllocationFunc == nil {
-		panic("CoreServiceMock.ListMembersForAllocationFunc: method is nil but CoreService.ListMembersForAllocation was just called")
-	}
-	callInfo := struct {
-		Ctx          context.Context
-		AllocationID string
-	}{
-		Ctx:          ctx,
-		AllocationID: allocationID,
-	}
-	mock.lockListMembersForAllocation.Lock()
-	mock.calls.ListMembersForAllocation = append(mock.calls.ListMembersForAllocation, callInfo)
-	mock.lockListMembersForAllocation.Unlock()
-	return mock.ListMembersForAllocationFunc(ctx, allocationID)
-}
-
-// ListMembersForAllocationCalls gets all the calls that were made to ListMembersForAllocation.
-// Check the length with:
-//
-//	len(mockedCoreService.ListMembersForAllocationCalls())
-func (mock *CoreServiceMock) ListMembersForAllocationCalls() []struct {
-	Ctx          context.Context
-	AllocationID string
-} {
-	var calls []struct {
-		Ctx          context.Context
-		AllocationID string
-	}
-	mock.lockListMembersForAllocation.RLock()
-	calls = mock.calls.ListMembersForAllocation
-	mock.lockListMembersForAllocation.RUnlock()
 	return calls
 }
 
@@ -7759,54 +7759,6 @@ func (mock *CoreServiceMock) ResolveServiceAccountCalls() []struct {
 	return calls
 }
 
-// RevokePrivilege calls RevokePrivilegeFunc.
-func (mock *CoreServiceMock) RevokePrivilege(ctx context.Context, userID string, privilege models.PrivilegeKey, revokerID string, reason string) error {
-	if mock.RevokePrivilegeFunc == nil {
-		panic("CoreServiceMock.RevokePrivilegeFunc: method is nil but CoreService.RevokePrivilege was just called")
-	}
-	callInfo := struct {
-		Ctx       context.Context
-		UserID    string
-		Privilege models.PrivilegeKey
-		RevokerID string
-		Reason    string
-	}{
-		Ctx:       ctx,
-		UserID:    userID,
-		Privilege: privilege,
-		RevokerID: revokerID,
-		Reason:    reason,
-	}
-	mock.lockRevokePrivilege.Lock()
-	mock.calls.RevokePrivilege = append(mock.calls.RevokePrivilege, callInfo)
-	mock.lockRevokePrivilege.Unlock()
-	return mock.RevokePrivilegeFunc(ctx, userID, privilege, revokerID, reason)
-}
-
-// RevokePrivilegeCalls gets all the calls that were made to RevokePrivilege.
-// Check the length with:
-//
-//	len(mockedCoreService.RevokePrivilegeCalls())
-func (mock *CoreServiceMock) RevokePrivilegeCalls() []struct {
-	Ctx       context.Context
-	UserID    string
-	Privilege models.PrivilegeKey
-	RevokerID string
-	Reason    string
-} {
-	var calls []struct {
-		Ctx       context.Context
-		UserID    string
-		Privilege models.PrivilegeKey
-		RevokerID string
-		Reason    string
-	}
-	mock.lockRevokePrivilege.RLock()
-	calls = mock.calls.RevokePrivilege
-	mock.lockRevokePrivilege.RUnlock()
-	return calls
-}
-
 // RevokeRoleFromUser calls RevokeRoleFromUserFunc.
 func (mock *CoreServiceMock) RevokeRoleFromUser(ctx context.Context, userID string, roleID string, revokerID string, reason string) error {
 	if mock.RevokeRoleFromUserFunc == nil {
@@ -7852,6 +7804,54 @@ func (mock *CoreServiceMock) RevokeRoleFromUserCalls() []struct {
 	mock.lockRevokeRoleFromUser.RLock()
 	calls = mock.calls.RevokeRoleFromUser
 	mock.lockRevokeRoleFromUser.RUnlock()
+	return calls
+}
+
+// RevokeUserPrivilege calls RevokeUserPrivilegeFunc.
+func (mock *CoreServiceMock) RevokeUserPrivilege(ctx context.Context, userID string, privilege models.PrivilegeKey, revokerID string, reason string) error {
+	if mock.RevokeUserPrivilegeFunc == nil {
+		panic("CoreServiceMock.RevokeUserPrivilegeFunc: method is nil but CoreService.RevokeUserPrivilege was just called")
+	}
+	callInfo := struct {
+		Ctx       context.Context
+		UserID    string
+		Privilege models.PrivilegeKey
+		RevokerID string
+		Reason    string
+	}{
+		Ctx:       ctx,
+		UserID:    userID,
+		Privilege: privilege,
+		RevokerID: revokerID,
+		Reason:    reason,
+	}
+	mock.lockRevokeUserPrivilege.Lock()
+	mock.calls.RevokeUserPrivilege = append(mock.calls.RevokeUserPrivilege, callInfo)
+	mock.lockRevokeUserPrivilege.Unlock()
+	return mock.RevokeUserPrivilegeFunc(ctx, userID, privilege, revokerID, reason)
+}
+
+// RevokeUserPrivilegeCalls gets all the calls that were made to RevokeUserPrivilege.
+// Check the length with:
+//
+//	len(mockedCoreService.RevokeUserPrivilegeCalls())
+func (mock *CoreServiceMock) RevokeUserPrivilegeCalls() []struct {
+	Ctx       context.Context
+	UserID    string
+	Privilege models.PrivilegeKey
+	RevokerID string
+	Reason    string
+} {
+	var calls []struct {
+		Ctx       context.Context
+		UserID    string
+		Privilege models.PrivilegeKey
+		RevokerID string
+		Reason    string
+	}
+	mock.lockRevokeUserPrivilege.RLock()
+	calls = mock.calls.RevokeUserPrivilege
+	mock.lockRevokeUserPrivilege.RUnlock()
 	return calls
 }
 
@@ -8047,6 +8047,46 @@ func (mock *CoreServiceMock) UpdateComputeAllocationMembershipResourceOverrideCa
 	return calls
 }
 
+// UpdateComputeAllocationMembershipStatus calls UpdateComputeAllocationMembershipStatusFunc.
+func (mock *CoreServiceMock) UpdateComputeAllocationMembershipStatus(ctx context.Context, id string, status models.ComputeAllocationMembershipStatus) (*models.ComputeAllocationMembership, error) {
+	if mock.UpdateComputeAllocationMembershipStatusFunc == nil {
+		panic("CoreServiceMock.UpdateComputeAllocationMembershipStatusFunc: method is nil but CoreService.UpdateComputeAllocationMembershipStatus was just called")
+	}
+	callInfo := struct {
+		Ctx    context.Context
+		ID     string
+		Status models.ComputeAllocationMembershipStatus
+	}{
+		Ctx:    ctx,
+		ID:     id,
+		Status: status,
+	}
+	mock.lockUpdateComputeAllocationMembershipStatus.Lock()
+	mock.calls.UpdateComputeAllocationMembershipStatus = append(mock.calls.UpdateComputeAllocationMembershipStatus, callInfo)
+	mock.lockUpdateComputeAllocationMembershipStatus.Unlock()
+	return mock.UpdateComputeAllocationMembershipStatusFunc(ctx, id, status)
+}
+
+// UpdateComputeAllocationMembershipStatusCalls gets all the calls that were made to UpdateComputeAllocationMembershipStatus.
+// Check the length with:
+//
+//	len(mockedCoreService.UpdateComputeAllocationMembershipStatusCalls())
+func (mock *CoreServiceMock) UpdateComputeAllocationMembershipStatusCalls() []struct {
+	Ctx    context.Context
+	ID     string
+	Status models.ComputeAllocationMembershipStatus
+} {
+	var calls []struct {
+		Ctx    context.Context
+		ID     string
+		Status models.ComputeAllocationMembershipStatus
+	}
+	mock.lockUpdateComputeAllocationMembershipStatus.RLock()
+	calls = mock.calls.UpdateComputeAllocationMembershipStatus
+	mock.lockUpdateComputeAllocationMembershipStatus.RUnlock()
+	return calls
+}
+
 // UpdateComputeAllocationResource calls UpdateComputeAllocationResourceFunc.
 func (mock *CoreServiceMock) UpdateComputeAllocationResource(ctx context.Context, resource *models.ComputeAllocationResource) error {
 	if mock.UpdateComputeAllocationResourceFunc == nil {
@@ -8188,46 +8228,6 @@ func (mock *CoreServiceMock) UpdateComputeClusterUserCalls() []struct {
 	mock.lockUpdateComputeClusterUser.RLock()
 	calls = mock.calls.UpdateComputeClusterUser
 	mock.lockUpdateComputeClusterUser.RUnlock()
-	return calls
-}
-
-// UpdateMembershipStatus calls UpdateMembershipStatusFunc.
-func (mock *CoreServiceMock) UpdateMembershipStatus(ctx context.Context, id string, status models.AllocationStatus) (*models.ComputeAllocationMembership, error) {
-	if mock.UpdateMembershipStatusFunc == nil {
-		panic("CoreServiceMock.UpdateMembershipStatusFunc: method is nil but CoreService.UpdateMembershipStatus was just called")
-	}
-	callInfo := struct {
-		Ctx    context.Context
-		ID     string
-		Status models.AllocationStatus
-	}{
-		Ctx:    ctx,
-		ID:     id,
-		Status: status,
-	}
-	mock.lockUpdateMembershipStatus.Lock()
-	mock.calls.UpdateMembershipStatus = append(mock.calls.UpdateMembershipStatus, callInfo)
-	mock.lockUpdateMembershipStatus.Unlock()
-	return mock.UpdateMembershipStatusFunc(ctx, id, status)
-}
-
-// UpdateMembershipStatusCalls gets all the calls that were made to UpdateMembershipStatus.
-// Check the length with:
-//
-//	len(mockedCoreService.UpdateMembershipStatusCalls())
-func (mock *CoreServiceMock) UpdateMembershipStatusCalls() []struct {
-	Ctx    context.Context
-	ID     string
-	Status models.AllocationStatus
-} {
-	var calls []struct {
-		Ctx    context.Context
-		ID     string
-		Status models.AllocationStatus
-	}
-	mock.lockUpdateMembershipStatus.RLock()
-	calls = mock.calls.UpdateMembershipStatus
-	mock.lockUpdateMembershipStatus.RUnlock()
 	return calls
 }
 

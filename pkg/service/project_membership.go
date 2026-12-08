@@ -37,7 +37,7 @@ func (s *Service) EnsureProjectMembership(ctx context.Context, projectID, userID
 		return fmt.Errorf("%w: user_id is required", ErrInvalidInput)
 	}
 
-	existing, err := s.projMemberships.FindByPair(ctx, projectID, userID)
+	existing, err := s.projectMemberships.FindByPair(ctx, projectID, userID)
 	if err != nil {
 		return fmt.Errorf("lookup project membership: %w", err)
 	}
@@ -50,7 +50,7 @@ func (s *Service) EnsureProjectMembership(ctx context.Context, projectID, userID
 	}
 	if role == "MEMBER" || role == "" {
 		return s.inTx(ctx, func(tx *sql.Tx) error {
-			return s.projMemberships.Delete(ctx, tx, projectID, userID)
+			return s.projectMemberships.Delete(ctx, tx, projectID, userID)
 		})
 	}
 	if pr != models.ProjectRoleCoPI && pr != models.ProjectRoleAllocationManager {
@@ -58,7 +58,7 @@ func (s *Service) EnsureProjectMembership(ctx context.Context, projectID, userID
 	}
 
 	return s.inTx(ctx, func(tx *sql.Tx) error {
-		return s.projMemberships.Upsert(ctx, tx, &models.ProjectMembership{
+		return s.projectMemberships.Upsert(ctx, tx, &models.ProjectMembership{
 			ProjectID: projectID, UserID: userID, Role: pr, AddedTime: nowUTC(),
 		})
 	})

@@ -53,14 +53,14 @@ type Service struct {
 	resourceRates       store.ComputeAllocationResourceRateStore
 	allocDiffs          store.ComputeAllocationDiffStore
 	changeRequests      store.ComputeAllocationChangeRequestStore
-	changeEvents        store.ComputeAllocationChangeRequestEventStore
-	memberships         store.ComputeAllocationMembershipStore
-	projMemberships     store.ProjectMembershipStore
+	changeRequestEvents store.ComputeAllocationChangeRequestEventStore
+	allocMemberships    store.ComputeAllocationMembershipStore
+	projectMemberships  store.ProjectMembershipStore
 	membershipOverrides store.ComputeAllocationMembershipResourceOverrideStore
 	usages              store.ComputeAllocationUsageStore
 	userIdentities      store.UserIdentityStore
 	auditEvents         store.AuditEventStore
-	privileges          store.UserPrivilegeStore
+	userPrivileges      store.UserPrivilegeStore
 	roles               store.RoleStore
 	userRoles           store.UserRoleStore
 	agreements          store.UserAgreementStore
@@ -93,14 +93,14 @@ func New(database *sqlx.DB, eventBus *events.Bus) *Service {
 		resourceRates:       store.NewComputeAllocationResourceRateStore(database),
 		allocDiffs:          store.NewComputeAllocationDiffStore(database),
 		changeRequests:      store.NewComputeAllocationChangeRequestStore(database),
-		changeEvents:        store.NewComputeAllocationChangeRequestEventStore(database),
-		memberships:         store.NewComputeAllocationMembershipStore(database),
-		projMemberships:     store.NewProjectMembershipStore(database),
+		changeRequestEvents: store.NewComputeAllocationChangeRequestEventStore(database),
+		allocMemberships:    store.NewComputeAllocationMembershipStore(database),
+		projectMemberships:  store.NewProjectMembershipStore(database),
 		membershipOverrides: store.NewComputeAllocationMembershipResourceOverrideStore(database),
 		usages:              store.NewComputeAllocationUsageStore(database),
 		userIdentities:      store.NewUserIdentityStore(database),
 		auditEvents:         store.NewAuditEventStore(database),
-		privileges:          store.NewUserPrivilegeStore(database),
+		userPrivileges:      store.NewUserPrivilegeStore(database),
 		roles:               store.NewRoleStore(database),
 		userRoles:           store.NewUserRoleStore(database),
 		agreements:          store.NewUserAgreementStore(database),
@@ -131,14 +131,14 @@ func NewWithStores(
 	resourceRates store.ComputeAllocationResourceRateStore,
 	allocDiffs store.ComputeAllocationDiffStore,
 	changeRequests store.ComputeAllocationChangeRequestStore,
-	changeEvents store.ComputeAllocationChangeRequestEventStore,
+	changeRequestEvents store.ComputeAllocationChangeRequestEventStore,
 	membershipOverrides store.ComputeAllocationMembershipResourceOverrideStore,
-	memberships store.ComputeAllocationMembershipStore,
-	projMemberships store.ProjectMembershipStore,
+	allocMemberships store.ComputeAllocationMembershipStore,
+	projectMemberships store.ProjectMembershipStore,
 	usages store.ComputeAllocationUsageStore,
 	userIdentities store.UserIdentityStore,
 	auditEvents store.AuditEventStore,
-	privileges store.UserPrivilegeStore,
+	userPrivileges store.UserPrivilegeStore,
 	roles store.RoleStore,
 	userRoles store.UserRoleStore,
 	agreements store.UserAgreementStore,
@@ -158,14 +158,14 @@ func NewWithStores(
 		resourceRates:       resourceRates,
 		allocDiffs:          allocDiffs,
 		changeRequests:      changeRequests,
-		changeEvents:        changeEvents,
+		changeRequestEvents: changeRequestEvents,
 		membershipOverrides: membershipOverrides,
-		memberships:         memberships,
-		projMemberships:     projMemberships,
+		allocMemberships:    allocMemberships,
+		projectMemberships:  projectMemberships,
 		usages:              usages,
 		userIdentities:      userIdentities,
 		auditEvents:         auditEvents,
-		privileges:          privileges,
+		userPrivileges:      userPrivileges,
 		roles:               roles,
 		userRoles:           userRoles,
 		agreements:          agreements,

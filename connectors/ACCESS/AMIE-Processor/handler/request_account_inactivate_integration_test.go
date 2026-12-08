@@ -86,7 +86,7 @@ func seedMembership(t *testing.T, database *sqlx.DB) *seededMembership {
 	alloc, err := svc.CreateComputeAllocation(ctx, &models.ComputeAllocation{
 		ProjectID:        project.ID,
 		Name:             "Seed Allocation",
-		Status:           models.ACTIVE,
+		Status:           models.ComputeAllocationActive,
 		ComputeClusterID: testClusterID,
 		InitialSUAmount:  1000,
 		StartTime:        now,
@@ -100,7 +100,7 @@ func seedMembership(t *testing.T, database *sqlx.DB) *seededMembership {
 		UserID:              user.ID,
 		StartTime:           now,
 		EndTime:             now.Add(365 * 24 * time.Hour),
-		MembershipStatus:    models.ACTIVE,
+		MembershipStatus:    models.ComputeAllocationMembershipActive,
 	})
 	if err != nil {
 		t.Fatalf("seed membership: %v", err)
@@ -182,8 +182,8 @@ func TestRequestAccountInactivate_HappyPath(t *testing.T) {
 
 	// the protocol + domain-writes: the membership for this user on this project flips
 	// to INACTIVE.
-	if got := getMembershipStatus(t, database, seed.Membership.ID); got != string(models.INACTIVE) {
-		t.Errorf("membership.status: got %q, want %q", got, models.INACTIVE)
+	if got := getMembershipStatus(t, database, seed.Membership.ID); got != string(models.ComputeAllocationMembershipInactive) {
+		t.Errorf("membership.status: got %q, want %q", got, models.ComputeAllocationMembershipInactive)
 	}
 
 	// Account inactivation does NOT imply user inactivation; the PersonID +
@@ -249,8 +249,8 @@ func TestRequestAccountInactivate_UnknownProjectOrUser(t *testing.T) {
 	}
 
 	// Seeded membership must remain ACTIVE, handler must not touch it.
-	if got := getMembershipStatus(t, database, seed.Membership.ID); got != string(models.ACTIVE) {
-		t.Errorf("seeded membership.status: got %q, want %q (unrelated packet must not flip it)", got, models.ACTIVE)
+	if got := getMembershipStatus(t, database, seed.Membership.ID); got != string(models.ComputeAllocationMembershipActive) {
+		t.Errorf("seeded membership.status: got %q, want %q (unrelated packet must not flip it)", got, models.ComputeAllocationMembershipActive)
 	}
 	// No INACTIVATE_MEMBERSHIP audit (nothing was flipped).
 	if got := countAuditActions(t, database, pkt.ID, model.AuditInactivateMembership); got != 0 {
@@ -294,8 +294,8 @@ func TestRequestAccountInactivate_MissingRequiredField(t *testing.T) {
 		t.Errorf("error should mention PersonID, got: %v", err)
 	}
 	// No mutations: seeded membership must still be ACTIVE.
-	if got := getMembershipStatus(t, database, seed.Membership.ID); got != string(models.ACTIVE) {
-		t.Errorf("seeded membership.status after validation failure: got %q, want %q", got, models.ACTIVE)
+	if got := getMembershipStatus(t, database, seed.Membership.ID); got != string(models.ComputeAllocationMembershipActive) {
+		t.Errorf("seeded membership.status after validation failure: got %q, want %q", got, models.ComputeAllocationMembershipActive)
 	}
 	if len(amie.Replies) != 0 {
 		t.Errorf("amie replies on validation failure: got %d, want 0", len(amie.Replies))
@@ -329,7 +329,7 @@ func TestRequestAccountInactivate_ReplyFailurePropagates(t *testing.T) {
 	if got := countAuditActions(t, database, pkt.ID, model.AuditReplySent); got != 0 {
 		t.Errorf("audit REPLY_SENT on failed reply: got %d, want 0", got)
 	}
-	if got := getMembershipStatus(t, database, seed.Membership.ID); got != string(models.ACTIVE) {
+	if got := getMembershipStatus(t, database, seed.Membership.ID); got != string(models.ComputeAllocationMembershipActive) {
 		t.Errorf("membership after failed reply: got %q, want ACTIVE", got)
 	}
 }

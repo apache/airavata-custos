@@ -184,8 +184,8 @@ type ComputeAllocationChangeRequestService interface {
 type ComputeAllocationChangeRequestEventService interface {
 	CreateComputeAllocationChangeRequestEvent(ctx context.Context, evt *models.ComputeAllocationChangeRequestEvent) (*models.ComputeAllocationChangeRequestEvent, error)
 	GetComputeAllocationChangeRequestEvent(ctx context.Context, id string) (*models.ComputeAllocationChangeRequestEvent, error)
-	ListEventsForChangeRequest(ctx context.Context, changeRequestID string) ([]models.ComputeAllocationChangeRequestEvent, error)
-	GetLatestEventForChangeRequest(ctx context.Context, changeRequestID string) (*models.ComputeAllocationChangeRequestEvent, error)
+	ListComputeAllocationChangeRequestEvents(ctx context.Context, changeRequestID string) ([]models.ComputeAllocationChangeRequestEvent, error)
+	GetLatestComputeAllocationChangeRequestEvent(ctx context.Context, changeRequestID string) (*models.ComputeAllocationChangeRequestEvent, error)
 	DeleteComputeAllocationChangeRequestEvent(ctx context.Context, id string) error
 }
 
@@ -198,11 +198,11 @@ type ProjectMembershipService interface {
 type ComputeAllocationMembershipService interface {
 	CreateComputeAllocationMembership(ctx context.Context, m *models.ComputeAllocationMembership) (*models.ComputeAllocationMembership, error)
 	GetComputeAllocationMembership(ctx context.Context, id string) (*models.ComputeAllocationMembership, error)
-	ListMembersForAllocation(ctx context.Context, allocationID string) ([]store.MembershipWithUser, error)
+	ListComputeAllocationMembershipsForAllocation(ctx context.Context, allocationID string) ([]store.ComputeAllocationMembershipWithUser, error)
 	ListMembersForProject(ctx context.Context, projectID string) ([]store.ProjectMember, error)
 	ListAllocationsForUser(ctx context.Context, userID string) ([]models.ComputeAllocationMembership, error)
 	UpdateComputeAllocationMembership(ctx context.Context, m *models.ComputeAllocationMembership) (*models.ComputeAllocationMembership, error)
-	UpdateMembershipStatus(ctx context.Context, id string, status models.AllocationStatus) (*models.ComputeAllocationMembership, error)
+	UpdateComputeAllocationMembershipStatus(ctx context.Context, id string, status models.ComputeAllocationMembershipStatus) (*models.ComputeAllocationMembership, error)
 	DeleteComputeAllocationMembership(ctx context.Context, id string) error
 }
 
@@ -244,8 +244,8 @@ type AuditEventService interface {
 // UserPrivilegeService exposes direct privilege grants. HasPrivilege
 // returns true when the user holds the key directly or via any role.
 type UserPrivilegeService interface {
-	GrantPrivilege(ctx context.Context, userID string, privilege models.PrivilegeKey, granterID, reason string) (*models.UserPrivilege, error)
-	RevokePrivilege(ctx context.Context, userID string, privilege models.PrivilegeKey, revokerID, reason string) error
+	GrantUserPrivilege(ctx context.Context, userID string, privilege models.PrivilegeKey, granterID, reason string) (*models.UserPrivilege, error)
+	RevokeUserPrivilege(ctx context.Context, userID string, privilege models.PrivilegeKey, revokerID, reason string) error
 	HasPrivilege(ctx context.Context, userID string, privilege models.PrivilegeKey) (bool, error)
 	ListUserPrivileges(ctx context.Context, userID string) ([]models.UserPrivilege, error)
 	ListPrivilegeHolders(ctx context.Context, privilege models.PrivilegeKey) ([]models.UserPrivilege, error)

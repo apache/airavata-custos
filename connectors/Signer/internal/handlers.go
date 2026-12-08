@@ -347,7 +347,7 @@ func (h *Handlers) loginName(ctx context.Context, userID string) (username, code
 	if err != nil {
 		return "", "", err
 	}
-	if account.ApprovalStatus != models.ClusterAccountApproved || account.ProvisionedAt == nil {
+	if account.ApprovalStatus != models.ComputeClusterUserApproved || account.ProvisionedAt == nil {
 		return "", "cluster_account_not_ready", nil
 	}
 	memberships, err := h.core.ListAllocationsForUser(ctx, userID)
@@ -356,22 +356,22 @@ func (h *Handlers) loginName(ctx context.Context, userID string) (username, code
 	}
 	now := time.Now()
 	for _, membership := range memberships {
-		if !activeAt(now, membership.MembershipStatus, membership.StartTime, membership.EndTime) {
+		if !activeAt(now, membership.MembershipStatus == models.ComputeAllocationMembershipActive, membership.StartTime, membership.EndTime) {
 			continue
 		}
 		allocation, err := h.core.GetComputeAllocation(ctx, membership.ComputeAllocationID)
 		if err != nil {
 			return "", "", err
 		}
-		if allocation.ComputeClusterID == h.cfg.ClusterID && activeAt(now, allocation.Status, allocation.StartTime, allocation.EndTime) {
+		if allocation.ComputeClusterID == h.cfg.ClusterID && activeAt(now, allocation.Status == models.ComputeAllocationActive, allocation.StartTime, allocation.EndTime) {
 			return account.LocalUsername, "", nil
 		}
 	}
 	return "", "no_active_allocation", nil
 }
 
-func activeAt(now time.Time, status models.AllocationStatus, start, end time.Time) bool {
-	return status == models.ACTIVE && !now.Before(start) && now.Before(end)
+func activeAt(now time.Time, active bool, start, end time.Time) bool {
+	return active && !now.Before(start) && now.Before(end)
 }
 
 // A 5xx counts as a failure. A 4xx is the signer working and refusing the request.

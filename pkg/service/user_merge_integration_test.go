@@ -206,16 +206,16 @@ func TestMergeUsers_KeepsTheIdentitiesMembershipsAndGrantsTheAdminKept(t *testin
 	ownIdentity, keptIdentity, droppedIdentity := identity(survivor), identity(retiring), identity(retiring)
 
 	_, allocation := newClusterAllocation(t, svc, pi)
-	membership := func(userID string, status models.AllocationStatus) string {
+	membership := func(userID string, status models.ComputeAllocationMembershipStatus) string {
 		m, err := svc.CreateComputeAllocationMembership(ctx(), &models.ComputeAllocationMembership{ComputeAllocationID: allocation, UserID: userID, MembershipStatus: status})
 		if err != nil {
 			t.Fatalf("create membership: %v", err)
 		}
 		return m.ID
 	}
-	droppedMembership, keptMembership := membership(survivor, models.INACTIVE), membership(retiring, models.ACTIVE)
+	droppedMembership, keptMembership := membership(survivor, models.ComputeAllocationMembershipInactive), membership(retiring, models.ComputeAllocationMembershipActive)
 	_, allocation = newClusterAllocation(t, svc, pi)
-	loneMembership := membership(retiring, models.ACTIVE)
+	loneMembership := membership(retiring, models.ComputeAllocationMembershipActive)
 
 	seedPrivilege(t, database, retiring, models.ClustersRead)
 	seedPrivilege(t, database, retiring, models.ProjectsRead)
@@ -232,7 +232,7 @@ func TestMergeUsers_KeepsTheIdentitiesMembershipsAndGrantsTheAdminKept(t *testin
 
 	id := userMergeOptionID
 	grant := func(userID string, privilege models.PrivilegeKey) string {
-		g, err := svc.privileges.Find(ctx(), userID, privilege)
+		g, err := svc.userPrivileges.Find(ctx(), userID, privilege)
 		if err != nil || g == nil {
 			t.Fatalf("find %s grant: %v", privilege, err)
 		}
@@ -446,13 +446,13 @@ func TestDeleteUser_RemovesTheirAllocationMemberships(t *testing.T) {
 	svc := newTestService(database)
 	_, allocID := newClusterAllocation(t, svc, seedUser(t, database, "pi@example.edu"))
 	member := seedUser(t, database, "member@example.edu")
-	if _, err := svc.CreateComputeAllocationMembership(ctx(), &models.ComputeAllocationMembership{ComputeAllocationID: allocID, UserID: member, MembershipStatus: models.ACTIVE}); err != nil {
+	if _, err := svc.CreateComputeAllocationMembership(ctx(), &models.ComputeAllocationMembership{ComputeAllocationID: allocID, UserID: member, MembershipStatus: models.ComputeAllocationMembershipActive}); err != nil {
 		t.Fatalf("seed membership: %v", err)
 	}
 	if err := svc.DeleteUser(ctx(), member); err != nil {
 		t.Fatalf("delete user: %v", err)
 	}
-	if left, _ := svc.memberships.FindByUser(ctx(), member); len(left) != 0 {
+	if left, _ := svc.allocMemberships.FindByUser(ctx(), member); len(left) != 0 {
 		t.Fatalf("%d memberships left", len(left))
 	}
 }

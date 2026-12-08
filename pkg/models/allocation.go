@@ -19,12 +19,20 @@ package models
 
 import "time"
 
-type AllocationStatus string
+type ComputeAllocationStatus string
 
 const (
-	ACTIVE   AllocationStatus = "ACTIVE"
-	INACTIVE AllocationStatus = "INACTIVE"
-	DELETED  AllocationStatus = "DELETED"
+	ComputeAllocationActive   ComputeAllocationStatus = "ACTIVE"
+	ComputeAllocationInactive ComputeAllocationStatus = "INACTIVE"
+	ComputeAllocationDeleted  ComputeAllocationStatus = "DELETED"
+)
+
+type ComputeAllocationMembershipStatus string
+
+const (
+	ComputeAllocationMembershipActive   ComputeAllocationMembershipStatus = "ACTIVE"
+	ComputeAllocationMembershipInactive ComputeAllocationMembershipStatus = "INACTIVE"
+	ComputeAllocationMembershipDeleted  ComputeAllocationMembershipStatus = "DELETED"
 )
 
 type ComputeCluster struct {
@@ -32,47 +40,47 @@ type ComputeCluster struct {
 	Name string `json:"name" db:"name"` // A human-readable name for the compute cluster, e.g., "Cluster A", "Cluster B", etc.
 }
 
-// ClusterAccessLevel is the user's access on the cluster, a regular login or
+// ComputeClusterUserAccessLevel is the user's access on the cluster, a regular login or
 // an administrator. It is separate from the roles they hold in Custos.
-type ClusterAccessLevel string
+type ComputeClusterUserAccessLevel string
 
 const (
-	ClusterAccessUser  ClusterAccessLevel = "USER"
-	ClusterAccessAdmin ClusterAccessLevel = "ADMIN"
+	ComputeClusterUserAccessUser  ComputeClusterUserAccessLevel = "USER"
+	ComputeClusterUserAccessAdmin ComputeClusterUserAccessLevel = "ADMIN"
 )
 
-// ClusterAccountApproval is the admin's decision on a cluster account.
+// ComputeClusterUserApproval is the admin's decision on a cluster account.
 // The account is created on the cluster only after it is approved.
-type ClusterAccountApproval string
+type ComputeClusterUserApproval string
 
 const (
-	ClusterAccountPending  ClusterAccountApproval = "PENDING"
-	ClusterAccountApproved ClusterAccountApproval = "APPROVED"
-	ClusterAccountDenied   ClusterAccountApproval = "DENIED"
+	ComputeClusterUserPending  ComputeClusterUserApproval = "PENDING"
+	ComputeClusterUserApproved ComputeClusterUserApproval = "APPROVED"
+	ComputeClusterUserDenied   ComputeClusterUserApproval = "DENIED"
 )
 
 type ComputeClusterUser struct {
-	ID               string                 `json:"id"                db:"id"`
-	ComputeClusterID string                 `json:"compute_cluster_id" db:"compute_cluster_id"`
-	UserID           string                 `json:"user_id"            db:"user_id"`
-	LocalUsername    string                 `json:"local_username"     db:"local_username"` // The username of the user on the compute cluster, which may be different from their Airavata Custos username.
-	AccessLevel      ClusterAccessLevel     `json:"access_level"       db:"access_level"`
-	ProvisionedAt    *time.Time             `json:"provisioned_at"     db:"provisioned_at"` // When the account was provisioned into the registry; nil until then.
-	ApprovalStatus   ClusterAccountApproval `json:"approval_status"    db:"approval_status"`
-	ReviewedAt       *time.Time             `json:"reviewed_at,omitempty" db:"reviewed_at"`
-	ReviewedBy       *string                `json:"reviewed_by,omitempty" db:"reviewed_by"` // The admin who approved or denied the cluster account.
-	ReviewNote       *string                `json:"review_note,omitempty" db:"review_note"`
+	ID               string                        `json:"id"                db:"id"`
+	ComputeClusterID string                        `json:"compute_cluster_id" db:"compute_cluster_id"`
+	UserID           string                        `json:"user_id"            db:"user_id"`
+	LocalUsername    string                        `json:"local_username"     db:"local_username"` // The username of the user on the compute cluster, which may be different from their Airavata Custos username.
+	AccessLevel      ComputeClusterUserAccessLevel `json:"access_level"       db:"access_level"`
+	ProvisionedAt    *time.Time                    `json:"provisioned_at"     db:"provisioned_at"` // When the account was provisioned into the registry; nil until then.
+	ApprovalStatus   ComputeClusterUserApproval    `json:"approval_status"    db:"approval_status"`
+	ReviewedAt       *time.Time                    `json:"reviewed_at,omitempty" db:"reviewed_at"`
+	ReviewedBy       *string                       `json:"reviewed_by,omitempty" db:"reviewed_by"` // The admin who approved or denied the cluster account.
+	ReviewNote       *string                       `json:"review_note,omitempty" db:"review_note"`
 }
 
 type ComputeAllocation struct {
-	ID               string           `json:"id"                 db:"id"`
-	ProjectID        string           `json:"project_id"         db:"project_id"`
-	Name             string           `json:"name"               db:"name"`
-	Status           AllocationStatus `json:"status"             db:"status"`             // ACTIVE, INACTIVE, DELETED, etc.
-	ComputeClusterID string           `json:"compute_cluster_id" db:"compute_cluster_id"` // The ID of the compute cluster where the allocation is provisioned.
-	InitialSUAmount  float64          `json:"initial_su_amount"  db:"initial_su_amount"`  // The allocation's SU budget, exactly as the source granted it.
-	StartTime        time.Time        `json:"start_time"         db:"start_time"`
-	EndTime          time.Time        `json:"end_time"           db:"end_time"`
+	ID               string                  `json:"id"                 db:"id"`
+	ProjectID        string                  `json:"project_id"         db:"project_id"`
+	Name             string                  `json:"name"               db:"name"`
+	Status           ComputeAllocationStatus `json:"status"             db:"status"`             // ACTIVE, INACTIVE, DELETED, etc.
+	ComputeClusterID string                  `json:"compute_cluster_id" db:"compute_cluster_id"` // The ID of the compute cluster where the allocation is provisioned.
+	InitialSUAmount  float64                 `json:"initial_su_amount"  db:"initial_su_amount"`  // The allocation's SU budget, exactly as the source granted it.
+	StartTime        time.Time               `json:"start_time"         db:"start_time"`
+	EndTime          time.Time               `json:"end_time"           db:"end_time"`
 
 	PosixGroup         *string    `json:"posix_group" db:"posix_group"`                   // Fixed at creation; the group's name everywhere.
 	GroupProvisionedAt *time.Time `json:"group_provisioned_at" db:"group_provisioned_at"` // When the group gained its first member and so reached the cluster; nil until then.
@@ -105,25 +113,25 @@ type ComputeAllocationResourceRate struct {
 }
 
 type ComputeAllocationDiff struct { // Diff will occur either through a change reqest or automated workflow like ACCESS AIME
-	ID                  string           `json:"id"                    db:"id"`
-	ComputeAllocationID string           `json:"compute_allocation_id" db:"compute_allocation_id"`
-	DiffType            string           `json:"diff_type"             db:"diff_type"`     // "USAGE_UPDATE", "ALLOCATION_STATUS_CHANGE", etc.
-	NewSUAmount         float64          `json:"new_su_amount"         db:"new_su_amount"` // The SU amount of this change, as the source sent it.
-	Status              AllocationStatus `json:"status"                db:"status"`        // ACTIVE, INACTIVE, DELETED, etc.
-	Timestamp           time.Time        `json:"timestamp"             db:"timestamp"`     // The time when the diff was generated.
-	Description         string           `json:"description,omitempty" db:"description"`   // Optional description of the diff, e.g., "SU usage updated based on job completion", "Allocation marked as INACTIVE due to end time reached", etc.
+	ID                  string                  `json:"id"                    db:"id"`
+	ComputeAllocationID string                  `json:"compute_allocation_id" db:"compute_allocation_id"`
+	DiffType            string                  `json:"diff_type"             db:"diff_type"`     // "USAGE_UPDATE", "ALLOCATION_STATUS_CHANGE", etc.
+	NewSUAmount         float64                 `json:"new_su_amount"         db:"new_su_amount"` // The SU amount of this change, as the source sent it.
+	Status              ComputeAllocationStatus `json:"status"                db:"status"`        // ACTIVE, INACTIVE, DELETED, etc.
+	Timestamp           time.Time               `json:"timestamp"             db:"timestamp"`     // The time when the diff was generated.
+	Description         string                  `json:"description,omitempty" db:"description"`   // Optional description of the diff, e.g., "SU usage updated based on job completion", "Allocation marked as INACTIVE due to end time reached", etc.
 }
 
 type ComputeAllocationChangeRequest struct { // Represents a request to change the allocation, e.g., requesting more SUs, requesting a reduction in SUs, etc from users or admins.
-	ID                  string           `json:"id"                    db:"id"`
-	ComputeAllocationID string           `json:"compute_allocation_id" db:"compute_allocation_id"`
-	RequestedSUAmount   float64          `json:"requested_su_amount"   db:"requested_su_amount"` // The requested allocation amount in SUs, e.g., 1200 SUs, etc.
-	RequestedStatus     AllocationStatus `json:"requested_status"      db:"requested_status"`    // ACTIVE, INACTIVE, DELETED, etc.
-	Reason              string           `json:"reason"                db:"reason"`              // The reason for the change request, e.g., "Need more SUs for upcoming jobs", "Requesting reduction in SUs due to project completion", etc.
-	ChangeStatus        string           `json:"change_status"         db:"change_status"`       // "PENDING", "APPROVED", "REJECTED", etc.
-	RequesterID         string           `json:"requester_id"          db:"requester_id"`        // The ID of the user who made the change request.
-	ApproverID          string           `json:"approver_id,omitempty" db:"approver_id"`         // The ID of the user who approved/rejected the change request, if applicable.
-	Timestamp           time.Time        `json:"timestamp"             db:"timestamp"`           // The time when the change request was made.
+	ID                  string                  `json:"id"                    db:"id"`
+	ComputeAllocationID string                  `json:"compute_allocation_id" db:"compute_allocation_id"`
+	RequestedSUAmount   float64                 `json:"requested_su_amount"   db:"requested_su_amount"` // The requested allocation amount in SUs, e.g., 1200 SUs, etc.
+	RequestedStatus     ComputeAllocationStatus `json:"requested_status"      db:"requested_status"`    // ACTIVE, INACTIVE, DELETED, etc.
+	Reason              string                  `json:"reason"                db:"reason"`              // The reason for the change request, e.g., "Need more SUs for upcoming jobs", "Requesting reduction in SUs due to project completion", etc.
+	ChangeStatus        string                  `json:"change_status"         db:"change_status"`       // "PENDING", "APPROVED", "REJECTED", etc.
+	RequesterID         string                  `json:"requester_id"          db:"requester_id"`        // The ID of the user who made the change request.
+	ApproverID          string                  `json:"approver_id,omitempty" db:"approver_id"`         // The ID of the user who approved/rejected the change request, if applicable.
+	Timestamp           time.Time               `json:"timestamp"             db:"timestamp"`           // The time when the change request was made.
 }
 
 type ComputeAllocationChangeRequestEvent struct {
@@ -154,10 +162,10 @@ type ComputeAllocationMembershipResourceOverride struct {
 }
 
 type ComputeAllocationMembership struct {
-	ID                  string           `json:"id"                    db:"id"`
-	ComputeAllocationID string           `json:"compute_allocation_id" db:"compute_allocation_id"`
-	UserID              string           `json:"user_id"               db:"user_id"`
-	StartTime           time.Time        `json:"start_time"            db:"start_time"`
-	EndTime             time.Time        `json:"end_time"              db:"end_time"`
-	MembershipStatus    AllocationStatus `json:"membership_status"     db:"membership_status"` // ACTIVE, INACTIVE, etc.
+	ID                  string                            `json:"id"                    db:"id"`
+	ComputeAllocationID string                            `json:"compute_allocation_id" db:"compute_allocation_id"`
+	UserID              string                            `json:"user_id"               db:"user_id"`
+	StartTime           time.Time                         `json:"start_time"            db:"start_time"`
+	EndTime             time.Time                         `json:"end_time"              db:"end_time"`
+	MembershipStatus    ComputeAllocationMembershipStatus `json:"membership_status"     db:"membership_status"` // ACTIVE, INACTIVE, etc.
 }

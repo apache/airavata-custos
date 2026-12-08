@@ -132,7 +132,7 @@ func (s *Service) OnboardUser(ctx context.Context, in OnboardUserInput) (*models
 		if err != nil {
 			return nil, fmt.Errorf("lookup allocation: %w", err)
 		}
-		if a.Status != models.ACTIVE {
+		if a.Status != models.ComputeAllocationActive {
 			return nil, fmt.Errorf("%w: allocation %q is %s", ErrInvalidInput, a.ID, a.Status)
 		}
 		alloc = a
@@ -220,13 +220,13 @@ func (s *Service) OnboardUser(ctx context.Context, in OnboardUserInput) (*models
 		ComputeClusterID: in.ComputeClusterID,
 		UserID:           created.ID,
 		LocalUsername:    in.Username,
-		AccessLevel:      models.ClusterAccessUser,
-		ApprovalStatus:   models.ClusterAccountApproved,
+		AccessLevel:      models.ComputeClusterUserAccessUser,
+		ApprovalStatus:   models.ComputeClusterUserApproved,
 		ReviewedAt:       &reviewedAt,
 		ReviewedBy:       &in.OnboardedBy,
 	}
 	if in.ClusterAdmin {
-		clusterUser.AccessLevel = models.ClusterAccessAdmin
+		clusterUser.AccessLevel = models.ComputeClusterUserAccessAdmin
 	}
 
 	if err := s.inTx(ctx, func(tx *sql.Tx) error {
@@ -277,13 +277,13 @@ func (s *Service) OnboardUser(ctx context.Context, in OnboardUserInput) (*models
 		}
 
 		if alloc != nil {
-			if err := s.memberships.Create(ctx, tx, &models.ComputeAllocationMembership{
+			if err := s.allocMemberships.Create(ctx, tx, &models.ComputeAllocationMembership{
 				ID:                  newID(),
 				ComputeAllocationID: alloc.ID,
 				UserID:              created.ID,
 				StartTime:           alloc.StartTime,
 				EndTime:             alloc.EndTime,
-				MembershipStatus:    models.ACTIVE,
+				MembershipStatus:    models.ComputeAllocationMembershipActive,
 			}); err != nil {
 				return fmt.Errorf("create allocation membership: %w", err)
 			}
@@ -416,7 +416,7 @@ func (s *Service) CompleteOnboarding(ctx context.Context, claims *identity.Claim
 		}
 
 		if user.Type == models.UserTypeClusterLocal && in.Username != "" {
-			if err := s.renameClusterAccountsTx(ctx, tx, user, in.Username); err != nil {
+			if err := s.renameComputeClusterUsersTx(ctx, tx, user, in.Username); err != nil {
 				return err
 			}
 		}
@@ -455,7 +455,7 @@ func (s *Service) lockUnboundPendingTx(ctx context.Context, tx *sql.Tx, id strin
 }
 
 // A locked name is skipped, not refused, so onboarding still finishes.
-func (s *Service) renameClusterAccountsTx(ctx context.Context, tx *sql.Tx, user *models.User, name string) error {
+func (s *Service) renameComputeClusterUsersTx(ctx context.Context, tx *sql.Tx, user *models.User, name string) error {
 	accounts, err := s.clusterUsers.FindByUserTx(ctx, tx, user.ID)
 	if err != nil {
 		return fmt.Errorf("lookup cluster accounts: %w", err)

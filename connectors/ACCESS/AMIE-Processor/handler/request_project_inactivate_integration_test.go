@@ -166,7 +166,7 @@ func baseRPInactivateBody(projectID string) map[string]any {
 	}
 }
 
-func membershipStatus(t *testing.T, database *sqlx.DB, id string) models.AllocationStatus {
+func membershipStatus(t *testing.T, database *sqlx.DB, id string) models.ComputeAllocationMembershipStatus {
 	t.Helper()
 	var status string
 	if err := database.Get(&status,
@@ -174,7 +174,7 @@ func membershipStatus(t *testing.T, database *sqlx.DB, id string) models.Allocat
 	); err != nil {
 		t.Fatalf("read membership %s: %v", id, err)
 	}
-	return models.AllocationStatus(status)
+	return models.ComputeAllocationMembershipStatus(status)
 }
 
 // TestRequestProjectInactivate_HappyPath asserts the protocol contract:
@@ -217,17 +217,17 @@ func TestRequestProjectInactivate_HappyPath(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read allocation: %v", err)
 	}
-	if alloc.Status != models.INACTIVE {
-		t.Errorf("allocation.status: got %q, want %q", alloc.Status, models.INACTIVE)
+	if alloc.Status != models.ComputeAllocationInactive {
+		t.Errorf("allocation.status: got %q, want %q", alloc.Status, models.ComputeAllocationInactive)
 	}
 
 	// Both memberships (PI and non-PI) must be INACTIVE, the protocol says ALL accounts
 	// on the project are inactivated.
-	if got := membershipStatus(t, database, seed.PIMembership); got != models.INACTIVE {
-		t.Errorf("PI membership status: got %q, want %q", got, models.INACTIVE)
+	if got := membershipStatus(t, database, seed.PIMembership); got != models.ComputeAllocationMembershipInactive {
+		t.Errorf("PI membership status: got %q, want %q", got, models.ComputeAllocationMembershipInactive)
 	}
-	if got := membershipStatus(t, database, seed.OtherMember); got != models.INACTIVE {
-		t.Errorf("non-PI membership status: got %q, want %q", got, models.INACTIVE)
+	if got := membershipStatus(t, database, seed.OtherMember); got != models.ComputeAllocationMembershipInactive {
+		t.Errorf("non-PI membership status: got %q, want %q", got, models.ComputeAllocationMembershipInactive)
 	}
 
 	// A status-change diff row is recorded for the allocation.
@@ -246,8 +246,8 @@ func TestRequestProjectInactivate_HappyPath(t *testing.T) {
 	if diff.DiffType != "ALLOCATION_STATUS_CHANGE" {
 		t.Errorf("diff.diff_type: got %q, want ALLOCATION_STATUS_CHANGE", diff.DiffType)
 	}
-	if diff.Status != string(models.INACTIVE) {
-		t.Errorf("diff.status: got %q, want %q", diff.Status, models.INACTIVE)
+	if diff.Status != string(models.ComputeAllocationInactive) {
+		t.Errorf("diff.status: got %q, want %q", diff.Status, models.ComputeAllocationInactive)
 	}
 
 	// Audit trail: INACTIVATE_PROJECT, INACTIVATE_MEMBERSHIP (x2), REPLY_SENT.
@@ -361,11 +361,11 @@ func TestRequestProjectInactivate_MissingProjectID(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read seeded allocation: %v", err)
 	}
-	if alloc.Status != models.ACTIVE {
-		t.Errorf("allocation.status after validation failure: got %q, want %q", alloc.Status, models.ACTIVE)
+	if alloc.Status != models.ComputeAllocationActive {
+		t.Errorf("allocation.status after validation failure: got %q, want %q", alloc.Status, models.ComputeAllocationActive)
 	}
-	if got := membershipStatus(t, database, seed.PIMembership); got != models.ACTIVE {
-		t.Errorf("PI membership after validation failure: got %q, want %q", got, models.ACTIVE)
+	if got := membershipStatus(t, database, seed.PIMembership); got != models.ComputeAllocationMembershipActive {
+		t.Errorf("PI membership after validation failure: got %q, want %q", got, models.ComputeAllocationMembershipActive)
 	}
 
 	if len(amie.Replies) != 0 {
@@ -405,7 +405,7 @@ func TestRequestProjectInactivate_ReplyFailurePropagates(t *testing.T) {
 	if got := countAuditActions(t, database, pkt.ID, model.AuditReplySent); got != 0 {
 		t.Errorf("audit REPLY_SENT on failed reply: got %d, want 0", got)
 	}
-	if got := membershipStatus(t, database, seed.PIMembership); got != models.ACTIVE {
+	if got := membershipStatus(t, database, seed.PIMembership); got != models.ComputeAllocationMembershipActive {
 		t.Errorf("PI membership after failed reply: got %q, want ACTIVE", got)
 	}
 }

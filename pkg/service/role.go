@@ -263,7 +263,7 @@ func (s *Service) RemovePrivilegeFromRole(ctx context.Context, roleID string, pr
 // assertHasPrivilegeTx fails with ErrInvalidInput when actorID does not
 // hold the privilege directly or via any role.
 func (s *Service) assertHasPrivilegeTx(ctx context.Context, tx *sql.Tx, actorID string, required models.PrivilegeKey) error {
-	direct, err := s.privileges.FindForUpdate(ctx, tx, actorID, required)
+	direct, err := s.userPrivileges.FindForUpdate(ctx, tx, actorID, required)
 	if err != nil {
 		return fmt.Errorf("lookup actor direct privilege: %w", err)
 	}

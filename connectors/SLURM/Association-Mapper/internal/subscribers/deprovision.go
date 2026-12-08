@@ -121,7 +121,7 @@ func (a *AssociationSubscriber) removeUserFromCluster(ctx context.Context, csu m
 
 // activeAllocation reports whether an allocation should still grant access.
 func activeAllocation(allocation models.ComputeAllocation) bool {
-	return allocation.Status == models.ACTIVE
+	return allocation.Status == models.ComputeAllocationActive
 }
 
 // restoreAssociationsForAllocation re-grants every active member of an
@@ -129,13 +129,13 @@ func activeAllocation(allocation models.ComputeAllocation) bool {
 // account is not provisioned yet are left to the reconciler, the same as on
 // first membership.
 func (a *AssociationSubscriber) restoreAssociationsForAllocation(ctx context.Context, allocation models.ComputeAllocation) error {
-	members, err := a.coreService.ListMembersForAllocation(ctx, allocation.ID)
+	members, err := a.coreService.ListComputeAllocationMembershipsForAllocation(ctx, allocation.ID)
 	if err != nil {
 		return fmt.Errorf("list members for allocation: %w", err)
 	}
 	var failed int
 	for _, member := range members {
-		if member.MembershipStatus != models.ACTIVE {
+		if member.MembershipStatus != models.ComputeAllocationMembershipActive {
 			continue
 		}
 		if err := a.upsertAssociationsForMembership(ctx, member.ComputeAllocationMembership); err != nil {

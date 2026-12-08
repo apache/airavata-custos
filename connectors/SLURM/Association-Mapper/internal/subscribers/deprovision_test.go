@@ -29,7 +29,7 @@ import (
 
 func deactivatedMembership() models.ComputeAllocationMembership {
 	m := testMembership()
-	m.MembershipStatus = models.INACTIVE
+	m.MembershipStatus = models.ComputeAllocationMembershipInactive
 	return m
 }
 
@@ -118,7 +118,7 @@ func TestAllocationDeactivationRemovesAllAssociations(t *testing.T) {
 	core := coreMock(mockOpts{})
 	slurm := &fakeSlurmClient{}
 	alloc := models.ComputeAllocation{
-		ID: "alloc-1", Name: "test-alloc", ComputeClusterID: "cluster-1", Status: models.INACTIVE,
+		ID: "alloc-1", Name: "test-alloc", ComputeClusterID: "cluster-1", Status: models.ComputeAllocationInactive,
 	}
 	NewAssociationSubscriber(slurm, nil, core, 0, 0).
 		handleComputeAllocationUpdated(context.Background(), alloc)
@@ -142,7 +142,7 @@ func TestAllocationReactivationRestoresMemberAssociations(t *testing.T) {
 	})
 	slurm := &fakeSlurmClient{}
 	alloc := models.ComputeAllocation{
-		ID: "alloc-1", Name: "test-alloc", ComputeClusterID: "cluster-1", Status: models.ACTIVE,
+		ID: "alloc-1", Name: "test-alloc", ComputeClusterID: "cluster-1", Status: models.ComputeAllocationActive,
 	}
 	NewAssociationSubscriber(slurm, nil, core, 0, 0).
 		handleComputeAllocationUpdated(context.Background(), alloc)
@@ -163,7 +163,7 @@ func TestAllocationReactivationSkipsUnprovisionedMembers(t *testing.T) {
 	})
 	slurm := &fakeSlurmClient{}
 	alloc := models.ComputeAllocation{
-		ID: "alloc-1", Name: "test-alloc", ComputeClusterID: "cluster-1", Status: models.ACTIVE,
+		ID: "alloc-1", Name: "test-alloc", ComputeClusterID: "cluster-1", Status: models.ComputeAllocationActive,
 	}
 	NewAssociationSubscriber(slurm, nil, core, 0, 0).
 		handleComputeAllocationUpdated(context.Background(), alloc)
@@ -177,7 +177,7 @@ func TestAllocationDeletionRemovesAllAssociations(t *testing.T) {
 	core := coreMock(mockOpts{})
 	slurm := &fakeSlurmClient{}
 	alloc := models.ComputeAllocation{
-		ID: "alloc-1", Name: "test-alloc", ComputeClusterID: "cluster-1", Status: models.ACTIVE,
+		ID: "alloc-1", Name: "test-alloc", ComputeClusterID: "cluster-1", Status: models.ComputeAllocationActive,
 	}
 	NewAssociationSubscriber(slurm, nil, core, 0, 0).
 		handleComputeAllocationDeleted(context.Background(), alloc)
@@ -286,7 +286,7 @@ func TestReconcilerDoesNotPruneAssociationsInsideGrace(t *testing.T) {
 func TestReconcilerRemovesAssociationsForInactiveAllocation(t *testing.T) {
 	core := coreMock(mockOpts{
 		provisionedAt:    ago(time.Minute),
-		allocationStatus: models.INACTIVE,
+		allocationStatus: models.ComputeAllocationInactive,
 		memberships:      []models.ComputeAllocationMembership{testMembership()},
 	})
 	slurm := &fakeSlurmClient{existing: []client.Association{

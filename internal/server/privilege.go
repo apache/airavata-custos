@@ -57,12 +57,12 @@ type CallerRoleGrant struct {
 // CallerProfileResponse bundles the caller's user row with the effective
 // privilege set and held roles.
 type CallerProfileResponse struct {
-	User            *models.User           `json:"user"`
-	Privileges      []models.PrivilegeKey  `json:"privileges"`
-	Roles           []CallerRoleGrant      `json:"roles"`
-	ClusterAccounts []CallerClusterAccount `json:"cluster_accounts"`
-	Consent         consentView            `json:"consent"`
-	Onboarding      onboardingView         `json:"onboarding"`
+	User                *models.User               `json:"user"`
+	Privileges          []models.PrivilegeKey      `json:"privileges"`
+	Roles               []CallerRoleGrant          `json:"roles"`
+	ComputeClusterUsers []CallerComputeClusterUser `json:"cluster_accounts"`
+	Consent             consentView                `json:"consent"`
+	Onboarding          onboardingView             `json:"onboarding"`
 }
 
 type consentView struct {
@@ -75,8 +75,8 @@ type onboardingView struct {
 	UsernameEditable bool   `json:"username_editable"`
 }
 
-// CallerClusterAccount is one of the caller's cluster accounts with its cluster's name.
-type CallerClusterAccount struct {
+// CallerComputeClusterUser is one of the caller's cluster accounts with its cluster's name.
+type CallerComputeClusterUser struct {
 	models.ComputeClusterUser
 	ClusterName string `json:"cluster_name"`
 }
@@ -141,22 +141,22 @@ func (s *Server) getCallerProfile(w http.ResponseWriter, r *http.Request) {
 	if len(accounts) > 0 {
 		onboarding.Username = accounts[0].LocalUsername
 	}
-	clusterAccounts := make([]CallerClusterAccount, 0, len(accounts))
+	computeClusterUsers := make([]CallerComputeClusterUser, 0, len(accounts))
 	for _, a := range accounts {
 		cluster, err := s.svc.GetComputeCluster(r.Context(), a.ComputeClusterID)
 		if err != nil {
 			common.WriteServiceError(w, err)
 			return
 		}
-		clusterAccounts = append(clusterAccounts, CallerClusterAccount{ComputeClusterUser: a, ClusterName: cluster.Name})
+		computeClusterUsers = append(computeClusterUsers, CallerComputeClusterUser{ComputeClusterUser: a, ClusterName: cluster.Name})
 	}
 	common.WriteJSON(w, http.StatusOK, CallerProfileResponse{
-		User:            user,
-		Privileges:      keys,
-		Roles:           roles,
-		ClusterAccounts: clusterAccounts,
-		Consent:         consentView{Pending: pending},
-		Onboarding:      onboarding,
+		User:                user,
+		Privileges:          keys,
+		Roles:               roles,
+		ComputeClusterUsers: computeClusterUsers,
+		Consent:             consentView{Pending: pending},
+		Onboarding:          onboarding,
 	})
 }
 
@@ -219,7 +219,7 @@ func (s *Server) listPrivilegeHolders(w http.ResponseWriter, r *http.Request) {
 	common.WriteJSON(w, http.StatusOK, rows)
 }
 
-type grantPrivilegeRequest struct {
+type grantUserPrivilegeRequest struct {
 	Privilege models.PrivilegeKey `json:"privilege"`
 	Reason    string              `json:"reason"`
 }
@@ -230,14 +230,14 @@ type grantPrivilegeRequest struct {
 // @Accept	json
 // @Produce	json
 // @Param	id	path	string	true	"User ID"
-// @Param	request	body	grantPrivilegeRequest	true	"Grant payload"
+// @Param	request	body	grantUserPrivilegeRequest	true	"Grant payload"
 // @Success	201	{object}	models.UserPrivilege
 // @Failure	400	{object}	object{error=string}	"Bad request"
 // @Failure	401	{object}	object{error=string}	"Missing or invalid bearer token"
 // @Failure	403	{object}	object{error=string}	"Caller lacks privileges:grant"
 // @Failure	409	{object}	object{error=string}	"Privilege already active for user"
 // @Router	/users/{id}/privileges [post]
-func (s *Server) grantPrivilege(w http.ResponseWriter, r *http.Request) {
+func (s *Server) grantUserPrivilege(w http.ResponseWriter, r *http.Request) {
 	userID := r.PathValue("id")
 	if userID == "" {
 		common.WriteError(w, http.StatusBadRequest, errors.New("user id is required"))
@@ -247,12 +247,12 @@ func (s *Server) grantPrivilege(w http.ResponseWriter, r *http.Request) {
 	if caller == nil {
 		return
 	}
-	var req grantPrivilegeRequest
+	var req grantUserPrivilegeRequest
 	if err := common.DecodeJSON(r, &req); err != nil {
 		common.WriteError(w, http.StatusBadRequest, err)
 		return
 	}
-	grant, err := s.svc.GrantPrivilege(r.Context(), userID, req.Privilege, caller.UserID, req.Reason)
+	grant, err := s.svc.GrantUserPrivilege(r.Context(), userID, req.Privilege, caller.UserID, req.Reason)
 	if err != nil {
 		common.WriteServiceError(w, err)
 		return
@@ -261,7 +261,7 @@ func (s *Server) grantPrivilege(w http.ResponseWriter, r *http.Request) {
 	common.WriteJSON(w, http.StatusCreated, grant)
 }
 
-type revokePrivilegeRequest struct {
+type revokeUserPrivilegeRequest struct {
 	Reason string `json:"reason"`
 }
 
@@ -272,14 +272,14 @@ type revokePrivilegeRequest struct {
 // @Accept	json
 // @Param	id	path	string	true	"User ID"
 // @Param	key	path	models.PrivilegeKey	true	"Privilege key"
-// @Param	request	body	revokePrivilegeRequest	false	"Optional reason"
+// @Param	request	body	revokeUserPrivilegeRequest	false	"Optional reason"
 // @Success	204	"No Content"
 // @Failure	400	{object}	object{error=string}	"Self-revoke meta, last-holder, or unknown key"
 // @Failure	401	{object}	object{error=string}	"Missing or invalid bearer token"
 // @Failure	403	{object}	object{error=string}	"Caller lacks privileges:grant"
 // @Failure	404	{object}	object{error=string}	"No active grant for that key"
 // @Router	/users/{id}/privileges/{key} [delete]
-func (s *Server) revokePrivilege(w http.ResponseWriter, r *http.Request) {
+func (s *Server) revokeUserPrivilege(w http.ResponseWriter, r *http.Request) {
 	userID := r.PathValue("id")
 	key := models.PrivilegeKey(r.PathValue("key"))
 	if userID == "" || key == "" {
@@ -290,9 +290,9 @@ func (s *Server) revokePrivilege(w http.ResponseWriter, r *http.Request) {
 	if caller == nil {
 		return
 	}
-	var req revokePrivilegeRequest
+	var req revokeUserPrivilegeRequest
 	_ = common.DecodeJSON(r, &req)
-	if err := s.svc.RevokePrivilege(r.Context(), userID, key, caller.UserID, req.Reason); err != nil {
+	if err := s.svc.RevokeUserPrivilege(r.Context(), userID, key, caller.UserID, req.Reason); err != nil {
 		common.WriteServiceError(w, err)
 		return
 	}

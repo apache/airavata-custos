@@ -46,14 +46,14 @@ func inactivateSeeded(t *testing.T, database *sqlx.DB, svc *coreservice.Service,
 	if err != nil {
 		t.Fatalf("read seeded allocation: %v", err)
 	}
-	alloc.Status = models.INACTIVE
+	alloc.Status = models.ComputeAllocationInactive
 	if err := svc.UpdateComputeAllocation(ctx, alloc); err != nil {
 		t.Fatalf("inactivate seeded allocation: %v", err)
 	}
-	if _, err := svc.UpdateMembershipStatus(ctx, seed.PIMembership, models.INACTIVE); err != nil {
+	if _, err := svc.UpdateComputeAllocationMembershipStatus(ctx, seed.PIMembership, models.ComputeAllocationMembershipInactive); err != nil {
 		t.Fatalf("inactivate PI membership: %v", err)
 	}
-	if _, err := svc.UpdateMembershipStatus(ctx, seed.OtherMember, models.INACTIVE); err != nil {
+	if _, err := svc.UpdateComputeAllocationMembershipStatus(ctx, seed.OtherMember, models.ComputeAllocationMembershipInactive); err != nil {
 		t.Fatalf("inactivate non-PI membership: %v", err)
 	}
 }
@@ -111,16 +111,16 @@ func TestRequestProjectReactivate_HappyPath(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read allocation: %v", err)
 	}
-	if alloc.Status != models.ACTIVE {
-		t.Errorf("allocation.status: got %q, want %q", alloc.Status, models.ACTIVE)
+	if alloc.Status != models.ComputeAllocationActive {
+		t.Errorf("allocation.status: got %q, want %q", alloc.Status, models.ComputeAllocationActive)
 	}
 
 	// the protocol asymmetry: PI membership ACTIVE, non-PI membership still INACTIVE.
-	if got := membershipStatus(t, database, seed.PIMembership); got != models.ACTIVE {
-		t.Errorf("PI membership status: got %q, want %q", got, models.ACTIVE)
+	if got := membershipStatus(t, database, seed.PIMembership); got != models.ComputeAllocationMembershipActive {
+		t.Errorf("PI membership status: got %q, want %q", got, models.ComputeAllocationMembershipActive)
 	}
-	if got := membershipStatus(t, database, seed.OtherMember); got != models.INACTIVE {
-		t.Errorf("non-PI membership status: got %q, want %q", got, models.INACTIVE)
+	if got := membershipStatus(t, database, seed.OtherMember); got != models.ComputeAllocationMembershipInactive {
+		t.Errorf("non-PI membership status: got %q, want %q", got, models.ComputeAllocationMembershipInactive)
 	}
 
 	// One status-change diff for the allocation.
@@ -139,8 +139,8 @@ func TestRequestProjectReactivate_HappyPath(t *testing.T) {
 	if diff.DiffType != "ALLOCATION_STATUS_CHANGE" {
 		t.Errorf("diff.diff_type: got %q, want ALLOCATION_STATUS_CHANGE", diff.DiffType)
 	}
-	if diff.Status != string(models.ACTIVE) {
-		t.Errorf("diff.status: got %q, want %q", diff.Status, models.ACTIVE)
+	if diff.Status != string(models.ComputeAllocationActive) {
+		t.Errorf("diff.status: got %q, want %q", diff.Status, models.ComputeAllocationActive)
 	}
 
 	// Audit trail: REACTIVATE_PROJECT, REACTIVATE_MEMBERSHIP (1, PI only),
@@ -252,11 +252,11 @@ func TestRequestProjectReactivate_MissingProjectID(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read seeded allocation: %v", err)
 	}
-	if alloc.Status != models.INACTIVE {
-		t.Errorf("allocation.status after validation failure: got %q, want %q", alloc.Status, models.INACTIVE)
+	if alloc.Status != models.ComputeAllocationInactive {
+		t.Errorf("allocation.status after validation failure: got %q, want %q", alloc.Status, models.ComputeAllocationInactive)
 	}
-	if got := membershipStatus(t, database, seed.PIMembership); got != models.INACTIVE {
-		t.Errorf("PI membership after validation failure: got %q, want %q", got, models.INACTIVE)
+	if got := membershipStatus(t, database, seed.PIMembership); got != models.ComputeAllocationMembershipInactive {
+		t.Errorf("PI membership after validation failure: got %q, want %q", got, models.ComputeAllocationMembershipInactive)
 	}
 
 	if len(amie.Replies) != 0 {
@@ -297,7 +297,7 @@ func TestRequestProjectReactivate_ReplyFailurePropagates(t *testing.T) {
 	if got := countAuditActions(t, database, pkt.ID, model.AuditReplySent); got != 0 {
 		t.Errorf("audit REPLY_SENT on failed reply: got %d, want 0", got)
 	}
-	if got := membershipStatus(t, database, seed.PIMembership); got != models.INACTIVE {
+	if got := membershipStatus(t, database, seed.PIMembership); got != models.ComputeAllocationMembershipInactive {
 		t.Errorf("PI membership after failed reply: got %q, want INACTIVE", got)
 	}
 }

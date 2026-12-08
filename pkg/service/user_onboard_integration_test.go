@@ -81,7 +81,7 @@ func TestOnboardUser_Researcher(t *testing.T) {
 	if err != nil || cu == nil {
 		t.Fatalf("cluster user missing: %v", err)
 	}
-	if cu.AccessLevel != models.ClusterAccessUser {
+	if cu.AccessLevel != models.ComputeClusterUserAccessUser {
 		t.Fatalf("access level = %s, want USER", cu.AccessLevel)
 	}
 	if cu.LocalUsername != in.Username {
@@ -189,7 +189,7 @@ func TestOnboardUser_ResearcherWithAllocation(t *testing.T) {
 	if len(memberships) != 1 || memberships[0].ComputeAllocationID != alloc.ID {
 		t.Fatalf("membership not created: %+v", memberships)
 	}
-	if memberships[0].MembershipStatus != models.ACTIVE {
+	if memberships[0].MembershipStatus != models.ComputeAllocationMembershipActive {
 		t.Fatalf("membership status = %s, want ACTIVE", memberships[0].MembershipStatus)
 	}
 }
@@ -268,7 +268,7 @@ func TestOnboardUser_PortalAndClusterAdmin(t *testing.T) {
 	if err != nil || cu == nil {
 		t.Fatalf("cluster user missing: %v", err)
 	}
-	if cu.AccessLevel != models.ClusterAccessAdmin {
+	if cu.AccessLevel != models.ComputeClusterUserAccessAdmin {
 		t.Fatalf("access level = %s, want ADMIN", cu.AccessLevel)
 	}
 	if got := countAuditEventsOfType(t, database, clusterUserAuditAdminGranted, cu.ID); got != 1 {
@@ -348,7 +348,7 @@ func TestOnboardUser_RefusesInactiveAllocation(t *testing.T) {
 		ProjectID:        project.ID,
 		Name:             "onb-alloc-" + uuid.NewString()[:8],
 		ComputeClusterID: cluster.ID,
-		Status:           models.INACTIVE,
+		Status:           models.ComputeAllocationInactive,
 		InitialSUAmount:  1000,
 		StartTime:        time.Now().UTC().Add(-48 * time.Hour),
 		EndTime:          time.Now().UTC().Add(-24 * time.Hour),
@@ -395,7 +395,7 @@ func TestOnboardUser_RejectsLongUsername(t *testing.T) {
 	}
 }
 
-func newClusterAccount(t *testing.T, svc *Service, userID, name string) *models.ComputeClusterUser {
+func newComputeClusterUser(t *testing.T, svc *Service, userID, name string) *models.ComputeClusterUser {
 	t.Helper()
 	cluster, err := svc.CreateComputeCluster(ctx(), &models.ComputeCluster{Name: "onb-" + uuid.NewString()[:8]})
 	if err != nil {
@@ -418,7 +418,7 @@ func TestCompleteOnboarding_HappyPath(t *testing.T) {
 	aup := seedPublishedAgreement(t, svc, seedAgreementManager(t, database), "1.0")
 	email := "jdoe-" + uuid.NewString()[:8] + "@example.edu"
 	user := seedPendingUserWithEmail(t, database, email)
-	newClusterAccount(t, svc, user, "custos-jdoe")
+	newComputeClusterUser(t, svc, user, "custos-jdoe")
 	claims := &identity.Claims{Sub: "sub-" + uuid.NewString(), Email: email, EmailVerified: true}
 
 	if _, err := svc.CompleteOnboarding(ctx(), claims, OnboardingInput{Username: "jdoe", AcceptedIDs: []string{aup.ID}}); err != nil {
@@ -454,7 +454,7 @@ func TestCompleteOnboarding_MissingAcceptance(t *testing.T) {
 	seedPublishedAgreement(t, svc, seedAgreementManager(t, database), "1.0")
 	email := "jdoe-" + uuid.NewString()[:8] + "@example.edu"
 	user := seedPendingUserWithEmail(t, database, email)
-	newClusterAccount(t, svc, user, "custos-jdoe")
+	newComputeClusterUser(t, svc, user, "custos-jdoe")
 	claims := &identity.Claims{Sub: "sub-" + uuid.NewString(), Email: email, EmailVerified: true}
 
 	_, err := svc.CompleteOnboarding(ctx(), claims, OnboardingInput{Username: "jdoe"})
@@ -483,7 +483,7 @@ func TestCompleteOnboarding_RegisteredUserKeepsUsername(t *testing.T) {
 	aup := seedPublishedAgreement(t, svc, seedAgreementManager(t, database), "1.0")
 	email := "jdoe-" + uuid.NewString()[:8] + "@example.edu"
 	user := seedPendingUserWithEmail(t, database, email)
-	newClusterAccount(t, svc, user, "custos-jdoe")
+	newComputeClusterUser(t, svc, user, "custos-jdoe")
 	if _, err := svc.CreateUserIdentity(ctx(), &models.UserIdentity{UserID: user, Source: "comanage", ExternalID: "100001"}); err != nil {
 		t.Fatalf("create comanage identity: %v", err)
 	}
@@ -502,7 +502,7 @@ func TestSetupSteps_FollowProvisioning(t *testing.T) {
 	database := setupTestDB(t)
 	svc := newTestService(database)
 	user := seedPendingUserWithEmail(t, database, "jdoe-"+uuid.NewString()[:8]+"@example.edu")
-	cu := newClusterAccount(t, svc, user, "jdoe")
+	cu := newComputeClusterUser(t, svc, user, "jdoe")
 	cluster, err := svc.GetComputeCluster(ctx(), cu.ComputeClusterID)
 	if err != nil {
 		t.Fatalf("get cluster: %v", err)
@@ -531,7 +531,7 @@ func TestSetupSteps_FollowProvisioning(t *testing.T) {
 }
 
 // Make sure a user without a cluster account has no setup steps.
-func TestSetupSteps_NoneWithoutClusterAccount(t *testing.T) {
+func TestSetupSteps_NoneWithoutComputeClusterUser(t *testing.T) {
 	database := setupTestDB(t)
 	svc := newTestService(database)
 	user := seedUser(t, database, "jdoe-"+uuid.NewString()[:8]+"@example.edu")
@@ -548,7 +548,7 @@ func TestSetupSteps_VirtualUserSkipsRegistry(t *testing.T) {
 	if _, err := database.Exec("UPDATE users SET type = $1 WHERE id = $2", models.UserTypeVirtual, user); err != nil {
 		t.Fatalf("make user virtual: %v", err)
 	}
-	cu := newClusterAccount(t, svc, user, "temp")
+	cu := newComputeClusterUser(t, svc, user, "temp")
 	cluster, err := svc.GetComputeCluster(ctx(), cu.ComputeClusterID)
 	if err != nil {
 		t.Fatalf("get cluster: %v", err)

@@ -85,7 +85,7 @@ func (s *Subscriber) RegisterSubscribers(subscriber string) {
 // handleClusterUserDeleted removes the account from the registry.
 // An account that was never approved was never sent there, so it is skipped.
 func (s *Subscriber) handleClusterUserDeleted(ctx context.Context, cu models.ComputeClusterUser) error {
-	if cu.ComputeClusterID != s.custosClusterID || cu.ApprovalStatus != models.ClusterAccountApproved {
+	if cu.ComputeClusterID != s.custosClusterID || cu.ApprovalStatus != models.ComputeClusterUserApproved {
 		return nil
 	}
 	ctx = audit.WithSource(ctx, "comanage")
@@ -160,7 +160,7 @@ func (s *Subscriber) handleUserOnboarded(ctx context.Context, user models.User) 
 		slog.ErrorContext(ctx, "comanage subscriber: EnsurePOSIXAccount failed after onboarding", "compute_cluster_user_id", cu.ID, "user_id", user.ID, "err", err)
 		return err
 	}
-	if cu.AccessLevel == models.ClusterAccessAdmin && cu.ApprovalStatus == models.ClusterAccountApproved {
+	if cu.AccessLevel == models.ComputeClusterUserAccessAdmin && cu.ApprovalStatus == models.ComputeClusterUserApproved {
 		if err := s.ops.EnsureClusterAdminMembership(ctx, cu); err != nil {
 			span.RecordError(err)
 			slog.ErrorContext(ctx, "comanage subscriber: EnsureClusterAdminMembership failed after onboarding", "compute_cluster_user_id", cu.ID, "user_id", user.ID, "err", err)
@@ -214,7 +214,7 @@ func (s *Subscriber) handleClusterUserApproved(ctx context.Context, cu models.Co
 	}
 	// A failed group join returns the error so the bus retries. The account
 	// already works without sudo in the meantime.
-	if cu.AccessLevel == models.ClusterAccessAdmin {
+	if cu.AccessLevel == models.ComputeClusterUserAccessAdmin {
 		if err := s.ops.EnsureClusterAdminMembership(ctx, &cu); err != nil {
 			span.RecordError(err)
 			slog.ErrorContext(ctx, "comanage subscriber: EnsureClusterAdminMembership failed", "compute_cluster_user_id", cu.ID, "user_id", cu.UserID, "err", err)

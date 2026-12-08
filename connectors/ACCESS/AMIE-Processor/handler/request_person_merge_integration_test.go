@@ -141,16 +141,16 @@ func seedMergeUsers(t *testing.T, database *sqlx.DB) mergeTestUsers {
 	          (id, project_id, name, status, compute_cluster_id, initial_su_amount, start_time, end_time)
 	      VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
 		out.allocationID, out.survivingProject, "TG-SURV-001-alloc",
-		string(models.ACTIVE), testClusterID, int64(1000), startTime, endTime)
+		string(models.ComputeAllocationActive), testClusterID, int64(1000), startTime, endTime)
 
 	exec(`INSERT INTO compute_allocation_memberships
 	          (id, compute_allocation_id, user_id, start_time, end_time, membership_status)
 	      VALUES ($1, $2, $3, $4, $5, $6)`,
-		survivingMembership, out.allocationID, out.survivingID, startTime, endTime, string(models.ACTIVE))
+		survivingMembership, out.allocationID, out.survivingID, startTime, endTime, string(models.ComputeAllocationMembershipActive))
 	exec(`INSERT INTO compute_allocation_memberships
 	          (id, compute_allocation_id, user_id, start_time, end_time, membership_status)
 	      VALUES ($1, $2, $3, $4, $5, $6)`,
-		retiringMembership, out.allocationID, out.retiringID, startTime, endTime, string(models.ACTIVE))
+		retiringMembership, out.allocationID, out.retiringID, startTime, endTime, string(models.ComputeAllocationMembershipActive))
 
 	if err := tx.Commit(); err != nil {
 		t.Fatalf("seed commit: %v", err)

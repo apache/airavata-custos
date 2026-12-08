@@ -38,7 +38,7 @@ type StorageScope struct {
 
 // StorageHolder is who a storage is for: an account, an allocation, both for a membership, or a connector's user.
 type StorageHolder struct {
-	ClusterID            string  `db:"compute_cluster_id"`
+	ComputeClusterID     string  `db:"compute_cluster_id"`
 	ComputeClusterUserID *string `db:"compute_cluster_user_id"`
 	AllocationID         *string `db:"allocation_id"`
 	UserID               *string `db:"user_id"`

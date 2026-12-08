@@ -180,13 +180,13 @@ func (h *RequestAccountCreateHandler) ensureUser(ctx context.Context, body map[s
 // ensureMembership reactivates a known member only while the allocation is active.
 // On an inactive project the member stays inactive, as the spec says.
 func (h *RequestAccountCreateHandler) ensureMembership(ctx context.Context, tx *sql.Tx, allocation *models.ComputeAllocation, userID string) (*models.ComputeAllocationMembership, error) {
-	existing, err := h.svc.ListMembersForAllocation(ctx, allocation.ID)
+	existing, err := h.svc.ListComputeAllocationMembershipsForAllocation(ctx, allocation.ID)
 	if err != nil {
 		return nil, fmt.Errorf("list memberships: %w", err)
 	}
 	for _, m := range existing {
 		if m.UserID == userID {
-			if allocation.Status != models.ACTIVE {
+			if allocation.Status != models.ComputeAllocationActive {
 				return &m.ComputeAllocationMembership, nil
 			}
 			return reactivate(ctx, tx, h.svc, m.ComputeAllocationMembership)

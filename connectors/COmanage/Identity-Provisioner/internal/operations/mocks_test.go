@@ -51,7 +51,7 @@ type fakeCore struct {
 	deletedIdentities []string
 	markedProvisioned []string
 	markedGroups      []string
-	members           []store.MembershipWithUser
+	members           []store.ComputeAllocationMembershipWithUser
 }
 
 func (f *fakeCore) GetUser(_ context.Context, _ string) (*models.User, error) {
@@ -90,7 +90,7 @@ func (f *fakeCore) MarkComputeAllocationGroupProvisioned(_ context.Context, id s
 	return nil
 }
 
-func (f *fakeCore) ListMembersForAllocation(_ context.Context, _ string) ([]store.MembershipWithUser, error) {
+func (f *fakeCore) ListComputeAllocationMembershipsForAllocation(_ context.Context, _ string) ([]store.ComputeAllocationMembershipWithUser, error) {
 	return f.members, nil
 }
 

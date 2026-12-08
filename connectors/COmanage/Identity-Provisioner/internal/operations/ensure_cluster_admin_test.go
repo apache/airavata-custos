@@ -52,7 +52,7 @@ func TestEnsureClusterAdminMembership_JoinsAsPlainMember(t *testing.T) {
 	defer srv.Close()
 	core := adminCore()
 
-	cu := &models.ComputeClusterUser{ID: "ccu-1", UserID: "user-1", AccessLevel: models.ClusterAccessAdmin}
+	cu := &models.ComputeClusterUser{ID: "ccu-1", UserID: "user-1", AccessLevel: models.ComputeClusterUserAccessAdmin}
 	if err := newOrchestratorForTest(t, srv, core, adminGroupName).EnsureClusterAdminMembership(context.Background(), cu); err != nil {
 		t.Fatalf("EnsureClusterAdminMembership: %v", err)
 	}
@@ -78,7 +78,7 @@ func TestEnsureClusterAdminMembership_SecondRunAddsNothing(t *testing.T) {
 	srv := mockComanageServer(t, reg)
 	defer srv.Close()
 
-	cu := &models.ComputeClusterUser{ID: "ccu-1", UserID: "user-1", AccessLevel: models.ClusterAccessAdmin}
+	cu := &models.ComputeClusterUser{ID: "ccu-1", UserID: "user-1", AccessLevel: models.ComputeClusterUserAccessAdmin}
 	if err := newOrchestratorForTest(t, srv, adminCore(), adminGroupName).EnsureClusterAdminMembership(context.Background(), cu); err != nil {
 		t.Fatalf("EnsureClusterAdminMembership: %v", err)
 	}
@@ -94,7 +94,7 @@ func TestEnsureClusterAdminMembership_NoStoredPersonWritesNothing(t *testing.T) 
 	defer srv.Close()
 	core := &fakeCore{user: &models.User{ID: "user-1", Email: "admin@example.edu"}}
 
-	cu := &models.ComputeClusterUser{ID: "ccu-1", UserID: "user-1", AccessLevel: models.ClusterAccessAdmin}
+	cu := &models.ComputeClusterUser{ID: "ccu-1", UserID: "user-1", AccessLevel: models.ComputeClusterUserAccessAdmin}
 	err := newOrchestratorForTest(t, srv, core, adminGroupName).EnsureClusterAdminMembership(context.Background(), cu)
 	if err == nil || !strings.Contains(err.Error(), "no stored CoPerson") {
 		t.Fatalf("err = %v, want no stored CoPerson", err)
@@ -125,7 +125,7 @@ func TestEnsureClusterAdminMembership_MissingGroupWritesNothing(t *testing.T) {
 			defer srv.Close()
 			core := adminCore()
 
-			cu := &models.ComputeClusterUser{ID: "ccu-1", UserID: "user-1", AccessLevel: models.ClusterAccessAdmin}
+			cu := &models.ComputeClusterUser{ID: "ccu-1", UserID: "user-1", AccessLevel: models.ComputeClusterUserAccessAdmin}
 			err := newOrchestratorForTest(t, srv, core, tt.groupName).EnsureClusterAdminMembership(context.Background(), cu)
 			if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
 				t.Fatalf("err = %v, want it to contain %q", err, tt.wantErr)

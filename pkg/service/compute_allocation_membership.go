@@ -53,7 +53,7 @@ func (s *Service) CreateComputeAllocationMembership(ctx context.Context, m *mode
 		return nil, fmt.Errorf("%w: user %q not found", ErrInvalidInput, m.UserID)
 	}
 
-	if existing, err := s.memberships.FindByPair(ctx, m.ComputeAllocationID, m.UserID); err != nil {
+	if existing, err := s.allocMemberships.FindByPair(ctx, m.ComputeAllocationID, m.UserID); err != nil {
 		return nil, fmt.Errorf("lookup compute allocation membership: %w", err)
 	} else if existing != nil {
 		return nil, fmt.Errorf("%w: user %q already has a membership on allocation %q", ErrAlreadyExists, m.UserID, m.ComputeAllocationID)
@@ -63,11 +63,11 @@ func (s *Service) CreateComputeAllocationMembership(ctx context.Context, m *mode
 		m.ID = newID()
 	}
 	if m.MembershipStatus == "" {
-		m.MembershipStatus = models.ACTIVE
+		m.MembershipStatus = models.ComputeAllocationMembershipActive
 	}
 
 	if err := s.inTx(ctx, func(tx *sql.Tx) error {
-		if err := s.memberships.Create(ctx, tx, m); err != nil {
+		if err := s.allocMemberships.Create(ctx, tx, m); err != nil {
 			return err
 		}
 		if err := s.ensureStoragesTx(ctx, tx, store.StorageScope{UserID: m.UserID, AllocationID: m.ComputeAllocationID}); err != nil {
@@ -83,7 +83,7 @@ func (s *Service) CreateComputeAllocationMembership(ctx context.Context, m *mode
 // GetComputeAllocationMembership retrieves a membership by its ID. Returns
 // ErrNotFound when no membership matches.
 func (s *Service) GetComputeAllocationMembership(ctx context.Context, id string) (*models.ComputeAllocationMembership, error) {
-	m, err := s.memberships.FindByID(ctx, id)
+	m, err := s.allocMemberships.FindByID(ctx, id)
 	if err != nil {
 		return nil, fmt.Errorf("get compute allocation membership: %w", err)
 	}
@@ -93,14 +93,14 @@ func (s *Service) GetComputeAllocationMembership(ctx context.Context, id string)
 	return m, nil
 }
 
-// ListMembersForAllocation returns memberships for an allocation joined with
+// ListComputeAllocationMembershipsForAllocation returns memberships for an allocation joined with
 // users so each row carries display_name and email. Display fields live on
-// store.MembershipWithUser, not on the core entity.
-func (s *Service) ListMembersForAllocation(ctx context.Context, allocationID string) ([]store.MembershipWithUser, error) {
+// store.ComputeAllocationMembershipWithUser, not on the core entity.
+func (s *Service) ListComputeAllocationMembershipsForAllocation(ctx context.Context, allocationID string) ([]store.ComputeAllocationMembershipWithUser, error) {
 	if allocationID == "" {
 		return nil, fmt.Errorf("%w: compute_allocation_id is required", ErrInvalidInput)
 	}
-	rows, err := s.memberships.FindByAllocationWithUser(ctx, allocationID)
+	rows, err := s.allocMemberships.FindByAllocationWithUser(ctx, allocationID)
 	if err != nil {
 		return nil, fmt.Errorf("list members for allocation: %w", err)
 	}
@@ -112,7 +112,7 @@ func (s *Service) ListMembersForProject(ctx context.Context, projectID string) (
 	if projectID == "" {
 		return nil, fmt.Errorf("%w: project_id is required", ErrInvalidInput)
 	}
-	rows, err := s.memberships.FindByProjectWithUser(ctx, projectID)
+	rows, err := s.allocMemberships.FindByProjectWithUser(ctx, projectID)
 	if err != nil {
 		return nil, fmt.Errorf("list members for project: %w", err)
 	}
@@ -125,7 +125,7 @@ func (s *Service) ListAllocationsForUser(ctx context.Context, userID string) ([]
 	if userID == "" {
 		return nil, fmt.Errorf("%w: user_id is required", ErrInvalidInput)
 	}
-	rows, err := s.memberships.FindByUser(ctx, userID)
+	rows, err := s.allocMemberships.FindByUser(ctx, userID)
 	if err != nil {
 		return nil, fmt.Errorf("list allocations for user: %w", err)
 	}
@@ -139,7 +139,7 @@ func (s *Service) UpdateComputeAllocationMembership(ctx context.Context, m *mode
 	if m == nil || m.ID == "" {
 		return nil, fmt.Errorf("%w: compute allocation membership id is required", ErrInvalidInput)
 	}
-	existing, err := s.memberships.FindByID(ctx, m.ID)
+	existing, err := s.allocMemberships.FindByID(ctx, m.ID)
 	if err != nil {
 		return nil, fmt.Errorf("lookup compute allocation membership: %w", err)
 	}
@@ -163,7 +163,7 @@ func (s *Service) UpdateComputeAllocationMembership(ctx context.Context, m *mode
 	}
 
 	if err := s.inTx(ctx, func(tx *sql.Tx) error {
-		if err := s.memberships.Update(ctx, tx, m); err != nil {
+		if err := s.allocMemberships.Update(ctx, tx, m); err != nil {
 			return err
 		}
 		if err := s.ensureStoragesTx(ctx, tx, store.StorageScope{UserID: m.UserID, AllocationID: m.ComputeAllocationID}); err != nil {
@@ -176,24 +176,24 @@ func (s *Service) UpdateComputeAllocationMembership(ctx context.Context, m *mode
 	return m, nil
 }
 
-// UpdateMembershipStatus sets the lifecycle status (ACTIVE, INACTIVE, etc.)
+// UpdateComputeAllocationMembershipStatus sets the lifecycle status (ACTIVE, INACTIVE, etc.)
 // of the membership identified by the given ID. Other fields are preserved.
-func (s *Service) UpdateMembershipStatus(ctx context.Context, id string, status models.AllocationStatus) (m *models.ComputeAllocationMembership, err error) {
+func (s *Service) UpdateComputeAllocationMembershipStatus(ctx context.Context, id string, status models.ComputeAllocationMembershipStatus) (m *models.ComputeAllocationMembership, err error) {
 	err = s.inTx(ctx, func(tx *sql.Tx) (err error) {
-		m, err = s.UpdateMembershipStatusTx(ctx, tx, id, status)
+		m, err = s.UpdateComputeAllocationMembershipStatusTx(ctx, tx, id, status)
 		return
 	})
 	return
 }
 
-func (s *Service) UpdateMembershipStatusTx(ctx context.Context, tx *sql.Tx, id string, status models.AllocationStatus) (*models.ComputeAllocationMembership, error) {
+func (s *Service) UpdateComputeAllocationMembershipStatusTx(ctx context.Context, tx *sql.Tx, id string, status models.ComputeAllocationMembershipStatus) (*models.ComputeAllocationMembership, error) {
 	if id == "" {
 		return nil, fmt.Errorf("%w: compute allocation membership id is required", ErrInvalidInput)
 	}
 	if status == "" {
 		return nil, fmt.Errorf("%w: membership_status is required", ErrInvalidInput)
 	}
-	existing, err := s.memberships.FindByIDTx(ctx, tx, id)
+	existing, err := s.allocMemberships.FindByIDTx(ctx, tx, id)
 	if err != nil {
 		return nil, fmt.Errorf("lookup compute allocation membership: %w", err)
 	}
@@ -202,7 +202,7 @@ func (s *Service) UpdateMembershipStatusTx(ctx context.Context, tx *sql.Tx, id s
 	}
 	existing.MembershipStatus = status
 	if err := func() error {
-		if err := s.memberships.Update(ctx, tx, existing); err != nil {
+		if err := s.allocMemberships.Update(ctx, tx, existing); err != nil {
 			return err
 		}
 		if err := s.ensureStoragesTx(ctx, tx, store.StorageScope{UserID: existing.UserID, AllocationID: existing.ComputeAllocationID}); err != nil {
@@ -220,7 +220,7 @@ func (s *Service) DeleteComputeAllocationMembership(ctx context.Context, id stri
 	if id == "" {
 		return fmt.Errorf("%w: compute allocation membership id is required", ErrInvalidInput)
 	}
-	existing, err := s.memberships.FindByID(ctx, id)
+	existing, err := s.allocMemberships.FindByID(ctx, id)
 	if err != nil {
 		return fmt.Errorf("lookup compute allocation membership: %w", err)
 	}
@@ -234,7 +234,7 @@ func (s *Service) DeleteComputeAllocationMembership(ctx context.Context, id stri
 }
 
 func (s *Service) deleteComputeAllocationMembershipTx(ctx context.Context, tx *sql.Tx, m models.ComputeAllocationMembership) error {
-	if err := s.memberships.Delete(ctx, tx, m.ID); err != nil {
+	if err := s.allocMemberships.Delete(ctx, tx, m.ID); err != nil {
 		return err
 	}
 	return s.eventBus.Publish(ctx, tx, events.ComputeAllocationMembershipDeleteEvent, m)

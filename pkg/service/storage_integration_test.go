@@ -60,7 +60,7 @@ func newStorageCluster(t *testing.T, svc *Service, targets map[models.StorageTyp
 }
 
 // newStorageAllocation makes an allocation on the cluster of the project, or of a new one when projectID is empty.
-func newStorageAllocation(t *testing.T, svc *Service, database *sqlx.DB, clusterID, projectID string, status models.AllocationStatus) *models.ComputeAllocation {
+func newStorageAllocation(t *testing.T, svc *Service, database *sqlx.DB, clusterID, projectID string, status models.ComputeAllocationStatus) *models.ComputeAllocation {
 	t.Helper()
 	if projectID == "" {
 		project, err := svc.CreateProject(ctx(), &models.Project{Title: "p", Origination: "TEST", ProjectPIID: seedUser(t, database, uuid.NewString()+"@example.edu"), Status: models.ProjectActive})
@@ -86,7 +86,7 @@ func TestStorageLifecycle(t *testing.T) {
 	cluster := newStorageCluster(t, svc, homeProjectMember)
 	// The second allocation's group extends the first's, so its storage is beside the first's and not under it.
 	allocation := func(projectID string) *models.ComputeAllocation {
-		a := newStorageAllocation(t, svc, database, cluster.ID, projectID, models.ACTIVE)
+		a := newStorageAllocation(t, svc, database, cluster.ID, projectID, models.ComputeAllocationActive)
 		if err := svc.MarkComputeAllocationGroupProvisioned(ctx(), a.ID); err != nil {
 			t.Fatalf("provision allocation: %v", err)
 		}
@@ -127,7 +127,7 @@ func TestStorageLifecycle(t *testing.T) {
 		t.Errorf("home use: got %v, want 7 from the storage connector", used)
 	}
 	// setAllocationStatus sets the first allocation's status, ensures, and returns how many storages that made or changed.
-	setAllocationStatus := func(status models.AllocationStatus) int {
+	setAllocationStatus := func(status models.ComputeAllocationStatus) int {
 		before := countRows(t, database, storageCreates)
 		a.Status = status
 		if err := svc.UpdateComputeAllocation(ctx(), a); err != nil {
@@ -145,17 +145,17 @@ func TestStorageLifecycle(t *testing.T) {
 		t.Fatalf("administrator's quota: err=%v, want it to stand and nothing to change when storages are ensured again", err)
 	}
 
-	setAllocationStatus(models.INACTIVE)
+	setAllocationStatus(models.ComputeAllocationInactive)
 	if got := byPath(); got[projectPath+"/jdoe"].Status != "pending_deletion" || got[siblingPath].Status != "active" {
 		t.Fatalf("after retiring: %+v", got)
 	}
-	if back := setAllocationStatus(models.ACTIVE); back != 2 {
+	if back := setAllocationStatus(models.ComputeAllocationActive); back != 2 {
 		t.Fatalf("ensuring retired storages: made %d, want the project's and the member's active again", back)
 	}
 	if err := svc.DeleteStorage(ctx(), byPath()[projectPath].ID); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("delete over an active storage: got %v, want ErrNotFound", err)
 	}
-	setAllocationStatus(models.INACTIVE)
+	setAllocationStatus(models.ComputeAllocationInactive)
 	svc.EventBus().SubscribeStorageDeleted("test-subscriber", func(context.Context, models.Storage) error { return nil })
 	if err := svc.DeleteStorage(ctx(), byPath()[projectPath].ID); err != nil || len(byPath()) != 2 ||
 		countRows(t, database, "SELECT COUNT(*) FROM events WHERE event_type = 'storage::delete'") != 1 {
@@ -177,7 +177,7 @@ func TestStoragesFollowProvisioning(t *testing.T) {
 	database := setupTestDB(t)
 	svc := newTestService(database)
 	cluster := newStorageCluster(t, svc, homeProjectMember)
-	alloc := newStorageAllocation(t, svc, database, cluster.ID, "", models.INACTIVE)
+	alloc := newStorageAllocation(t, svc, database, cluster.ID, "", models.ComputeAllocationInactive)
 	account := func(username string) *models.ComputeClusterUser {
 		cu, err := svc.CreateComputeClusterUser(ctx(), &models.ComputeClusterUser{ComputeClusterID: cluster.ID, UserID: seedUser(t, database, uuid.NewString()+"@example.edu"), LocalUsername: username})
 		if err != nil {
@@ -204,7 +204,7 @@ func TestStoragesFollowProvisioning(t *testing.T) {
 	check("a member before anything is provisioned", nil)
 	check("the account", svc.MarkComputeClusterUserProvisioned(ctx(), early.ID), "/home/early")
 	check("the group of an inactive allocation", svc.MarkComputeAllocationGroupProvisioned(ctx(), alloc.ID), "/home/early")
-	alloc.Status = models.ACTIVE
+	alloc.Status = models.ComputeAllocationActive
 	err := svc.UpdateComputeAllocation(ctx(), alloc)
 	check("the allocation becoming active", err, "/home/early", projectPath, projectPath+"/early")
 	err = svc.MarkComputeClusterUserProvisioned(ctx(), late.ID)
@@ -228,8 +228,8 @@ func TestMemberStorageSurvivesConcurrentProvisioning(t *testing.T) {
 			if err := svc.MarkComputeAllocationGroupProvisioned(ctx(), alloc.ID); err != nil {
 				return err
 			}
-			m := &models.ComputeAllocationMembership{ID: newID(), ComputeAllocationID: alloc.ID, UserID: cu.UserID, MembershipStatus: models.ACTIVE}
-			if err := svc.memberships.Create(ctx(), tx, m); err != nil {
+			m := &models.ComputeAllocationMembership{ID: newID(), ComputeAllocationID: alloc.ID, UserID: cu.UserID, MembershipStatus: models.ComputeAllocationMembershipActive}
+			if err := svc.allocMemberships.Create(ctx(), tx, m); err != nil {
 				return err
 			}
 			return svc.ensureStoragesTx(ctx(), tx, store.StorageScope{UserID: m.UserID, AllocationID: m.ComputeAllocationID})
@@ -239,7 +239,7 @@ func TestMemberStorageSurvivesConcurrentProvisioning(t *testing.T) {
 			database := setupTestDB(t)
 			svc := newTestService(database)
 			cluster := newStorageCluster(t, svc, homeProjectMember)
-			alloc := newStorageAllocation(t, svc, database, cluster.ID, "", models.ACTIVE)
+			alloc := newStorageAllocation(t, svc, database, cluster.ID, "", models.ComputeAllocationActive)
 			cu, err := svc.CreateComputeClusterUser(ctx(), &models.ComputeClusterUser{ComputeClusterID: cluster.ID, UserID: seedUser(t, database, uuid.NewString()+"@example.edu"), LocalUsername: "racer"})
 			if err != nil {
 				t.Fatalf("seed account: %v", err)
@@ -270,7 +270,7 @@ func TestConcurrentMembershipsDoNotDeadlock(t *testing.T) {
 	database := setupTestDB(t)
 	svc := newTestService(database)
 	cluster := newStorageCluster(t, svc, homeProjectMember)
-	alloc := newStorageAllocation(t, svc, database, cluster.ID, "", models.ACTIVE)
+	alloc := newStorageAllocation(t, svc, database, cluster.ID, "", models.ComputeAllocationActive)
 	const members = 8
 	failed := make(chan error, members)
 	for range members {

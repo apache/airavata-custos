@@ -16,11 +16,11 @@
 // under the License.
 
 import type { GetComputeAllocationsData } from "@/generated/core/types.gen";
-import type { AllocationStatus } from "@/generated/core/zod.gen";
+import type { ComputeAllocationStatus } from "@/generated/core/zod.gen";
 import type { ChangeRequestStatus } from "./schemas";
 
 export type AllocationListParams = NonNullable<GetComputeAllocationsData["query"]> & {
-  status?: AllocationStatus;
+  status?: ComputeAllocationStatus;
 };
 
 // Dispatched over three routes, so no single spec query type covers it.

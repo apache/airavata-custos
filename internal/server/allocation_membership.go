@@ -96,20 +96,20 @@ func (s *Server) updateComputeAllocationMembership(w http.ResponseWriter, r *htt
 // @Accept	json
 // @Produce	json
 // @Param	id	path	string	true	"Membership ID"
-// @Param	request	body	object{membership_status=models.AllocationStatus}	true	"Status patch"
+// @Param	request	body	object{membership_status=models.ComputeAllocationMembershipStatus}	true	"Status patch"
 // @Success	200	{object}	models.ComputeAllocationMembership
 // @Failure	400	{object}	object{error=string}
 // @Failure	404	{object}	object{error=string}
 // @Router	/compute-allocation-memberships/{id}/status [put]
-func (s *Server) updateMembershipStatus(w http.ResponseWriter, r *http.Request) {
+func (s *Server) updateComputeAllocationMembershipStatus(w http.ResponseWriter, r *http.Request) {
 	var body struct {
-		MembershipStatus models.AllocationStatus `json:"membership_status"`
+		MembershipStatus models.ComputeAllocationMembershipStatus `json:"membership_status"`
 	}
 	if err := common.DecodeJSON(r, &body); err != nil {
 		common.WriteError(w, http.StatusBadRequest, err)
 		return
 	}
-	updated, err := s.svc.UpdateMembershipStatus(r.Context(), r.PathValue("id"), body.MembershipStatus)
+	updated, err := s.svc.UpdateComputeAllocationMembershipStatus(r.Context(), r.PathValue("id"), body.MembershipStatus)
 	if err != nil {
 		common.WriteServiceError(w, err)
 		return
@@ -142,8 +142,8 @@ func (s *Server) deleteComputeAllocationMembership(w http.ResponseWriter, r *htt
 // @Failure	401	{object}	object{error=string}
 // @Failure	404	{object}	object{error=string}
 // @Router	/compute-allocations/{id}/memberships [get]
-func (s *Server) listMembersForAllocation(w http.ResponseWriter, r *http.Request) {
-	rows, err := s.svc.ListMembersForAllocation(r.Context(), r.PathValue("id"))
+func (s *Server) listComputeAllocationMembershipsForAllocation(w http.ResponseWriter, r *http.Request) {
+	rows, err := s.svc.ListComputeAllocationMembershipsForAllocation(r.Context(), r.PathValue("id"))
 	if err != nil {
 		common.WriteServiceError(w, err)
 		return

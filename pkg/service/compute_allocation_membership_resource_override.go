@@ -47,7 +47,7 @@ func (s *Service) CreateComputeAllocationMembershipResourceOverride(ctx context.
 		return nil, fmt.Errorf("%w: override_resource_time must be non-negative", ErrInvalidInput)
 	}
 
-	if m, err := s.memberships.FindByID(ctx, o.ComputeAllocationMembershipID); err != nil {
+	if m, err := s.allocMemberships.FindByID(ctx, o.ComputeAllocationMembershipID); err != nil {
 		return nil, fmt.Errorf("lookup compute allocation membership: %w", err)
 	} else if m == nil {
 		return nil, fmt.Errorf("%w: compute allocation membership %q not found",

@@ -173,7 +173,7 @@ func (s *Service) MergeUsersTx(ctx context.Context, tx *sql.Tx, survivingID, ret
 				}
 			}
 		}
-		if err := s.memberships.ReassignUser(ctx, tx, retiringID, survivingID); err != nil {
+		if err := s.allocMemberships.ReassignUser(ctx, tx, retiringID, survivingID); err != nil {
 			return fmt.Errorf("reassign memberships: %w", err)
 		}
 		// A kept membership that moved is published, so its cluster follows it to the survivor's account.
@@ -188,12 +188,12 @@ func (s *Service) MergeUsersTx(ctx context.Context, tx *sql.Tx, survivingID, ret
 		// A row keyed by its user is deleted, and written again for the survivor when kept.
 		// A role on a project either user leads is no option, so it goes: the PI holds no other role.
 		for _, pm := range held.projectRoles {
-			if err := s.projMemberships.Delete(ctx, tx, pm.ProjectID, pm.UserID); err != nil {
+			if err := s.projectMemberships.Delete(ctx, tx, pm.ProjectID, pm.UserID); err != nil {
 				return err
 			}
 			if isKept(models.UserMergeProjectRole, pm.ProjectID, pm.UserID) {
 				pm.UserID = survivingID
-				if err := s.projMemberships.Upsert(ctx, tx, &pm); err != nil {
+				if err := s.projectMemberships.Upsert(ctx, tx, &pm); err != nil {
 					return err
 				}
 			}
@@ -202,12 +202,12 @@ func (s *Service) MergeUsersTx(ctx context.Context, tx *sql.Tx, survivingID, ret
 			return fmt.Errorf("reassign project PI: %w", err)
 		}
 		for _, g := range held.privileges {
-			if err := s.privileges.Delete(ctx, tx, g.UserID, g.Privilege); err != nil {
+			if err := s.userPrivileges.Delete(ctx, tx, g.UserID, g.Privilege); err != nil {
 				return err
 			}
 			if isKept(models.UserMergePrivilege, g.ID) {
 				g.UserID = survivingID
-				if err := s.privileges.Create(ctx, tx, &g); err != nil {
+				if err := s.userPrivileges.Create(ctx, tx, &g); err != nil {
 					return err
 				}
 			}
@@ -234,8 +234,8 @@ func (s *Service) MergeUsersTx(ctx context.Context, tx *sql.Tx, survivingID, ret
 			return fmt.Errorf("reassign agreement acceptances: %w", err)
 		}
 		for _, u := range held.usages {
-			if !isKept(models.UserMergeComputeAllocationUsage, u.AllocationID, u.UserID) {
-				if err := s.usages.DeleteByAllocationAndUser(ctx, tx, u.AllocationID, u.UserID); err != nil {
+			if !isKept(models.UserMergeComputeAllocationUsage, u.ComputeAllocationID, u.UserID) {
+				if err := s.usages.DeleteByAllocationAndUser(ctx, tx, u.ComputeAllocationID, u.UserID); err != nil {
 					return err
 				}
 			}
@@ -321,15 +321,15 @@ func (s *Service) listHeldByEither(ctx context.Context, tx *sql.Tx, survivingID,
 		if err != nil {
 			return held, fmt.Errorf("list compute cluster users: %w", err)
 		}
-		memberships, err := s.memberships.FindByUser(ctx, userID)
+		memberships, err := s.allocMemberships.FindByUser(ctx, userID)
 		if err != nil {
 			return held, fmt.Errorf("list compute allocation memberships: %w", err)
 		}
-		projectRoles, err := s.projMemberships.FindByUser(ctx, userID)
+		projectRoles, err := s.projectMemberships.FindByUser(ctx, userID)
 		if err != nil {
 			return held, fmt.Errorf("list project roles: %w", err)
 		}
-		privileges, err := s.privileges.ListByUser(ctx, userID)
+		privileges, err := s.userPrivileges.ListByUser(ctx, userID)
 		if err != nil {
 			return held, fmt.Errorf("list privileges: %w", err)
 		}
@@ -431,12 +431,12 @@ func (s *Service) userMergeChoices(ctx context.Context, held userMergeHeld, surv
 		add(models.UserMergeAgreementAcceptance, a.UserID, agreement.Title+" "+agreement.VersionLabel, "", a.AgreementID, a.ID)
 	}
 	for _, u := range held.usages {
-		allocation, err := s.GetComputeAllocation(ctx, u.AllocationID)
+		allocation, err := s.GetComputeAllocation(ctx, u.ComputeAllocationID)
 		if err != nil {
 			return nil, err
 		}
 		detail := fmt.Sprintf("%d records · %.2f SU", u.Records, u.SU)
-		add(models.UserMergeComputeAllocationUsage, u.UserID, allocation.Name, detail, u.AllocationID+"/"+u.UserID, u.AllocationID, u.UserID)
+		add(models.UserMergeComputeAllocationUsage, u.UserID, allocation.Name, detail, u.ComputeAllocationID+"/"+u.UserID, u.ComputeAllocationID, u.UserID)
 	}
 	return choices, nil
 }
