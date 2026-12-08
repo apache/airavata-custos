@@ -133,9 +133,9 @@ func TestHandleComputeAllocationMembershipCreated(t *testing.T) {
 	}
 }
 
-func TestHandleComputeAllocationMembershipResourceOverrideCreated(t *testing.T) {
+func TestHandleComputeAllocationMembershipResourceQuotaCreated(t *testing.T) {
 	if !operations.IsLocalSlurmConfigAvailable() {
-		t.Skip("Skipping integration test for compute allocation membership resource override creation subscription because local SLURM config is not available")
+		t.Skip("Skipping integration test for compute allocation membership resource quota creation subscription because local SLURM config is not available")
 	}
 
 	apiUrl := os.Getenv("TEST_SLURM_API")
@@ -240,22 +240,22 @@ func TestHandleComputeAllocationMembershipResourceOverrideCreated(t *testing.T) 
 		},
 	}
 
-	override := &models.ComputeAllocationMembershipResourceOverride{
-		ID:                            "override-001",
+	quota := &models.ComputeAllocationMembershipResourceQuota{
+		ID:                            "quota-001",
 		ComputeAllocationMembershipID: "membership-001",
 		ComputeAllocationResourceID:   allocationResourceId,
-		OverrideResourceAmount:        1,
+		ResourceAmount:                1,
 	}
 
 	associationSubscriber := NewAssociationSubscriber(client, nil, mockCoreService, 0, 0)
 
-	associationSubscriber.handleComputeAllocationMembershipResourceOverrideCreated(context.Background(), *override)
+	associationSubscriber.handleComputeAllocationMembershipResourceQuotaCreated(context.Background(), *quota)
 
 	if len(auditEvents) != 1 {
 		t.Fatalf("Expected 1 audit event, but got %d", len(auditEvents))
 	}
 
-	if auditEvents[0].EventType != "ComputeAllocationMembershipResourceOverrideCreationSucceeded" {
-		t.Fatalf("Expected audit event type 'ComputeAllocationMembershipResourceOverrideCreationSucceeded', but got '%s'", auditEvents[0].EventType)
+	if auditEvents[0].EventType != "ComputeAllocationMembershipResourceQuotaCreationSucceeded" {
+		t.Fatalf("Expected audit event type 'ComputeAllocationMembershipResourceQuotaCreationSucceeded', but got '%s'", auditEvents[0].EventType)
 	}
 }

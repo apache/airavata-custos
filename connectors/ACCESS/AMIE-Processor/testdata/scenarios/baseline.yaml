@@ -250,10 +250,10 @@ seed_rows:
       - { compute_allocation_change_request_id: chreq-bl001, event_type: CREATED }
       - { compute_allocation_change_request_id: chreq-bl001, event_type: COMMENTED }
 
-  compute_allocation_membership_resource_overrides:
+  compute_allocation_membership_resource_quotas:
     minimum_count: 1
     rows:
-      - { compute_allocation_resource_id: res-gpu, override_resource_amount: 50,
+      - { compute_allocation_resource_id: res-gpu, resource_amount: 50,
           compute_allocation_membership_id: { from: "compute_allocation_memberships.id where compute_allocation_id=(compute_allocations.id where name=BL-001)" } }
 
   user_privileges:
