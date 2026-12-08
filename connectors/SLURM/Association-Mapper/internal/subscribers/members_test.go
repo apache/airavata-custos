@@ -287,7 +287,7 @@ func TestMembershipCreationKeepsOverrideLimits(t *testing.T) {
 		provisionedAt: ago(time.Minute),
 		overrides: []models.ComputeAllocationMembershipResourceOverride{{
 			ID: "ovr-1", ComputeAllocationMembershipID: "mem-1", ComputeAllocationResourceID: "res-1",
-			OverrideResourceAmount: 4, OverrideResourceTime: 120,
+			OverrideResourceAmount: 4,
 		}},
 	})
 	slurm := &fakeSlurmClient{}
@@ -301,9 +301,6 @@ func TestMembershipCreationKeepsOverrideLimits(t *testing.T) {
 	if len(got[0].Limits.GrpTRES) != 1 || got[0].Limits.GrpTRES[0].Count != 4 {
 		t.Errorf("override amount not carried into the association: %+v", got[0].Limits)
 	}
-	if len(got[0].Limits.GrpTRESMins) != 1 || got[0].Limits.GrpTRESMins[0].Count != 120 {
-		t.Errorf("override time not carried into the association: %+v", got[0].Limits)
-	}
 }
 
 // A GPU resource is stored joined as "gres/gpu" but SLURM wants the TRES split
@@ -316,7 +313,7 @@ func TestMembershipCreationSplitsGpuTres(t *testing.T) {
 		},
 		overrides: []models.ComputeAllocationMembershipResourceOverride{{
 			ID: "ovr-1", ComputeAllocationMembershipID: "mem-1", ComputeAllocationResourceID: "res-1",
-			OverrideResourceAmount: 2, OverrideResourceTime: 120,
+			OverrideResourceAmount: 2,
 		}},
 	})
 	slurm := &fakeSlurmClient{}

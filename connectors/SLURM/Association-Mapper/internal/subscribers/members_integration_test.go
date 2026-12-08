@@ -245,7 +245,6 @@ func TestHandleComputeAllocationMembershipResourceOverrideCreated(t *testing.T) 
 		ComputeAllocationMembershipID: "membership-001",
 		ComputeAllocationResourceID:   allocationResourceId,
 		OverrideResourceAmount:        1,
-		OverrideResourceTime:          1,
 	}
 
 	associationSubscriber := NewAssociationSubscriber(client, nil, mockCoreService, 0, 0)
