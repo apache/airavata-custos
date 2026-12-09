@@ -29,16 +29,18 @@ import (
 // @Security	BearerAuth
 // @Accept	json
 // @Produce	json
+// @Param	id	path	string	true	"Compute allocation ID"
 // @Param	request	body	models.ComputeAllocationMembership	true	"Membership payload"
 // @Success	201	{object}	models.ComputeAllocationMembership
 // @Failure	400	{object}	object{error=string}
-// @Router	/compute-allocation-memberships [post]
+// @Router	/compute-allocations/{id}/memberships [post]
 func (s *Server) createComputeAllocationMembership(w http.ResponseWriter, r *http.Request) {
 	var m models.ComputeAllocationMembership
 	if err := common.DecodeJSON(r, &m); err != nil {
 		common.WriteError(w, http.StatusBadRequest, err)
 		return
 	}
+	m.ComputeAllocationID = r.PathValue("id")
 	created, err := s.svc.CreateComputeAllocationMembership(r.Context(), &m)
 	if err != nil {
 		common.WriteServiceError(w, err)

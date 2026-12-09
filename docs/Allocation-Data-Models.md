@@ -83,7 +83,7 @@ Rates are time-bounded (`StartTime` / `EndTime`), allowing rates to change over 
 ## Usage
 
 **ComputeAllocationUsage** tracks resource consumption at the most granular level — per job, per user, per resource type. Each record captures both the raw amount consumed (e.g., 20 GPU-hours) and the equivalent SU cost (calculated using the effective rate at `CalculatedTime`). `CalculatedTime` is the job's end time, which picks the rate and the
-allocation period. The API returns it as `last_updated`. Clients write usage with `POST /compute-allocation-usages`.
+allocation period. The API returns it as `last_updated`. Clients write usage with `POST /compute-allocations/{id}/usages`.
 A connector such as SLURM Usage-Monitor writes it from finished jobs.
 
 Aggregating all `ComputeAllocationUsage` records for a given allocation yields the total SU consumption, which can be compared against the allocation's SU budget to determine remaining balance.
@@ -108,7 +108,7 @@ Diffs come from three paths:
    `CHANGE_REQUEST_APPROVED` in the same transaction.
 2. **Automated workflows.** A connector such as AMIE writes diffs directly, for example when a project is created,
    inactivated or reactivated.
-3. **Direct writes.** A client with `core:allocations:write` can create a diff with `POST /compute-allocation-diffs`.
+3. **Direct writes.** A client with `core:allocations:write` can create a diff with `POST /compute-allocations/{id}/diffs`.
 
 ## Status at three levels
 

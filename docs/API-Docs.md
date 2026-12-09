@@ -141,9 +141,8 @@ curl -s -X POST $BASE/compute-allocations/$ALLOC_ID/resources -H "$AUTH" -H "$JS
   -d "{\"compute_allocation_resource_id\":\"$RES_ID\",\"resource_amount\":24,\"resource_time\":1440}" | jq
 
 # Charge 2 SU per unit-hour during 2026.
-curl -s -X POST $BASE/compute-allocation-resource-rates -H "$AUTH" -H "$JSON" \
+curl -s -X POST $BASE/compute-allocation-resources/$RES_ID/rates -H "$AUTH" -H "$JSON" \
   -d "{
-        \"compute_allocation_resource_id\":\"$RES_ID\",
         \"rate\":2.0,
         \"start_time\":\"2026-01-01T00:00:00Z\",
         \"end_time\":\"2026-12-31T23:59:59Z\"

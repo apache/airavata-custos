@@ -1753,36 +1753,6 @@ paths:
       summary: Get a trace's nested span tree
       tags:
       - Audit
-  /compute-allocation-change-request-events:
-    post:
-      consumes:
-      - application/json
-      parameters:
-      - description: Event payload
-        in: body
-        name: request
-        required: true
-        schema:
-          $ref: '#/definitions/ComputeAllocationChangeRequestEvent'
-      produces:
-      - application/json
-      responses:
-        "201":
-          description: Created
-          schema:
-            $ref: '#/definitions/ComputeAllocationChangeRequestEvent'
-        "400":
-          description: Bad Request
-          schema:
-            properties:
-              error:
-                type: string
-            type: object
-      security:
-      - BearerAuth: []
-      summary: Create a change request event
-      tags:
-      - Change Request Events
   /compute-allocation-change-request-events/{id}:
     delete:
       parameters:
@@ -1832,36 +1802,6 @@ paths:
       summary: Get a change request event
       tags:
       - Change Request Events
-  /compute-allocation-change-requests:
-    post:
-      consumes:
-      - application/json
-      parameters:
-      - description: Change request payload
-        in: body
-        name: request
-        required: true
-        schema:
-          $ref: '#/definitions/ComputeAllocationChangeRequest'
-      produces:
-      - application/json
-      responses:
-        "201":
-          description: Created
-          schema:
-            $ref: '#/definitions/ComputeAllocationChangeRequest'
-        "400":
-          description: Bad Request
-          schema:
-            properties:
-              error:
-                type: string
-            type: object
-      security:
-      - BearerAuth: []
-      summary: Create a compute allocation change request
-      tags:
-      - Compute Allocation Change Requests
   /compute-allocation-change-requests/{id}:
     delete:
       parameters:
@@ -1981,6 +1921,40 @@ paths:
       summary: List events for a change request
       tags:
       - Change Request Events
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Change request ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Event payload
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/ComputeAllocationChangeRequestEvent'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/ComputeAllocationChangeRequestEvent'
+        "400":
+          description: Bad Request
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Create a change request event
+      tags:
+      - Change Request Events
   /compute-allocation-change-requests/{id}/events/latest:
     get:
       parameters:
@@ -2008,45 +1982,6 @@ paths:
       summary: Get the most recent event for a change request
       tags:
       - Change Request Events
-  /compute-allocation-diffs:
-    post:
-      consumes:
-      - application/json
-      description: Records a discrete change against a compute allocation (e.g. USAGE_UPDATE
-        or ALLOCATION_STATUS_CHANGE).
-      parameters:
-      - description: Diff payload
-        in: body
-        name: request
-        required: true
-        schema:
-          $ref: '#/definitions/ComputeAllocationDiff'
-      produces:
-      - application/json
-      responses:
-        "201":
-          description: Created
-          schema:
-            $ref: '#/definitions/ComputeAllocationDiff'
-        "400":
-          description: Bad Request
-          schema:
-            properties:
-              error:
-                type: string
-            type: object
-        "404":
-          description: Not Found
-          schema:
-            properties:
-              error:
-                type: string
-            type: object
-      security:
-      - BearerAuth: []
-      summary: Create a compute allocation diff
-      tags:
-      - Compute Allocation Diffs
   /compute-allocation-diffs/{id}:
     delete:
       parameters:
@@ -2096,36 +2031,6 @@ paths:
       summary: Get a compute allocation diff
       tags:
       - Compute Allocation Diffs
-  /compute-allocation-memberships:
-    post:
-      consumes:
-      - application/json
-      parameters:
-      - description: Membership payload
-        in: body
-        name: request
-        required: true
-        schema:
-          $ref: '#/definitions/ComputeAllocationMembership'
-      produces:
-      - application/json
-      responses:
-        "201":
-          description: Created
-          schema:
-            $ref: '#/definitions/ComputeAllocationMembership'
-        "400":
-          description: Bad Request
-          schema:
-            properties:
-              error:
-                type: string
-            type: object
-      security:
-      - BearerAuth: []
-      summary: Create a compute allocation membership
-      tags:
-      - Compute Allocation Memberships
   /compute-allocation-memberships/{id}:
     delete:
       parameters:
@@ -2398,33 +2303,21 @@ paths:
       summary: Update a membership's status
       tags:
       - Compute Allocation Memberships
-  /compute-allocation-resource-rates:
-    post:
-      consumes:
-      - application/json
-      description: Records the SU rate (e.g. SU per CPU-hour) for a resource over
-        a time window.
+  /compute-allocation-memberships/{id}/usages/total:
+    get:
       parameters:
-      - description: Rate payload
-        in: body
-        name: request
+      - description: Membership ID
+        in: path
+        name: id
         required: true
-        schema:
-          $ref: '#/definitions/ComputeAllocationResourceRate'
+        type: string
       produces:
       - application/json
       responses:
-        "201":
-          description: Created
+        "200":
+          description: OK
           schema:
-            $ref: '#/definitions/ComputeAllocationResourceRate'
-        "400":
-          description: Bad Request
-          schema:
-            properties:
-              error:
-                type: string
-            type: object
+            $ref: '#/definitions/UserAllocationSUTotalResponse'
         "404":
           description: Not Found
           schema:
@@ -2434,9 +2327,9 @@ paths:
             type: object
       security:
       - BearerAuth: []
-      summary: Create a compute allocation resource rate
+      summary: Get total SU usage for a compute allocation membership
       tags:
-      - Compute Allocation Resource Rates
+      - Compute Allocation Usages
   /compute-allocation-resource-rates/{id}:
     get:
       parameters:
@@ -2674,6 +2567,49 @@ paths:
       summary: List rate history for a resource
       tags:
       - Compute Allocation Resource Rates
+    post:
+      consumes:
+      - application/json
+      description: Records the SU rate (e.g. SU per CPU-hour) for a resource over
+        a time window.
+      parameters:
+      - description: Compute allocation resource ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Rate payload
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/ComputeAllocationResourceRate'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/ComputeAllocationResourceRate'
+        "400":
+          description: Bad Request
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Create a compute allocation resource rate
+      tags:
+      - Compute Allocation Resource Rates
   /compute-allocation-resources/{id}/rates/effective:
     get:
       description: Returns the rate whose `[start_time, end_time)` window contains
@@ -2739,36 +2675,6 @@ paths:
       summary: List compute allocation resources with aggregate figures
       tags:
       - Compute Allocation Resources
-  /compute-allocation-usages:
-    post:
-      consumes:
-      - application/json
-      parameters:
-      - description: Usage payload
-        in: body
-        name: request
-        required: true
-        schema:
-          $ref: '#/definitions/ComputeAllocationUsage'
-      produces:
-      - application/json
-      responses:
-        "201":
-          description: Created
-          schema:
-            $ref: '#/definitions/ComputeAllocationUsage'
-        "400":
-          description: Bad Request
-          schema:
-            properties:
-              error:
-                type: string
-            type: object
-      security:
-      - BearerAuth: []
-      summary: Create a compute allocation usage record
-      tags:
-      - Compute Allocation Usages
   /compute-allocation-usages/{id}:
     delete:
       parameters:
@@ -2981,6 +2887,40 @@ paths:
       summary: List change requests for a compute allocation
       tags:
       - Compute Allocation Change Requests
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Compute allocation ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Change request payload
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/ComputeAllocationChangeRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/ComputeAllocationChangeRequest'
+        "400":
+          description: Bad Request
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Create a compute allocation change request
+      tags:
+      - Compute Allocation Change Requests
   /compute-allocations/{id}/diffs:
     get:
       parameters:
@@ -3008,6 +2948,49 @@ paths:
       security:
       - BearerAuth: []
       summary: List diffs for a compute allocation
+      tags:
+      - Compute Allocation Diffs
+    post:
+      consumes:
+      - application/json
+      description: Records a discrete change against a compute allocation (e.g. USAGE_UPDATE
+        or ALLOCATION_STATUS_CHANGE).
+      parameters:
+      - description: Compute allocation ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Diff payload
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/ComputeAllocationDiff'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/ComputeAllocationDiff'
+        "400":
+          description: Bad Request
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Create a compute allocation diff
       tags:
       - Compute Allocation Diffs
   /compute-allocations/{id}/diffs/latest:
@@ -3073,6 +3056,40 @@ paths:
       security:
       - BearerAuth: []
       summary: List members of a compute allocation
+      tags:
+      - Compute Allocation Memberships
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Compute allocation ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Membership payload
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/ComputeAllocationMembership'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/ComputeAllocationMembership'
+        "400":
+          description: Bad Request
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Create a compute allocation membership
       tags:
       - Compute Allocation Memberships
   /compute-allocations/{id}/resources:
@@ -3307,6 +3324,40 @@ paths:
       summary: List usages for a compute allocation
       tags:
       - Compute Allocation Usages
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Compute allocation ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Usage payload
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/ComputeAllocationUsage'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/ComputeAllocationUsage'
+        "400":
+          description: Bad Request
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Create a compute allocation usage record
+      tags:
+      - Compute Allocation Usages
   /compute-allocations/{id}/usages/total:
     get:
       description: Callers without the allocations read privilege must hold a membership
@@ -3341,38 +3392,6 @@ paths:
       security:
       - BearerAuth: []
       summary: Get total SU usage for a compute allocation
-      tags:
-      - Compute Allocation Usages
-  /compute-allocations/{id}/users/{userId}/usages/total:
-    get:
-      parameters:
-      - description: Compute allocation ID
-        in: path
-        name: id
-        required: true
-        type: string
-      - description: User ID
-        in: path
-        name: userId
-        required: true
-        type: string
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/UserAllocationSUTotalResponse'
-        "404":
-          description: Not Found
-          schema:
-            properties:
-              error:
-                type: string
-            type: object
-      security:
-      - BearerAuth: []
-      summary: Get total SU usage for a user within a compute allocation
       tags:
       - Compute Allocation Usages
   /compute-cluster-users:
