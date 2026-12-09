@@ -163,7 +163,7 @@ describe("listAllocationMembers", () => {
 });
 
 describe("addMember", () => {
-  it("POSTs to /compute-allocation-memberships", async () => {
+  it("POSTs to /compute-allocations/{id}/memberships", async () => {
     fetchMock.mockResolvedValueOnce(mockResponse(201, member));
     const out = await addMember({
       compute_allocation_id: "alloc-001",
@@ -172,7 +172,7 @@ describe("addMember", () => {
       end_time: "2027-03-31T00:00:00Z",
     });
     expect(out.id).toBe("mem-001");
-    expect(fetchMock.mock.calls[0]?.[0]).toContain("/compute-allocation-memberships");
+    expect(fetchMock.mock.calls[0]?.[0]).toContain("/compute-allocations/alloc-001/memberships");
     expect(fetchMock.mock.calls[0]?.[1]?.method).toBe("POST");
   });
 });

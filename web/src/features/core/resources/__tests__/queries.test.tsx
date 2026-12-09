@@ -15,7 +15,7 @@
 // specific language governing permissions and limitations
 // under the License.
 
-import { zPostComputeAllocationResourceRatesBody } from "@/generated/core/zod.gen";
+import { zPostComputeAllocationResourcesByIdRatesBody } from "@/generated/core/zod.gen";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderHook, waitFor } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
@@ -25,8 +25,8 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 import { resourceKeys, useCreateResourceRate } from "../queries";
 
 const server = setupServer(
-  http.post("*/api/v1/compute-allocation-resource-rates", async ({ request }) => {
-    const body = zPostComputeAllocationResourceRatesBody.parse(await request.json());
+  http.post("*/api/v1/compute-allocation-resources/:id/rates", async ({ request }) => {
+    const body = zPostComputeAllocationResourcesByIdRatesBody.parse(await request.json());
     return HttpResponse.json({ id: "rate-new", ...body }, { status: 201 });
   }),
 );

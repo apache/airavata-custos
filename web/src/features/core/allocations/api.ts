@@ -31,7 +31,7 @@ import {
   zGetComputeAllocationsByIdUsagesTotalResponse,
   zGetComputeAllocationsResponse,
   zGetUsersByIdComputeAllocationMembershipsResponse,
-  zPostComputeAllocationMembershipsResponse,
+  zPostComputeAllocationsByIdMembershipsResponse,
   zPostComputeAllocationsResponse,
 } from "@/generated/core/zod.gen";
 import { apiFetch } from "@/shared/api/client";
@@ -119,11 +119,11 @@ export async function addMember(
   payload: CreateMembershipPayload,
 ): Promise<ComputeAllocationMembership> {
   const validated = createMembershipPayloadSchema.parse(payload);
-  const raw = await apiFetch("/compute-allocation-memberships", {
+  const raw = await apiFetch(`/compute-allocations/${validated.compute_allocation_id}/memberships`, {
     method: "POST",
     body: validated,
   });
-  return zPostComputeAllocationMembershipsResponse.parse(raw);
+  return zPostComputeAllocationsByIdMembershipsResponse.parse(raw);
 }
 
 export async function setMemberStatus(id: string, status: MemberStatus): Promise<void> {
@@ -160,7 +160,7 @@ export async function submitChangeRequest(
   payload: CreateChangeRequestPayload,
 ): Promise<ChangeRequest> {
   const validated = createChangeRequestPayloadSchema.parse(payload);
-  const raw = await apiFetch("/compute-allocation-change-requests", {
+  const raw = await apiFetch(`/compute-allocations/${validated.compute_allocation_id}/change-requests`, {
     method: "POST",
     body: validated,
   });

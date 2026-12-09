@@ -16,7 +16,7 @@
 // under the License.
 
 import type {
-  PostComputeAllocationResourceRatesData,
+  PostComputeAllocationResourcesByIdRatesData,
   PostComputeAllocationResourcesData,
 } from "@/generated/core/types.gen";
 import {
@@ -26,7 +26,7 @@ import {
   zGetComputeAllocationResourcesByIdRatesEffectiveResponse,
   zGetComputeAllocationResourcesByIdRatesResponse,
   zGetComputeAllocationResourcesSummaryResponse,
-  zPostComputeAllocationResourceRatesResponse,
+  zPostComputeAllocationResourcesByIdRatesResponse,
   zPostComputeAllocationResourcesResponse,
   zPutComputeAllocationResourcesByIdResponse,
 } from "@/generated/core/zod.gen";
@@ -53,7 +53,7 @@ export async function getEffectiveRate(
 
 export type CreateResourceRatePayload = Required<
   Pick<
-    PostComputeAllocationResourceRatesData["body"],
+    PostComputeAllocationResourcesByIdRatesData["body"],
     "compute_allocation_resource_id" | "rate" | "start_time" | "end_time"
   >
 >;
@@ -61,11 +61,11 @@ export type CreateResourceRatePayload = Required<
 export async function createResourceRate(
   payload: CreateResourceRatePayload,
 ): Promise<ComputeAllocationResourceRate> {
-  const raw = await apiFetch("/compute-allocation-resource-rates", {
+  const raw = await apiFetch(`/compute-allocation-resources/${payload.compute_allocation_resource_id}/rates`, {
     method: "POST",
     body: payload,
   });
-  return zPostComputeAllocationResourceRatesResponse.parse(raw);
+  return zPostComputeAllocationResourcesByIdRatesResponse.parse(raw);
 }
 
 export type CreateResourcePayload = Required<
