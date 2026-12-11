@@ -19,6 +19,7 @@ package subscribers
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"time"
 
@@ -159,8 +160,21 @@ func (a *AssociationSubscriber) handleComputeAllocationUpdated(ctx context.Conte
 }
 
 func (a *AssociationSubscriber) handleComputeAllocationResourceMappingCreated(ctx context.Context, mapping models.ComputeAllocationResourceMapping) error {
+	return a.setAccountLimits(ctx, mapping, "slurm.compute_allocation_resource_mapping_create", "Creation")
+}
+
+func (a *AssociationSubscriber) handleComputeAllocationResourceMappingUpdated(ctx context.Context, mapping models.ComputeAllocationResourceMapping) error {
+	return a.setAccountLimits(ctx, mapping, "slurm.compute_allocation_resource_mapping_update", "Update")
+}
+
+func (a *AssociationSubscriber) handleComputeAllocationResourceMappingDeleted(ctx context.Context, mapping models.ComputeAllocationResourceMapping) error {
+	return a.setAccountLimits(ctx, mapping, "slurm.compute_allocation_resource_mapping_delete", "Deletion")
+}
+
+// setAccountLimits sets the mapped resource's limits on the allocation's account, or drops them on a deletion.
+func (a *AssociationSubscriber) setAccountLimits(ctx context.Context, mapping models.ComputeAllocationResourceMapping, spanName, event string) error {
 	ctx = audit.WithSource(ctx, "slurm")
-	ctx, span := tracing.Start(ctx, "slurm.compute_allocation_resource_mapping_create")
+	ctx, span := tracing.Start(ctx, spanName)
 	defer span.End()
 	span.SetAttributes(attribute.String("slurm.allocation_id", mapping.ComputeAllocationID))
 
@@ -174,7 +188,7 @@ func (a *AssociationSubscriber) handleComputeAllocationResourceMappingCreated(ct
 		slog.ErrorContext(ctx, "Failed to get compute allocation for resource mapping creation", "error", err)
 		span.RecordError(err)
 		span.SetStatus(codes.Error, err.Error())
-		a.recordAuditEvent(ctx, "ComputeAllocationResourceMappingCreationFailed", "compute_allocation_resource_mapping", mapping.ID, "Failed to get compute allocation. Error: "+err.Error())
+		a.recordAuditEvent(ctx, "ComputeAllocationResourceMapping"+event+"Failed", "compute_allocation_resource_mapping", mapping.ID, "Failed to get compute allocation. Error: "+err.Error())
 		return err
 	}
 
@@ -183,7 +197,7 @@ func (a *AssociationSubscriber) handleComputeAllocationResourceMappingCreated(ct
 		slog.ErrorContext(ctx, "Failed to get compute cluster for resource mapping creation", "error", err)
 		span.RecordError(err)
 		span.SetStatus(codes.Error, err.Error())
-		a.recordAuditEvent(ctx, "ComputeAllocationResourceMappingCreationFailed", "compute_allocation_resource_mapping", mapping.ID, "Failed to get compute cluster. Error: "+err.Error())
+		a.recordAuditEvent(ctx, "ComputeAllocationResourceMapping"+event+"Failed", "compute_allocation_resource_mapping", mapping.ID, "Failed to get compute cluster. Error: "+err.Error())
 		return err
 	}
 	span.SetAttributes(attribute.String("slurm.cluster_id", cluster.ID))
@@ -193,7 +207,7 @@ func (a *AssociationSubscriber) handleComputeAllocationResourceMappingCreated(ct
 		slog.ErrorContext(ctx, "Failed to get compute allocation resource for resource mapping creation", "error", err)
 		span.RecordError(err)
 		span.SetStatus(codes.Error, err.Error())
-		a.recordAuditEvent(ctx, "ComputeAllocationResourceMappingCreationFailed", "compute_allocation_resource_mapping", mapping.ID, "Failed to get compute allocation resource. Error: "+err.Error())
+		a.recordAuditEvent(ctx, "ComputeAllocationResourceMapping"+event+"Failed", "compute_allocation_resource_mapping", mapping.ID, "Failed to get compute allocation resource. Error: "+err.Error())
 		return err
 	}
 
@@ -204,7 +218,7 @@ func (a *AssociationSubscriber) handleComputeAllocationResourceMappingCreated(ct
 		if resource.ResourceType == "" {
 			slog.ErrorContext(ctx, "Resource type is empty for resource mapping creation", "mapping", mapping)
 			span.SetStatus(codes.Error, "resource type is empty")
-			a.recordAuditEvent(ctx, "ComputeAllocationResourceMappingCreationFailed", "compute_allocation_resource_mapping", mapping.ID, "Resource type is empty for resource mapping creation")
+			a.recordAuditEvent(ctx, "ComputeAllocationResourceMapping"+event+"Failed", "compute_allocation_resource_mapping", mapping.ID, "Resource type is empty for resource mapping")
 			return errEmptyResourceType
 		}
 
@@ -217,11 +231,45 @@ func (a *AssociationSubscriber) handleComputeAllocationResourceMappingCreated(ct
 		if resource.ResourceType == "" {
 			slog.ErrorContext(ctx, "Resource type is empty for resource mapping creation", "mapping", mapping)
 			span.SetStatus(codes.Error, "resource type is empty")
-			a.recordAuditEvent(ctx, "ComputeAllocationResourceMappingCreationFailed", "compute_allocation_resource_mapping", mapping.ID, "Resource type is empty for resource mapping creation")
+			a.recordAuditEvent(ctx, "ComputeAllocationResourceMapping"+event+"Failed", "compute_allocation_resource_mapping", mapping.ID, "Resource type is empty for resource mapping")
 			return errEmptyResourceType
 		}
 
 		grpTresMins = append(grpTresMins, tresFor(resource.ResourceType, mapping.ResourceTime))
+	}
+
+	// Slurm clears a limit left out of the write, so the account's limits for other resources are carried over.
+	// A deletion drops the mapped resource's limit, unless it is not what the mapping set.
+	current, err := a.slurmClient.ListAssociations(client.AssocFilter{Cluster: cluster.Name, Account: slurmAccount(allocation.Name)})
+	deleted, mapped := event == "Deletion", tresFor(resource.ResourceType, 0)
+	if deleted {
+		grpTres, grpTresMins = grpTres[:0], grpTresMins[:0]
+	}
+	for _, x := range current {
+		if x.User != "" || x.Partition != "" {
+			continue
+		}
+		for _, t := range x.Limits.GrpTRES {
+			if t.Type != mapped.Type || t.Name != mapped.Name {
+				grpTres = append(grpTres, t)
+			} else if deleted && t.Count != float64(mapping.ResourceAmount) {
+				err = fmt.Errorf("%w: account limit for %s is not %d", errConflict, resource.ResourceType, mapping.ResourceAmount)
+			}
+		}
+		for _, t := range x.Limits.GrpTRESMins {
+			if t.Type != mapped.Type || t.Name != mapped.Name {
+				grpTresMins = append(grpTresMins, t)
+			} else if deleted && t.Count != float64(mapping.ResourceTime) {
+				err = fmt.Errorf("%w: account limit for %s is not %d", errConflict, resource.ResourceType, mapping.ResourceTime)
+			}
+		}
+	}
+	if err != nil {
+		slog.ErrorContext(ctx, "Failed to check account limits for resource mapping", "error", err)
+		span.RecordError(err)
+		span.SetStatus(codes.Error, err.Error())
+		a.recordAuditEvent(ctx, "ComputeAllocationResourceMapping"+event+"Failed", "compute_allocation_resource_mapping", mapping.ID, "Failed to check account limits. Error: "+err.Error())
+		return err
 	}
 
 	limits := client.AssocLimits{
@@ -240,11 +288,11 @@ func (a *AssociationSubscriber) handleComputeAllocationResourceMappingCreated(ct
 		slog.ErrorContext(ctx, "Failed to upsert association for compute allocation resource mapping creation", "error", err)
 		span.RecordError(err)
 		span.SetStatus(codes.Error, err.Error())
-		a.recordAuditEvent(ctx, "ComputeAllocationResourceMappingCreationFailed", "compute_allocation_resource_mapping", mapping.ID, "Failed to upsert association. Error: "+err.Error())
+		a.recordAuditEvent(ctx, "ComputeAllocationResourceMapping"+event+"Failed", "compute_allocation_resource_mapping", mapping.ID, "Failed to upsert association. Error: "+err.Error())
 		return err
 	} else {
 		slog.InfoContext(ctx, "Successfully upserted association for compute allocation resource mapping creation", "association", association)
-		a.recordAuditEvent(ctx, "ComputeAllocationResourceMappingCreationSucceeded", "compute_allocation_resource_mapping", mapping.ID, "Successfully upserted association for compute allocation resource mapping creation")
+		a.recordAuditEvent(ctx, "ComputeAllocationResourceMapping"+event+"Succeeded", "compute_allocation_resource_mapping", mapping.ID, "Successfully upserted association for compute allocation resource mapping")
 	}
 	return nil
 }

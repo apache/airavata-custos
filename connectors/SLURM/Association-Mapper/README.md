@@ -32,7 +32,8 @@ Events apply each change as it happens. A periodic sweep applies any change an e
 | `compute_allocation::create` | Create the SLURM account, named after the allocation in lowercase, under its organization |
 | `compute_allocation::update` | Remove all members' associations when the allocation leaves `ACTIVE`, restore them when it returns |
 | `compute_allocation::delete` | Remove all members' associations. The account stays, so its job history remains attributable. |
-| `compute_allocation_resource_mapping::create` | Set the account's `GrpTRES` and `GrpTRESMins` from the mapped resource amount and time |
+| `compute_allocation_resource_mapping::create`, `::update` | Set the account's `GrpTRES` and `GrpTRESMins` from the mapped resource amount and time |
+| `compute_allocation_resource_mapping::delete` | Drop the mapped resource's limits from the account |
 | `compute_allocation_membership::create` | Write the member's association |
 | `compute_allocation_membership::update` | Remove the association when the membership leaves `ACTIVE`, write it again when it returns |
 | `compute_allocation_membership::delete` | Remove the member's association on that allocation only |
@@ -47,6 +48,7 @@ must name the allocation it charges.
 A membership write or any removal checks the associations it covers first. A partition association, which Custos does
 not write, is a conflict: the event fails, changes nothing, and names what it found in the audit row. Resolve a
 conflict on the cluster, then retry the failed event.
+A mapping deletion fails the same way when the account limit differs from the mapping.
 
 An association needs the member's cluster account on the cluster. The membership event writes it only if the account is
 already provisioned, such as by the COmanage Identity-Provisioner. Otherwise the sweep writes it. An account never
@@ -101,7 +103,7 @@ The event handlers write audit rows with `source=slurm`. The sweep writes none.
 | Entity | Event types |
 |---|---|
 | `compute_allocation` | `ComputeAllocationCreationSucceeded`, `ComputeAllocationCreationFailed`, `ComputeAllocationProvisioned`, `ComputeAllocationDeprovisioned`, `ComputeAllocationUpdateFailed`, `ComputeAllocationDeletionFailed` |
-| `compute_allocation_resource_mapping` | `ComputeAllocationResourceMappingCreationSucceeded`, `ComputeAllocationResourceMappingCreationFailed` |
+| `compute_allocation_resource_mapping` | `ComputeAllocationResourceMappingCreationSucceeded`, `ComputeAllocationResourceMappingCreationFailed`, `ComputeAllocationResourceMappingUpdateSucceeded`, `ComputeAllocationResourceMappingUpdateFailed`, `ComputeAllocationResourceMappingDeletionSucceeded`, `ComputeAllocationResourceMappingDeletionFailed` |
 | `compute_allocation_membership` | `ComputeAllocationMembershipCreationSucceeded`, `ComputeAllocationMembershipCreationFailed`, `ComputeAllocationMembershipDeprovisioned`, `ComputeAllocationMembershipUpdateSucceeded`, `ComputeAllocationMembershipUpdateFailed`, `ComputeAllocationMembershipDeletionFailed` |
 | `compute_allocation_membership_resource_quota` | `ComputeAllocationMembershipResourceQuotaCreationSucceeded`, `ComputeAllocationMembershipResourceQuotaCreationFailed` |
 
