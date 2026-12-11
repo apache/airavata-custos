@@ -18,6 +18,7 @@
 package server
 
 import (
+	"errors"
 	"net/http"
 
 	"github.com/apache/airavata-custos/pkg/common"
@@ -45,6 +46,37 @@ func (s *Server) canReadAllocation(w http.ResponseWriter, r *http.Request) bool 
 	}
 	if role == "" {
 		common.WriteServiceError(w, service.ErrNotFound)
+		return false
+	}
+	return true
+}
+
+// canWriteResourceQuota is the RequireScoped policy for resource quota writes keyed by the membership
+// {id} path value. It admits the write privilege or the allocation's PI.
+func (s *Server) canWriteResourceQuota(w http.ResponseWriter, r *http.Request) bool {
+	caller := common.RequireCaller(w, r)
+	if caller == nil {
+		return false
+	}
+	if identity.HasPrivilege(r.Context(), models.AllocationsWrite) {
+		return true
+	}
+	membership, err := s.svc.GetComputeAllocationMembership(r.Context(), r.PathValue("id"))
+	if err != nil {
+		common.WriteServiceError(w, err)
+		return false
+	}
+	role, err := s.svc.AllocationRoleForUser(r.Context(), membership.ComputeAllocationID, caller.UserID)
+	if err != nil {
+		common.WriteServiceError(w, err)
+		return false
+	}
+	if role == "" {
+		common.WriteServiceError(w, service.ErrNotFound)
+		return false
+	}
+	if role != models.ProjectRolePI {
+		common.WriteError(w, http.StatusForbidden, errors.New("only the allocation's PI can change its resource quotas"))
 		return false
 	}
 	return true

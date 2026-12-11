@@ -23,7 +23,7 @@ import { useBreadcrumbLabel } from "@/shared/layout/BreadcrumbLabelsProvider";
 import { DeleteButton } from "@/shared/ui/ConfirmDialog";
 import { ErrorState } from "@/shared/ui/ErrorState";
 import { CardSkeleton } from "@/shared/ui/Loading";
-import { TabsRouter } from "@/shared/ui/TabsRouter";
+import { TabsRouter, type TabsRouterTab } from "@/shared/ui/TabsRouter";
 import { useSession } from "next-auth/react";
 import { useAllocation, useAllocationMembers, useDeleteAllocation } from "../queries";
 import { isActiveMembership } from "../schemas";
@@ -36,9 +36,11 @@ import { AllocationUsageTab } from "./AllocationUsageTab";
 
 export type AllocationDetailProps = {
   allocationId: string;
+  // Tabs a connector adds after the core ones.
+  extraTabs?: TabsRouterTab[];
 };
 
-export function AllocationDetail({ allocationId }: AllocationDetailProps) {
+export function AllocationDetail({ allocationId, extraTabs = [] }: AllocationDetailProps) {
   const can = usePermissions();
   const { data: session } = useSession();
   const allocationQuery = useAllocation(allocationId);
@@ -117,6 +119,7 @@ export function AllocationDetail({ allocationId }: AllocationDetailProps) {
             label: "History",
             content: <AllocationHistoryTab allocation={allocation} />,
           },
+          ...(can.allocationsRead ? extraTabs : []),
         ]}
       />
     </section>

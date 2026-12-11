@@ -227,7 +227,6 @@ func TestSlurmMonitorIntegration(t *testing.T) {
 				ID:               "resource-" + name,
 				Name:             name,
 				ResourceType:     "cpu",
-				ResourceAmount:   4,
 				ComputeClusterID: clusterId,
 			}, nil
 		},

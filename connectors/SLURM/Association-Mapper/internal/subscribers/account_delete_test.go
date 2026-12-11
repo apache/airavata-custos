@@ -33,7 +33,7 @@ func TestAccountDeletionRemovesTheSlurmUser(t *testing.T) {
 		{Cluster: "testcluster", Account: noAllocation, User: "testuser"},
 		{Cluster: "testcluster", Account: "test-alloc", User: "testuser"},
 	}}
-	if err := NewAssociationSubscriber(slurm, nil, coreMock(mockOpts{}), 0, 0).
+	if err := NewAssociationSubscriber(slurm, nil, coreMock(mockOpts{}), &fakeLimits{}, 0, 0).
 		handleComputeClusterUserDeleted(context.Background(), deletedAccount); err != nil {
 		t.Fatalf("delete: %v", err)
 	}
@@ -48,7 +48,7 @@ func TestAccountDeletionKeepsAUserOnAnotherCluster(t *testing.T) {
 		{Cluster: "testcluster", Account: "test-alloc", User: "testuser"},
 		{Cluster: "othercluster", Account: noAllocation, User: "testuser"},
 	}}
-	if err := NewAssociationSubscriber(slurm, nil, coreMock(mockOpts{}), 0, 0).
+	if err := NewAssociationSubscriber(slurm, nil, coreMock(mockOpts{}), &fakeLimits{}, 0, 0).
 		handleComputeClusterUserDeleted(context.Background(), deletedAccount); err != nil {
 		t.Fatalf("delete: %v", err)
 	}

@@ -91,7 +91,6 @@ type ComputeAllocationResource struct {
 	ID               string `json:"id"                 db:"id"`
 	Name             string `json:"name"               db:"name"`               // resource / partition name, e.g., "cpu-01", "gpu-01", "gpu-interactive", etc.
 	ResourceType     string `json:"resource_type"      db:"resource_type"`      // TRES: cpu, gres/gpu
-	ResourceAmount   int64  `json:"resource_amount"    db:"resource_amount"`    // Number of CPUs, GPUs.
 	ComputeClusterID string `json:"compute_cluster_id" db:"compute_cluster_id"` // The ID of the compute cluster the resource (partition) belongs to.
 }
 
@@ -100,8 +99,7 @@ type ComputeAllocationResourceMapping struct {
 	ID                          string `json:"id"                             db:"id"`
 	ComputeAllocationID         string `json:"compute_allocation_id"          db:"compute_allocation_id"`
 	ComputeAllocationResourceID string `json:"compute_allocation_resource_id" db:"compute_allocation_resource_id"`
-	ResourceAmount              int64  `json:"resource_amount"                db:"resource_amount"` // Amount of the resource allocated to this allocation (e.g., number of CPUs, GPUs).
-	ResourceTime                int64  `json:"resource_time"                  db:"resource_time"`   // Wall-clock time in minutes that the allocated amount is granted for.
+	ResourceAmount              int64  `json:"resource_amount"                db:"resource_amount"` // Amount of the allocation's resources assigned to this resource.
 }
 
 type ComputeAllocationResourceRate struct {
@@ -157,7 +155,7 @@ type ComputeAllocationMembershipResourceQuota struct {
 	ID                            string `json:"id"                             db:"id"`
 	ComputeAllocationMembershipID string `json:"compute_allocation_membership_id" db:"compute_allocation_membership_id"`
 	ComputeAllocationResourceID   string `json:"compute_allocation_resource_id" db:"compute_allocation_resource_id"`
-	ResourceAmount                int64  `json:"resource_amount"         db:"resource_amount"` // The member's quota of the resource (e.g., number of CPUs, GPUs).
+	ResourceAmount                int64  `json:"resource_amount"         db:"resource_amount"` // Amount of the resource mapping's resources assigned to this member.
 }
 
 type ComputeAllocationMembership struct {

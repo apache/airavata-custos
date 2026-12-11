@@ -25,6 +25,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/apache/airavata-custos/connectors/SLURM/Association-Mapper/internal/limits"
 	"github.com/apache/airavata-custos/connectors/SLURM/Rest-Client/pkg/client"
 	"github.com/apache/airavata-custos/internal/store"
 	"github.com/apache/airavata-custos/pkg/models"
@@ -80,6 +81,20 @@ func (f *fakeSlurmClient) UpsertAssociation(a client.Association) error {
 	return nil
 }
 
+// fakeLimits serves fixed limits by owner id and QoS grants by allocation id.
+type fakeLimits struct {
+	limits map[string][]limits.ResourceLimit
+	grants map[string][]string
+}
+
+func (f *fakeLimits) Limits(_ context.Context, _ limits.Scope, id string) ([]limits.ResourceLimit, error) {
+	return f.limits[id], nil
+}
+
+func (f *fakeLimits) QoSGrant(_ context.Context, allocationID string) ([]string, error) {
+	return f.grants[allocationID], nil
+}
+
 func (f *fakeSlurmClient) all() []client.Association {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -92,6 +107,7 @@ type mockOpts struct {
 	unmanagedAccounts bool
 	provisionedAt     *time.Time
 	resources         []models.ComputeAllocationResource
+	mappings          []models.ComputeAllocationResourceMapping
 	quotas            []models.ComputeAllocationMembershipResourceQuota
 	memberships       []models.ComputeAllocationMembership
 }
@@ -129,6 +145,13 @@ func coreMock(o mockOpts) *service.CoreServiceMock {
 				}
 			}
 			return nil, service.ErrNotFound
+		},
+		ListResourceMappingsForAllocationFunc: func(ctx context.Context, allocationID string) ([]models.ComputeAllocationResourceMapping, error) {
+			return o.mappings, nil
+		},
+		GetComputeAllocationMembershipFunc: func(ctx context.Context, id string) (*models.ComputeAllocationMembership, error) {
+			m := testMembership()
+			return &m, nil
 		},
 		ListQuotasForComputeAllocationMembershipFunc: func(ctx context.Context, membershipID string) ([]models.ComputeAllocationMembershipResourceQuota, error) {
 			return o.quotas, nil
@@ -184,10 +207,43 @@ func testMembership() models.ComputeAllocationMembership {
 	}
 }
 
+// Make sure a member created inactive gets no association and no success audit.
+func TestMembershipCreationSkipsInactiveMember(t *testing.T) {
+	core := coreMock(mockOpts{provisionedAt: ago(time.Minute)})
+	slurm := &fakeSlurmClient{}
+	err := NewAssociationSubscriber(slurm, nil, core, &fakeLimits{}, 0, 0).
+		handleComputeAllocationMembershipCreated(context.Background(), deactivatedMembership())
+	if err != nil {
+		t.Fatalf("expected no error, got %v", err)
+	}
+	if n := len(slurm.all()); n != 0 {
+		t.Fatalf("expected no association for an inactive member, got %d", n)
+	}
+	if n := len(core.CreateAuditEventCalls()); n != 0 {
+		t.Fatalf("expected no audit row for an unwritten association, got %d", n)
+	}
+}
+
+// Make sure the provision event writes the association a membership was waiting for, once the grace has passed.
+func TestProvisionEventWritesWaitingAssociations(t *testing.T) {
+	for _, c := range []struct {
+		provisioned time.Duration
+		writes      int
+	}{{time.Second, 0}, {time.Minute, 1}} {
+		core := coreMock(mockOpts{provisionedAt: ago(c.provisioned), memberships: []models.ComputeAllocationMembership{testMembership()}})
+		slurm := &fakeSlurmClient{}
+		csu := models.ComputeClusterUser{ID: "csu-1", ComputeClusterID: "cluster-1", UserID: "user-1", ProvisionedAt: ago(c.provisioned)}
+		err := NewAssociationSubscriber(slurm, nil, core, &fakeLimits{}, 0, 0).handleComputeClusterUserProvisioned(context.Background(), csu)
+		if (err == nil) != (c.writes == 1) || len(slurm.all()) != c.writes {
+			t.Errorf("provisioned %v ago: err = %v, upserts %+v; want %d writes", c.provisioned, err, slurm.all(), c.writes)
+		}
+	}
+}
+
 func TestMembershipCreationWritesAssociationWhenProvisioned(t *testing.T) {
 	core := coreMock(mockOpts{provisionedAt: ago(time.Minute)})
 	slurm := &fakeSlurmClient{}
-	err := NewAssociationSubscriber(slurm, nil, core, 0, 0).
+	err := NewAssociationSubscriber(slurm, nil, core, &fakeLimits{}, 0, 0).
 		handleComputeAllocationMembershipCreated(context.Background(), testMembership())
 	if err != nil {
 		t.Fatalf("expected no error, got %v", err)
@@ -206,7 +262,7 @@ func TestMembershipCreationWritesAssociationWhenProvisioned(t *testing.T) {
 func TestMembershipCreationDefaultsToNoAllocation(t *testing.T) {
 	core := coreMock(mockOpts{provisionedAt: ago(time.Minute)})
 	slurm := &fakeSlurmClient{}
-	err := NewAssociationSubscriber(slurm, nil, core, 0, 0).
+	err := NewAssociationSubscriber(slurm, nil, core, &fakeLimits{}, 0, 0).
 		handleComputeAllocationMembershipCreated(context.Background(), testMembership())
 	if err != nil {
 		t.Fatalf("expected no error, got %v", err)
@@ -220,7 +276,7 @@ func TestMembershipCreationDefaultsToNoAllocation(t *testing.T) {
 func TestMembershipCreationLowercasesTheAccount(t *testing.T) {
 	core := coreMock(mockOpts{allocationName: "Q2-2026-Climate", provisionedAt: ago(time.Minute)})
 	slurm := &fakeSlurmClient{}
-	err := NewAssociationSubscriber(slurm, nil, core, 0, 0).
+	err := NewAssociationSubscriber(slurm, nil, core, &fakeLimits{}, 0, 0).
 		handleComputeAllocationMembershipCreated(context.Background(), testMembership())
 	if err != nil {
 		t.Fatalf("expected no error, got %v", err)
@@ -239,7 +295,7 @@ func TestMembershipCreationReturnsCoreError(t *testing.T) {
 		return nil, lookupErr
 	}
 
-	err := NewAssociationSubscriber(&fakeSlurmClient{}, nil, core, 0, 0).
+	err := NewAssociationSubscriber(&fakeSlurmClient{}, nil, core, &fakeLimits{}, 0, 0).
 		handleComputeAllocationMembershipCreated(context.Background(), testMembership())
 	if !errors.Is(err, lookupErr) {
 		t.Fatalf("expected the core lookup error, got %v", err)
@@ -247,12 +303,12 @@ func TestMembershipCreationReturnsCoreError(t *testing.T) {
 }
 
 // An unprovisioned account must NOT get an association: slurmctld would cache
-// the failed uid lookup and reject the user's jobs. The reconciler picks it up,
+// the failed uid lookup and reject the user's jobs. Its provision event writes it,
 // so the handler returns no error.
 func TestMembershipCreationDefersWhenNotProvisioned(t *testing.T) {
 	core := coreMock(mockOpts{provisionedAt: nil})
 	slurm := &fakeSlurmClient{}
-	err := NewAssociationSubscriber(slurm, nil, core, 0, 0).
+	err := NewAssociationSubscriber(slurm, nil, core, &fakeLimits{}, 0, 0).
 		handleComputeAllocationMembershipCreated(context.Background(), testMembership())
 	if err != nil {
 		t.Fatalf("expected no error for an unprovisioned account, got %v", err)
@@ -270,63 +326,13 @@ func TestMembershipCreationDefersWhenAccountMissing(t *testing.T) {
 		return nil, service.ErrNotFound
 	}
 	slurm := &fakeSlurmClient{}
-	err := NewAssociationSubscriber(slurm, nil, core, 0, 0).
+	err := NewAssociationSubscriber(slurm, nil, core, &fakeLimits{}, 0, 0).
 		handleComputeAllocationMembershipCreated(context.Background(), testMembership())
 	if err != nil {
 		t.Fatalf("expected no error for a missing account, got %v", err)
 	}
 	if n := len(slurm.all()); n != 0 {
 		t.Fatalf("expected no association for a missing account, got %d", n)
-	}
-}
-
-// Regression: the membership path once wrote a record with no limits, and
-// Slurm's last-write-wins upsert erased limits a per-member quota had set.
-func TestMembershipCreationKeepsQuotaLimits(t *testing.T) {
-	core := coreMock(mockOpts{
-		provisionedAt: ago(time.Minute),
-		quotas: []models.ComputeAllocationMembershipResourceQuota{{
-			ID: "quota-1", ComputeAllocationMembershipID: "mem-1", ComputeAllocationResourceID: "res-1",
-			ResourceAmount: 4,
-		}},
-	})
-	slurm := &fakeSlurmClient{}
-	NewAssociationSubscriber(slurm, nil, core, 0, 0).
-		handleComputeAllocationMembershipCreated(context.Background(), testMembership())
-
-	got := slurm.all()
-	if len(got) != 1 {
-		t.Fatalf("expected 1 association, got %d", len(got))
-	}
-	if len(got[0].Limits.GrpTRES) != 1 || got[0].Limits.GrpTRES[0].Count != 4 {
-		t.Errorf("quota amount not carried into the association: %+v", got[0].Limits)
-	}
-}
-
-// A GPU resource is stored joined as "gres/gpu" but SLURM wants the TRES split
-// into type and name. Sending "gres/gpu" as the type yields an invalid limit.
-func TestMembershipCreationSplitsGpuTres(t *testing.T) {
-	core := coreMock(mockOpts{
-		provisionedAt: ago(time.Minute),
-		resources: []models.ComputeAllocationResource{
-			{ID: "res-1", Name: "gpu", ResourceType: "gres/gpu"},
-		},
-		quotas: []models.ComputeAllocationMembershipResourceQuota{{
-			ID: "quota-1", ComputeAllocationMembershipID: "mem-1", ComputeAllocationResourceID: "res-1",
-			ResourceAmount: 2,
-		}},
-	})
-	slurm := &fakeSlurmClient{}
-	NewAssociationSubscriber(slurm, nil, core, 0, 0).
-		handleComputeAllocationMembershipCreated(context.Background(), testMembership())
-
-	got := slurm.all()
-	if len(got) != 1 {
-		t.Fatalf("expected 1 association, got %d", len(got))
-	}
-	tres := got[0].Limits.GrpTRES
-	if len(tres) != 1 || tres[0].Type != "gres" || tres[0].Name != "gpu" || tres[0].Count != 2 {
-		t.Errorf("expected GrpTRES {gres, gpu, 2}, got %+v", tres)
 	}
 }
 
@@ -339,39 +345,11 @@ func TestMembershipCreationWritesAssociationWithoutResources(t *testing.T) {
 		resources:     []models.ComputeAllocationResource{},
 	})
 	slurm := &fakeSlurmClient{}
-	NewAssociationSubscriber(slurm, nil, core, 0, 0).
+	NewAssociationSubscriber(slurm, nil, core, &fakeLimits{}, 0, 0).
 		handleComputeAllocationMembershipCreated(context.Background(), testMembership())
 
 	if n := len(slurm.all()); n != 1 {
 		t.Fatalf("expected one association, got %d", n)
-	}
-}
-
-// Make sure quotas on two resources of the same type, here two GPU
-// partitions, add up in the one association, since it covers every partition.
-func TestMembershipCreationAddsUpQuotasOfOneType(t *testing.T) {
-	core := coreMock(mockOpts{
-		provisionedAt: ago(time.Minute),
-		resources: []models.ComputeAllocationResource{
-			{ID: "res-1", Name: "gpu-b200", ResourceType: "gres/gpu"},
-			{ID: "res-2", Name: "gpu-l40", ResourceType: "gres/gpu"},
-		},
-		quotas: []models.ComputeAllocationMembershipResourceQuota{
-			{ID: "quota-1", ComputeAllocationMembershipID: "mem-1", ComputeAllocationResourceID: "res-1", ResourceAmount: 2},
-			{ID: "quota-2", ComputeAllocationMembershipID: "mem-1", ComputeAllocationResourceID: "res-2", ResourceAmount: 4},
-		},
-	})
-	slurm := &fakeSlurmClient{}
-	NewAssociationSubscriber(slurm, nil, core, 0, 0).
-		handleComputeAllocationMembershipCreated(context.Background(), testMembership())
-
-	got := slurm.all()
-	if len(got) != 1 {
-		t.Fatalf("expected one association, got %d", len(got))
-	}
-	tres := got[0].Limits.GrpTRES
-	if len(tres) != 1 || tres[0].Count != 6 {
-		t.Errorf("expected one gres/gpu limit of 6, got %+v", tres)
 	}
 }
 
@@ -381,7 +359,7 @@ func TestReconcilerWritesAssociationsForProvisionedMembers(t *testing.T) {
 		memberships:   []models.ComputeAllocationMembership{testMembership()},
 	})
 	slurm := &fakeSlurmClient{}
-	NewAssociationSubscriber(slurm, nil, core, 0, 0).reconcile(context.Background())
+	NewAssociationSubscriber(slurm, nil, core, &fakeLimits{}, 0, 0).reconcile(context.Background())
 
 	if n := len(slurm.all()); n != 1 {
 		t.Fatalf("expected the reconciler to write 1 association, got %d", n)
@@ -412,7 +390,7 @@ func TestReconcilerSkipsMembershipsOnUnprovisionedClusters(t *testing.T) {
 		return getAccount(ctx, clusterID, userID)
 	}
 	slurm := &fakeSlurmClient{}
-	NewAssociationSubscriber(slurm, nil, core, 0, 0).reconcile(context.Background())
+	NewAssociationSubscriber(slurm, nil, core, &fakeLimits{}, 0, 0).reconcile(context.Background())
 
 	if n := len(slurm.all()); n != 1 {
 		t.Fatalf("expected the provisioned cluster's association, got %d", n)
@@ -441,7 +419,7 @@ func TestReconcilerLeavesOtherClustersAssociations(t *testing.T) {
 		return getCluster(ctx, id)
 	}
 	slurm := &fakeSlurmClient{}
-	NewAssociationSubscriber(slurm, nil, core, 0, 0).reconcile(context.Background())
+	NewAssociationSubscriber(slurm, nil, core, &fakeLimits{}, 0, 0).reconcile(context.Background())
 
 	if got := slurm.all(); len(got) != 0 {
 		t.Fatalf("expected no write for another cluster, got %+v", got)
@@ -460,7 +438,7 @@ func TestReconcilerSkipsUnprovisionedAndTooFreshAccounts(t *testing.T) {
 				memberships:   []models.ComputeAllocationMembership{testMembership()},
 			})
 			slurm := &fakeSlurmClient{}
-			NewAssociationSubscriber(slurm, nil, core, 0, 0).reconcile(context.Background())
+			NewAssociationSubscriber(slurm, nil, core, &fakeLimits{}, 0, 0).reconcile(context.Background())
 
 			if n := len(slurm.all()); n != 0 {
 				t.Fatalf("expected no association, got %d", n)
@@ -477,7 +455,7 @@ func TestReconcilerSkipsInactiveMemberships(t *testing.T) {
 		memberships:   []models.ComputeAllocationMembership{inactive},
 	})
 	slurm := &fakeSlurmClient{}
-	NewAssociationSubscriber(slurm, nil, core, 0, 0).reconcile(context.Background())
+	NewAssociationSubscriber(slurm, nil, core, &fakeLimits{}, 0, 0).reconcile(context.Background())
 
 	if n := len(slurm.all()); n != 0 {
 		t.Fatalf("expected no association for an inactive membership, got %d", n)
@@ -495,7 +473,7 @@ func TestReconcilerSkipsAssociationsAlreadyCorrect(t *testing.T) {
 		{Account: "test-alloc", Cluster: "testcluster", User: "testuser"},
 		{Account: noAllocation, Cluster: "testcluster", User: "testuser"},
 	}}
-	NewAssociationSubscriber(slurm, nil, core, 0, 0).reconcile(context.Background())
+	NewAssociationSubscriber(slurm, nil, core, &fakeLimits{}, 0, 0).reconcile(context.Background())
 
 	if n := len(slurm.all()); n != 0 {
 		t.Fatalf("expected no writes when the association already matches, got %d", n)
@@ -507,22 +485,19 @@ func TestReconcilerRewritesAssociationWithDriftedLimits(t *testing.T) {
 	core := coreMock(mockOpts{
 		provisionedAt: ago(time.Minute),
 		memberships:   []models.ComputeAllocationMembership{testMembership()},
-		quotas: []models.ComputeAllocationMembershipResourceQuota{{
-			ID: "quota-1", ComputeAllocationMembershipID: "mem-1", ComputeAllocationResourceID: "res-1",
-			ResourceAmount: 4,
-		}},
 	})
-	// Cluster has the association but without the quota's limits.
+	stored := &fakeLimits{limits: map[string][]limits.ResourceLimit{"mem-1": {{TRES: "cpu", GrpTRES: ptr(4)}}}}
+	// Cluster has the association but without the member's limits.
 	slurm := &fakeSlurmClient{existing: []client.Association{{
 		Account: "test-alloc", Cluster: "testcluster", User: "testuser",
 	}}}
-	NewAssociationSubscriber(slurm, nil, core, 0, 0).reconcile(context.Background())
+	NewAssociationSubscriber(slurm, nil, core, stored, 0, 0).reconcile(context.Background())
 
 	got := slurm.all()
 	if len(got) != 1 {
 		t.Fatalf("expected the drifted association to be rewritten, got %d writes", len(got))
 	}
 	if len(got[0].Limits.GrpTRES) != 1 || got[0].Limits.GrpTRES[0].Count != 4 {
-		t.Errorf("rewrite did not restore the quota limits: %+v", got[0].Limits)
+		t.Errorf("rewrite did not restore the member's limits: %+v", got[0].Limits)
 	}
 }

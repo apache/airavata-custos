@@ -14,14 +14,14 @@
 -- ---------------------------------------------------------------------------
 SET TIME ZONE 'UTC';
 
-INSERT INTO compute_allocation_resources (id, name, resource_type, resource_amount, compute_cluster_id)
-SELECT 'res-cpu', 'CPU Service Units', 'CPU_HOURS', 1000000, id
+INSERT INTO compute_allocation_resources (id, name, resource_type, compute_cluster_id)
+SELECT 'res-cpu', 'CPU Service Units', 'CPU_HOURS', id
 FROM compute_clusters
 WHERE id = '00000000-0000-0000-0000-000000000001'
 ON CONFLICT DO NOTHING;
 
-INSERT INTO compute_allocation_resources (id, name, resource_type, resource_amount, compute_cluster_id)
-SELECT 'res-gpu', 'GPU Service Units', 'GPU_HOURS', 100000, id
+INSERT INTO compute_allocation_resources (id, name, resource_type, compute_cluster_id)
+SELECT 'res-gpu', 'GPU Service Units', 'GPU_HOURS', id
 FROM compute_clusters
 WHERE id = '00000000-0000-0000-0000-000000000001'
 ON CONFLICT DO NOTHING;
@@ -31,15 +31,15 @@ ON CONFLICT DO NOTHING;
 -- and one GPU mapping on BL-001 so the UI shows multi-resource state).
 -- ---------------------------------------------------------------------------
 INSERT INTO compute_allocation_resource_mappings (id, compute_allocation_id, compute_allocation_resource_id,
-                                                  resource_amount, resource_time)
-SELECT CONCAT('arm-cpu-', SUBSTRING(ca.id, 1, 8)), ca.id, 'res-cpu', 10000, 3600
+                                                  resource_amount)
+SELECT CONCAT('arm-cpu-', SUBSTRING(ca.id, 1, 8)), ca.id, 'res-cpu', 10000
 FROM compute_allocations ca
 WHERE ca.compute_cluster_id = '00000000-0000-0000-0000-000000000001'
 ON CONFLICT DO NOTHING;
 
 INSERT INTO compute_allocation_resource_mappings (id, compute_allocation_id, compute_allocation_resource_id,
-                                                  resource_amount, resource_time)
-SELECT CONCAT('arm-gpu-', SUBSTRING(ca.id, 1, 8)), ca.id, 'res-gpu', 200, 3600
+                                                  resource_amount)
+SELECT CONCAT('arm-gpu-', SUBSTRING(ca.id, 1, 8)), ca.id, 'res-gpu', 200
 FROM compute_allocations ca
          JOIN projects p ON p.id = ca.project_id
 WHERE p.title = 'Baseline Project 1'

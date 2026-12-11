@@ -24,6 +24,7 @@ import (
 	"log/slog"
 	"strings"
 
+	"github.com/apache/airavata-custos/connectors/SLURM/Association-Mapper/internal/limits"
 	"github.com/apache/airavata-custos/connectors/SLURM/Rest-Client/pkg/client"
 	"github.com/apache/airavata-custos/pkg/events"
 	"github.com/apache/airavata-custos/pkg/models"
@@ -42,12 +43,30 @@ func tresFor(resourceType string, count int64) client.TRES {
 
 // errNotProvisioned means the account does not exist on the cluster yet, so
 // writing the association now would make slurmctld cache a failed uid lookup
-// and reject the user's jobs. The reconciler retries these.
+// and reject the user's jobs. The account's provision event writes these.
 var errNotProvisioned = errors.New("cluster account not provisioned yet")
 
-// errEmptyResourceType means the resource row has an empty resource_type. A
-// retry cannot fix the row, so the delivery is not retried.
-var errEmptyResourceType = fmt.Errorf("%w: resource type is empty", events.ErrPermanent)
+// errConflict means the cluster holds associations or limits set outside Custos.
+// The flow writes and removes nothing until an admin resolves them on the cluster and retries it.
+var errConflict = fmt.Errorf("%w: conflict with what was set outside Custos", events.ErrPermanent)
+
+// checkConflict fails with errConflict, naming them, when any of the filter's associations has a partition. Custos writes none.
+func (a *AssociationSubscriber) checkConflict(filter client.AssocFilter) error {
+	assocs, err := a.slurmClient.ListAssociations(filter)
+	if err != nil {
+		return fmt.Errorf("list associations: %w", err)
+	}
+	var found []string
+	for _, x := range assocs {
+		if x.Partition != "" {
+			found = append(found, fmt.Sprintf("%s/%s/%s/%s", x.Cluster, x.Account, x.User, x.Partition))
+		}
+	}
+	if len(found) > 0 {
+		return fmt.Errorf("%w: %s", errConflict, strings.Join(found, ", "))
+	}
+	return nil
+}
 
 // assocKey identifies an association the way Slurm does. Cluster is not part
 // of it because callers scope their lookups to one cluster already.
@@ -102,10 +121,14 @@ func (a *AssociationSubscriber) writeAssociation(assoc client.Association) error
 }
 
 // The event handlers use this. An event means something changed, so the
-// record is written without checking the cluster first.
+// record is written unless the member's associations in the account conflict.
 func (a *AssociationSubscriber) upsertAssociationsForMembership(ctx context.Context, membership models.ComputeAllocationMembership) error {
 	association, err := a.desiredAssociationForMembership(ctx, membership)
 	if err != nil || association == nil {
+		return err
+	}
+	member := client.AssocFilter{Cluster: association.Cluster, Account: association.Account, User: association.User}
+	if err := a.checkConflict(member); err != nil {
 		return err
 	}
 	if err := a.writeAssociation(*association); err != nil {
@@ -117,13 +140,13 @@ func (a *AssociationSubscriber) upsertAssociationsForMembership(ctx context.Cont
 
 // Builds the member's association without writing it. It has no partition,
 // so the cluster's own partition settings decide where the member can run.
-// Returns nil when the allocation is not active.
+// Returns nil when the membership or allocation is not active.
 func (a *AssociationSubscriber) desiredAssociationForMembership(ctx context.Context, membership models.ComputeAllocationMembership) (*client.Association, error) {
 	allocation, err := a.coreService.GetComputeAllocation(ctx, membership.ComputeAllocationID)
 	if err != nil {
 		return nil, fmt.Errorf("get compute allocation: %w", err)
 	}
-	if !activeAllocation(*allocation) {
+	if membership.MembershipStatus != models.ComputeAllocationMembershipActive || !activeAllocation(*allocation) {
 		return nil, nil
 	}
 	cluster, err := a.coreService.GetComputeCluster(ctx, allocation.ComputeClusterID)
@@ -141,11 +164,19 @@ func (a *AssociationSubscriber) desiredAssociationForMembership(ctx context.Cont
 		return nil, errNotProvisioned
 	}
 
+	resourceLimits, err := a.limits.Limits(ctx, limits.MembershipScope, membership.ID)
+	if err != nil {
+		return nil, fmt.Errorf("get membership limits: %w", err)
+	}
 	quotas, err := a.coreService.ListQuotasForComputeAllocationMembership(ctx, membership.ID)
 	if err != nil {
 		return nil, fmt.Errorf("list quotas for membership: %w", err)
 	}
-	limits, err := a.limitsFor(ctx, quotas)
+	suByResource := make(map[string]int64, len(quotas))
+	for _, o := range quotas {
+		suByResource[o.ComputeAllocationResourceID] = o.ResourceAmount
+	}
+	suLimits, err := a.suLimits(ctx, allocation.ID, suByResource)
 	if err != nil {
 		return nil, err
 	}
@@ -153,34 +184,6 @@ func (a *AssociationSubscriber) desiredAssociationForMembership(ctx context.Cont
 		Account: slurmAccount(allocation.Name),
 		Cluster: cluster.Name,
 		User:    csu.LocalUsername,
-		QoS:     []string{"normal"},
-		Limits:  limits,
+		Limits:  assocLimits(resourceLimits, suLimits),
 	}, nil
-}
-
-// Builds the member's limits from their quotas. The association covers
-// every partition, so quotas on two GPU resources become one GPU limit,
-// their sum. CPU and GPU stay separate.
-func (a *AssociationSubscriber) limitsFor(ctx context.Context, quotas []models.ComputeAllocationMembershipResourceQuota) (client.AssocLimits, error) {
-	var limits client.AssocLimits
-	for _, o := range quotas {
-		resource, err := a.coreService.GetComputeAllocationResource(ctx, o.ComputeAllocationResourceID)
-		if err != nil {
-			return limits, fmt.Errorf("get compute allocation resource: %w", err)
-		}
-		if o.ResourceAmount > 0 {
-			limits.GrpTRES = addTRES(limits.GrpTRES, tresFor(resource.ResourceType, o.ResourceAmount))
-		}
-	}
-	return limits, nil
-}
-
-func addTRES(list []client.TRES, t client.TRES) []client.TRES {
-	for i := range list {
-		if list[i].Type == t.Type && list[i].Name == t.Name {
-			list[i].Count += t.Count
-			return list
-		}
-	}
-	return append(list, t)
 }

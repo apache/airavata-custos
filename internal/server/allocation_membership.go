@@ -180,6 +180,7 @@ func (s *Server) listAllocationsForUser(w http.ResponseWriter, r *http.Request) 
 }
 
 // @Summary	Create a membership resource quota
+// @Description	Requires caller to be PI or have allocation write privileges.
 // @Tags	Membership Resource Quotas
 // @Security	BearerAuth
 // @Accept	json
@@ -188,6 +189,8 @@ func (s *Server) listAllocationsForUser(w http.ResponseWriter, r *http.Request) 
 // @Param	request	body	models.ComputeAllocationMembershipResourceQuota	true	"Quota payload"
 // @Success	201	{object}	models.ComputeAllocationMembershipResourceQuota
 // @Failure	400	{object}	object{error=string}
+// @Failure	403	{object}	object{error=string}
+// @Failure	404	{object}	object{error=string}
 // @Router	/compute-allocation-memberships/{id}/resource-quotas [post]
 func (s *Server) createComputeAllocationMembershipResourceQuota(w http.ResponseWriter, r *http.Request) {
 	var o models.ComputeAllocationMembershipResourceQuota
@@ -205,6 +208,7 @@ func (s *Server) createComputeAllocationMembershipResourceQuota(w http.ResponseW
 }
 
 // @Summary	Update a membership resource quota
+// @Description	Requires caller to be PI or have allocation write privileges.
 // @Tags	Membership Resource Quotas
 // @Security	BearerAuth
 // @Accept	json
@@ -214,6 +218,7 @@ func (s *Server) createComputeAllocationMembershipResourceQuota(w http.ResponseW
 // @Param	request	body	models.ComputeAllocationMembershipResourceQuota	true	"Quota payload"
 // @Success	200	{object}	models.ComputeAllocationMembershipResourceQuota
 // @Failure	400	{object}	object{error=string}
+// @Failure	403	{object}	object{error=string}
 // @Failure	404	{object}	object{error=string}
 // @Router	/compute-allocation-memberships/{id}/resource-quotas/{resourceId} [put]
 func (s *Server) updateComputeAllocationMembershipResourceQuota(w http.ResponseWriter, r *http.Request) {
@@ -233,11 +238,13 @@ func (s *Server) updateComputeAllocationMembershipResourceQuota(w http.ResponseW
 }
 
 // @Summary	Delete a membership resource quota
+// @Description	Requires caller to be PI or have allocation write privileges.
 // @Tags	Membership Resource Quotas
 // @Security	BearerAuth
 // @Param	id	path	string	true	"Membership ID"
 // @Param	resourceId	path	string	true	"Compute allocation resource ID"
 // @Success	204	"No Content"
+// @Failure	403	{object}	object{error=string}
 // @Failure	404	{object}	object{error=string}
 // @Router	/compute-allocation-memberships/{id}/resource-quotas/{resourceId} [delete]
 func (s *Server) deleteComputeAllocationMembershipResourceQuota(w http.ResponseWriter, r *http.Request) {

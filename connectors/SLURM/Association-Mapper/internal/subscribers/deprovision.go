@@ -58,6 +58,9 @@ func (a *AssociationSubscriber) removeAssociationsForMembership(ctx context.Cont
 		Account: slurmAccount(allocation.Name),
 		User:    csu.LocalUsername,
 	}
+	if err := a.checkConflict(filter); err != nil {
+		return err
+	}
 	if err := a.slurmClient.DeleteAssociation(filter); err != nil {
 		return fmt.Errorf("delete associations for %s on %s: %w", csu.LocalUsername, allocation.Name, err)
 	}
@@ -86,6 +89,9 @@ func (a *AssociationSubscriber) removeAssociationsForAllocation(ctx context.Cont
 		Cluster: cluster.Name,
 		Account: slurmAccount(allocation.Name),
 	}
+	if err := a.checkConflict(filter); err != nil {
+		return err
+	}
 	if err := a.slurmClient.DeleteAssociation(filter); err != nil {
 		return fmt.Errorf("delete associations for allocation %s: %w", allocation.Name, err)
 	}
@@ -101,6 +107,9 @@ func (a *AssociationSubscriber) removeUserFromCluster(ctx context.Context, csu m
 		return fmt.Errorf("get compute cluster: %w", err)
 	}
 	user := csu.LocalUsername
+	if err := a.checkConflict(client.AssocFilter{Cluster: cluster.Name, User: user}); err != nil {
+		return err
+	}
 	assocs, err := a.slurmClient.ListAssociations(client.AssocFilter{User: user})
 	if err != nil || len(assocs) == 0 {
 		return err
@@ -126,9 +135,16 @@ func activeAllocation(allocation models.ComputeAllocation) bool {
 
 // restoreAssociationsForAllocation re-grants every active member of an
 // allocation, for when the allocation becomes usable again. Members whose
-// account is not provisioned yet are left to the reconciler, the same as on
+// account is not provisioned yet are left to its provision event, the same as on
 // first membership.
 func (a *AssociationSubscriber) restoreAssociationsForAllocation(ctx context.Context, allocation models.ComputeAllocation) error {
+	cluster, err := a.coreService.GetComputeCluster(ctx, allocation.ComputeClusterID)
+	if err != nil {
+		return fmt.Errorf("get compute cluster: %w", err)
+	}
+	if err := a.checkConflict(client.AssocFilter{Cluster: cluster.Name, Account: slurmAccount(allocation.Name)}); err != nil {
+		return err
+	}
 	members, err := a.coreService.ListComputeAllocationMembershipsForAllocation(ctx, allocation.ID)
 	if err != nil {
 		return fmt.Errorf("list members for allocation: %w", err)

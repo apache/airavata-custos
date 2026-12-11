@@ -72,12 +72,16 @@ func (a *AssociationSubscriber) handleComputeAllocationMembershipCreated(ctx con
 	}
 	span.SetAttributes(attribute.String("slurm.cluster_id", cluster.ID))
 
+	if membership.MembershipStatus != models.ComputeAllocationMembershipActive {
+		slog.InfoContext(ctx, "Membership not active, writing no association", "membership_id", membership.ID)
+		return nil
+	}
 	// Every path writes through the same function, so a member's record is always built the same way.
 	if err := a.upsertAssociationsForMembership(fetchCtx, membership); err != nil {
 		if errors.Is(err, errNotProvisioned) {
 			// Expected on a first-time account: provisioning is still in
-			// flight. The reconciler writes it once the account lands.
-			slog.InfoContext(ctx, "Cluster account not provisioned yet, leaving the association to the reconciler",
+			// flight. The provision event writes it once the account lands.
+			slog.InfoContext(ctx, "Cluster account not provisioned yet, leaving the association to its provision event",
 				"membership_id", membership.ID, "user_id", membership.UserID)
 			return nil
 		}
@@ -92,8 +96,21 @@ func (a *AssociationSubscriber) handleComputeAllocationMembershipCreated(ctx con
 }
 
 func (a *AssociationSubscriber) handleComputeAllocationMembershipResourceQuotaCreated(ctx context.Context, quota models.ComputeAllocationMembershipResourceQuota) error {
+	return a.writeAssociationForQuota(ctx, quota, "slurm.compute_allocation_membership_resource_quota_create", "Creation")
+}
+
+func (a *AssociationSubscriber) handleComputeAllocationMembershipResourceQuotaUpdated(ctx context.Context, quota models.ComputeAllocationMembershipResourceQuota) error {
+	return a.writeAssociationForQuota(ctx, quota, "slurm.compute_allocation_membership_resource_quota_update", "Update")
+}
+
+func (a *AssociationSubscriber) handleComputeAllocationMembershipResourceQuotaDeleted(ctx context.Context, quota models.ComputeAllocationMembershipResourceQuota) error {
+	return a.writeAssociationForQuota(ctx, quota, "slurm.compute_allocation_membership_resource_quota_delete", "Deletion")
+}
+
+// writeAssociationForQuota rewrites the member's association after one of their quotas changed.
+func (a *AssociationSubscriber) writeAssociationForQuota(ctx context.Context, quota models.ComputeAllocationMembershipResourceQuota, spanName, event string) error {
 	ctx = audit.WithSource(ctx, "slurm")
-	ctx, span := tracing.Start(ctx, "slurm.compute_allocation_membership_resource_quota_create")
+	ctx, span := tracing.Start(ctx, spanName)
 	defer span.End()
 
 	slog.InfoContext(ctx, "Received compute allocation membership resource quota creation event", "quota", quota)
@@ -105,7 +122,7 @@ func (a *AssociationSubscriber) handleComputeAllocationMembershipResourceQuotaCr
 		slog.ErrorContext(ctx, "Failed to get compute allocation membership for resource quota creation", "error", err)
 		span.RecordError(err)
 		span.SetStatus(codes.Error, err.Error())
-		a.recordAuditEvent(ctx, "ComputeAllocationMembershipResourceQuotaCreationFailed", "compute_allocation_membership_resource_quota", quota.ID, "Failed to get compute allocation membership. Error: "+err.Error())
+		a.recordAuditEvent(ctx, "ComputeAllocationMembershipResourceQuota"+event+"Failed", "compute_allocation_membership_resource_quota", quota.ID, "Failed to get compute allocation membership. Error: "+err.Error())
 		return err
 	}
 	span.SetAttributes(
@@ -113,22 +130,26 @@ func (a *AssociationSubscriber) handleComputeAllocationMembershipResourceQuotaCr
 		attribute.String("slurm.user_id", membership.UserID),
 	)
 
+	if membership.MembershipStatus != models.ComputeAllocationMembershipActive {
+		slog.InfoContext(ctx, "Membership not active, writing no association", "membership_id", membership.ID)
+		return nil
+	}
 	// Same single writer as the membership path: it re-reads every quota
 	// for this membership, so the record carries the full limit set rather
 	// than only this quota's slice.
 	if err := a.upsertAssociationsForMembership(ctx, *membership); err != nil {
 		if errors.Is(err, errNotProvisioned) {
-			slog.InfoContext(ctx, "Cluster account not provisioned yet, leaving the association to the reconciler",
+			slog.InfoContext(ctx, "Cluster account not provisioned yet, leaving the association to its provision event",
 				"membership_id", membership.ID, "quota_id", quota.ID)
 			return nil
 		}
 		slog.ErrorContext(ctx, "Failed to upsert association for membership resource quota", "error", err)
 		span.RecordError(err)
 		span.SetStatus(codes.Error, err.Error())
-		a.recordAuditEvent(ctx, "ComputeAllocationMembershipResourceQuotaCreationFailed", "compute_allocation_membership_resource_quota", quota.ID, "Failed to upsert association. Error: "+err.Error())
+		a.recordAuditEvent(ctx, "ComputeAllocationMembershipResourceQuota"+event+"Failed", "compute_allocation_membership_resource_quota", quota.ID, "Failed to upsert association. Error: "+err.Error())
 		return err
 	}
-	a.recordAuditEvent(ctx, "ComputeAllocationMembershipResourceQuotaCreationSucceeded", "compute_allocation_membership_resource_quota", quota.ID, "Successfully upserted association.")
+	a.recordAuditEvent(ctx, "ComputeAllocationMembershipResourceQuota"+event+"Succeeded", "compute_allocation_membership_resource_quota", quota.ID, "Successfully upserted association.")
 	return nil
 }
 
@@ -150,7 +171,7 @@ func (a *AssociationSubscriber) handleComputeAllocationMembershipUpdated(ctx con
 	if membership.MembershipStatus == models.ComputeAllocationMembershipActive {
 		if err := a.upsertAssociationsForMembership(fetchCtx, membership); err != nil {
 			if errors.Is(err, errNotProvisioned) {
-				slog.InfoContext(ctx, "Cluster account not provisioned yet, leaving the association to the reconciler",
+				slog.InfoContext(ctx, "Cluster account not provisioned yet, leaving the association to its provision event",
 					"membership_id", membership.ID)
 				return nil
 			}
@@ -160,6 +181,7 @@ func (a *AssociationSubscriber) handleComputeAllocationMembershipUpdated(ctx con
 			a.recordAuditEvent(ctx, "ComputeAllocationMembershipUpdateFailed", "compute_allocation_membership", membership.ID, "Failed to upsert association. Error: "+err.Error())
 			return err
 		}
+		a.recordAuditEvent(ctx, "ComputeAllocationMembershipUpdateSucceeded", "compute_allocation_membership", membership.ID, "Successfully upserted association.")
 		return nil
 	}
 
