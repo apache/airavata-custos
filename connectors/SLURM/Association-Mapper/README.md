@@ -54,6 +54,7 @@ cache. An association written earlier makes `slurmctld` cache a failed uid looku
 The sweep runs at startup, then every `association_reconcile_interval`. Per cluster, it compares SLURM's associations
 with those the allocations call for. It writes what is missing or drifted and removes stale member associations. It
 skips associations on accounts Custos does not manage and the account-level records that carry an allocation's limits.
+It skips a cluster whose associations it cannot read.
 An empty desired set usually means a failed lookup, so the sweep removes nothing and logs a warning.
 
 ## Configuration

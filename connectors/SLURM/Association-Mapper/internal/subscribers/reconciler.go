@@ -101,14 +101,12 @@ func (a *AssociationSubscriber) reconcileCluster(ctx context.Context, cluster mo
 		return
 	}
 
-	// One read per cluster. On failure fall back to writing every
-	// association, which costs extra calls but still converges.
 	existing, err := a.existingAssociations(ctx, cluster.Name)
 	health.Record(a.name, cluster.ID, err)
 	if err != nil {
-		slog.WarnContext(ctx, "Association reconciler: could not read current associations, writing unconditionally",
+		slog.WarnContext(ctx, "Association reconciler: could not read current associations, skipping cluster",
 			"cluster", cluster.Name, "error", err)
-		existing = nil
+		return
 	}
 
 	desired := make(map[assocKey]struct{})
