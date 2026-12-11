@@ -18,12 +18,15 @@
 "use client";
 
 import { ViewTraceLink } from "@/features/core/audit/components/ViewTraceLink";
+import type { ConflictDiff } from "@/generated/core/zod.gen";
+import { DataTable, type DataTableColumn } from "@/shared/ui/DataTable";
 import { ErrorState } from "@/shared/ui/ErrorState";
 import { CenteredSpinner } from "@/shared/ui/Loading";
 import { SideDrawer } from "@/shared/ui/SideDrawer";
 import { Button } from "@/shared/ui/button";
 import { CircleCheckIcon, CircleXIcon, RotateCcwIcon } from "lucide-react";
 import * as React from "react";
+import type { ConflictResolution } from "../api";
 import { useUserName } from "../queries";
 import type { DeliveryDetail } from "../types";
 import {
@@ -47,9 +50,24 @@ export type DeliveryDetailDrawerProps = {
   // Opens with the retry confirmation already showing, for the Retry button in the list.
   confirmRetryOnOpen: boolean;
   isRetrying: boolean;
-  onRetry: () => void;
+  // A resolution picks whose values win a conflict; without one the retry re-checks.
+  onRetry: (resolve?: ConflictResolution) => void;
   onRefresh: () => void;
 };
+
+const diffColumns: Array<DataTableColumn<ConflictDiff>> = [
+  { key: "property", header: "Property", cell: (d) => d.property },
+  {
+    key: "custos",
+    header: "Custos",
+    cell: (d) => <span className="font-mono text-xs">{d.custos || "—"}</span>,
+  },
+  {
+    key: "endpoint",
+    header: "Endpoint",
+    cell: (d) => <span className="font-mono text-xs">{d.endpoint || "—"}</span>,
+  },
+];
 
 function RetriedBy({ actorId }: { actorId: string }) {
   const name = useUserName(actorId);
@@ -142,7 +160,7 @@ function RetryBox({
 }: {
   confirmOnOpen: boolean;
   isRetrying: boolean;
-  onRetry: () => void;
+  onRetry: (resolve?: ConflictResolution) => void;
 }) {
   const [confirming, setConfirming] = React.useState(confirmOnOpen);
   if (!confirming) {
@@ -167,7 +185,7 @@ function RetryBox({
         <Button variant="ghost" onClick={() => setConfirming(false)} disabled={isRetrying}>
           Cancel
         </Button>
-        <Button onClick={onRetry} disabled={isRetrying}>
+        <Button onClick={() => onRetry()} disabled={isRetrying}>
           {isRetrying ? "Retrying..." : "Retry now"}
         </Button>
       </div>
@@ -250,6 +268,34 @@ export function DeliveryDetailDrawer({
               <p className="font-semibold">Last error</p>
               <p className="mt-1 break-words font-mono text-xs">{delivery.last_error}</p>
             </div>
+          ) : null}
+
+          {delivery.conflict?.length ? (
+            <section aria-label="Conflict" className="space-y-3">
+              <p className="text-sm">
+                The endpoint changed since Custos last wrote it. Pick whose values win, or fix the
+                endpoint and retry.
+              </p>
+              <DataTable
+                columns={diffColumns}
+                rows={delivery.conflict}
+                rowKey={(d) => d.property}
+              />
+              {canRetry ? (
+                <div className="flex justify-end gap-2">
+                  <Button variant="outline" onClick={() => onRetry("custos")} disabled={isRetrying}>
+                    Custos wins
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={() => onRetry("endpoint")}
+                    disabled={isRetrying}
+                  >
+                    Endpoint wins
+                  </Button>
+                </div>
+              ) : null}
+            </section>
           ) : null}
 
           {/* Above the history, so it stays in view when the list Retry button opens the drawer. */}

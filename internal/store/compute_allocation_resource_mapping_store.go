@@ -27,7 +27,7 @@ import (
 	"github.com/apache/airavata-custos/pkg/models"
 )
 
-const computeAllocationResourceMappingColumns = "id, compute_allocation_id, compute_allocation_resource_id, resource_amount, resource_time"
+const computeAllocationResourceMappingColumns = "id, compute_allocation_id, compute_allocation_resource_id, resource_amount"
 
 type pgComputeAllocationResourceMappingStore struct {
 	db *sqlx.DB
@@ -55,10 +55,20 @@ func (s *pgComputeAllocationResourceMappingStore) FindByPair(ctx context.Context
 	return &m, nil
 }
 
+func (s *pgComputeAllocationResourceMappingStore) FindByAllocation(ctx context.Context, allocationID string) ([]models.ComputeAllocationResourceMapping, error) {
+	var mappings []models.ComputeAllocationResourceMapping
+	err := s.db.SelectContext(ctx, &mappings,
+		`SELECT `+computeAllocationResourceMappingColumns+`
+		 FROM compute_allocation_resource_mappings
+		 WHERE compute_allocation_id = $1
+		 ORDER BY compute_allocation_resource_id`, allocationID)
+	return mappings, err
+}
+
 func (s *pgComputeAllocationResourceMappingStore) FindResourcesByAllocation(ctx context.Context, allocationID string) ([]models.ComputeAllocationResource, error) {
 	var resources []models.ComputeAllocationResource
 	err := s.db.SelectContext(ctx, &resources,
-		`SELECT r.id, r.name, r.resource_type, r.resource_amount, r.compute_cluster_id
+		`SELECT r.id, r.name, r.resource_type, r.compute_cluster_id
 		 FROM compute_allocation_resources r
 		 JOIN compute_allocation_resource_mappings m
 		     ON m.compute_allocation_resource_id = r.id
@@ -86,19 +96,18 @@ func (s *pgComputeAllocationResourceMappingStore) FindAllocationsByResource(ctx 
 func (s *pgComputeAllocationResourceMappingStore) Create(ctx context.Context, tx *sql.Tx, m *models.ComputeAllocationResourceMapping) error {
 	_, err := tx.ExecContext(ctx,
 		`INSERT INTO compute_allocation_resource_mappings
-		     (id, compute_allocation_id, compute_allocation_resource_id, resource_amount, resource_time)
-		 VALUES ($1, $2, $3, $4, $5)`,
-		m.ID, m.ComputeAllocationID, m.ComputeAllocationResourceID, m.ResourceAmount, m.ResourceTime)
+		     (id, compute_allocation_id, compute_allocation_resource_id, resource_amount)
+		 VALUES ($1, $2, $3, $4)`,
+		m.ID, m.ComputeAllocationID, m.ComputeAllocationResourceID, m.ResourceAmount)
 	return err
 }
 
 func (s *pgComputeAllocationResourceMappingStore) Update(ctx context.Context, tx *sql.Tx, m *models.ComputeAllocationResourceMapping) error {
 	_, err := tx.ExecContext(ctx,
 		`UPDATE compute_allocation_resource_mappings
-		    SET resource_amount = $1,
-		        resource_time   = $2
-		  WHERE id = $3`,
-		m.ResourceAmount, m.ResourceTime, m.ID)
+		    SET resource_amount = $1
+		  WHERE id = $2`,
+		m.ResourceAmount, m.ID)
 	return err
 }
 

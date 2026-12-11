@@ -65,14 +65,12 @@ beforeEach(() => {
       id: "res-a-gpu",
       name: "ClusterA GPU",
       resource_type: "GPU",
-      resource_amount: 50000,
       compute_cluster_id: "cluster-a",
     },
     {
       id: "res-b-gpu",
       name: "ClusterB GPU A100",
       resource_type: "GPU",
-      resource_amount: 16000,
       compute_cluster_id: "cluster-b",
     },
   ];

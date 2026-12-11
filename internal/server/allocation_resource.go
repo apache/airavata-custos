@@ -150,11 +150,10 @@ func (s *Server) listComputeAllocationResourceSummaries(w http.ResponseWriter, r
 type attachResourceRequest struct {
 	ComputeAllocationResourceID string `json:"compute_allocation_resource_id"`
 	ResourceAmount              int64  `json:"resource_amount"`
-	ResourceTime                int64  `json:"resource_time"`
 }
 
 // @Summary	Attach a resource to a compute allocation
-// @Description	Creates a mapping between a compute allocation and a resource (partition) with a specific amount and wall-clock time grant.
+// @Description	Assigns an amount of the allocation's resources to a resource.
 // @Tags	Compute Allocation Resources
 // @Security	BearerAuth
 // @Accept	json
@@ -171,7 +170,7 @@ func (s *Server) attachResourceToAllocation(w http.ResponseWriter, r *http.Reque
 		common.WriteError(w, http.StatusBadRequest, err)
 		return
 	}
-	mapping, err := s.svc.AttachResourceToAllocation(r.Context(), r.PathValue("id"), body.ComputeAllocationResourceID, body.ResourceAmount, body.ResourceTime)
+	mapping, err := s.svc.AttachResourceToAllocation(r.Context(), r.PathValue("id"), body.ComputeAllocationResourceID, body.ResourceAmount)
 	if err != nil {
 		common.WriteServiceError(w, err)
 		return
@@ -181,7 +180,6 @@ func (s *Server) attachResourceToAllocation(w http.ResponseWriter, r *http.Reque
 
 type updateAllocationResourceMappingRequest struct {
 	ResourceAmount int64 `json:"resource_amount"`
-	ResourceTime   int64 `json:"resource_time"`
 }
 
 // @Summary	Update a compute allocation -> resource mapping
@@ -202,7 +200,7 @@ func (s *Server) updateAllocationResourceMapping(w http.ResponseWriter, r *http.
 		common.WriteError(w, http.StatusBadRequest, err)
 		return
 	}
-	mapping, err := s.svc.UpdateAllocationResourceMapping(r.Context(), r.PathValue("id"), r.PathValue("resourceId"), body.ResourceAmount, body.ResourceTime)
+	mapping, err := s.svc.UpdateAllocationResourceMapping(r.Context(), r.PathValue("id"), r.PathValue("resourceId"), body.ResourceAmount)
 	if err != nil {
 		common.WriteServiceError(w, err)
 		return

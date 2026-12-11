@@ -262,7 +262,7 @@ definitions:
       id:
         type: string
       resource_amount:
-        description: The member's quota of the resource (e.g., number of CPUs, GPUs).
+        description: Amount of the resource mapping's resources assigned to this member.
         type: integer
     type: object
   ComputeAllocationMembershipStatus:
@@ -287,9 +287,6 @@ definitions:
         description: resource / partition name, e.g., "cpu-01", "gpu-01", "gpu-interactive",
           etc.
         type: string
-      resource_amount:
-        description: Number of CPUs, GPUs.
-        type: integer
       resource_type:
         description: 'TRES: cpu, gres/gpu'
         type: string
@@ -303,12 +300,7 @@ definitions:
       id:
         type: string
       resource_amount:
-        description: Amount of the resource allocated to this allocation (e.g., number
-          of CPUs, GPUs).
-        type: integer
-      resource_time:
-        description: Wall-clock time in minutes that the allocated amount is granted
-          for.
+        description: Amount of the allocation's resources assigned to this resource.
         type: integer
     type: object
   ComputeAllocationResourceRate:
@@ -343,9 +335,6 @@ definitions:
           etc.
         type: string
       rate_count:
-        type: integer
-      resource_amount:
-        description: Number of CPUs, GPUs.
         type: integer
       resource_type:
         description: 'TRES: cpu, gres/gpu'
@@ -501,6 +490,15 @@ definitions:
       user_id:
         type: string
     type: object
+  ConflictDiff:
+    properties:
+      custos:
+        type: string
+      endpoint:
+        type: string
+      property:
+        type: string
+    type: object
   ConnectorCheck:
     properties:
       checked_at:
@@ -549,6 +547,12 @@ definitions:
     properties:
       attempts:
         type: integer
+      conflict:
+        description: Conflict is set when the delivery failed because the endpoint
+          differs from Custos.
+        items:
+          $ref: '#/definitions/ConflictDiff'
+        type: array
       created_at:
         type: string
       event:
@@ -625,6 +629,12 @@ definitions:
     properties:
       attempts:
         type: integer
+      conflict:
+        description: Conflict is set when the delivery failed because the endpoint
+          differs from Custos.
+        items:
+          $ref: '#/definitions/ConflictDiff'
+        type: array
       created_at:
         type: string
       event:
@@ -1236,8 +1246,6 @@ definitions:
         type: string
       resource_amount:
         type: integer
-      resource_time:
-        type: integer
     type: object
   consentView:
     properties:
@@ -1413,8 +1421,6 @@ definitions:
   updateAllocationResourceMappingRequest:
     properties:
       resource_amount:
-        type: integer
-      resource_time:
         type: integer
     type: object
   updateProjectRequest:
@@ -2153,6 +2159,7 @@ paths:
     post:
       consumes:
       - application/json
+      description: Requires caller to be PI or have allocation write privileges.
       parameters:
       - description: Membership ID
         in: path
@@ -2179,6 +2186,20 @@ paths:
               error:
                 type: string
             type: object
+        "403":
+          description: Forbidden
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
       security:
       - BearerAuth: []
       summary: Create a membership resource quota
@@ -2186,6 +2207,7 @@ paths:
       - Membership Resource Quotas
   /compute-allocation-memberships/{id}/resource-quotas/{resourceId}:
     delete:
+      description: Requires caller to be PI or have allocation write privileges.
       parameters:
       - description: Membership ID
         in: path
@@ -2200,6 +2222,13 @@ paths:
       responses:
         "204":
           description: No Content
+        "403":
+          description: Forbidden
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
         "404":
           description: Not Found
           schema:
@@ -2215,6 +2244,7 @@ paths:
     put:
       consumes:
       - application/json
+      description: Requires caller to be PI or have allocation write privileges.
       parameters:
       - description: Membership ID
         in: path
@@ -2241,6 +2271,13 @@ paths:
             $ref: '#/definitions/ComputeAllocationMembershipResourceQuota'
         "400":
           description: Bad Request
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+        "403":
+          description: Forbidden
           schema:
             properties:
               error:
@@ -3133,8 +3170,7 @@ paths:
     post:
       consumes:
       - application/json
-      description: Creates a mapping between a compute allocation and a resource (partition)
-        with a specific amount and wall-clock time grant.
+      description: Assigns an amount of the allocation's resources to a resource.
       parameters:
       - description: Compute allocation ID
         in: path
@@ -3887,11 +3923,25 @@ paths:
         name: id
         required: true
         type: string
+      - description: Whose values win a conflict; empty re-checks
+        enum:
+        - custos
+        - endpoint
+        in: query
+        name: resolve
+        type: string
       produces:
       - application/json
       responses:
         "204":
           description: No Content
+        "400":
+          description: Invalid resolve
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
         "404":
           description: Delivery not found
           schema:

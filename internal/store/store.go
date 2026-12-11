@@ -274,6 +274,8 @@ type ComputeAllocationResourceStore interface {
 type ComputeAllocationResourceMappingStore interface {
 	// FindByPair returns the mapping for a (allocation, resource) pair, or nil if absent.
 	FindByPair(ctx context.Context, allocationID, resourceID string) (*models.ComputeAllocationResourceMapping, error)
+	// FindByAllocation returns every mapping of the given allocation.
+	FindByAllocation(ctx context.Context, allocationID string) ([]models.ComputeAllocationResourceMapping, error)
 	// FindResourcesByAllocation returns every resource attached to the given allocation.
 	FindResourcesByAllocation(ctx context.Context, allocationID string) ([]models.ComputeAllocationResource, error)
 	// FindAllocationsByResource returns every allocation that has the given resource attached.
@@ -486,9 +488,9 @@ type EventDeliveryStore interface {
 	// MarkDeliveryRetry records a failed attempt and when to try again, within the provided transaction.
 	MarkDeliveryRetry(ctx context.Context, tx *sql.Tx, id string, attempts int, nextRunAt time.Time, lastError string) error
 	// MarkDeliveryFailed records that delivery has given up, within the provided transaction.
-	MarkDeliveryFailed(ctx context.Context, tx *sql.Tx, id string, attempts int, lastError string, finishedAt time.Time) error
+	MarkDeliveryFailed(ctx context.Context, tx *sql.Tx, id string, attempts int, lastError string, conflict models.ConflictDiffs, finishedAt time.Time) error
 	// ResetDeliveryToPending makes a delivery due again with a fresh attempt count, within the provided transaction. The last error is kept.
-	ResetDeliveryToPending(ctx context.Context, tx *sql.Tx, id string, nextRunAt time.Time) error
+	ResetDeliveryToPending(ctx context.Context, tx *sql.Tx, id string, nextRunAt time.Time, resolution models.ConflictResolution) error
 }
 
 // RoleStore covers role definitions and the privilege bundle each carries.
@@ -608,8 +610,7 @@ type ComputeAllocationUsageStore interface {
 	// compute allocation ID and job ID, or nil if it does not exist.
 	FindByComputeAllocationIDAndJobID(ctx context.Context, allocationID, jobID string) (*models.ComputeAllocationUsage, error)
 	// SumSUForAllocation returns the SUs consumed against the allocation
-	// between its start and end dates. A renewal moves the dates, so usage
-	// from the earlier period stops counting.
+	// between its start and end dates.
 	SumSUForAllocation(ctx context.Context, allocationID string) (float64, error)
 	// SumSUForUserInAllocation is SumSUForAllocation for one user.
 	SumSUForUserInAllocation(ctx context.Context, allocationID, userID string) (float64, error)

@@ -19,6 +19,7 @@ package subscribers
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"time"
 
@@ -136,6 +137,13 @@ func (a *AssociationSubscriber) handleComputeAllocationUpdated(ctx context.Conte
 	defer cancel()
 
 	if activeAllocation(computeAllocation) {
+		if err := a.writeAccount(fetchCtx, computeAllocation); err != nil {
+			slog.ErrorContext(ctx, "Failed to write SLURM account for active allocation", "error", err)
+			span.RecordError(err)
+			span.SetStatus(codes.Error, err.Error())
+			a.recordAuditEvent(ctx, "ComputeAllocationUpdateFailed", "compute_allocation", computeAllocation.ID, "Failed to write SLURM account. Error: "+err.Error())
+			return err
+		}
 		if err := a.restoreAssociationsForAllocation(fetchCtx, computeAllocation); err != nil {
 			slog.ErrorContext(ctx, "Failed to restore associations for reactivated allocation", "error", err)
 			span.RecordError(err)
@@ -159,8 +167,21 @@ func (a *AssociationSubscriber) handleComputeAllocationUpdated(ctx context.Conte
 }
 
 func (a *AssociationSubscriber) handleComputeAllocationResourceMappingCreated(ctx context.Context, mapping models.ComputeAllocationResourceMapping) error {
+	return a.setAccountLimits(ctx, mapping, "slurm.compute_allocation_resource_mapping_create", "Creation")
+}
+
+func (a *AssociationSubscriber) handleComputeAllocationResourceMappingUpdated(ctx context.Context, mapping models.ComputeAllocationResourceMapping) error {
+	return a.setAccountLimits(ctx, mapping, "slurm.compute_allocation_resource_mapping_update", "Update")
+}
+
+func (a *AssociationSubscriber) handleComputeAllocationResourceMappingDeleted(ctx context.Context, mapping models.ComputeAllocationResourceMapping) error {
+	return a.setAccountLimits(ctx, mapping, "slurm.compute_allocation_resource_mapping_delete", "Deletion")
+}
+
+// setAccountLimits rewrites the allocation's account after one of its mappings changed.
+func (a *AssociationSubscriber) setAccountLimits(ctx context.Context, mapping models.ComputeAllocationResourceMapping, spanName, event string) error {
 	ctx = audit.WithSource(ctx, "slurm")
-	ctx, span := tracing.Start(ctx, "slurm.compute_allocation_resource_mapping_create")
+	ctx, span := tracing.Start(ctx, spanName)
 	defer span.End()
 	span.SetAttributes(attribute.String("slurm.allocation_id", mapping.ComputeAllocationID))
 
@@ -174,7 +195,7 @@ func (a *AssociationSubscriber) handleComputeAllocationResourceMappingCreated(ct
 		slog.ErrorContext(ctx, "Failed to get compute allocation for resource mapping creation", "error", err)
 		span.RecordError(err)
 		span.SetStatus(codes.Error, err.Error())
-		a.recordAuditEvent(ctx, "ComputeAllocationResourceMappingCreationFailed", "compute_allocation_resource_mapping", mapping.ID, "Failed to get compute allocation. Error: "+err.Error())
+		a.recordAuditEvent(ctx, "ComputeAllocationResourceMapping"+event+"Failed", "compute_allocation_resource_mapping", mapping.ID, "Failed to get compute allocation. Error: "+err.Error())
 		return err
 	}
 
@@ -183,68 +204,21 @@ func (a *AssociationSubscriber) handleComputeAllocationResourceMappingCreated(ct
 		slog.ErrorContext(ctx, "Failed to get compute cluster for resource mapping creation", "error", err)
 		span.RecordError(err)
 		span.SetStatus(codes.Error, err.Error())
-		a.recordAuditEvent(ctx, "ComputeAllocationResourceMappingCreationFailed", "compute_allocation_resource_mapping", mapping.ID, "Failed to get compute cluster. Error: "+err.Error())
+		a.recordAuditEvent(ctx, "ComputeAllocationResourceMapping"+event+"Failed", "compute_allocation_resource_mapping", mapping.ID, "Failed to get compute cluster. Error: "+err.Error())
 		return err
 	}
 	span.SetAttributes(attribute.String("slurm.cluster_id", cluster.ID))
 
-	resource, err := a.coreService.GetComputeAllocationResource(ctx, mapping.ComputeAllocationResourceID)
-	if err != nil {
-		slog.ErrorContext(ctx, "Failed to get compute allocation resource for resource mapping creation", "error", err)
-		span.RecordError(err)
-		span.SetStatus(codes.Error, err.Error())
-		a.recordAuditEvent(ctx, "ComputeAllocationResourceMappingCreationFailed", "compute_allocation_resource_mapping", mapping.ID, "Failed to get compute allocation resource. Error: "+err.Error())
-		return err
-	}
-
-	grpTres := []client.TRES{}
-
-	if mapping.ResourceAmount > 0 {
-
-		if resource.ResourceType == "" {
-			slog.ErrorContext(ctx, "Resource type is empty for resource mapping creation", "mapping", mapping)
-			span.SetStatus(codes.Error, "resource type is empty")
-			a.recordAuditEvent(ctx, "ComputeAllocationResourceMappingCreationFailed", "compute_allocation_resource_mapping", mapping.ID, "Resource type is empty for resource mapping creation")
-			return errEmptyResourceType
-		}
-
-		grpTres = append(grpTres, tresFor(resource.ResourceType, mapping.ResourceAmount))
-	}
-
-	grpTresMins := []client.TRES{}
-	if mapping.ResourceTime > 0 {
-
-		if resource.ResourceType == "" {
-			slog.ErrorContext(ctx, "Resource type is empty for resource mapping creation", "mapping", mapping)
-			span.SetStatus(codes.Error, "resource type is empty")
-			a.recordAuditEvent(ctx, "ComputeAllocationResourceMappingCreationFailed", "compute_allocation_resource_mapping", mapping.ID, "Resource type is empty for resource mapping creation")
-			return errEmptyResourceType
-		}
-
-		grpTresMins = append(grpTresMins, tresFor(resource.ResourceType, mapping.ResourceTime))
-	}
-
-	limits := client.AssocLimits{
-		GrpTRES:     grpTres,
-		GrpTRESMins: grpTresMins,
-	}
-
-	association := client.Association{
-		Account: slurmAccount(allocation.Name),
-		Cluster: cluster.Name,
-		Limits:  limits,
-	}
-
-	err = a.slurmClient.UpsertAssociation(association)
+	err = a.writeAccount(ctx, *allocation)
 	if err != nil {
 		slog.ErrorContext(ctx, "Failed to upsert association for compute allocation resource mapping creation", "error", err)
 		span.RecordError(err)
 		span.SetStatus(codes.Error, err.Error())
-		a.recordAuditEvent(ctx, "ComputeAllocationResourceMappingCreationFailed", "compute_allocation_resource_mapping", mapping.ID, "Failed to upsert association. Error: "+err.Error())
+		a.recordAuditEvent(ctx, "ComputeAllocationResourceMapping"+event+"Failed", "compute_allocation_resource_mapping", mapping.ID, "Failed to upsert association. Error: "+err.Error())
 		return err
 	} else {
-		slog.InfoContext(ctx, "Successfully upserted association for compute allocation resource mapping creation", "association", association)
-		a.recordAuditEvent(ctx, "ComputeAllocationResourceMappingCreationSucceeded", "compute_allocation_resource_mapping", mapping.ID, "Successfully upserted association for compute allocation resource mapping creation")
+		slog.InfoContext(ctx, "Successfully upserted association for compute allocation resource mapping creation", "allocation_id", allocation.ID)
+		a.recordAuditEvent(ctx, "ComputeAllocationResourceMapping"+event+"Succeeded", "compute_allocation_resource_mapping", mapping.ID, "Successfully upserted association for compute allocation resource mapping")
 	}
 	return nil
 }
@@ -266,5 +240,42 @@ func (a *AssociationSubscriber) handleComputeClusterUserDeleted(ctx context.Cont
 		return err
 	}
 	a.recordAuditEvent(ctx, "ComputeClusterUserDeprovisioned", "compute_cluster_user", csu.ID, "Removed the Slurm user for the deleted cluster account.")
+	return nil
+}
+
+// handleComputeClusterUserProvisioned writes the associations of the memberships that were waiting for the account.
+func (a *AssociationSubscriber) handleComputeClusterUserProvisioned(ctx context.Context, csu models.ComputeClusterUser) error {
+	ctx = audit.WithSource(ctx, "slurm")
+	ctx, span := tracing.Start(ctx, "slurm.compute_cluster_user_provision")
+	defer span.End()
+	span.SetAttributes(attribute.String("slurm.user_id", csu.UserID))
+
+	// An association written before the account reaches the cluster breaks the user's jobs, so the bus retries until the grace has passed.
+	if !a.readyForAssociation(csu) {
+		return fmt.Errorf("cluster account provisioned too recently to write its associations")
+	}
+	memberships, err := a.coreService.ListAllocationsForUser(ctx, csu.UserID)
+	for _, membership := range memberships {
+		// The user's memberships on other clusters wait for their own account there.
+		allocation, aerr := a.coreService.GetComputeAllocation(ctx, membership.ComputeAllocationID)
+		if aerr != nil {
+			err = aerr
+			break
+		}
+		if allocation.ComputeClusterID != csu.ComputeClusterID {
+			continue
+		}
+		if err = a.upsertAssociationsForMembership(ctx, membership); err != nil {
+			break
+		}
+	}
+	if err != nil {
+		slog.ErrorContext(ctx, "Failed to write associations for provisioned cluster account", "error", err)
+		span.RecordError(err)
+		span.SetStatus(codes.Error, err.Error())
+		a.recordAuditEvent(ctx, "ComputeClusterUserProvisionFailed", "compute_cluster_user", csu.ID, "Failed to write associations. Error: "+err.Error())
+		return err
+	}
+	a.recordAuditEvent(ctx, "ComputeClusterUserProvisioned", "compute_cluster_user", csu.ID, "Wrote the associations of the account's memberships.")
 	return nil
 }

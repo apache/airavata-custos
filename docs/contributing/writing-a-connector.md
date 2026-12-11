@@ -386,6 +386,9 @@ Rules for a handler:
 - **Wrap `events.ErrPermanent` when a retry cannot help**, for example a row
   with data the handler can never use. The delivery fails at once instead of
   retrying for hours.
+- **Return an `events.ConflictError` when the endpoint changed what you last
+  applied.** The delivery pauses with its diffs until an admin re-checks or
+  resolves it; `events.ConflictResolutionFrom(ctx)` tells the handler whose values win.
 - **Be safe to run twice for the same event.** A retry, a crash before the
   outcome is recorded, or a restart can each call the handler again. Check
   before you create, and make an update set the final state rather than add

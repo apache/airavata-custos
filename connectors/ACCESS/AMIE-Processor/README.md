@@ -107,12 +107,15 @@ A `request_project_create` carries an `AllocationType` and an amount in service 
 | `new`        | create the allocation             | add the SUs                                   |
 | `transfer`   | create, as a supplement           | add the SUs; a negative amount is deducted    |
 | `supplement` | create                            | add the SUs, dates unchanged                  |
-| `renewal`    | create, with the given dates      | replace the SUs and dates from the start date |
+| `renewal`    | create, with the given dates      | add the SUs, change the end date only         |
 | `extension`  | not expected                      | change the end date only                      |
 | `adjustment` | not expected                      | add or deduct, like a transfer                |
 | `advance`    | create                            | add the SUs                                   |
 
 Negative SUs for a project with no allocation is an invalid packet.
+
+A packet names exactly one resource. Its SUs change that resource's mapping the same way they change the allocation,
+never below 0.
 
 ## Configuration
 
@@ -136,7 +139,8 @@ Without all three credentials the connector does not start. It logs a warning an
 Without a cluster ID it starts, but the project and account create handlers fail.
 
 A packet's `ResourceList` names match the cluster's resource catalog by name. Map any other ACCESS name under
-`resource_aliases`. An alias names one catalog resource or a list, and the allocation attaches to each:
+`resource_aliases`. An alias names one catalog resource or a list, and the allocation attaches to each with an even
+split of the packet's SUs:
 
 ```yaml
 resource_aliases:
