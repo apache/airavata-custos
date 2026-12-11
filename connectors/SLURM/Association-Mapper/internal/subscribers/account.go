@@ -137,6 +137,13 @@ func (a *AssociationSubscriber) handleComputeAllocationUpdated(ctx context.Conte
 	defer cancel()
 
 	if activeAllocation(computeAllocation) {
+		if err := a.writeAccount(fetchCtx, computeAllocation); err != nil {
+			slog.ErrorContext(ctx, "Failed to write SLURM account for active allocation", "error", err)
+			span.RecordError(err)
+			span.SetStatus(codes.Error, err.Error())
+			a.recordAuditEvent(ctx, "ComputeAllocationUpdateFailed", "compute_allocation", computeAllocation.ID, "Failed to write SLURM account. Error: "+err.Error())
+			return err
+		}
 		if err := a.restoreAssociationsForAllocation(fetchCtx, computeAllocation); err != nil {
 			slog.ErrorContext(ctx, "Failed to restore associations for reactivated allocation", "error", err)
 			span.RecordError(err)
@@ -171,7 +178,7 @@ func (a *AssociationSubscriber) handleComputeAllocationResourceMappingDeleted(ct
 	return a.setAccountLimits(ctx, mapping, "slurm.compute_allocation_resource_mapping_delete", "Deletion")
 }
 
-// setAccountLimits sets the mapped resource's limits on the allocation's account, or drops them on a deletion.
+// setAccountLimits rewrites the allocation's account after one of its mappings changed.
 func (a *AssociationSubscriber) setAccountLimits(ctx context.Context, mapping models.ComputeAllocationResourceMapping, spanName, event string) error {
 	ctx = audit.WithSource(ctx, "slurm")
 	ctx, span := tracing.Start(ctx, spanName)
@@ -202,88 +209,7 @@ func (a *AssociationSubscriber) setAccountLimits(ctx context.Context, mapping mo
 	}
 	span.SetAttributes(attribute.String("slurm.cluster_id", cluster.ID))
 
-	resource, err := a.coreService.GetComputeAllocationResource(ctx, mapping.ComputeAllocationResourceID)
-	if err != nil {
-		slog.ErrorContext(ctx, "Failed to get compute allocation resource for resource mapping creation", "error", err)
-		span.RecordError(err)
-		span.SetStatus(codes.Error, err.Error())
-		a.recordAuditEvent(ctx, "ComputeAllocationResourceMapping"+event+"Failed", "compute_allocation_resource_mapping", mapping.ID, "Failed to get compute allocation resource. Error: "+err.Error())
-		return err
-	}
-
-	grpTres := []client.TRES{}
-
-	if mapping.ResourceAmount > 0 {
-
-		if resource.ResourceType == "" {
-			slog.ErrorContext(ctx, "Resource type is empty for resource mapping creation", "mapping", mapping)
-			span.SetStatus(codes.Error, "resource type is empty")
-			a.recordAuditEvent(ctx, "ComputeAllocationResourceMapping"+event+"Failed", "compute_allocation_resource_mapping", mapping.ID, "Resource type is empty for resource mapping")
-			return errEmptyResourceType
-		}
-
-		grpTres = append(grpTres, tresFor(resource.ResourceType, mapping.ResourceAmount))
-	}
-
-	grpTresMins := []client.TRES{}
-	if mapping.ResourceTime > 0 {
-
-		if resource.ResourceType == "" {
-			slog.ErrorContext(ctx, "Resource type is empty for resource mapping creation", "mapping", mapping)
-			span.SetStatus(codes.Error, "resource type is empty")
-			a.recordAuditEvent(ctx, "ComputeAllocationResourceMapping"+event+"Failed", "compute_allocation_resource_mapping", mapping.ID, "Resource type is empty for resource mapping")
-			return errEmptyResourceType
-		}
-
-		grpTresMins = append(grpTresMins, tresFor(resource.ResourceType, mapping.ResourceTime))
-	}
-
-	// Slurm clears a limit left out of the write, so the account's limits for other resources are carried over.
-	// A deletion drops the mapped resource's limit, unless it is not what the mapping set.
-	current, err := a.slurmClient.ListAssociations(client.AssocFilter{Cluster: cluster.Name, Account: slurmAccount(allocation.Name)})
-	deleted, mapped := event == "Deletion", tresFor(resource.ResourceType, 0)
-	if deleted {
-		grpTres, grpTresMins = grpTres[:0], grpTresMins[:0]
-	}
-	for _, x := range current {
-		if x.User != "" || x.Partition != "" {
-			continue
-		}
-		for _, t := range x.Limits.GrpTRES {
-			if t.Type != mapped.Type || t.Name != mapped.Name {
-				grpTres = append(grpTres, t)
-			} else if deleted && t.Count != float64(mapping.ResourceAmount) {
-				err = fmt.Errorf("%w: account limit for %s is not %d", errConflict, resource.ResourceType, mapping.ResourceAmount)
-			}
-		}
-		for _, t := range x.Limits.GrpTRESMins {
-			if t.Type != mapped.Type || t.Name != mapped.Name {
-				grpTresMins = append(grpTresMins, t)
-			} else if deleted && t.Count != float64(mapping.ResourceTime) {
-				err = fmt.Errorf("%w: account limit for %s is not %d", errConflict, resource.ResourceType, mapping.ResourceTime)
-			}
-		}
-	}
-	if err != nil {
-		slog.ErrorContext(ctx, "Failed to check account limits for resource mapping", "error", err)
-		span.RecordError(err)
-		span.SetStatus(codes.Error, err.Error())
-		a.recordAuditEvent(ctx, "ComputeAllocationResourceMapping"+event+"Failed", "compute_allocation_resource_mapping", mapping.ID, "Failed to check account limits. Error: "+err.Error())
-		return err
-	}
-
-	limits := client.AssocLimits{
-		GrpTRES:     grpTres,
-		GrpTRESMins: grpTresMins,
-	}
-
-	association := client.Association{
-		Account: slurmAccount(allocation.Name),
-		Cluster: cluster.Name,
-		Limits:  limits,
-	}
-
-	err = a.slurmClient.UpsertAssociation(association)
+	err = a.writeAccount(ctx, *allocation)
 	if err != nil {
 		slog.ErrorContext(ctx, "Failed to upsert association for compute allocation resource mapping creation", "error", err)
 		span.RecordError(err)
@@ -291,7 +217,7 @@ func (a *AssociationSubscriber) setAccountLimits(ctx context.Context, mapping mo
 		a.recordAuditEvent(ctx, "ComputeAllocationResourceMapping"+event+"Failed", "compute_allocation_resource_mapping", mapping.ID, "Failed to upsert association. Error: "+err.Error())
 		return err
 	} else {
-		slog.InfoContext(ctx, "Successfully upserted association for compute allocation resource mapping creation", "association", association)
+		slog.InfoContext(ctx, "Successfully upserted association for compute allocation resource mapping creation", "allocation_id", allocation.ID)
 		a.recordAuditEvent(ctx, "ComputeAllocationResourceMapping"+event+"Succeeded", "compute_allocation_resource_mapping", mapping.ID, "Successfully upserted association for compute allocation resource mapping")
 	}
 	return nil

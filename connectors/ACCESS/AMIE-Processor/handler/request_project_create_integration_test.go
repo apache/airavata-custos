@@ -338,9 +338,9 @@ func allocationAfter(t *testing.T, database *sqlx.DB) models.ComputeAllocation {
 	return a
 }
 
-// Make sure a renewal replaces the SUs and the dates, so usage from the
-// earlier period stops counting and usage up to the new end date counts exactly.
-func TestRequestProjectCreate_RenewalReplacesGrant(t *testing.T) {
+// Make sure a renewal adds its SUs and moves only the end date, so usage from the earlier period keeps counting:
+// 1000 granted, 900 used, then a renewal of 2000 leaves 2100.
+func TestRequestProjectCreate_RenewalAddsGrant(t *testing.T) {
 	database, svc := deliverTwice(t, map[string]any{
 		"AllocationType":        "renewal",
 		"RecordID":              "rec-bl-001-renew",
@@ -350,24 +350,24 @@ func TestRequestProjectCreate_RenewalReplacesGrant(t *testing.T) {
 	})
 
 	got := allocationAfter(t, database)
-	if got.InitialSUAmount != 2000 {
-		t.Errorf("initial_su_amount: got %g, want 2000", got.InitialSUAmount)
+	if got.InitialSUAmount != 3000 {
+		t.Errorf("initial_su_amount: got %g, want 3000", got.InitialSUAmount)
 	}
-	if got.StartTime.UTC().Format("2006-01-02") != "2027-01-01" || got.EndTime.UTC().Format("2006-01-02") != "2028-01-01" {
-		t.Errorf("dates: got %s to %s, want 2027-01-01 to 2028-01-01", got.StartTime, got.EndTime)
+	if got.StartTime.UTC().Format("2006-01-02") != "2026-01-01" || got.EndTime.UTC().Format("2006-01-02") != "2028-01-01" {
+		t.Errorf("dates: got %s to %s, want 2026-01-01 to 2028-01-01", got.StartTime, got.EndTime)
 	}
 
 	if _, err := database.Exec(
 		`INSERT INTO compute_allocation_usages (id, compute_allocation_id, used_su_amount, calculated_time)
-		 VALUES ('old-usage', $1, 800, '2026-06-01'), ('new-usage', $1, 0.25, '2028-01-01 23:00:00+00')`, got.ID); err != nil {
+		 VALUES ('old-usage', $1, 900, '2026-06-01')`, got.ID); err != nil {
 		t.Fatalf("insert usage: %v", err)
 	}
 	used, err := svc.GetTotalSUUsageForAllocation(context.Background(), got.ID)
 	if err != nil {
 		t.Fatalf("usage: %v", err)
 	}
-	if used != 0.25 {
-		t.Errorf("usage after renewal: got %g, want 0.25", used)
+	if left := got.InitialSUAmount - used; left != 2100 {
+		t.Errorf("SUs left after renewal: got %g, want 2100", left)
 	}
 }
 
@@ -562,7 +562,7 @@ func TestRequestProjectCreate_ReplyFailurePropagates(t *testing.T) {
 }
 
 // TestRequestProjectCreate_AttachesRegisteredResources asserts a catalog-registered
-// packet resource is mapped with no caps and not duplicated on re-delivery.
+// packet resource is mapped once and not duplicated on re-delivery.
 func TestRequestProjectCreate_AttachesRegisteredResources(t *testing.T) {
 	database := setupTestDB(t)
 
@@ -574,7 +574,6 @@ func TestRequestProjectCreate_AttachesRegisteredResources(t *testing.T) {
 	resource, err := svc.CreateComputeAllocationResource(context.Background(), &models.ComputeAllocationResource{
 		Name:             "compute.access-ci.org",
 		ResourceType:     "CPU_HOURS",
-		ResourceAmount:   1000,
 		ComputeClusterID: testClusterID,
 	})
 	if err != nil {
@@ -592,19 +591,17 @@ func TestRequestProjectCreate_AttachesRegisteredResources(t *testing.T) {
 	var mapping struct {
 		ComputeAllocationResourceID string `db:"compute_allocation_resource_id"`
 		ResourceAmount              int64  `db:"resource_amount"`
-		ResourceTime                int64  `db:"resource_time"`
 	}
 	if err := database.Get(&mapping,
-		"SELECT compute_allocation_resource_id, resource_amount, resource_time FROM compute_allocation_resource_mappings LIMIT 1",
+		"SELECT compute_allocation_resource_id, resource_amount FROM compute_allocation_resource_mappings LIMIT 1",
 	); err != nil {
 		t.Fatalf("read mapping: %v", err)
 	}
 	if mapping.ComputeAllocationResourceID != resource.ID {
 		t.Errorf("mapping.resource_id: got %q, want %q", mapping.ComputeAllocationResourceID, resource.ID)
 	}
-	// The packet carries no native amounts; the SU budget is the limit.
-	if mapping.ResourceAmount != 0 || mapping.ResourceTime != 0 {
-		t.Errorf("mapping caps: got (%d,%d), want (0,0)", mapping.ResourceAmount, mapping.ResourceTime)
+	if mapping.ResourceAmount != 1000 {
+		t.Errorf("mapping amount: got %d, want 1000", mapping.ResourceAmount)
 	}
 	if got := countAuditActions(t, database, pkt.ID, model.AuditAttachResource); got != 1 {
 		t.Errorf("audit ATTACH_RESOURCE: got %d, want 1", got)
@@ -627,7 +624,7 @@ func TestRequestProjectCreate_AttachesRegisteredResources(t *testing.T) {
 	}
 }
 
-// Make sure an alias with two catalog resources attaches the allocation to both.
+// Make sure an alias with two catalog resources attaches the allocation to both and splits the SUs evenly.
 func TestRequestProjectCreate_AttachesEveryAliasedResource(t *testing.T) {
 	database := setupTestDB(t)
 	svc := newTestCoreService(database)
@@ -636,13 +633,14 @@ func TestRequestProjectCreate_AttachesEveryAliasedResource(t *testing.T) {
 	})
 	for _, name := range []string{"gpu-b200", "gpu-rtxpro"} {
 		if _, err := svc.CreateComputeAllocationResource(context.Background(), &models.ComputeAllocationResource{
-			Name: name, ResourceType: "gres/gpu", ResourceAmount: 1, ComputeClusterID: testClusterID,
+			Name: name, ResourceType: "gres/gpu", ComputeClusterID: testClusterID,
 		}); err != nil {
 			t.Fatalf("seed catalog resource %s: %v", name, err)
 		}
 	}
 
 	body := baseRPCBody()
+	body["ServiceUnitsAllocated"] = "1001"
 	pkt := insertPacket(t, database, "request_project_create", body)
 	if err := runHandlerInTx(t, database, func(ctx context.Context, tx *sql.Tx) error {
 		return h.Handle(ctx, tx, map[string]any{"type": pkt.Type, "body": body}, pkt, "")
@@ -652,12 +650,66 @@ func TestRequestProjectCreate_AttachesEveryAliasedResource(t *testing.T) {
 
 	var attached []string
 	if err := database.Select(&attached,
-		`SELECT r.name FROM compute_allocation_resource_mappings m
+		`SELECT r.name || '=' || m.resource_amount FROM compute_allocation_resource_mappings m
 		 JOIN compute_allocation_resources r ON r.id = m.compute_allocation_resource_id ORDER BY r.name`); err != nil {
 		t.Fatalf("read mappings: %v", err)
 	}
-	if strings.Join(attached, ",") != "gpu-b200,gpu-rtxpro" {
-		t.Errorf("attached resources: got %v, want gpu-b200 and gpu-rtxpro", attached)
+	if strings.Join(attached, ",") != "gpu-b200=500,gpu-rtxpro=501" {
+		t.Errorf("attached resources: got %v, want gpu-b200=500 and gpu-rtxpro=501", attached)
+	}
+}
+
+// Make sure each packet changes its resource's SUs by AllocationType within the packet's transaction:
+// a failed reply leaves them, a transfer deducts, an extension keeps them, and a renewal adds to them.
+func TestRequestProjectCreate_ChangesResourceSUsByAllocationType(t *testing.T) {
+	database := setupTestDB(t)
+	svc := newTestCoreService(database)
+	audit := newTestAuditService(database)
+	if _, err := svc.CreateComputeAllocationResource(context.Background(), &models.ComputeAllocationResource{
+		Name: "compute.access-ci.org", ResourceType: "cpu", ComputeClusterID: testClusterID,
+	}); err != nil {
+		t.Fatalf("seed catalog resource: %v", err)
+	}
+
+	steps := []struct {
+		name, resource, allocationType, su string
+		replyFails                         bool
+		want                               string
+	}{
+		{"new", "compute.access-ci.org", "new", "1000", false, "compute.access-ci.org=1000"},
+		{"failed reply", "compute.access-ci.org", "supplement", "200", true, "compute.access-ci.org=1000"},
+		{"supplement", "compute.access-ci.org", "supplement", "200", false, "compute.access-ci.org=1200"},
+		{"transfer out", "compute.access-ci.org", "transfer", "-300", false, "compute.access-ci.org=900"},
+		{"extension", "compute.access-ci.org", "extension", "300", false, "compute.access-ci.org=900"},
+		{"renewal", "compute.access-ci.org", "renewal", "700", false, "compute.access-ci.org=1600"},
+	}
+	for _, step := range steps {
+		body := baseRPCBody()
+		body["ResourceList"] = []any{step.resource}
+		body["AllocationType"] = step.allocationType
+		body["ServiceUnitsAllocated"] = step.su
+		amie := &fakeAmieClient{}
+		if step.replyFails {
+			amie.FailWith = errors.New("simulated AMIE outage")
+		}
+		h := NewRequestProjectCreateHandler(svc, testClusterID, amie, audit, nil)
+		pkt := insertPacket(t, database, "request_project_create", body)
+		err := runHandlerInTx(t, database, func(ctx context.Context, tx *sql.Tx) error {
+			return h.Handle(ctx, tx, map[string]any{"type": pkt.Type, "body": body}, pkt, "")
+		})
+		if (err != nil) != step.replyFails {
+			t.Fatalf("%s: Handle error = %v", step.name, err)
+		}
+
+		var amounts []string
+		if err := database.Select(&amounts,
+			`SELECT r.name || '=' || m.resource_amount FROM compute_allocation_resource_mappings m
+			 JOIN compute_allocation_resources r ON r.id = m.compute_allocation_resource_id ORDER BY r.name`); err != nil {
+			t.Fatalf("%s: read mappings: %v", step.name, err)
+		}
+		if got := strings.Join(amounts, ","); got != step.want {
+			t.Errorf("%s: mappings = %s, want %s", step.name, got, step.want)
+		}
 	}
 }
 

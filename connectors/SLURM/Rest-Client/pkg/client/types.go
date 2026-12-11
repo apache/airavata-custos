@@ -67,6 +67,8 @@ type Association struct {
 	// QoS is the list of QoS names permitted for this association
 	// (e.g. ["normal"]). Marshaled to the top-level `qos` field on the wire.
 	QoS []string `json:"-"`
+	// DefaultQoS is the QoS of a job that names none; it must be one of QoS.
+	DefaultQoS string `json:"-"`
 	// Limits is a logical grouping — slurmrestd v0.0.41 actually encodes limits
 	// in a nested `max` object per-association. We translate between the two
 	// shapes in Marshal/UnmarshalJSON below.
@@ -125,15 +127,20 @@ type assocMaxTRESGp struct {
 // marshaling and response unmarshaling. `user` is emitted even when empty
 // because slurmrestd rejects payloads without it (error 9200).
 type assocWire struct {
-	Account       string    `json:"account"`
-	Cluster       string    `json:"cluster"`
-	User          string    `json:"user"`
-	Partition     string    `json:"partition,omitempty"`
-	ParentAccount string    `json:"parent_account,omitempty"`
-	IsDefault     *bool     `json:"is_default,omitempty"`
-	ID            int64     `json:"id_association,omitempty"`
-	QoS           []string  `json:"qos,omitempty"`
-	Max           *assocMax `json:"max,omitempty"`
+	Account       string        `json:"account"`
+	Cluster       string        `json:"cluster"`
+	User          string        `json:"user"`
+	Partition     string        `json:"partition,omitempty"`
+	ParentAccount string        `json:"parent_account,omitempty"`
+	IsDefault     *bool         `json:"is_default,omitempty"`
+	ID            int64         `json:"id_association,omitempty"`
+	QoS           []string      `json:"qos,omitempty"`
+	Default       *assocDefault `json:"default,omitempty"`
+	Max           *assocMax     `json:"max,omitempty"`
+}
+
+type assocDefault struct {
+	QoS string `json:"qos"`
 }
 
 func (a Association) MarshalJSON() ([]byte, error) {
@@ -146,6 +153,9 @@ func (a Association) MarshalJSON() ([]byte, error) {
 		IsDefault:     a.IsDefault,
 		ID:            a.ID,
 		QoS:           a.QoS,
+	}
+	if a.DefaultQoS != "" {
+		w.Default = &assocDefault{QoS: a.DefaultQoS}
 	}
 	m := &assocMax{}
 	touched := false

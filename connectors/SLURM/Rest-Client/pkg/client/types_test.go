@@ -19,6 +19,7 @@ package client
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 )
 
@@ -54,5 +55,20 @@ func TestJobInfoDecodesFractionalTresCount(t *testing.T) {
 	}
 	if got := j.Tres.Allocated[1].Count; got != 2.8125 {
 		t.Fatalf("billing count: want 2.8125, got %v", got)
+	}
+}
+
+func TestAssociationMarshalsDefaultQoSOnlyWhenSet(t *testing.T) {
+	for _, tc := range []struct {
+		assoc Association
+		want  string
+	}{
+		{Association{Account: "eng", QoS: []string{"high", "normal"}, DefaultQoS: "high"}, `"qos":["high","normal"],"default":{"qos":"high"}`},
+		{Association{Account: "eng", User: "alice"}, `"user":"alice"}`},
+	} {
+		b, err := json.Marshal(tc.assoc)
+		if err != nil || !strings.Contains(string(b), tc.want) {
+			t.Fatalf("marshal = %s, %v; want it to contain %s", b, err, tc.want)
+		}
 	}
 }

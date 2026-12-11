@@ -146,9 +146,9 @@ func (s *Server) routes() {
 	s.router.RequireScoped("GET /compute-allocations/{id}/memberships", s.canReadAllocation, s.listComputeAllocationMembershipsForAllocation)
 	s.router.RequirePrivilege("GET /users/{id}/compute-allocation-memberships", models.AllocationsRead, s.listAllocationsForUser)
 	s.router.RequirePrivilege("GET /compute-allocation-memberships/{id}/resource-quotas", models.AllocationsRead, s.listQuotasForComputeAllocationMembership)
-	s.router.RequirePrivilege("POST /compute-allocation-memberships/{id}/resource-quotas", models.AllocationsWrite, s.createComputeAllocationMembershipResourceQuota)
-	s.router.RequirePrivilege("PUT /compute-allocation-memberships/{id}/resource-quotas/{resourceId}", models.AllocationsWrite, s.updateComputeAllocationMembershipResourceQuota)
-	s.router.RequirePrivilege("DELETE /compute-allocation-memberships/{id}/resource-quotas/{resourceId}", models.AllocationsWrite, s.deleteComputeAllocationMembershipResourceQuota)
+	s.router.RequireScoped("POST /compute-allocation-memberships/{id}/resource-quotas", s.canWriteResourceQuota, s.createComputeAllocationMembershipResourceQuota)
+	s.router.RequireScoped("PUT /compute-allocation-memberships/{id}/resource-quotas/{resourceId}", s.canWriteResourceQuota, s.updateComputeAllocationMembershipResourceQuota)
+	s.router.RequireScoped("DELETE /compute-allocation-memberships/{id}/resource-quotas/{resourceId}", s.canWriteResourceQuota, s.deleteComputeAllocationMembershipResourceQuota)
 
 	s.router.RequirePrivilege("POST /compute-allocations/{id}/usages", models.AllocationsWrite, s.createComputeAllocationUsage)
 	s.router.RequirePrivilege("GET /compute-allocation-usages/{id}", models.AllocationsRead, s.getComputeAllocationUsage)

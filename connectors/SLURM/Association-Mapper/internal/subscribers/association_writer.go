@@ -24,6 +24,7 @@ import (
 	"log/slog"
 	"strings"
 
+	"github.com/apache/airavata-custos/connectors/SLURM/Association-Mapper/internal/limits"
 	"github.com/apache/airavata-custos/connectors/SLURM/Rest-Client/pkg/client"
 	"github.com/apache/airavata-custos/pkg/events"
 	"github.com/apache/airavata-custos/pkg/models"
@@ -66,10 +67,6 @@ func (a *AssociationSubscriber) checkConflict(filter client.AssocFilter) error {
 	}
 	return nil
 }
-
-// errEmptyResourceType means the resource row has an empty resource_type. A
-// retry cannot fix the row, so the delivery is not retried.
-var errEmptyResourceType = fmt.Errorf("%w: resource type is empty", events.ErrPermanent)
 
 // assocKey identifies an association the way Slurm does. Cluster is not part
 // of it because callers scope their lookups to one cluster already.
@@ -167,11 +164,19 @@ func (a *AssociationSubscriber) desiredAssociationForMembership(ctx context.Cont
 		return nil, errNotProvisioned
 	}
 
+	resourceLimits, err := a.limits.Limits(ctx, limits.MembershipScope, membership.ID)
+	if err != nil {
+		return nil, fmt.Errorf("get membership limits: %w", err)
+	}
 	quotas, err := a.coreService.ListQuotasForComputeAllocationMembership(ctx, membership.ID)
 	if err != nil {
 		return nil, fmt.Errorf("list quotas for membership: %w", err)
 	}
-	limits, err := a.limitsFor(ctx, quotas)
+	suByResource := make(map[string]int64, len(quotas))
+	for _, o := range quotas {
+		suByResource[o.ComputeAllocationResourceID] = o.ResourceAmount
+	}
+	suLimits, err := a.suLimits(ctx, allocation.ID, suByResource)
 	if err != nil {
 		return nil, err
 	}
@@ -179,33 +184,6 @@ func (a *AssociationSubscriber) desiredAssociationForMembership(ctx context.Cont
 		Account: slurmAccount(allocation.Name),
 		Cluster: cluster.Name,
 		User:    csu.LocalUsername,
-		Limits:  limits,
+		Limits:  assocLimits(resourceLimits, suLimits),
 	}, nil
-}
-
-// Builds the member's limits from their quotas. The association covers
-// every partition, so quotas on two GPU resources become one GPU limit,
-// their sum. CPU and GPU stay separate.
-func (a *AssociationSubscriber) limitsFor(ctx context.Context, quotas []models.ComputeAllocationMembershipResourceQuota) (client.AssocLimits, error) {
-	var limits client.AssocLimits
-	for _, o := range quotas {
-		resource, err := a.coreService.GetComputeAllocationResource(ctx, o.ComputeAllocationResourceID)
-		if err != nil {
-			return limits, fmt.Errorf("get compute allocation resource: %w", err)
-		}
-		if o.ResourceAmount > 0 {
-			limits.GrpTRES = addTRES(limits.GrpTRES, tresFor(resource.ResourceType, o.ResourceAmount))
-		}
-	}
-	return limits, nil
-}
-
-func addTRES(list []client.TRES, t client.TRES) []client.TRES {
-	for i := range list {
-		if list[i].Type == t.Type && list[i].Name == t.Name {
-			list[i].Count += t.Count
-			return list
-		}
-	}
-	return append(list, t)
 }

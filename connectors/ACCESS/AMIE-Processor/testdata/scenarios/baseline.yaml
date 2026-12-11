@@ -48,7 +48,7 @@ trigger:
         row: { id: "${AMIE_CLUSTER_ID}", name: default-cluster }
       - table: compute_allocation_resources
         # Matches every packet's ResourceList so project_create attaches it.
-        row: { id: baseline-resource, name: baseline-cluster.example.edu, resource_type: CPU_HOURS, resource_amount: 0, compute_cluster_id: "${AMIE_CLUSTER_ID}" }
+        row: { id: baseline-resource, name: baseline-cluster.example.edu, resource_type: CPU_HOURS, compute_cluster_id: "${AMIE_CLUSTER_ID}" }
 
 expectations:
 
@@ -157,12 +157,12 @@ expectations:
         ALLOCATION_MANAGER: 1
 
     compute_allocation_resource_mappings:
-      # One mapping per allocation from the seeded catalog row; the
-      # supplement re-delivery does not duplicate.
+      # One mapping per allocation from the seeded catalog row, holding the
+      # allocation's SUs; the supplement adds to it without a second mapping.
       total_count: 2
       rows:
-        - { compute_allocation_resource_id: baseline-resource, resource_amount: 0, resource_time: 0 }
-        - { compute_allocation_resource_id: baseline-resource, resource_amount: 0, resource_time: 0 }
+        - { compute_allocation_resource_id: baseline-resource, resource_amount: 15000 }
+        - { compute_allocation_resource_id: baseline-resource, resource_amount: 20000 }
 
   audit_log:
     # audit_events (source='amie') and amie_audit_extras carry the same count;

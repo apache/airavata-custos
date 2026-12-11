@@ -27,11 +27,19 @@ import (
 )
 
 // AttachResourceToAllocation links a compute allocation resource to a compute
-// allocation, recording the resource amount and wall-clock time granted to
+// allocation, recording the resource amount granted to
 // the allocation. Both entities must already exist. The link is idempotent —
 // if the same (allocation, resource) pair is already linked, ErrAlreadyExists
 // is returned.
-func (s *Service) AttachResourceToAllocation(ctx context.Context, allocationID, resourceID string, resourceAmount, resourceTime int64) (*models.ComputeAllocationResourceMapping, error) {
+func (s *Service) AttachResourceToAllocation(ctx context.Context, allocationID, resourceID string, resourceAmount int64) (mapping *models.ComputeAllocationResourceMapping, err error) {
+	err = s.inTx(ctx, func(tx *sql.Tx) (err error) {
+		mapping, err = s.AttachResourceToAllocationTx(ctx, tx, allocationID, resourceID, resourceAmount)
+		return
+	})
+	return
+}
+
+func (s *Service) AttachResourceToAllocationTx(ctx context.Context, tx *sql.Tx, allocationID, resourceID string, resourceAmount int64) (*models.ComputeAllocationResourceMapping, error) {
 	if allocationID == "" {
 		return nil, fmt.Errorf("%w: compute_allocation_id is required", ErrInvalidInput)
 	}
@@ -40,9 +48,6 @@ func (s *Service) AttachResourceToAllocation(ctx context.Context, allocationID, 
 	}
 	if resourceAmount < 0 {
 		return nil, fmt.Errorf("%w: resource_amount must be non-negative", ErrInvalidInput)
-	}
-	if resourceTime < 0 {
-		return nil, fmt.Errorf("%w: resource_time must be non-negative", ErrInvalidInput)
 	}
 
 	if alloc, err := s.allocs.FindByID(ctx, allocationID); err != nil {
@@ -68,30 +73,32 @@ func (s *Service) AttachResourceToAllocation(ctx context.Context, allocationID, 
 		ComputeAllocationID:         allocationID,
 		ComputeAllocationResourceID: resourceID,
 		ResourceAmount:              resourceAmount,
-		ResourceTime:                resourceTime,
 	}
-	if err := s.inTx(ctx, func(tx *sql.Tx) error {
-		if err := s.resourceMappings.Create(ctx, tx, mapping); err != nil {
-			return err
-		}
-		return s.eventBus.Publish(ctx, tx, events.ComputeAllocationResourceMappingCreateEvent, mapping)
-	}); err != nil {
+	if err := s.resourceMappings.Create(ctx, tx, mapping); err != nil {
+		return nil, fmt.Errorf("attach resource to allocation: %w", err)
+	}
+	if err := s.eventBus.Publish(ctx, tx, events.ComputeAllocationResourceMappingCreateEvent, mapping); err != nil {
 		return nil, fmt.Errorf("attach resource to allocation: %w", err)
 	}
 	return mapping, nil
 }
 
-// UpdateAllocationResourceMapping updates the resource_amount and
-// resource_time recorded against an existing (allocation, resource) mapping.
-func (s *Service) UpdateAllocationResourceMapping(ctx context.Context, allocationID, resourceID string, resourceAmount, resourceTime int64) (*models.ComputeAllocationResourceMapping, error) {
+// UpdateAllocationResourceMapping updates the resource_amount recorded
+// against an existing (allocation, resource) mapping.
+func (s *Service) UpdateAllocationResourceMapping(ctx context.Context, allocationID, resourceID string, resourceAmount int64) (mapping *models.ComputeAllocationResourceMapping, err error) {
+	err = s.inTx(ctx, func(tx *sql.Tx) (err error) {
+		mapping, err = s.UpdateAllocationResourceMappingTx(ctx, tx, allocationID, resourceID, resourceAmount)
+		return
+	})
+	return
+}
+
+func (s *Service) UpdateAllocationResourceMappingTx(ctx context.Context, tx *sql.Tx, allocationID, resourceID string, resourceAmount int64) (*models.ComputeAllocationResourceMapping, error) {
 	if allocationID == "" || resourceID == "" {
 		return nil, fmt.Errorf("%w: allocation and resource ids are required", ErrInvalidInput)
 	}
 	if resourceAmount < 0 {
 		return nil, fmt.Errorf("%w: resource_amount must be non-negative", ErrInvalidInput)
-	}
-	if resourceTime < 0 {
-		return nil, fmt.Errorf("%w: resource_time must be non-negative", ErrInvalidInput)
 	}
 
 	existing, err := s.resourceMappings.FindByPair(ctx, allocationID, resourceID)
@@ -103,13 +110,10 @@ func (s *Service) UpdateAllocationResourceMapping(ctx context.Context, allocatio
 	}
 
 	existing.ResourceAmount = resourceAmount
-	existing.ResourceTime = resourceTime
-	if err := s.inTx(ctx, func(tx *sql.Tx) error {
-		if err := s.resourceMappings.Update(ctx, tx, existing); err != nil {
-			return err
-		}
-		return s.eventBus.Publish(ctx, tx, events.ComputeAllocationResourceMappingUpdateEvent, existing)
-	}); err != nil {
+	if err := s.resourceMappings.Update(ctx, tx, existing); err != nil {
+		return nil, fmt.Errorf("update allocation resource mapping: %w", err)
+	}
+	if err := s.eventBus.Publish(ctx, tx, events.ComputeAllocationResourceMappingUpdateEvent, existing); err != nil {
 		return nil, fmt.Errorf("update allocation resource mapping: %w", err)
 	}
 	return existing, nil
@@ -155,6 +159,18 @@ func (s *Service) ListResourcesForAllocation(ctx context.Context, allocationID s
 	return resources, nil
 }
 
+// ListResourceMappingsForAllocation returns every mapping of the given compute allocation.
+func (s *Service) ListResourceMappingsForAllocation(ctx context.Context, allocationID string) ([]models.ComputeAllocationResourceMapping, error) {
+	if allocationID == "" {
+		return nil, fmt.Errorf("%w: compute_allocation_id is required", ErrInvalidInput)
+	}
+	mappings, err := s.resourceMappings.FindByAllocation(ctx, allocationID)
+	if err != nil {
+		return nil, fmt.Errorf("list resource mappings for allocation: %w", err)
+	}
+	return mappings, nil
+}
+
 // SetAllocationResources makes resourceIDs the allocation's only resources,
 // attaching and detaching the difference. Usage on any of them is charged to
 // the allocation's SUs at the resource's rate.
@@ -186,7 +202,7 @@ func (s *Service) SetAllocationResources(ctx context.Context, allocationID strin
 		}
 	}
 	for id := range want {
-		if _, err := s.AttachResourceToAllocation(ctx, allocationID, id, 0, 0); err != nil {
+		if _, err := s.AttachResourceToAllocation(ctx, allocationID, id, 0); err != nil {
 			return err
 		}
 	}
