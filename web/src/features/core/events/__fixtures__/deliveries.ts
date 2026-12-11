@@ -47,6 +47,7 @@ const failed: DeliveryDetail = {
   last_error: REGISTRY_ERROR,
   created_at: "2026-10-02T03:18:44Z",
   finished_at: "2026-10-02T09:12:00Z",
+  conflict: [{ property: "quota", custos: "10", endpoint: "20" }],
   event: {
     id: "evt-approve-1",
     event_type: "compute_cluster_user::approve",
