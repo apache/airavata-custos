@@ -153,7 +153,6 @@ func (a *AssociationSubscriber) desiredAssociationForMembership(ctx context.Cont
 		Account: slurmAccount(allocation.Name),
 		Cluster: cluster.Name,
 		User:    csu.LocalUsername,
-		QoS:     []string{"normal"},
 		Limits:  limits,
 	}, nil
 }
