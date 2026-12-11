@@ -184,6 +184,23 @@ func testMembership() models.ComputeAllocationMembership {
 	}
 }
 
+// Make sure a member created inactive gets no association and no success audit.
+func TestMembershipCreationSkipsInactiveMember(t *testing.T) {
+	core := coreMock(mockOpts{provisionedAt: ago(time.Minute)})
+	slurm := &fakeSlurmClient{}
+	err := NewAssociationSubscriber(slurm, nil, core, 0, 0).
+		handleComputeAllocationMembershipCreated(context.Background(), deactivatedMembership())
+	if err != nil {
+		t.Fatalf("expected no error, got %v", err)
+	}
+	if n := len(slurm.all()); n != 0 {
+		t.Fatalf("expected no association for an inactive member, got %d", n)
+	}
+	if n := len(core.CreateAuditEventCalls()); n != 0 {
+		t.Fatalf("expected no audit row for an unwritten association, got %d", n)
+	}
+}
+
 func TestMembershipCreationWritesAssociationWhenProvisioned(t *testing.T) {
 	core := coreMock(mockOpts{provisionedAt: ago(time.Minute)})
 	slurm := &fakeSlurmClient{}

@@ -72,6 +72,10 @@ func (a *AssociationSubscriber) handleComputeAllocationMembershipCreated(ctx con
 	}
 	span.SetAttributes(attribute.String("slurm.cluster_id", cluster.ID))
 
+	if membership.MembershipStatus != models.ComputeAllocationMembershipActive {
+		slog.InfoContext(ctx, "Membership not active, writing no association", "membership_id", membership.ID)
+		return nil
+	}
 	// Every path writes through the same function, so a member's record is always built the same way.
 	if err := a.upsertAssociationsForMembership(fetchCtx, membership); err != nil {
 		if errors.Is(err, errNotProvisioned) {
@@ -113,6 +117,10 @@ func (a *AssociationSubscriber) handleComputeAllocationMembershipResourceQuotaCr
 		attribute.String("slurm.user_id", membership.UserID),
 	)
 
+	if membership.MembershipStatus != models.ComputeAllocationMembershipActive {
+		slog.InfoContext(ctx, "Membership not active, writing no association", "membership_id", membership.ID)
+		return nil
+	}
 	// Same single writer as the membership path: it re-reads every quota
 	// for this membership, so the record carries the full limit set rather
 	// than only this quota's slice.
