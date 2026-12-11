@@ -46,9 +46,6 @@ const DefaultProvisionGrace = 30 * time.Second
 // The bus is in-process with no persistence or replay, so a restart or a
 // failed handler loses an event for good and the member cannot submit jobs,
 // silently. Re-declaring every pass makes a lost event cost latency instead.
-//
-// TODO: when the bus is durable, publish a provisioned event and act on it for
-// near-instant creation, keeping this sweep as the backstop against drift.
 func (a *AssociationSubscriber) StartReconciler(ctx context.Context) {
 	interval := a.reconcileInterval
 	if interval <= 0 {
@@ -101,16 +98,21 @@ func (a *AssociationSubscriber) reconcileCluster(ctx context.Context, cluster mo
 		return
 	}
 
-	// One read per cluster. On failure fall back to writing every
-	// association, which costs extra calls but still converges.
 	existing, err := a.existingAssociations(ctx, cluster.Name)
 	health.Record(a.name, cluster.ID, err)
 	if err != nil {
-		slog.WarnContext(ctx, "Association reconciler: could not read current associations, writing unconditionally",
+		slog.WarnContext(ctx, "Association reconciler: could not read current associations, skipping cluster",
 			"cluster", cluster.Name, "error", err)
-		existing = nil
+		return
 	}
 
+	// The account and user pairs holding a partition association, which Custos does not write.
+	conflicts := make(map[assocKey]struct{})
+	for _, assoc := range existing {
+		if assoc.Partition != "" {
+			conflicts[assocKey{account: assoc.Account, user: assoc.User}] = struct{}{}
+		}
+	}
 	desired := make(map[assocKey]struct{})
 	written := 0
 	for _, csu := range clusterUsers {
@@ -147,6 +149,11 @@ func (a *AssociationSubscriber) reconcileCluster(ctx context.Context, cluster mo
 			if !a.readyForAssociation(csu) {
 				continue
 			}
+			if _, ok := conflicts[keyOf(*record)]; ok {
+				slog.WarnContext(ctx, "Association reconciler: conflict, left the member for an admin",
+					"account", record.Account, "user", record.User)
+				continue
+			}
 			// A user without the no-allocation association predates it, so the write also moves their default.
 			_, hasDefault := existing[assocKey{account: noAllocation, user: record.User}]
 			if got, ok := existing[keyOf(*record)]; ok && sameLimits(*record, got) && hasDefault {
@@ -161,7 +168,7 @@ func (a *AssociationSubscriber) reconcileCluster(ctx context.Context, cluster mo
 		}
 	}
 
-	removed := a.pruneStaleAssociations(ctx, cluster, existing, desired)
+	removed := a.pruneStaleAssociations(ctx, cluster, existing, desired, conflicts)
 	slog.DebugContext(ctx, "Association reconciler pass complete",
 		"cluster", cluster.Name, "written", written, "removed", removed)
 }
@@ -169,8 +176,9 @@ func (a *AssociationSubscriber) reconcileCluster(ctx context.Context, cluster mo
 // pruneStaleAssociations removes member associations the allocations no longer
 // call for. Two things are never touched: associations on accounts Custos does
 // not manage, and the account-level records that carry an allocation's own
-// limits rather than a member's access.
-func (a *AssociationSubscriber) pruneStaleAssociations(ctx context.Context, cluster models.ComputeCluster, existing map[assocKey]client.Association, desired map[assocKey]struct{}) int {
+// limits rather than a member's access. A member whose associations
+// conflict is left whole for an admin.
+func (a *AssociationSubscriber) pruneStaleAssociations(ctx context.Context, cluster models.ComputeCluster, existing map[assocKey]client.Association, desired, conflicts map[assocKey]struct{}) int {
 	if len(existing) == 0 {
 		return 0
 	}
@@ -199,6 +207,11 @@ func (a *AssociationSubscriber) pruneStaleAssociations(ctx context.Context, clus
 			continue
 		}
 		if _, ok := desired[key]; ok {
+			continue
+		}
+		if _, ok := conflicts[assocKey{account: assoc.Account, user: assoc.User}]; ok {
+			slog.WarnContext(ctx, "Association reconciler: conflict, left the stale association for an admin",
+				"account", assoc.Account, "user", assoc.User, "partition", assoc.Partition)
 			continue
 		}
 		filter := client.AssocFilter{
