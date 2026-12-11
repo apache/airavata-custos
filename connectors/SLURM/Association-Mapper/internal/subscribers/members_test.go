@@ -201,6 +201,22 @@ func TestMembershipCreationSkipsInactiveMember(t *testing.T) {
 	}
 }
 
+// Make sure the provision event writes the association a membership was waiting for, once the grace has passed.
+func TestProvisionEventWritesWaitingAssociations(t *testing.T) {
+	for _, c := range []struct {
+		provisioned time.Duration
+		writes      int
+	}{{time.Second, 0}, {time.Minute, 1}} {
+		core := coreMock(mockOpts{provisionedAt: ago(c.provisioned), memberships: []models.ComputeAllocationMembership{testMembership()}})
+		slurm := &fakeSlurmClient{}
+		csu := models.ComputeClusterUser{ID: "csu-1", ComputeClusterID: "cluster-1", UserID: "user-1", ProvisionedAt: ago(c.provisioned)}
+		err := NewAssociationSubscriber(slurm, nil, core, 0, 0).handleComputeClusterUserProvisioned(context.Background(), csu)
+		if (err == nil) != (c.writes == 1) || len(slurm.all()) != c.writes {
+			t.Errorf("provisioned %v ago: err = %v, upserts %+v; want %d writes", c.provisioned, err, slurm.all(), c.writes)
+		}
+	}
+}
+
 func TestMembershipCreationWritesAssociationWhenProvisioned(t *testing.T) {
 	core := coreMock(mockOpts{provisionedAt: ago(time.Minute)})
 	slurm := &fakeSlurmClient{}
@@ -264,7 +280,7 @@ func TestMembershipCreationReturnsCoreError(t *testing.T) {
 }
 
 // An unprovisioned account must NOT get an association: slurmctld would cache
-// the failed uid lookup and reject the user's jobs. The reconciler picks it up,
+// the failed uid lookup and reject the user's jobs. Its provision event writes it,
 // so the handler returns no error.
 func TestMembershipCreationDefersWhenNotProvisioned(t *testing.T) {
 	core := coreMock(mockOpts{provisionedAt: nil})

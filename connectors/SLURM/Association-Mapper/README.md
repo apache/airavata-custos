@@ -37,6 +37,7 @@ Events apply each change as it happens. A periodic sweep applies any change an e
 | `compute_allocation_membership::create` | Write the member's association |
 | `compute_allocation_membership::update` | Remove the association when the membership leaves `ACTIVE`, write it again when it returns |
 | `compute_allocation_membership::delete` | Remove the member's association on that allocation only |
+| `compute_cluster_user::provision` | Write the associations of the user's memberships that were waiting for the account |
 | `compute_allocation_membership_resource_quota::create`, `::update`, `::delete` | Rewrite the member's association with limits from all of their quotas |
 
 An association sets no QoS or partition, so the cluster's partition settings decide where jobs run. Quotas
@@ -51,11 +52,12 @@ conflict on the cluster, then retry the failed event.
 A mapping deletion fails the same way when the account limit differs from the mapping.
 
 An association needs the member's cluster account on the cluster. The membership event writes it only if the account is
-already provisioned, such as by the COmanage Identity-Provisioner. Otherwise the sweep writes it. An account never
+already provisioned, such as by the COmanage Identity-Provisioner. Otherwise the provision event does. An account never
 marked provisioned gets no association.
 
 The sweep waits `association_provision_grace` after provisioning, until the account reaches the directory and the name
 cache. An association written earlier makes `slurmctld` cache a failed uid lookup and reject the user's jobs.
+The provision event waits the same.
 
 The sweep runs at startup, then every `association_reconcile_interval`. Per cluster, it compares SLURM's associations
 with those the allocations call for. It writes what is missing or drifted and removes stale member associations. It
@@ -106,6 +108,7 @@ The event handlers write audit rows with `source=slurm`. The sweep writes none.
 | `compute_allocation_resource_mapping` | `ComputeAllocationResourceMappingCreationSucceeded`, `ComputeAllocationResourceMappingCreationFailed`, `ComputeAllocationResourceMappingUpdateSucceeded`, `ComputeAllocationResourceMappingUpdateFailed`, `ComputeAllocationResourceMappingDeletionSucceeded`, `ComputeAllocationResourceMappingDeletionFailed` |
 | `compute_allocation_membership` | `ComputeAllocationMembershipCreationSucceeded`, `ComputeAllocationMembershipCreationFailed`, `ComputeAllocationMembershipDeprovisioned`, `ComputeAllocationMembershipUpdateSucceeded`, `ComputeAllocationMembershipUpdateFailed`, `ComputeAllocationMembershipDeletionFailed` |
 | `compute_allocation_membership_resource_quota` | `ComputeAllocationMembershipResourceQuotaCreationSucceeded`, `ComputeAllocationMembershipResourceQuotaCreationFailed`, `ComputeAllocationMembershipResourceQuotaUpdateSucceeded`, `ComputeAllocationMembershipResourceQuotaUpdateFailed`, `ComputeAllocationMembershipResourceQuotaDeletionSucceeded`, `ComputeAllocationMembershipResourceQuotaDeletionFailed` |
+| `compute_cluster_user` | `ComputeClusterUserProvisioned`, `ComputeClusterUserProvisionFailed`, `ComputeClusterUserDeprovisioned`, `ComputeClusterUserDeletionFailed` |
 
 The [event bus](../../../docs/architecture.md#event-bus) retries failed handlers. A resource with an empty
 `resource_type` fails at once, because a retry cannot fix it.
@@ -115,7 +118,7 @@ The [event bus](../../../docs/architecture.md#event-bus) retries failed handlers
 | Symptom | Cause | Fix |
 |---|---|---|
 | A new member gets `Invalid account` right after being added | The association was written before the cluster could resolve the user | Raise `association_provision_grace` |
-| A member waits minutes for access | The event came before provisioning, so the sweep writes the association | Expected. Lower `association_reconcile_interval` to shorten the wait |
+| A member waits for access after being added | The account was not provisioned yet, so its provision event writes the association after `association_provision_grace` | Expected |
 | All calls return 401 | The JWT expired | Issue a new token with `scontrol token` |
 
 ## Development

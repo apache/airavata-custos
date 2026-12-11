@@ -135,7 +135,7 @@ func activeAllocation(allocation models.ComputeAllocation) bool {
 
 // restoreAssociationsForAllocation re-grants every active member of an
 // allocation, for when the allocation becomes usable again. Members whose
-// account is not provisioned yet are left to the reconciler, the same as on
+// account is not provisioned yet are left to its provision event, the same as on
 // first membership.
 func (a *AssociationSubscriber) restoreAssociationsForAllocation(ctx context.Context, allocation models.ComputeAllocation) error {
 	cluster, err := a.coreService.GetComputeCluster(ctx, allocation.ComputeClusterID)

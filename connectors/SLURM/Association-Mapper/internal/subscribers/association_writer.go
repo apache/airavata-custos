@@ -42,7 +42,7 @@ func tresFor(resourceType string, count int64) client.TRES {
 
 // errNotProvisioned means the account does not exist on the cluster yet, so
 // writing the association now would make slurmctld cache a failed uid lookup
-// and reject the user's jobs. The reconciler retries these.
+// and reject the user's jobs. The account's provision event writes these.
 var errNotProvisioned = errors.New("cluster account not provisioned yet")
 
 // errConflict means the cluster holds associations or limits set outside Custos.
@@ -143,13 +143,13 @@ func (a *AssociationSubscriber) upsertAssociationsForMembership(ctx context.Cont
 
 // Builds the member's association without writing it. It has no partition,
 // so the cluster's own partition settings decide where the member can run.
-// Returns nil when the allocation is not active.
+// Returns nil when the membership or allocation is not active.
 func (a *AssociationSubscriber) desiredAssociationForMembership(ctx context.Context, membership models.ComputeAllocationMembership) (*client.Association, error) {
 	allocation, err := a.coreService.GetComputeAllocation(ctx, membership.ComputeAllocationID)
 	if err != nil {
 		return nil, fmt.Errorf("get compute allocation: %w", err)
 	}
-	if !activeAllocation(*allocation) {
+	if membership.MembershipStatus != models.ComputeAllocationMembershipActive || !activeAllocation(*allocation) {
 		return nil, nil
 	}
 	cluster, err := a.coreService.GetComputeCluster(ctx, allocation.ComputeClusterID)

@@ -46,9 +46,6 @@ const DefaultProvisionGrace = 30 * time.Second
 // The bus is in-process with no persistence or replay, so a restart or a
 // failed handler loses an event for good and the member cannot submit jobs,
 // silently. Re-declaring every pass makes a lost event cost latency instead.
-//
-// TODO: when the bus is durable, publish a provisioned event and act on it for
-// near-instant creation, keeping this sweep as the backstop against drift.
 func (a *AssociationSubscriber) StartReconciler(ctx context.Context) {
 	interval := a.reconcileInterval
 	if interval <= 0 {

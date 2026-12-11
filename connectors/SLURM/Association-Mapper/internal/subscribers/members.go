@@ -80,8 +80,8 @@ func (a *AssociationSubscriber) handleComputeAllocationMembershipCreated(ctx con
 	if err := a.upsertAssociationsForMembership(fetchCtx, membership); err != nil {
 		if errors.Is(err, errNotProvisioned) {
 			// Expected on a first-time account: provisioning is still in
-			// flight. The reconciler writes it once the account lands.
-			slog.InfoContext(ctx, "Cluster account not provisioned yet, leaving the association to the reconciler",
+			// flight. The provision event writes it once the account lands.
+			slog.InfoContext(ctx, "Cluster account not provisioned yet, leaving the association to its provision event",
 				"membership_id", membership.ID, "user_id", membership.UserID)
 			return nil
 		}
@@ -139,7 +139,7 @@ func (a *AssociationSubscriber) writeAssociationForQuota(ctx context.Context, qu
 	// than only this quota's slice.
 	if err := a.upsertAssociationsForMembership(ctx, *membership); err != nil {
 		if errors.Is(err, errNotProvisioned) {
-			slog.InfoContext(ctx, "Cluster account not provisioned yet, leaving the association to the reconciler",
+			slog.InfoContext(ctx, "Cluster account not provisioned yet, leaving the association to its provision event",
 				"membership_id", membership.ID, "quota_id", quota.ID)
 			return nil
 		}
@@ -171,7 +171,7 @@ func (a *AssociationSubscriber) handleComputeAllocationMembershipUpdated(ctx con
 	if membership.MembershipStatus == models.ComputeAllocationMembershipActive {
 		if err := a.upsertAssociationsForMembership(fetchCtx, membership); err != nil {
 			if errors.Is(err, errNotProvisioned) {
-				slog.InfoContext(ctx, "Cluster account not provisioned yet, leaving the association to the reconciler",
+				slog.InfoContext(ctx, "Cluster account not provisioned yet, leaving the association to its provision event",
 					"membership_id", membership.ID)
 				return nil
 			}

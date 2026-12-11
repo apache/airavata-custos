@@ -316,3 +316,40 @@ func (a *AssociationSubscriber) handleComputeClusterUserDeleted(ctx context.Cont
 	a.recordAuditEvent(ctx, "ComputeClusterUserDeprovisioned", "compute_cluster_user", csu.ID, "Removed the Slurm user for the deleted cluster account.")
 	return nil
 }
+
+// handleComputeClusterUserProvisioned writes the associations of the memberships that were waiting for the account.
+func (a *AssociationSubscriber) handleComputeClusterUserProvisioned(ctx context.Context, csu models.ComputeClusterUser) error {
+	ctx = audit.WithSource(ctx, "slurm")
+	ctx, span := tracing.Start(ctx, "slurm.compute_cluster_user_provision")
+	defer span.End()
+	span.SetAttributes(attribute.String("slurm.user_id", csu.UserID))
+
+	// An association written before the account reaches the cluster breaks the user's jobs, so the bus retries until the grace has passed.
+	if !a.readyForAssociation(csu) {
+		return fmt.Errorf("cluster account provisioned too recently to write its associations")
+	}
+	memberships, err := a.coreService.ListAllocationsForUser(ctx, csu.UserID)
+	for _, membership := range memberships {
+		// The user's memberships on other clusters wait for their own account there.
+		allocation, aerr := a.coreService.GetComputeAllocation(ctx, membership.ComputeAllocationID)
+		if aerr != nil {
+			err = aerr
+			break
+		}
+		if allocation.ComputeClusterID != csu.ComputeClusterID {
+			continue
+		}
+		if err = a.upsertAssociationsForMembership(ctx, membership); err != nil {
+			break
+		}
+	}
+	if err != nil {
+		slog.ErrorContext(ctx, "Failed to write associations for provisioned cluster account", "error", err)
+		span.RecordError(err)
+		span.SetStatus(codes.Error, err.Error())
+		a.recordAuditEvent(ctx, "ComputeClusterUserProvisionFailed", "compute_cluster_user", csu.ID, "Failed to write associations. Error: "+err.Error())
+		return err
+	}
+	a.recordAuditEvent(ctx, "ComputeClusterUserProvisioned", "compute_cluster_user", csu.ID, "Wrote the associations of the account's memberships.")
+	return nil
+}
