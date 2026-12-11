@@ -56,7 +56,7 @@ type Service struct {
 	changeRequestEvents store.ComputeAllocationChangeRequestEventStore
 	allocMemberships    store.ComputeAllocationMembershipStore
 	projectMemberships  store.ProjectMembershipStore
-	membershipOverrides store.ComputeAllocationMembershipResourceOverrideStore
+	membershipQuotas    store.ComputeAllocationMembershipResourceQuotaStore
 	usages              store.ComputeAllocationUsageStore
 	userIdentities      store.UserIdentityStore
 	auditEvents         store.AuditEventStore
@@ -96,7 +96,7 @@ func New(database *sqlx.DB, eventBus *events.Bus) *Service {
 		changeRequestEvents: store.NewComputeAllocationChangeRequestEventStore(database),
 		allocMemberships:    store.NewComputeAllocationMembershipStore(database),
 		projectMemberships:  store.NewProjectMembershipStore(database),
-		membershipOverrides: store.NewComputeAllocationMembershipResourceOverrideStore(database),
+		membershipQuotas:    store.NewComputeAllocationMembershipResourceQuotaStore(database),
 		usages:              store.NewComputeAllocationUsageStore(database),
 		userIdentities:      store.NewUserIdentityStore(database),
 		auditEvents:         store.NewAuditEventStore(database),
@@ -132,7 +132,7 @@ func NewWithStores(
 	allocDiffs store.ComputeAllocationDiffStore,
 	changeRequests store.ComputeAllocationChangeRequestStore,
 	changeRequestEvents store.ComputeAllocationChangeRequestEventStore,
-	membershipOverrides store.ComputeAllocationMembershipResourceOverrideStore,
+	membershipQuotas store.ComputeAllocationMembershipResourceQuotaStore,
 	allocMemberships store.ComputeAllocationMembershipStore,
 	projectMemberships store.ProjectMembershipStore,
 	usages store.ComputeAllocationUsageStore,
@@ -159,7 +159,7 @@ func NewWithStores(
 		allocDiffs:          allocDiffs,
 		changeRequests:      changeRequests,
 		changeRequestEvents: changeRequestEvents,
-		membershipOverrides: membershipOverrides,
+		membershipQuotas:    membershipQuotas,
 		allocMemberships:    allocMemberships,
 		projectMemberships:  projectMemberships,
 		usages:              usages,

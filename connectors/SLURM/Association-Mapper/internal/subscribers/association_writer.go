@@ -141,11 +141,11 @@ func (a *AssociationSubscriber) desiredAssociationForMembership(ctx context.Cont
 		return nil, errNotProvisioned
 	}
 
-	overrides, err := a.coreService.ListOverridesForMembership(ctx, membership.ID)
+	quotas, err := a.coreService.ListQuotasForComputeAllocationMembership(ctx, membership.ID)
 	if err != nil {
-		return nil, fmt.Errorf("list overrides for membership: %w", err)
+		return nil, fmt.Errorf("list quotas for membership: %w", err)
 	}
-	limits, err := a.limitsFor(ctx, overrides)
+	limits, err := a.limitsFor(ctx, quotas)
 	if err != nil {
 		return nil, err
 	}
@@ -158,21 +158,18 @@ func (a *AssociationSubscriber) desiredAssociationForMembership(ctx context.Cont
 	}, nil
 }
 
-// Builds the member's limits from their overrides. The association covers
-// every partition, so overrides on two GPU resources become one GPU limit,
+// Builds the member's limits from their quotas. The association covers
+// every partition, so quotas on two GPU resources become one GPU limit,
 // their sum. CPU and GPU stay separate.
-func (a *AssociationSubscriber) limitsFor(ctx context.Context, overrides []models.ComputeAllocationMembershipResourceOverride) (client.AssocLimits, error) {
+func (a *AssociationSubscriber) limitsFor(ctx context.Context, quotas []models.ComputeAllocationMembershipResourceQuota) (client.AssocLimits, error) {
 	var limits client.AssocLimits
-	for _, o := range overrides {
+	for _, o := range quotas {
 		resource, err := a.coreService.GetComputeAllocationResource(ctx, o.ComputeAllocationResourceID)
 		if err != nil {
 			return limits, fmt.Errorf("get compute allocation resource: %w", err)
 		}
-		if o.OverrideResourceAmount > 0 {
-			limits.GrpTRES = addTRES(limits.GrpTRES, tresFor(resource.ResourceType, o.OverrideResourceAmount))
-		}
-		if o.OverrideResourceTime > 0 {
-			limits.GrpTRESMins = addTRES(limits.GrpTRESMins, tresFor(resource.ResourceType, o.OverrideResourceTime))
+		if o.ResourceAmount > 0 {
+			limits.GrpTRES = addTRES(limits.GrpTRES, tresFor(resource.ResourceType, o.ResourceAmount))
 		}
 	}
 	return limits, nil

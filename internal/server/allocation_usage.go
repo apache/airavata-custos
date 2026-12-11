@@ -29,16 +29,18 @@ import (
 // @Security	BearerAuth
 // @Accept	json
 // @Produce	json
+// @Param	id	path	string	true	"Compute allocation ID"
 // @Param	request	body	models.ComputeAllocationUsage	true	"Usage payload"
 // @Success	201	{object}	models.ComputeAllocationUsage
 // @Failure	400	{object}	object{error=string}
-// @Router	/compute-allocation-usages [post]
+// @Router	/compute-allocations/{id}/usages [post]
 func (s *Server) createComputeAllocationUsage(w http.ResponseWriter, r *http.Request) {
 	var u models.ComputeAllocationUsage
 	if err := common.DecodeJSON(r, &u); err != nil {
 		common.WriteError(w, http.StatusBadRequest, err)
 		return
 	}
+	u.ComputeAllocationID = r.PathValue("id")
 	created, err := s.svc.CreateComputeAllocationUsage(r.Context(), &u)
 	if err != nil {
 		common.WriteServiceError(w, err)
@@ -137,26 +139,28 @@ func (s *Server) getTotalSUUsageForAllocation(w http.ResponseWriter, r *http.Req
 	})
 }
 
-// @Summary	Get total SU usage for a user within a compute allocation
+// @Summary	Get total SU usage for a compute allocation membership
 // @Tags	Compute Allocation Usages
 // @Security	BearerAuth
 // @Produce	json
-// @Param	id	path	string	true	"Compute allocation ID"
-// @Param	userId	path	string	true	"User ID"
+// @Param	id	path	string	true	"Membership ID"
 // @Success	200	{object}	UserAllocationSUTotalResponse
 // @Failure	404	{object}	object{error=string}
-// @Router	/compute-allocations/{id}/users/{userId}/usages/total [get]
-func (s *Server) getTotalSUUsageForUserInAllocation(w http.ResponseWriter, r *http.Request) {
-	allocationID := r.PathValue("id")
-	userID := r.PathValue("userId")
-	total, err := s.svc.GetTotalSUUsageForUserInAllocation(r.Context(), allocationID, userID)
+// @Router	/compute-allocation-memberships/{id}/usages/total [get]
+func (s *Server) getTotalSUUsageForComputeAllocationMembership(w http.ResponseWriter, r *http.Request) {
+	m, err := s.svc.GetComputeAllocationMembership(r.Context(), r.PathValue("id"))
+	if err != nil {
+		common.WriteServiceError(w, err)
+		return
+	}
+	total, err := s.svc.GetTotalSUUsageForUserInAllocation(r.Context(), m.ComputeAllocationID, m.UserID)
 	if err != nil {
 		common.WriteServiceError(w, err)
 		return
 	}
 	common.WriteJSON(w, http.StatusOK, UserAllocationSUTotalResponse{
-		ComputeAllocationID: allocationID,
-		UserID:              userID,
+		ComputeAllocationID: m.ComputeAllocationID,
+		UserID:              m.UserID,
 		TotalSUAmount:       total,
 	})
 }

@@ -92,7 +92,7 @@ type mockOpts struct {
 	unmanagedAccounts bool
 	provisionedAt     *time.Time
 	resources         []models.ComputeAllocationResource
-	overrides         []models.ComputeAllocationMembershipResourceOverride
+	quotas            []models.ComputeAllocationMembershipResourceQuota
 	memberships       []models.ComputeAllocationMembership
 }
 
@@ -130,8 +130,8 @@ func coreMock(o mockOpts) *service.CoreServiceMock {
 			}
 			return nil, service.ErrNotFound
 		},
-		ListOverridesForMembershipFunc: func(ctx context.Context, membershipID string) ([]models.ComputeAllocationMembershipResourceOverride, error) {
-			return o.overrides, nil
+		ListQuotasForComputeAllocationMembershipFunc: func(ctx context.Context, membershipID string) ([]models.ComputeAllocationMembershipResourceQuota, error) {
+			return o.quotas, nil
 		},
 		GetComputeClusterUserByPairFunc: func(ctx context.Context, clusterID, userID string) (*models.ComputeClusterUser, error) {
 			return &models.ComputeClusterUser{
@@ -281,13 +281,13 @@ func TestMembershipCreationDefersWhenAccountMissing(t *testing.T) {
 }
 
 // Regression: the membership path once wrote a record with no limits, and
-// Slurm's last-write-wins upsert erased limits a per-member override had set.
-func TestMembershipCreationKeepsOverrideLimits(t *testing.T) {
+// Slurm's last-write-wins upsert erased limits a per-member quota had set.
+func TestMembershipCreationKeepsQuotaLimits(t *testing.T) {
 	core := coreMock(mockOpts{
 		provisionedAt: ago(time.Minute),
-		overrides: []models.ComputeAllocationMembershipResourceOverride{{
-			ID: "ovr-1", ComputeAllocationMembershipID: "mem-1", ComputeAllocationResourceID: "res-1",
-			OverrideResourceAmount: 4, OverrideResourceTime: 120,
+		quotas: []models.ComputeAllocationMembershipResourceQuota{{
+			ID: "quota-1", ComputeAllocationMembershipID: "mem-1", ComputeAllocationResourceID: "res-1",
+			ResourceAmount: 4,
 		}},
 	})
 	slurm := &fakeSlurmClient{}
@@ -299,10 +299,7 @@ func TestMembershipCreationKeepsOverrideLimits(t *testing.T) {
 		t.Fatalf("expected 1 association, got %d", len(got))
 	}
 	if len(got[0].Limits.GrpTRES) != 1 || got[0].Limits.GrpTRES[0].Count != 4 {
-		t.Errorf("override amount not carried into the association: %+v", got[0].Limits)
-	}
-	if len(got[0].Limits.GrpTRESMins) != 1 || got[0].Limits.GrpTRESMins[0].Count != 120 {
-		t.Errorf("override time not carried into the association: %+v", got[0].Limits)
+		t.Errorf("quota amount not carried into the association: %+v", got[0].Limits)
 	}
 }
 
@@ -314,9 +311,9 @@ func TestMembershipCreationSplitsGpuTres(t *testing.T) {
 		resources: []models.ComputeAllocationResource{
 			{ID: "res-1", Name: "gpu", ResourceType: "gres/gpu"},
 		},
-		overrides: []models.ComputeAllocationMembershipResourceOverride{{
-			ID: "ovr-1", ComputeAllocationMembershipID: "mem-1", ComputeAllocationResourceID: "res-1",
-			OverrideResourceAmount: 2, OverrideResourceTime: 120,
+		quotas: []models.ComputeAllocationMembershipResourceQuota{{
+			ID: "quota-1", ComputeAllocationMembershipID: "mem-1", ComputeAllocationResourceID: "res-1",
+			ResourceAmount: 2,
 		}},
 	})
 	slurm := &fakeSlurmClient{}
@@ -350,18 +347,18 @@ func TestMembershipCreationWritesAssociationWithoutResources(t *testing.T) {
 	}
 }
 
-// Make sure overrides on two resources of the same type, here two GPU
+// Make sure quotas on two resources of the same type, here two GPU
 // partitions, add up in the one association, since it covers every partition.
-func TestMembershipCreationAddsUpOverridesOfOneType(t *testing.T) {
+func TestMembershipCreationAddsUpQuotasOfOneType(t *testing.T) {
 	core := coreMock(mockOpts{
 		provisionedAt: ago(time.Minute),
 		resources: []models.ComputeAllocationResource{
 			{ID: "res-1", Name: "gpu-b200", ResourceType: "gres/gpu"},
 			{ID: "res-2", Name: "gpu-l40", ResourceType: "gres/gpu"},
 		},
-		overrides: []models.ComputeAllocationMembershipResourceOverride{
-			{ID: "ovr-1", ComputeAllocationMembershipID: "mem-1", ComputeAllocationResourceID: "res-1", OverrideResourceAmount: 2},
-			{ID: "ovr-2", ComputeAllocationMembershipID: "mem-1", ComputeAllocationResourceID: "res-2", OverrideResourceAmount: 4},
+		quotas: []models.ComputeAllocationMembershipResourceQuota{
+			{ID: "quota-1", ComputeAllocationMembershipID: "mem-1", ComputeAllocationResourceID: "res-1", ResourceAmount: 2},
+			{ID: "quota-2", ComputeAllocationMembershipID: "mem-1", ComputeAllocationResourceID: "res-2", ResourceAmount: 4},
 		},
 	})
 	slurm := &fakeSlurmClient{}
@@ -510,12 +507,12 @@ func TestReconcilerRewritesAssociationWithDriftedLimits(t *testing.T) {
 	core := coreMock(mockOpts{
 		provisionedAt: ago(time.Minute),
 		memberships:   []models.ComputeAllocationMembership{testMembership()},
-		overrides: []models.ComputeAllocationMembershipResourceOverride{{
-			ID: "ovr-1", ComputeAllocationMembershipID: "mem-1", ComputeAllocationResourceID: "res-1",
-			OverrideResourceAmount: 4,
+		quotas: []models.ComputeAllocationMembershipResourceQuota{{
+			ID: "quota-1", ComputeAllocationMembershipID: "mem-1", ComputeAllocationResourceID: "res-1",
+			ResourceAmount: 4,
 		}},
 	})
-	// Cluster has the association but without the override's limits.
+	// Cluster has the association but without the quota's limits.
 	slurm := &fakeSlurmClient{existing: []client.Association{{
 		Account: "test-alloc", Cluster: "testcluster", User: "testuser",
 	}}}
@@ -526,6 +523,6 @@ func TestReconcilerRewritesAssociationWithDriftedLimits(t *testing.T) {
 		t.Fatalf("expected the drifted association to be rewritten, got %d writes", len(got))
 	}
 	if len(got[0].Limits.GrpTRES) != 1 || got[0].Limits.GrpTRES[0].Count != 4 {
-		t.Errorf("rewrite did not restore the override limits: %+v", got[0].Limits)
+		t.Errorf("rewrite did not restore the quota limits: %+v", got[0].Limits)
 	}
 }

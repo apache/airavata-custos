@@ -61,8 +61,8 @@ var _ CoreService = &CoreServiceMock{}
 //			CreateComputeAllocationMembershipFunc: func(ctx context.Context, m *models.ComputeAllocationMembership) (*models.ComputeAllocationMembership, error) {
 //				panic("mock out the CreateComputeAllocationMembership method")
 //			},
-//			CreateComputeAllocationMembershipResourceOverrideFunc: func(ctx context.Context, o *models.ComputeAllocationMembershipResourceOverride) (*models.ComputeAllocationMembershipResourceOverride, error) {
-//				panic("mock out the CreateComputeAllocationMembershipResourceOverride method")
+//			CreateComputeAllocationMembershipResourceQuotaFunc: func(ctx context.Context, o *models.ComputeAllocationMembershipResourceQuota) (*models.ComputeAllocationMembershipResourceQuota, error) {
+//				panic("mock out the CreateComputeAllocationMembershipResourceQuota method")
 //			},
 //			CreateComputeAllocationResourceFunc: func(ctx context.Context, resource *models.ComputeAllocationResource) (*models.ComputeAllocationResource, error) {
 //				panic("mock out the CreateComputeAllocationResource method")
@@ -118,8 +118,8 @@ var _ CoreService = &CoreServiceMock{}
 //			DeleteComputeAllocationMembershipFunc: func(ctx context.Context, id string) error {
 //				panic("mock out the DeleteComputeAllocationMembership method")
 //			},
-//			DeleteComputeAllocationMembershipResourceOverrideFunc: func(ctx context.Context, id string) error {
-//				panic("mock out the DeleteComputeAllocationMembershipResourceOverride method")
+//			DeleteComputeAllocationMembershipResourceQuotaFunc: func(ctx context.Context, membershipID string, resourceID string) error {
+//				panic("mock out the DeleteComputeAllocationMembershipResourceQuota method")
 //			},
 //			DeleteComputeAllocationResourceFunc: func(ctx context.Context, id string) error {
 //				panic("mock out the DeleteComputeAllocationResource method")
@@ -193,11 +193,8 @@ var _ CoreService = &CoreServiceMock{}
 //			GetComputeAllocationMembershipFunc: func(ctx context.Context, id string) (*models.ComputeAllocationMembership, error) {
 //				panic("mock out the GetComputeAllocationMembership method")
 //			},
-//			GetComputeAllocationMembershipResourceOverrideFunc: func(ctx context.Context, id string) (*models.ComputeAllocationMembershipResourceOverride, error) {
-//				panic("mock out the GetComputeAllocationMembershipResourceOverride method")
-//			},
-//			GetComputeAllocationMembershipResourceOverrideByPairFunc: func(ctx context.Context, membershipID string, resourceID string) (*models.ComputeAllocationMembershipResourceOverride, error) {
-//				panic("mock out the GetComputeAllocationMembershipResourceOverrideByPair method")
+//			GetComputeAllocationMembershipResourceQuotaByPairFunc: func(ctx context.Context, membershipID string, resourceID string) (*models.ComputeAllocationMembershipResourceQuota, error) {
+//				panic("mock out the GetComputeAllocationMembershipResourceQuotaByPair method")
 //			},
 //			GetComputeAllocationResourceFunc: func(ctx context.Context, id string) (*models.ComputeAllocationResource, error) {
 //				panic("mock out the GetComputeAllocationResource method")
@@ -364,17 +361,14 @@ var _ CoreService = &CoreServiceMock{}
 //			ListMembersForProjectFunc: func(ctx context.Context, projectID string) ([]store.ProjectMember, error) {
 //				panic("mock out the ListMembersForProject method")
 //			},
-//			ListOverridesForMembershipFunc: func(ctx context.Context, membershipID string) ([]models.ComputeAllocationMembershipResourceOverride, error) {
-//				panic("mock out the ListOverridesForMembership method")
-//			},
-//			ListOverridesForResourceFunc: func(ctx context.Context, resourceID string) ([]models.ComputeAllocationMembershipResourceOverride, error) {
-//				panic("mock out the ListOverridesForResource method")
-//			},
 //			ListPrivilegeHoldersFunc: func(ctx context.Context, privilege models.PrivilegeKey) ([]models.UserPrivilege, error) {
 //				panic("mock out the ListPrivilegeHolders method")
 //			},
 //			ListProjectsForParticipantFunc: func(ctx context.Context, userID string) ([]store.ProjectWithPI, error) {
 //				panic("mock out the ListProjectsForParticipant method")
+//			},
+//			ListQuotasForComputeAllocationMembershipFunc: func(ctx context.Context, membershipID string) ([]models.ComputeAllocationMembershipResourceQuota, error) {
+//				panic("mock out the ListQuotasForComputeAllocationMembership method")
 //			},
 //			ListRatesForResourceFunc: func(ctx context.Context, resourceID string) ([]models.ComputeAllocationResourceRate, error) {
 //				panic("mock out the ListRatesForResource method")
@@ -463,8 +457,8 @@ var _ CoreService = &CoreServiceMock{}
 //			UpdateComputeAllocationMembershipFunc: func(ctx context.Context, m *models.ComputeAllocationMembership) (*models.ComputeAllocationMembership, error) {
 //				panic("mock out the UpdateComputeAllocationMembership method")
 //			},
-//			UpdateComputeAllocationMembershipResourceOverrideFunc: func(ctx context.Context, o *models.ComputeAllocationMembershipResourceOverride) (*models.ComputeAllocationMembershipResourceOverride, error) {
-//				panic("mock out the UpdateComputeAllocationMembershipResourceOverride method")
+//			UpdateComputeAllocationMembershipResourceQuotaFunc: func(ctx context.Context, o *models.ComputeAllocationMembershipResourceQuota) (*models.ComputeAllocationMembershipResourceQuota, error) {
+//				panic("mock out the UpdateComputeAllocationMembershipResourceQuota method")
 //			},
 //			UpdateComputeAllocationMembershipStatusFunc: func(ctx context.Context, id string, status models.ComputeAllocationMembershipStatus) (*models.ComputeAllocationMembership, error) {
 //				panic("mock out the UpdateComputeAllocationMembershipStatus method")
@@ -566,8 +560,8 @@ type CoreServiceMock struct {
 	// CreateComputeAllocationMembershipFunc mocks the CreateComputeAllocationMembership method.
 	CreateComputeAllocationMembershipFunc func(ctx context.Context, m *models.ComputeAllocationMembership) (*models.ComputeAllocationMembership, error)
 
-	// CreateComputeAllocationMembershipResourceOverrideFunc mocks the CreateComputeAllocationMembershipResourceOverride method.
-	CreateComputeAllocationMembershipResourceOverrideFunc func(ctx context.Context, o *models.ComputeAllocationMembershipResourceOverride) (*models.ComputeAllocationMembershipResourceOverride, error)
+	// CreateComputeAllocationMembershipResourceQuotaFunc mocks the CreateComputeAllocationMembershipResourceQuota method.
+	CreateComputeAllocationMembershipResourceQuotaFunc func(ctx context.Context, o *models.ComputeAllocationMembershipResourceQuota) (*models.ComputeAllocationMembershipResourceQuota, error)
 
 	// CreateComputeAllocationResourceFunc mocks the CreateComputeAllocationResource method.
 	CreateComputeAllocationResourceFunc func(ctx context.Context, resource *models.ComputeAllocationResource) (*models.ComputeAllocationResource, error)
@@ -623,8 +617,8 @@ type CoreServiceMock struct {
 	// DeleteComputeAllocationMembershipFunc mocks the DeleteComputeAllocationMembership method.
 	DeleteComputeAllocationMembershipFunc func(ctx context.Context, id string) error
 
-	// DeleteComputeAllocationMembershipResourceOverrideFunc mocks the DeleteComputeAllocationMembershipResourceOverride method.
-	DeleteComputeAllocationMembershipResourceOverrideFunc func(ctx context.Context, id string) error
+	// DeleteComputeAllocationMembershipResourceQuotaFunc mocks the DeleteComputeAllocationMembershipResourceQuota method.
+	DeleteComputeAllocationMembershipResourceQuotaFunc func(ctx context.Context, membershipID string, resourceID string) error
 
 	// DeleteComputeAllocationResourceFunc mocks the DeleteComputeAllocationResource method.
 	DeleteComputeAllocationResourceFunc func(ctx context.Context, id string) error
@@ -698,11 +692,8 @@ type CoreServiceMock struct {
 	// GetComputeAllocationMembershipFunc mocks the GetComputeAllocationMembership method.
 	GetComputeAllocationMembershipFunc func(ctx context.Context, id string) (*models.ComputeAllocationMembership, error)
 
-	// GetComputeAllocationMembershipResourceOverrideFunc mocks the GetComputeAllocationMembershipResourceOverride method.
-	GetComputeAllocationMembershipResourceOverrideFunc func(ctx context.Context, id string) (*models.ComputeAllocationMembershipResourceOverride, error)
-
-	// GetComputeAllocationMembershipResourceOverrideByPairFunc mocks the GetComputeAllocationMembershipResourceOverrideByPair method.
-	GetComputeAllocationMembershipResourceOverrideByPairFunc func(ctx context.Context, membershipID string, resourceID string) (*models.ComputeAllocationMembershipResourceOverride, error)
+	// GetComputeAllocationMembershipResourceQuotaByPairFunc mocks the GetComputeAllocationMembershipResourceQuotaByPair method.
+	GetComputeAllocationMembershipResourceQuotaByPairFunc func(ctx context.Context, membershipID string, resourceID string) (*models.ComputeAllocationMembershipResourceQuota, error)
 
 	// GetComputeAllocationResourceFunc mocks the GetComputeAllocationResource method.
 	GetComputeAllocationResourceFunc func(ctx context.Context, id string) (*models.ComputeAllocationResource, error)
@@ -869,17 +860,14 @@ type CoreServiceMock struct {
 	// ListMembersForProjectFunc mocks the ListMembersForProject method.
 	ListMembersForProjectFunc func(ctx context.Context, projectID string) ([]store.ProjectMember, error)
 
-	// ListOverridesForMembershipFunc mocks the ListOverridesForMembership method.
-	ListOverridesForMembershipFunc func(ctx context.Context, membershipID string) ([]models.ComputeAllocationMembershipResourceOverride, error)
-
-	// ListOverridesForResourceFunc mocks the ListOverridesForResource method.
-	ListOverridesForResourceFunc func(ctx context.Context, resourceID string) ([]models.ComputeAllocationMembershipResourceOverride, error)
-
 	// ListPrivilegeHoldersFunc mocks the ListPrivilegeHolders method.
 	ListPrivilegeHoldersFunc func(ctx context.Context, privilege models.PrivilegeKey) ([]models.UserPrivilege, error)
 
 	// ListProjectsForParticipantFunc mocks the ListProjectsForParticipant method.
 	ListProjectsForParticipantFunc func(ctx context.Context, userID string) ([]store.ProjectWithPI, error)
+
+	// ListQuotasForComputeAllocationMembershipFunc mocks the ListQuotasForComputeAllocationMembership method.
+	ListQuotasForComputeAllocationMembershipFunc func(ctx context.Context, membershipID string) ([]models.ComputeAllocationMembershipResourceQuota, error)
 
 	// ListRatesForResourceFunc mocks the ListRatesForResource method.
 	ListRatesForResourceFunc func(ctx context.Context, resourceID string) ([]models.ComputeAllocationResourceRate, error)
@@ -968,8 +956,8 @@ type CoreServiceMock struct {
 	// UpdateComputeAllocationMembershipFunc mocks the UpdateComputeAllocationMembership method.
 	UpdateComputeAllocationMembershipFunc func(ctx context.Context, m *models.ComputeAllocationMembership) (*models.ComputeAllocationMembership, error)
 
-	// UpdateComputeAllocationMembershipResourceOverrideFunc mocks the UpdateComputeAllocationMembershipResourceOverride method.
-	UpdateComputeAllocationMembershipResourceOverrideFunc func(ctx context.Context, o *models.ComputeAllocationMembershipResourceOverride) (*models.ComputeAllocationMembershipResourceOverride, error)
+	// UpdateComputeAllocationMembershipResourceQuotaFunc mocks the UpdateComputeAllocationMembershipResourceQuota method.
+	UpdateComputeAllocationMembershipResourceQuotaFunc func(ctx context.Context, o *models.ComputeAllocationMembershipResourceQuota) (*models.ComputeAllocationMembershipResourceQuota, error)
 
 	// UpdateComputeAllocationMembershipStatusFunc mocks the UpdateComputeAllocationMembershipStatus method.
 	UpdateComputeAllocationMembershipStatusFunc func(ctx context.Context, id string, status models.ComputeAllocationMembershipStatus) (*models.ComputeAllocationMembership, error)
@@ -1138,12 +1126,12 @@ type CoreServiceMock struct {
 			// M is the m argument value.
 			M *models.ComputeAllocationMembership
 		}
-		// CreateComputeAllocationMembershipResourceOverride holds details about calls to the CreateComputeAllocationMembershipResourceOverride method.
-		CreateComputeAllocationMembershipResourceOverride []struct {
+		// CreateComputeAllocationMembershipResourceQuota holds details about calls to the CreateComputeAllocationMembershipResourceQuota method.
+		CreateComputeAllocationMembershipResourceQuota []struct {
 			// Ctx is the ctx argument value.
 			Ctx context.Context
 			// O is the o argument value.
-			O *models.ComputeAllocationMembershipResourceOverride
+			O *models.ComputeAllocationMembershipResourceQuota
 		}
 		// CreateComputeAllocationResource holds details about calls to the CreateComputeAllocationResource method.
 		CreateComputeAllocationResource []struct {
@@ -1285,12 +1273,14 @@ type CoreServiceMock struct {
 			// ID is the id argument value.
 			ID string
 		}
-		// DeleteComputeAllocationMembershipResourceOverride holds details about calls to the DeleteComputeAllocationMembershipResourceOverride method.
-		DeleteComputeAllocationMembershipResourceOverride []struct {
+		// DeleteComputeAllocationMembershipResourceQuota holds details about calls to the DeleteComputeAllocationMembershipResourceQuota method.
+		DeleteComputeAllocationMembershipResourceQuota []struct {
 			// Ctx is the ctx argument value.
 			Ctx context.Context
-			// ID is the id argument value.
-			ID string
+			// MembershipID is the membershipID argument value.
+			MembershipID string
+			// ResourceID is the resourceID argument value.
+			ResourceID string
 		}
 		// DeleteComputeAllocationResource holds details about calls to the DeleteComputeAllocationResource method.
 		DeleteComputeAllocationResource []struct {
@@ -1476,15 +1466,8 @@ type CoreServiceMock struct {
 			// ID is the id argument value.
 			ID string
 		}
-		// GetComputeAllocationMembershipResourceOverride holds details about calls to the GetComputeAllocationMembershipResourceOverride method.
-		GetComputeAllocationMembershipResourceOverride []struct {
-			// Ctx is the ctx argument value.
-			Ctx context.Context
-			// ID is the id argument value.
-			ID string
-		}
-		// GetComputeAllocationMembershipResourceOverrideByPair holds details about calls to the GetComputeAllocationMembershipResourceOverrideByPair method.
-		GetComputeAllocationMembershipResourceOverrideByPair []struct {
+		// GetComputeAllocationMembershipResourceQuotaByPair holds details about calls to the GetComputeAllocationMembershipResourceQuotaByPair method.
+		GetComputeAllocationMembershipResourceQuotaByPair []struct {
 			// Ctx is the ctx argument value.
 			Ctx context.Context
 			// MembershipID is the membershipID argument value.
@@ -1905,20 +1888,6 @@ type CoreServiceMock struct {
 			// ProjectID is the projectID argument value.
 			ProjectID string
 		}
-		// ListOverridesForMembership holds details about calls to the ListOverridesForMembership method.
-		ListOverridesForMembership []struct {
-			// Ctx is the ctx argument value.
-			Ctx context.Context
-			// MembershipID is the membershipID argument value.
-			MembershipID string
-		}
-		// ListOverridesForResource holds details about calls to the ListOverridesForResource method.
-		ListOverridesForResource []struct {
-			// Ctx is the ctx argument value.
-			Ctx context.Context
-			// ResourceID is the resourceID argument value.
-			ResourceID string
-		}
 		// ListPrivilegeHolders holds details about calls to the ListPrivilegeHolders method.
 		ListPrivilegeHolders []struct {
 			// Ctx is the ctx argument value.
@@ -1932,6 +1901,13 @@ type CoreServiceMock struct {
 			Ctx context.Context
 			// UserID is the userID argument value.
 			UserID string
+		}
+		// ListQuotasForComputeAllocationMembership holds details about calls to the ListQuotasForComputeAllocationMembership method.
+		ListQuotasForComputeAllocationMembership []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// MembershipID is the membershipID argument value.
+			MembershipID string
 		}
 		// ListRatesForResource holds details about calls to the ListRatesForResource method.
 		ListRatesForResource []struct {
@@ -2168,12 +2144,12 @@ type CoreServiceMock struct {
 			// M is the m argument value.
 			M *models.ComputeAllocationMembership
 		}
-		// UpdateComputeAllocationMembershipResourceOverride holds details about calls to the UpdateComputeAllocationMembershipResourceOverride method.
-		UpdateComputeAllocationMembershipResourceOverride []struct {
+		// UpdateComputeAllocationMembershipResourceQuota holds details about calls to the UpdateComputeAllocationMembershipResourceQuota method.
+		UpdateComputeAllocationMembershipResourceQuota []struct {
 			// Ctx is the ctx argument value.
 			Ctx context.Context
 			// O is the o argument value.
-			O *models.ComputeAllocationMembershipResourceOverride
+			O *models.ComputeAllocationMembershipResourceQuota
 		}
 		// UpdateComputeAllocationMembershipStatus holds details about calls to the UpdateComputeAllocationMembershipStatus method.
 		UpdateComputeAllocationMembershipStatus []struct {
@@ -2341,7 +2317,7 @@ type CoreServiceMock struct {
 	lockCreateComputeAllocationChangeRequestEvent              sync.RWMutex
 	lockCreateComputeAllocationDiff                            sync.RWMutex
 	lockCreateComputeAllocationMembership                      sync.RWMutex
-	lockCreateComputeAllocationMembershipResourceOverride      sync.RWMutex
+	lockCreateComputeAllocationMembershipResourceQuota         sync.RWMutex
 	lockCreateComputeAllocationResource                        sync.RWMutex
 	lockCreateComputeAllocationResourceRate                    sync.RWMutex
 	lockCreateComputeAllocationUsage                           sync.RWMutex
@@ -2360,7 +2336,7 @@ type CoreServiceMock struct {
 	lockDeleteComputeAllocationChangeRequestEvent              sync.RWMutex
 	lockDeleteComputeAllocationDiff                            sync.RWMutex
 	lockDeleteComputeAllocationMembership                      sync.RWMutex
-	lockDeleteComputeAllocationMembershipResourceOverride      sync.RWMutex
+	lockDeleteComputeAllocationMembershipResourceQuota         sync.RWMutex
 	lockDeleteComputeAllocationResource                        sync.RWMutex
 	lockDeleteComputeAllocationResourceRate                    sync.RWMutex
 	lockDeleteComputeAllocationUsage                           sync.RWMutex
@@ -2385,8 +2361,7 @@ type CoreServiceMock struct {
 	lockGetComputeAllocationChangeRequestEvent                 sync.RWMutex
 	lockGetComputeAllocationDiff                               sync.RWMutex
 	lockGetComputeAllocationMembership                         sync.RWMutex
-	lockGetComputeAllocationMembershipResourceOverride         sync.RWMutex
-	lockGetComputeAllocationMembershipResourceOverrideByPair   sync.RWMutex
+	lockGetComputeAllocationMembershipResourceQuotaByPair      sync.RWMutex
 	lockGetComputeAllocationResource                           sync.RWMutex
 	lockGetComputeAllocationResourceByNameAndCluster           sync.RWMutex
 	lockGetComputeAllocationResourceRate                       sync.RWMutex
@@ -2442,10 +2417,9 @@ type CoreServiceMock struct {
 	lockListComputeClusters                                    sync.RWMutex
 	lockListDiffsForAllocation                                 sync.RWMutex
 	lockListMembersForProject                                  sync.RWMutex
-	lockListOverridesForMembership                             sync.RWMutex
-	lockListOverridesForResource                               sync.RWMutex
 	lockListPrivilegeHolders                                   sync.RWMutex
 	lockListProjectsForParticipant                             sync.RWMutex
+	lockListQuotasForComputeAllocationMembership               sync.RWMutex
 	lockListRatesForResource                                   sync.RWMutex
 	lockListResourcesForAllocation                             sync.RWMutex
 	lockListRoleHolders                                        sync.RWMutex
@@ -2475,7 +2449,7 @@ type CoreServiceMock struct {
 	lockUpdateComputeAllocation                                sync.RWMutex
 	lockUpdateComputeAllocationChangeRequest                   sync.RWMutex
 	lockUpdateComputeAllocationMembership                      sync.RWMutex
-	lockUpdateComputeAllocationMembershipResourceOverride      sync.RWMutex
+	lockUpdateComputeAllocationMembershipResourceQuota         sync.RWMutex
 	lockUpdateComputeAllocationMembershipStatus                sync.RWMutex
 	lockUpdateComputeAllocationResource                        sync.RWMutex
 	lockUpdateComputeAllocationResourceRate                    sync.RWMutex
@@ -3004,39 +2978,39 @@ func (mock *CoreServiceMock) CreateComputeAllocationMembershipCalls() []struct {
 	return calls
 }
 
-// CreateComputeAllocationMembershipResourceOverride calls CreateComputeAllocationMembershipResourceOverrideFunc.
-func (mock *CoreServiceMock) CreateComputeAllocationMembershipResourceOverride(ctx context.Context, o *models.ComputeAllocationMembershipResourceOverride) (*models.ComputeAllocationMembershipResourceOverride, error) {
-	if mock.CreateComputeAllocationMembershipResourceOverrideFunc == nil {
-		panic("CoreServiceMock.CreateComputeAllocationMembershipResourceOverrideFunc: method is nil but CoreService.CreateComputeAllocationMembershipResourceOverride was just called")
+// CreateComputeAllocationMembershipResourceQuota calls CreateComputeAllocationMembershipResourceQuotaFunc.
+func (mock *CoreServiceMock) CreateComputeAllocationMembershipResourceQuota(ctx context.Context, o *models.ComputeAllocationMembershipResourceQuota) (*models.ComputeAllocationMembershipResourceQuota, error) {
+	if mock.CreateComputeAllocationMembershipResourceQuotaFunc == nil {
+		panic("CoreServiceMock.CreateComputeAllocationMembershipResourceQuotaFunc: method is nil but CoreService.CreateComputeAllocationMembershipResourceQuota was just called")
 	}
 	callInfo := struct {
 		Ctx context.Context
-		O   *models.ComputeAllocationMembershipResourceOverride
+		O   *models.ComputeAllocationMembershipResourceQuota
 	}{
 		Ctx: ctx,
 		O:   o,
 	}
-	mock.lockCreateComputeAllocationMembershipResourceOverride.Lock()
-	mock.calls.CreateComputeAllocationMembershipResourceOverride = append(mock.calls.CreateComputeAllocationMembershipResourceOverride, callInfo)
-	mock.lockCreateComputeAllocationMembershipResourceOverride.Unlock()
-	return mock.CreateComputeAllocationMembershipResourceOverrideFunc(ctx, o)
+	mock.lockCreateComputeAllocationMembershipResourceQuota.Lock()
+	mock.calls.CreateComputeAllocationMembershipResourceQuota = append(mock.calls.CreateComputeAllocationMembershipResourceQuota, callInfo)
+	mock.lockCreateComputeAllocationMembershipResourceQuota.Unlock()
+	return mock.CreateComputeAllocationMembershipResourceQuotaFunc(ctx, o)
 }
 
-// CreateComputeAllocationMembershipResourceOverrideCalls gets all the calls that were made to CreateComputeAllocationMembershipResourceOverride.
+// CreateComputeAllocationMembershipResourceQuotaCalls gets all the calls that were made to CreateComputeAllocationMembershipResourceQuota.
 // Check the length with:
 //
-//	len(mockedCoreService.CreateComputeAllocationMembershipResourceOverrideCalls())
-func (mock *CoreServiceMock) CreateComputeAllocationMembershipResourceOverrideCalls() []struct {
+//	len(mockedCoreService.CreateComputeAllocationMembershipResourceQuotaCalls())
+func (mock *CoreServiceMock) CreateComputeAllocationMembershipResourceQuotaCalls() []struct {
 	Ctx context.Context
-	O   *models.ComputeAllocationMembershipResourceOverride
+	O   *models.ComputeAllocationMembershipResourceQuota
 } {
 	var calls []struct {
 		Ctx context.Context
-		O   *models.ComputeAllocationMembershipResourceOverride
+		O   *models.ComputeAllocationMembershipResourceQuota
 	}
-	mock.lockCreateComputeAllocationMembershipResourceOverride.RLock()
-	calls = mock.calls.CreateComputeAllocationMembershipResourceOverride
-	mock.lockCreateComputeAllocationMembershipResourceOverride.RUnlock()
+	mock.lockCreateComputeAllocationMembershipResourceQuota.RLock()
+	calls = mock.calls.CreateComputeAllocationMembershipResourceQuota
+	mock.lockCreateComputeAllocationMembershipResourceQuota.RUnlock()
 	return calls
 }
 
@@ -3716,39 +3690,43 @@ func (mock *CoreServiceMock) DeleteComputeAllocationMembershipCalls() []struct {
 	return calls
 }
 
-// DeleteComputeAllocationMembershipResourceOverride calls DeleteComputeAllocationMembershipResourceOverrideFunc.
-func (mock *CoreServiceMock) DeleteComputeAllocationMembershipResourceOverride(ctx context.Context, id string) error {
-	if mock.DeleteComputeAllocationMembershipResourceOverrideFunc == nil {
-		panic("CoreServiceMock.DeleteComputeAllocationMembershipResourceOverrideFunc: method is nil but CoreService.DeleteComputeAllocationMembershipResourceOverride was just called")
+// DeleteComputeAllocationMembershipResourceQuota calls DeleteComputeAllocationMembershipResourceQuotaFunc.
+func (mock *CoreServiceMock) DeleteComputeAllocationMembershipResourceQuota(ctx context.Context, membershipID string, resourceID string) error {
+	if mock.DeleteComputeAllocationMembershipResourceQuotaFunc == nil {
+		panic("CoreServiceMock.DeleteComputeAllocationMembershipResourceQuotaFunc: method is nil but CoreService.DeleteComputeAllocationMembershipResourceQuota was just called")
 	}
 	callInfo := struct {
-		Ctx context.Context
-		ID  string
+		Ctx          context.Context
+		MembershipID string
+		ResourceID   string
 	}{
-		Ctx: ctx,
-		ID:  id,
+		Ctx:          ctx,
+		MembershipID: membershipID,
+		ResourceID:   resourceID,
 	}
-	mock.lockDeleteComputeAllocationMembershipResourceOverride.Lock()
-	mock.calls.DeleteComputeAllocationMembershipResourceOverride = append(mock.calls.DeleteComputeAllocationMembershipResourceOverride, callInfo)
-	mock.lockDeleteComputeAllocationMembershipResourceOverride.Unlock()
-	return mock.DeleteComputeAllocationMembershipResourceOverrideFunc(ctx, id)
+	mock.lockDeleteComputeAllocationMembershipResourceQuota.Lock()
+	mock.calls.DeleteComputeAllocationMembershipResourceQuota = append(mock.calls.DeleteComputeAllocationMembershipResourceQuota, callInfo)
+	mock.lockDeleteComputeAllocationMembershipResourceQuota.Unlock()
+	return mock.DeleteComputeAllocationMembershipResourceQuotaFunc(ctx, membershipID, resourceID)
 }
 
-// DeleteComputeAllocationMembershipResourceOverrideCalls gets all the calls that were made to DeleteComputeAllocationMembershipResourceOverride.
+// DeleteComputeAllocationMembershipResourceQuotaCalls gets all the calls that were made to DeleteComputeAllocationMembershipResourceQuota.
 // Check the length with:
 //
-//	len(mockedCoreService.DeleteComputeAllocationMembershipResourceOverrideCalls())
-func (mock *CoreServiceMock) DeleteComputeAllocationMembershipResourceOverrideCalls() []struct {
-	Ctx context.Context
-	ID  string
+//	len(mockedCoreService.DeleteComputeAllocationMembershipResourceQuotaCalls())
+func (mock *CoreServiceMock) DeleteComputeAllocationMembershipResourceQuotaCalls() []struct {
+	Ctx          context.Context
+	MembershipID string
+	ResourceID   string
 } {
 	var calls []struct {
-		Ctx context.Context
-		ID  string
+		Ctx          context.Context
+		MembershipID string
+		ResourceID   string
 	}
-	mock.lockDeleteComputeAllocationMembershipResourceOverride.RLock()
-	calls = mock.calls.DeleteComputeAllocationMembershipResourceOverride
-	mock.lockDeleteComputeAllocationMembershipResourceOverride.RUnlock()
+	mock.lockDeleteComputeAllocationMembershipResourceQuota.RLock()
+	calls = mock.calls.DeleteComputeAllocationMembershipResourceQuota
+	mock.lockDeleteComputeAllocationMembershipResourceQuota.RUnlock()
 	return calls
 }
 
@@ -4648,46 +4626,10 @@ func (mock *CoreServiceMock) GetComputeAllocationMembershipCalls() []struct {
 	return calls
 }
 
-// GetComputeAllocationMembershipResourceOverride calls GetComputeAllocationMembershipResourceOverrideFunc.
-func (mock *CoreServiceMock) GetComputeAllocationMembershipResourceOverride(ctx context.Context, id string) (*models.ComputeAllocationMembershipResourceOverride, error) {
-	if mock.GetComputeAllocationMembershipResourceOverrideFunc == nil {
-		panic("CoreServiceMock.GetComputeAllocationMembershipResourceOverrideFunc: method is nil but CoreService.GetComputeAllocationMembershipResourceOverride was just called")
-	}
-	callInfo := struct {
-		Ctx context.Context
-		ID  string
-	}{
-		Ctx: ctx,
-		ID:  id,
-	}
-	mock.lockGetComputeAllocationMembershipResourceOverride.Lock()
-	mock.calls.GetComputeAllocationMembershipResourceOverride = append(mock.calls.GetComputeAllocationMembershipResourceOverride, callInfo)
-	mock.lockGetComputeAllocationMembershipResourceOverride.Unlock()
-	return mock.GetComputeAllocationMembershipResourceOverrideFunc(ctx, id)
-}
-
-// GetComputeAllocationMembershipResourceOverrideCalls gets all the calls that were made to GetComputeAllocationMembershipResourceOverride.
-// Check the length with:
-//
-//	len(mockedCoreService.GetComputeAllocationMembershipResourceOverrideCalls())
-func (mock *CoreServiceMock) GetComputeAllocationMembershipResourceOverrideCalls() []struct {
-	Ctx context.Context
-	ID  string
-} {
-	var calls []struct {
-		Ctx context.Context
-		ID  string
-	}
-	mock.lockGetComputeAllocationMembershipResourceOverride.RLock()
-	calls = mock.calls.GetComputeAllocationMembershipResourceOverride
-	mock.lockGetComputeAllocationMembershipResourceOverride.RUnlock()
-	return calls
-}
-
-// GetComputeAllocationMembershipResourceOverrideByPair calls GetComputeAllocationMembershipResourceOverrideByPairFunc.
-func (mock *CoreServiceMock) GetComputeAllocationMembershipResourceOverrideByPair(ctx context.Context, membershipID string, resourceID string) (*models.ComputeAllocationMembershipResourceOverride, error) {
-	if mock.GetComputeAllocationMembershipResourceOverrideByPairFunc == nil {
-		panic("CoreServiceMock.GetComputeAllocationMembershipResourceOverrideByPairFunc: method is nil but CoreService.GetComputeAllocationMembershipResourceOverrideByPair was just called")
+// GetComputeAllocationMembershipResourceQuotaByPair calls GetComputeAllocationMembershipResourceQuotaByPairFunc.
+func (mock *CoreServiceMock) GetComputeAllocationMembershipResourceQuotaByPair(ctx context.Context, membershipID string, resourceID string) (*models.ComputeAllocationMembershipResourceQuota, error) {
+	if mock.GetComputeAllocationMembershipResourceQuotaByPairFunc == nil {
+		panic("CoreServiceMock.GetComputeAllocationMembershipResourceQuotaByPairFunc: method is nil but CoreService.GetComputeAllocationMembershipResourceQuotaByPair was just called")
 	}
 	callInfo := struct {
 		Ctx          context.Context
@@ -4698,17 +4640,17 @@ func (mock *CoreServiceMock) GetComputeAllocationMembershipResourceOverrideByPai
 		MembershipID: membershipID,
 		ResourceID:   resourceID,
 	}
-	mock.lockGetComputeAllocationMembershipResourceOverrideByPair.Lock()
-	mock.calls.GetComputeAllocationMembershipResourceOverrideByPair = append(mock.calls.GetComputeAllocationMembershipResourceOverrideByPair, callInfo)
-	mock.lockGetComputeAllocationMembershipResourceOverrideByPair.Unlock()
-	return mock.GetComputeAllocationMembershipResourceOverrideByPairFunc(ctx, membershipID, resourceID)
+	mock.lockGetComputeAllocationMembershipResourceQuotaByPair.Lock()
+	mock.calls.GetComputeAllocationMembershipResourceQuotaByPair = append(mock.calls.GetComputeAllocationMembershipResourceQuotaByPair, callInfo)
+	mock.lockGetComputeAllocationMembershipResourceQuotaByPair.Unlock()
+	return mock.GetComputeAllocationMembershipResourceQuotaByPairFunc(ctx, membershipID, resourceID)
 }
 
-// GetComputeAllocationMembershipResourceOverrideByPairCalls gets all the calls that were made to GetComputeAllocationMembershipResourceOverrideByPair.
+// GetComputeAllocationMembershipResourceQuotaByPairCalls gets all the calls that were made to GetComputeAllocationMembershipResourceQuotaByPair.
 // Check the length with:
 //
-//	len(mockedCoreService.GetComputeAllocationMembershipResourceOverrideByPairCalls())
-func (mock *CoreServiceMock) GetComputeAllocationMembershipResourceOverrideByPairCalls() []struct {
+//	len(mockedCoreService.GetComputeAllocationMembershipResourceQuotaByPairCalls())
+func (mock *CoreServiceMock) GetComputeAllocationMembershipResourceQuotaByPairCalls() []struct {
 	Ctx          context.Context
 	MembershipID string
 	ResourceID   string
@@ -4718,9 +4660,9 @@ func (mock *CoreServiceMock) GetComputeAllocationMembershipResourceOverrideByPai
 		MembershipID string
 		ResourceID   string
 	}
-	mock.lockGetComputeAllocationMembershipResourceOverrideByPair.RLock()
-	calls = mock.calls.GetComputeAllocationMembershipResourceOverrideByPair
-	mock.lockGetComputeAllocationMembershipResourceOverrideByPair.RUnlock()
+	mock.lockGetComputeAllocationMembershipResourceQuotaByPair.RLock()
+	calls = mock.calls.GetComputeAllocationMembershipResourceQuotaByPair
+	mock.lockGetComputeAllocationMembershipResourceQuotaByPair.RUnlock()
 	return calls
 }
 
@@ -6760,78 +6702,6 @@ func (mock *CoreServiceMock) ListMembersForProjectCalls() []struct {
 	return calls
 }
 
-// ListOverridesForMembership calls ListOverridesForMembershipFunc.
-func (mock *CoreServiceMock) ListOverridesForMembership(ctx context.Context, membershipID string) ([]models.ComputeAllocationMembershipResourceOverride, error) {
-	if mock.ListOverridesForMembershipFunc == nil {
-		panic("CoreServiceMock.ListOverridesForMembershipFunc: method is nil but CoreService.ListOverridesForMembership was just called")
-	}
-	callInfo := struct {
-		Ctx          context.Context
-		MembershipID string
-	}{
-		Ctx:          ctx,
-		MembershipID: membershipID,
-	}
-	mock.lockListOverridesForMembership.Lock()
-	mock.calls.ListOverridesForMembership = append(mock.calls.ListOverridesForMembership, callInfo)
-	mock.lockListOverridesForMembership.Unlock()
-	return mock.ListOverridesForMembershipFunc(ctx, membershipID)
-}
-
-// ListOverridesForMembershipCalls gets all the calls that were made to ListOverridesForMembership.
-// Check the length with:
-//
-//	len(mockedCoreService.ListOverridesForMembershipCalls())
-func (mock *CoreServiceMock) ListOverridesForMembershipCalls() []struct {
-	Ctx          context.Context
-	MembershipID string
-} {
-	var calls []struct {
-		Ctx          context.Context
-		MembershipID string
-	}
-	mock.lockListOverridesForMembership.RLock()
-	calls = mock.calls.ListOverridesForMembership
-	mock.lockListOverridesForMembership.RUnlock()
-	return calls
-}
-
-// ListOverridesForResource calls ListOverridesForResourceFunc.
-func (mock *CoreServiceMock) ListOverridesForResource(ctx context.Context, resourceID string) ([]models.ComputeAllocationMembershipResourceOverride, error) {
-	if mock.ListOverridesForResourceFunc == nil {
-		panic("CoreServiceMock.ListOverridesForResourceFunc: method is nil but CoreService.ListOverridesForResource was just called")
-	}
-	callInfo := struct {
-		Ctx        context.Context
-		ResourceID string
-	}{
-		Ctx:        ctx,
-		ResourceID: resourceID,
-	}
-	mock.lockListOverridesForResource.Lock()
-	mock.calls.ListOverridesForResource = append(mock.calls.ListOverridesForResource, callInfo)
-	mock.lockListOverridesForResource.Unlock()
-	return mock.ListOverridesForResourceFunc(ctx, resourceID)
-}
-
-// ListOverridesForResourceCalls gets all the calls that were made to ListOverridesForResource.
-// Check the length with:
-//
-//	len(mockedCoreService.ListOverridesForResourceCalls())
-func (mock *CoreServiceMock) ListOverridesForResourceCalls() []struct {
-	Ctx        context.Context
-	ResourceID string
-} {
-	var calls []struct {
-		Ctx        context.Context
-		ResourceID string
-	}
-	mock.lockListOverridesForResource.RLock()
-	calls = mock.calls.ListOverridesForResource
-	mock.lockListOverridesForResource.RUnlock()
-	return calls
-}
-
 // ListPrivilegeHolders calls ListPrivilegeHoldersFunc.
 func (mock *CoreServiceMock) ListPrivilegeHolders(ctx context.Context, privilege models.PrivilegeKey) ([]models.UserPrivilege, error) {
 	if mock.ListPrivilegeHoldersFunc == nil {
@@ -6901,6 +6771,42 @@ func (mock *CoreServiceMock) ListProjectsForParticipantCalls() []struct {
 	mock.lockListProjectsForParticipant.RLock()
 	calls = mock.calls.ListProjectsForParticipant
 	mock.lockListProjectsForParticipant.RUnlock()
+	return calls
+}
+
+// ListQuotasForComputeAllocationMembership calls ListQuotasForComputeAllocationMembershipFunc.
+func (mock *CoreServiceMock) ListQuotasForComputeAllocationMembership(ctx context.Context, membershipID string) ([]models.ComputeAllocationMembershipResourceQuota, error) {
+	if mock.ListQuotasForComputeAllocationMembershipFunc == nil {
+		panic("CoreServiceMock.ListQuotasForComputeAllocationMembershipFunc: method is nil but CoreService.ListQuotasForComputeAllocationMembership was just called")
+	}
+	callInfo := struct {
+		Ctx          context.Context
+		MembershipID string
+	}{
+		Ctx:          ctx,
+		MembershipID: membershipID,
+	}
+	mock.lockListQuotasForComputeAllocationMembership.Lock()
+	mock.calls.ListQuotasForComputeAllocationMembership = append(mock.calls.ListQuotasForComputeAllocationMembership, callInfo)
+	mock.lockListQuotasForComputeAllocationMembership.Unlock()
+	return mock.ListQuotasForComputeAllocationMembershipFunc(ctx, membershipID)
+}
+
+// ListQuotasForComputeAllocationMembershipCalls gets all the calls that were made to ListQuotasForComputeAllocationMembership.
+// Check the length with:
+//
+//	len(mockedCoreService.ListQuotasForComputeAllocationMembershipCalls())
+func (mock *CoreServiceMock) ListQuotasForComputeAllocationMembershipCalls() []struct {
+	Ctx          context.Context
+	MembershipID string
+} {
+	var calls []struct {
+		Ctx          context.Context
+		MembershipID string
+	}
+	mock.lockListQuotasForComputeAllocationMembership.RLock()
+	calls = mock.calls.ListQuotasForComputeAllocationMembership
+	mock.lockListQuotasForComputeAllocationMembership.RUnlock()
 	return calls
 }
 
@@ -8011,39 +7917,39 @@ func (mock *CoreServiceMock) UpdateComputeAllocationMembershipCalls() []struct {
 	return calls
 }
 
-// UpdateComputeAllocationMembershipResourceOverride calls UpdateComputeAllocationMembershipResourceOverrideFunc.
-func (mock *CoreServiceMock) UpdateComputeAllocationMembershipResourceOverride(ctx context.Context, o *models.ComputeAllocationMembershipResourceOverride) (*models.ComputeAllocationMembershipResourceOverride, error) {
-	if mock.UpdateComputeAllocationMembershipResourceOverrideFunc == nil {
-		panic("CoreServiceMock.UpdateComputeAllocationMembershipResourceOverrideFunc: method is nil but CoreService.UpdateComputeAllocationMembershipResourceOverride was just called")
+// UpdateComputeAllocationMembershipResourceQuota calls UpdateComputeAllocationMembershipResourceQuotaFunc.
+func (mock *CoreServiceMock) UpdateComputeAllocationMembershipResourceQuota(ctx context.Context, o *models.ComputeAllocationMembershipResourceQuota) (*models.ComputeAllocationMembershipResourceQuota, error) {
+	if mock.UpdateComputeAllocationMembershipResourceQuotaFunc == nil {
+		panic("CoreServiceMock.UpdateComputeAllocationMembershipResourceQuotaFunc: method is nil but CoreService.UpdateComputeAllocationMembershipResourceQuota was just called")
 	}
 	callInfo := struct {
 		Ctx context.Context
-		O   *models.ComputeAllocationMembershipResourceOverride
+		O   *models.ComputeAllocationMembershipResourceQuota
 	}{
 		Ctx: ctx,
 		O:   o,
 	}
-	mock.lockUpdateComputeAllocationMembershipResourceOverride.Lock()
-	mock.calls.UpdateComputeAllocationMembershipResourceOverride = append(mock.calls.UpdateComputeAllocationMembershipResourceOverride, callInfo)
-	mock.lockUpdateComputeAllocationMembershipResourceOverride.Unlock()
-	return mock.UpdateComputeAllocationMembershipResourceOverrideFunc(ctx, o)
+	mock.lockUpdateComputeAllocationMembershipResourceQuota.Lock()
+	mock.calls.UpdateComputeAllocationMembershipResourceQuota = append(mock.calls.UpdateComputeAllocationMembershipResourceQuota, callInfo)
+	mock.lockUpdateComputeAllocationMembershipResourceQuota.Unlock()
+	return mock.UpdateComputeAllocationMembershipResourceQuotaFunc(ctx, o)
 }
 
-// UpdateComputeAllocationMembershipResourceOverrideCalls gets all the calls that were made to UpdateComputeAllocationMembershipResourceOverride.
+// UpdateComputeAllocationMembershipResourceQuotaCalls gets all the calls that were made to UpdateComputeAllocationMembershipResourceQuota.
 // Check the length with:
 //
-//	len(mockedCoreService.UpdateComputeAllocationMembershipResourceOverrideCalls())
-func (mock *CoreServiceMock) UpdateComputeAllocationMembershipResourceOverrideCalls() []struct {
+//	len(mockedCoreService.UpdateComputeAllocationMembershipResourceQuotaCalls())
+func (mock *CoreServiceMock) UpdateComputeAllocationMembershipResourceQuotaCalls() []struct {
 	Ctx context.Context
-	O   *models.ComputeAllocationMembershipResourceOverride
+	O   *models.ComputeAllocationMembershipResourceQuota
 } {
 	var calls []struct {
 		Ctx context.Context
-		O   *models.ComputeAllocationMembershipResourceOverride
+		O   *models.ComputeAllocationMembershipResourceQuota
 	}
-	mock.lockUpdateComputeAllocationMembershipResourceOverride.RLock()
-	calls = mock.calls.UpdateComputeAllocationMembershipResourceOverride
-	mock.lockUpdateComputeAllocationMembershipResourceOverride.RUnlock()
+	mock.lockUpdateComputeAllocationMembershipResourceQuota.RLock()
+	calls = mock.calls.UpdateComputeAllocationMembershipResourceQuota
+	mock.lockUpdateComputeAllocationMembershipResourceQuota.RUnlock()
 	return calls
 }
 

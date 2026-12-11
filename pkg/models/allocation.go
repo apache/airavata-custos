@@ -153,12 +153,11 @@ type ComputeAllocationUsage struct { // Represents the usage of a compute alloca
 	ComputeAllocationResourceID string    `json:"compute_allocation_resource_id" db:"compute_allocation_resource_id"` // The specific resource consumed, e.g., 20 CPU hours, 10 GPU hours, etc.
 }
 
-type ComputeAllocationMembershipResourceOverride struct {
+type ComputeAllocationMembershipResourceQuota struct {
 	ID                            string `json:"id"                             db:"id"`
 	ComputeAllocationMembershipID string `json:"compute_allocation_membership_id" db:"compute_allocation_membership_id"`
 	ComputeAllocationResourceID   string `json:"compute_allocation_resource_id" db:"compute_allocation_resource_id"`
-	OverrideResourceAmount        int64  `json:"override_resource_amount"         db:"override_resource_amount"` // The overridden amount of the resource for the user (e.g., number of CPUs, GPUs).
-	OverrideResourceTime          int64  `json:"override_resource_time"           db:"override_resource_time"`   // The overridden wall-clock time in minutes that the resource amount is granted for.
+	ResourceAmount                int64  `json:"resource_amount"         db:"resource_amount"` // The member's quota of the resource (e.g., number of CPUs, GPUs).
 }
 
 type ComputeAllocationMembership struct {

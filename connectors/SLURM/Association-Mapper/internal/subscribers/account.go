@@ -237,13 +237,13 @@ func (a *AssociationSubscriber) handleComputeAllocationResourceMappingCreated(ct
 
 	err = a.slurmClient.UpsertAssociation(association)
 	if err != nil {
-		slog.ErrorContext(ctx, "Failed to upsert association for membership resource override creation", "error", err)
+		slog.ErrorContext(ctx, "Failed to upsert association for compute allocation resource mapping creation", "error", err)
 		span.RecordError(err)
 		span.SetStatus(codes.Error, err.Error())
 		a.recordAuditEvent(ctx, "ComputeAllocationResourceMappingCreationFailed", "compute_allocation_resource_mapping", mapping.ID, "Failed to upsert association. Error: "+err.Error())
 		return err
 	} else {
-		slog.InfoContext(ctx, "Successfully upserted association for membership resource override creation", "association", association)
+		slog.InfoContext(ctx, "Successfully upserted association for compute allocation resource mapping creation", "association", association)
 		a.recordAuditEvent(ctx, "ComputeAllocationResourceMappingCreationSucceeded", "compute_allocation_resource_mapping", mapping.ID, "Successfully upserted association for compute allocation resource mapping creation")
 	}
 	return nil

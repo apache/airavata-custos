@@ -91,17 +91,19 @@ func (s *Server) deleteComputeAllocation(w http.ResponseWriter, r *http.Request)
 // @Security	BearerAuth
 // @Accept	json
 // @Produce	json
+// @Param	id	path	string	true	"Compute allocation ID"
 // @Param	request	body	models.ComputeAllocationDiff	true	"Diff payload"
 // @Success	201	{object}	models.ComputeAllocationDiff
 // @Failure	400	{object}	object{error=string}
 // @Failure	404	{object}	object{error=string}
-// @Router	/compute-allocation-diffs [post]
+// @Router	/compute-allocations/{id}/diffs [post]
 func (s *Server) createComputeAllocationDiff(w http.ResponseWriter, r *http.Request) {
 	var diff models.ComputeAllocationDiff
 	if err := common.DecodeJSON(r, &diff); err != nil {
 		common.WriteError(w, http.StatusBadRequest, err)
 		return
 	}
+	diff.ComputeAllocationID = r.PathValue("id")
 	created, err := s.svc.CreateComputeAllocationDiff(r.Context(), &diff)
 	if err != nil {
 		common.WriteServiceError(w, err)

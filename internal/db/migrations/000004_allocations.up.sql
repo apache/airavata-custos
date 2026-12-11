@@ -174,23 +174,22 @@ CREATE INDEX IF NOT EXISTS idx_compute_allocation_usages_user ON compute_allocat
 CREATE INDEX IF NOT EXISTS idx_compute_allocation_usages_job ON compute_allocation_usages (job_id);
 CREATE INDEX IF NOT EXISTS idx_compute_allocation_usages_resource ON compute_allocation_usages (compute_allocation_resource_id);
 
-CREATE TABLE IF NOT EXISTS compute_allocation_membership_resource_overrides
+CREATE TABLE IF NOT EXISTS compute_allocation_membership_resource_quotas
 (
     id                               VARCHAR(255) NOT NULL,
     compute_allocation_membership_id VARCHAR(255) NOT NULL,
     compute_allocation_resource_id   VARCHAR(255) NOT NULL,
-    override_resource_amount         BIGINT       NOT NULL DEFAULT 0,
-    override_resource_time           BIGINT       NOT NULL DEFAULT 0,
+    resource_amount                  BIGINT       NOT NULL DEFAULT 0,
     created_at                       TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     updated_at                       TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     PRIMARY KEY (id),
-    CONSTRAINT uq_camro_membership_resource UNIQUE (compute_allocation_membership_id, compute_allocation_resource_id),
-    CONSTRAINT fk_camro_membership FOREIGN KEY (compute_allocation_membership_id)
+    CONSTRAINT uq_camrq_membership_resource UNIQUE (compute_allocation_membership_id, compute_allocation_resource_id),
+    CONSTRAINT fk_camrq_membership FOREIGN KEY (compute_allocation_membership_id)
         REFERENCES compute_allocation_memberships (id) ON DELETE CASCADE,
-    CONSTRAINT fk_camro_resource FOREIGN KEY (compute_allocation_resource_id)
+    CONSTRAINT fk_camrq_resource FOREIGN KEY (compute_allocation_resource_id)
         REFERENCES compute_allocation_resources (id) ON DELETE CASCADE
 );
-CREATE INDEX IF NOT EXISTS idx_camro_resource ON compute_allocation_membership_resource_overrides (compute_allocation_resource_id);
+CREATE INDEX IF NOT EXISTS idx_camrq_resource ON compute_allocation_membership_resource_quotas (compute_allocation_resource_id);
 
 CREATE OR REPLACE TRIGGER trg_compute_allocations_updated_at
     BEFORE UPDATE ON compute_allocations
@@ -204,8 +203,8 @@ CREATE OR REPLACE TRIGGER trg_compute_allocation_resource_rates_updated_at
     BEFORE UPDATE ON compute_allocation_resource_rates
     FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 
-CREATE OR REPLACE TRIGGER trg_compute_allocation_membership_resource_overrides_updated_at
-    BEFORE UPDATE ON compute_allocation_membership_resource_overrides
+CREATE OR REPLACE TRIGGER trg_compute_allocation_membership_resource_quotas_updated_at
+    BEFORE UPDATE ON compute_allocation_membership_resource_quotas
     FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 
 -- One row per role: the PI and tags are project-wide (compute_allocation_id

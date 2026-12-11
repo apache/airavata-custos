@@ -87,7 +87,7 @@ func truncateAll(t *testing.T, database *sqlx.DB) {
 		"amie_processing_events",
 		"amie_packets",
 		"amie_user_dns",
-		"compute_allocation_membership_resource_overrides",
+		"compute_allocation_membership_resource_quotas",
 		"compute_allocation_usages",
 		"project_memberships",
 		"compute_allocation_memberships",

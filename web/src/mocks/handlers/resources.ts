@@ -21,7 +21,7 @@ import {
   type ComputeAllocationResourceRate,
   zComputeAllocationResource,
   zComputeAllocationResourceRate,
-  zPostComputeAllocationResourceRatesBody,
+  zPostComputeAllocationResourcesByIdRatesBody,
 } from "@/generated/core/zod.gen";
 import { http, HttpResponse } from "msw";
 import { z } from "zod";
@@ -78,8 +78,8 @@ export const resourcesHandlers = [
     return HttpResponse.json(ratesFor(id));
   }),
 
-  http.post("*/api/v1/compute-allocation-resource-rates", async ({ request }) => {
-    const body = zPostComputeAllocationResourceRatesBody.parse(await request.json());
+  http.post("*/api/v1/compute-allocation-resources/:id/rates", async ({ request }) => {
+    const body = zPostComputeAllocationResourcesByIdRatesBody.parse(await request.json());
     const created: ComputeAllocationResourceRate = {
       id: `rate-${Date.now()}`,
       compute_allocation_resource_id: String(body.compute_allocation_resource_id),

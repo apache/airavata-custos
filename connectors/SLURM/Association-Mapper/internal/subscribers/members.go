@@ -91,22 +91,21 @@ func (a *AssociationSubscriber) handleComputeAllocationMembershipCreated(ctx con
 	return nil
 }
 
-func (a *AssociationSubscriber) handleComputeAllocationMembershipResourceOverrideCreated(ctx context.Context, override models.ComputeAllocationMembershipResourceOverride) error {
+func (a *AssociationSubscriber) handleComputeAllocationMembershipResourceQuotaCreated(ctx context.Context, quota models.ComputeAllocationMembershipResourceQuota) error {
 	ctx = audit.WithSource(ctx, "slurm")
-	ctx, span := tracing.Start(ctx, "slurm.compute_allocation_membership_resource_override_create")
+	ctx, span := tracing.Start(ctx, "slurm.compute_allocation_membership_resource_quota_create")
 	defer span.End()
 
-	slog.InfoContext(ctx, "Received compute allocation membership resource override creation event", "override", override)
+	slog.InfoContext(ctx, "Received compute allocation membership resource quota creation event", "quota", quota)
 
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	// TODO: read per-resource override via
-	membership, err := a.coreService.GetComputeAllocationMembership(ctx, override.ComputeAllocationMembershipID)
+	membership, err := a.coreService.GetComputeAllocationMembership(ctx, quota.ComputeAllocationMembershipID)
 	if err != nil {
-		slog.ErrorContext(ctx, "Failed to get compute allocation membership for resource override creation", "error", err)
+		slog.ErrorContext(ctx, "Failed to get compute allocation membership for resource quota creation", "error", err)
 		span.RecordError(err)
 		span.SetStatus(codes.Error, err.Error())
-		a.recordAuditEvent(ctx, "ComputeAllocationMembershipResourceOverrideCreationFailed", "compute_allocation_membership_resource_override", override.ID, "Failed to get compute allocation membership. Error: "+err.Error())
+		a.recordAuditEvent(ctx, "ComputeAllocationMembershipResourceQuotaCreationFailed", "compute_allocation_membership_resource_quota", quota.ID, "Failed to get compute allocation membership. Error: "+err.Error())
 		return err
 	}
 	span.SetAttributes(
@@ -114,22 +113,22 @@ func (a *AssociationSubscriber) handleComputeAllocationMembershipResourceOverrid
 		attribute.String("slurm.user_id", membership.UserID),
 	)
 
-	// Same single writer as the membership path: it re-reads every override
+	// Same single writer as the membership path: it re-reads every quota
 	// for this membership, so the record carries the full limit set rather
-	// than only this override's slice.
+	// than only this quota's slice.
 	if err := a.upsertAssociationsForMembership(ctx, *membership); err != nil {
 		if errors.Is(err, errNotProvisioned) {
 			slog.InfoContext(ctx, "Cluster account not provisioned yet, leaving the association to the reconciler",
-				"membership_id", membership.ID, "override_id", override.ID)
+				"membership_id", membership.ID, "quota_id", quota.ID)
 			return nil
 		}
-		slog.ErrorContext(ctx, "Failed to upsert association for membership resource override", "error", err)
+		slog.ErrorContext(ctx, "Failed to upsert association for membership resource quota", "error", err)
 		span.RecordError(err)
 		span.SetStatus(codes.Error, err.Error())
-		a.recordAuditEvent(ctx, "ComputeAllocationMembershipResourceOverrideCreationFailed", "compute_allocation_membership_resource_override", override.ID, "Failed to upsert association. Error: "+err.Error())
+		a.recordAuditEvent(ctx, "ComputeAllocationMembershipResourceQuotaCreationFailed", "compute_allocation_membership_resource_quota", quota.ID, "Failed to upsert association. Error: "+err.Error())
 		return err
 	}
-	a.recordAuditEvent(ctx, "ComputeAllocationMembershipResourceOverrideCreationSucceeded", "compute_allocation_membership_resource_override", override.ID, "Successfully upserted association.")
+	a.recordAuditEvent(ctx, "ComputeAllocationMembershipResourceQuotaCreationSucceeded", "compute_allocation_membership_resource_quota", quota.ID, "Successfully upserted association.")
 	return nil
 }
 

@@ -162,7 +162,7 @@ export const allocationsHandlers = [
     return HttpResponse.json(membersByAlloc[id] ?? []);
   }),
 
-  http.post("*/api/v1/compute-allocation-memberships", async ({ request }) => {
+  http.post("*/api/v1/compute-allocations/:id/memberships", async ({ request }) => {
     const body = createMembershipPayloadSchema.parse(await request.json());
     const bucket = ensureMembersBucket(body.compute_allocation_id);
     const member: AllocationMembership = {
@@ -221,7 +221,7 @@ export const allocationsHandlers = [
     return HttpResponse.json(found);
   }),
 
-  http.post("*/api/v1/compute-allocation-change-requests", async ({ request }) => {
+  http.post("*/api/v1/compute-allocations/:id/change-requests", async ({ request }) => {
     const body = createChangeRequestPayloadSchema.parse(await request.json());
     const cr: ChangeRequest = {
       id: `cr-${crSeq++}`,

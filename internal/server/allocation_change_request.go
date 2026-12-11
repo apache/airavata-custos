@@ -30,16 +30,18 @@ import (
 // @Security	BearerAuth
 // @Accept	json
 // @Produce	json
+// @Param	id	path	string	true	"Compute allocation ID"
 // @Param	request	body	models.ComputeAllocationChangeRequest	true	"Change request payload"
 // @Success	201	{object}	models.ComputeAllocationChangeRequest
 // @Failure	400	{object}	object{error=string}
-// @Router	/compute-allocation-change-requests [post]
+// @Router	/compute-allocations/{id}/change-requests [post]
 func (s *Server) createComputeAllocationChangeRequest(w http.ResponseWriter, r *http.Request) {
 	var req models.ComputeAllocationChangeRequest
 	if err := common.DecodeJSON(r, &req); err != nil {
 		common.WriteError(w, http.StatusBadRequest, err)
 		return
 	}
+	req.ComputeAllocationID = r.PathValue("id")
 	created, err := s.svc.CreateComputeAllocationChangeRequest(r.Context(), &req)
 	if err != nil {
 		common.WriteServiceError(w, err)
@@ -154,16 +156,18 @@ func (s *Server) listChangeRequestsByRequester(w http.ResponseWriter, r *http.Re
 // @Security	BearerAuth
 // @Accept	json
 // @Produce	json
+// @Param	id	path	string	true	"Change request ID"
 // @Param	request	body	models.ComputeAllocationChangeRequestEvent	true	"Event payload"
 // @Success	201	{object}	models.ComputeAllocationChangeRequestEvent
 // @Failure	400	{object}	object{error=string}
-// @Router	/compute-allocation-change-request-events [post]
+// @Router	/compute-allocation-change-requests/{id}/events [post]
 func (s *Server) createComputeAllocationChangeRequestEvent(w http.ResponseWriter, r *http.Request) {
 	var evt models.ComputeAllocationChangeRequestEvent
 	if err := common.DecodeJSON(r, &evt); err != nil {
 		common.WriteError(w, http.StatusBadRequest, err)
 		return
 	}
+	evt.ComputeAllocationChangeRequestID = r.PathValue("id")
 	created, err := s.svc.CreateComputeAllocationChangeRequestEvent(r.Context(), &evt)
 	if err != nil {
 		common.WriteServiceError(w, err)

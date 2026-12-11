@@ -60,7 +60,7 @@
       "entry": [
         {
           "kind": "API",
-          "label": "POST /compute-allocation-memberships"
+          "label": "POST /compute-allocations/{id}/memberships"
         },
         {
           "kind": "amie-processor",

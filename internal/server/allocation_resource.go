@@ -296,17 +296,19 @@ func (s *Server) listAllocationsForResource(w http.ResponseWriter, r *http.Reque
 // @Security	BearerAuth
 // @Accept	json
 // @Produce	json
+// @Param	id	path	string	true	"Compute allocation resource ID"
 // @Param	request	body	models.ComputeAllocationResourceRate	true	"Rate payload"
 // @Success	201	{object}	models.ComputeAllocationResourceRate
 // @Failure	400	{object}	object{error=string}
 // @Failure	404	{object}	object{error=string}
-// @Router	/compute-allocation-resource-rates [post]
+// @Router	/compute-allocation-resources/{id}/rates [post]
 func (s *Server) createComputeAllocationResourceRate(w http.ResponseWriter, r *http.Request) {
 	var rate models.ComputeAllocationResourceRate
 	if err := common.DecodeJSON(r, &rate); err != nil {
 		common.WriteError(w, http.StatusBadRequest, err)
 		return
 	}
+	rate.ComputeAllocationResourceID = r.PathValue("id")
 	created, err := s.svc.CreateComputeAllocationResourceRate(r.Context(), &rate)
 	if err != nil {
 		common.WriteServiceError(w, err)

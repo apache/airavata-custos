@@ -83,8 +83,8 @@ func TestSubscriberSpansOpenUnderParent(t *testing.T) {
 	sub.handleComputeAllocationMembershipCreated(ctx, models.ComputeAllocationMembership{
 		ID: "mem-1", ComputeAllocationID: "alloc-1", UserID: "user-1",
 	})
-	sub.handleComputeAllocationMembershipResourceOverrideCreated(ctx, models.ComputeAllocationMembershipResourceOverride{
-		ID: "override-1", ComputeAllocationMembershipID: "mem-1",
+	sub.handleComputeAllocationMembershipResourceQuotaCreated(ctx, models.ComputeAllocationMembershipResourceQuota{
+		ID: "quota-1", ComputeAllocationMembershipID: "mem-1",
 	})
 	root.End()
 
@@ -92,7 +92,7 @@ func TestSubscriberSpansOpenUnderParent(t *testing.T) {
 		"slurm.compute_allocation_create",
 		"slurm.compute_allocation_resource_mapping_create",
 		"slurm.compute_allocation_membership_create",
-		"slurm.compute_allocation_membership_resource_override_create",
+		"slurm.compute_allocation_membership_resource_quota_create",
 	}
 
 	ended := sr.Ended()
