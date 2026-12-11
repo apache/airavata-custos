@@ -168,6 +168,7 @@ func (a *AssociationSubscriber) handleComputeAllocationMembershipUpdated(ctx con
 			a.recordAuditEvent(ctx, "ComputeAllocationMembershipUpdateFailed", "compute_allocation_membership", membership.ID, "Failed to upsert association. Error: "+err.Error())
 			return err
 		}
+		a.recordAuditEvent(ctx, "ComputeAllocationMembershipUpdateSucceeded", "compute_allocation_membership", membership.ID, "Successfully upserted association.")
 		return nil
 	}
 
