@@ -44,6 +44,10 @@ on two GPU resources become one GPU limit, their sum. CPU and GPU limits stay se
 Before writing an association, the connector makes `none` the user's default account. `none` runs no jobs, so each job
 must name the allocation it charges.
 
+A membership write or any removal checks the associations it covers first. A partition association, which Custos does
+not write, is a conflict: the event fails, changes nothing, and names what it found in the audit row. Resolve a
+conflict on the cluster, then retry the failed event.
+
 An association needs the member's cluster account on the cluster. The membership event writes it only if the account is
 already provisioned, such as by the COmanage Identity-Provisioner. Otherwise the sweep writes it. An account never
 marked provisioned gets no association.
@@ -55,6 +59,7 @@ The sweep runs at startup, then every `association_reconcile_interval`. Per clus
 with those the allocations call for. It writes what is missing or drifted and removes stale member associations. It
 skips associations on accounts Custos does not manage and the account-level records that carry an allocation's limits.
 It skips a cluster whose associations it cannot read.
+It leaves a user's associations in an account as they are, and logs a warning, if any of them is a conflict.
 An empty desired set usually means a failed lookup, so the sweep removes nothing and logs a warning.
 
 ## Configuration

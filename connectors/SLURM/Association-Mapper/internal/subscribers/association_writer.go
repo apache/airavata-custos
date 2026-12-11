@@ -45,6 +45,28 @@ func tresFor(resourceType string, count int64) client.TRES {
 // and reject the user's jobs. The reconciler retries these.
 var errNotProvisioned = errors.New("cluster account not provisioned yet")
 
+// errConflict means the cluster holds associations or limits set outside Custos.
+// The flow writes and removes nothing until an admin resolves them on the cluster and retries it.
+var errConflict = fmt.Errorf("%w: conflict with what was set outside Custos", events.ErrPermanent)
+
+// checkConflict fails with errConflict, naming them, when any of the filter's associations has a partition. Custos writes none.
+func (a *AssociationSubscriber) checkConflict(filter client.AssocFilter) error {
+	assocs, err := a.slurmClient.ListAssociations(filter)
+	if err != nil {
+		return fmt.Errorf("list associations: %w", err)
+	}
+	var found []string
+	for _, x := range assocs {
+		if x.Partition != "" {
+			found = append(found, fmt.Sprintf("%s/%s/%s/%s", x.Cluster, x.Account, x.User, x.Partition))
+		}
+	}
+	if len(found) > 0 {
+		return fmt.Errorf("%w: %s", errConflict, strings.Join(found, ", "))
+	}
+	return nil
+}
+
 // errEmptyResourceType means the resource row has an empty resource_type. A
 // retry cannot fix the row, so the delivery is not retried.
 var errEmptyResourceType = fmt.Errorf("%w: resource type is empty", events.ErrPermanent)
@@ -102,10 +124,14 @@ func (a *AssociationSubscriber) writeAssociation(assoc client.Association) error
 }
 
 // The event handlers use this. An event means something changed, so the
-// record is written without checking the cluster first.
+// record is written unless the member's associations in the account conflict.
 func (a *AssociationSubscriber) upsertAssociationsForMembership(ctx context.Context, membership models.ComputeAllocationMembership) error {
 	association, err := a.desiredAssociationForMembership(ctx, membership)
 	if err != nil || association == nil {
+		return err
+	}
+	member := client.AssocFilter{Cluster: association.Cluster, Account: association.Account, User: association.User}
+	if err := a.checkConflict(member); err != nil {
 		return err
 	}
 	if err := a.writeAssociation(*association); err != nil {
