@@ -96,8 +96,21 @@ func (a *AssociationSubscriber) handleComputeAllocationMembershipCreated(ctx con
 }
 
 func (a *AssociationSubscriber) handleComputeAllocationMembershipResourceQuotaCreated(ctx context.Context, quota models.ComputeAllocationMembershipResourceQuota) error {
+	return a.writeAssociationForQuota(ctx, quota, "slurm.compute_allocation_membership_resource_quota_create", "Creation")
+}
+
+func (a *AssociationSubscriber) handleComputeAllocationMembershipResourceQuotaUpdated(ctx context.Context, quota models.ComputeAllocationMembershipResourceQuota) error {
+	return a.writeAssociationForQuota(ctx, quota, "slurm.compute_allocation_membership_resource_quota_update", "Update")
+}
+
+func (a *AssociationSubscriber) handleComputeAllocationMembershipResourceQuotaDeleted(ctx context.Context, quota models.ComputeAllocationMembershipResourceQuota) error {
+	return a.writeAssociationForQuota(ctx, quota, "slurm.compute_allocation_membership_resource_quota_delete", "Deletion")
+}
+
+// writeAssociationForQuota rewrites the member's association after one of their quotas changed.
+func (a *AssociationSubscriber) writeAssociationForQuota(ctx context.Context, quota models.ComputeAllocationMembershipResourceQuota, spanName, event string) error {
 	ctx = audit.WithSource(ctx, "slurm")
-	ctx, span := tracing.Start(ctx, "slurm.compute_allocation_membership_resource_quota_create")
+	ctx, span := tracing.Start(ctx, spanName)
 	defer span.End()
 
 	slog.InfoContext(ctx, "Received compute allocation membership resource quota creation event", "quota", quota)
@@ -109,7 +122,7 @@ func (a *AssociationSubscriber) handleComputeAllocationMembershipResourceQuotaCr
 		slog.ErrorContext(ctx, "Failed to get compute allocation membership for resource quota creation", "error", err)
 		span.RecordError(err)
 		span.SetStatus(codes.Error, err.Error())
-		a.recordAuditEvent(ctx, "ComputeAllocationMembershipResourceQuotaCreationFailed", "compute_allocation_membership_resource_quota", quota.ID, "Failed to get compute allocation membership. Error: "+err.Error())
+		a.recordAuditEvent(ctx, "ComputeAllocationMembershipResourceQuota"+event+"Failed", "compute_allocation_membership_resource_quota", quota.ID, "Failed to get compute allocation membership. Error: "+err.Error())
 		return err
 	}
 	span.SetAttributes(
@@ -133,10 +146,10 @@ func (a *AssociationSubscriber) handleComputeAllocationMembershipResourceQuotaCr
 		slog.ErrorContext(ctx, "Failed to upsert association for membership resource quota", "error", err)
 		span.RecordError(err)
 		span.SetStatus(codes.Error, err.Error())
-		a.recordAuditEvent(ctx, "ComputeAllocationMembershipResourceQuotaCreationFailed", "compute_allocation_membership_resource_quota", quota.ID, "Failed to upsert association. Error: "+err.Error())
+		a.recordAuditEvent(ctx, "ComputeAllocationMembershipResourceQuota"+event+"Failed", "compute_allocation_membership_resource_quota", quota.ID, "Failed to upsert association. Error: "+err.Error())
 		return err
 	}
-	a.recordAuditEvent(ctx, "ComputeAllocationMembershipResourceQuotaCreationSucceeded", "compute_allocation_membership_resource_quota", quota.ID, "Successfully upserted association.")
+	a.recordAuditEvent(ctx, "ComputeAllocationMembershipResourceQuota"+event+"Succeeded", "compute_allocation_membership_resource_quota", quota.ID, "Successfully upserted association.")
 	return nil
 }
 
