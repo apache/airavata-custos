@@ -83,8 +83,31 @@ func (f *fakeSlurmClient) UpsertAssociation(a client.Association) error {
 
 // fakeLimits serves fixed limits by owner id and QoS grants by allocation id.
 type fakeLimits struct {
-	limits map[string][]limits.ResourceLimit
-	grants map[string][]string
+	limits  map[string][]limits.ResourceLimit
+	grants  map[string][]string
+	applied map[string]map[string]string
+}
+
+func (f *fakeLimits) SetLimits(_ context.Context, _ limits.Scope, id string, l []limits.ResourceLimit) ([]limits.ResourceLimit, error) {
+	f.limits[id] = l
+	return l, nil
+}
+
+func (f *fakeLimits) SetQoSGrant(_ context.Context, allocationID string, qos []string) ([]string, error) {
+	f.grants[allocationID] = qos
+	return qos, nil
+}
+
+func (f *fakeLimits) AppliedAssociation(_ context.Context, _, account, user string) (map[string]string, error) {
+	return f.applied[account+"/"+user], nil
+}
+
+func (f *fakeLimits) SetAppliedAssociation(_ context.Context, _, account, user string, state map[string]string) error {
+	if f.applied == nil {
+		f.applied = map[string]map[string]string{}
+	}
+	f.applied[account+"/"+user] = state
+	return nil
 }
 
 func (f *fakeLimits) Limits(_ context.Context, _ limits.Scope, id string) ([]limits.ResourceLimit, error) {

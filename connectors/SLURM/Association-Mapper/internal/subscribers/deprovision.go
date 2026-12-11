@@ -25,6 +25,7 @@ import (
 	"slices"
 
 	"github.com/apache/airavata-custos/connectors/SLURM/Rest-Client/pkg/client"
+	"github.com/apache/airavata-custos/pkg/events"
 	"github.com/apache/airavata-custos/pkg/models"
 	"github.com/apache/airavata-custos/pkg/service"
 )
@@ -150,6 +151,7 @@ func (a *AssociationSubscriber) restoreAssociationsForAllocation(ctx context.Con
 		return fmt.Errorf("list members for allocation: %w", err)
 	}
 	var failed int
+	var conflict error
 	for _, member := range members {
 		if member.MembershipStatus != models.ComputeAllocationMembershipActive {
 			continue
@@ -158,10 +160,16 @@ func (a *AssociationSubscriber) restoreAssociationsForAllocation(ctx context.Con
 			if errors.Is(err, errNotProvisioned) {
 				continue
 			}
+			if _, ok := errors.AsType[*events.ConflictError](err); ok {
+				conflict = fmt.Errorf("member %s: %w", member.LocalUsername, err)
+			}
 			failed++
 			slog.ErrorContext(ctx, "Failed to restore association for member",
 				"membership_id", member.ID, "allocation_id", allocation.ID, "error", err)
 		}
+	}
+	if conflict != nil {
+		return conflict
 	}
 	if failed > 0 {
 		return fmt.Errorf("%d of %d members could not be restored", failed, len(members))

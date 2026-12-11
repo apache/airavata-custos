@@ -58,7 +58,7 @@ func (a *AssociationSubscriber) writeAccount(ctx context.Context, allocation mod
 	if len(qos) > 0 {
 		account.DefaultQoS = qos[0] // SLURM refuses a QoS list that leaves out the default QoS.
 	}
-	return a.slurmClient.UpsertAssociation(account)
+	return a.upsertAssociation(ctx, account, limits.AllocationScope, allocation.ID)
 }
 
 // suLimits caps the TRES of each of the allocation's resources at its SUs in suByResource, as GrpTRESMins at one SU

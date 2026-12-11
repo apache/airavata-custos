@@ -200,6 +200,9 @@ func (a *Association) UnmarshalJSON(data []byte) error {
 	a.IsDefault = w.IsDefault
 	a.ID = w.ID
 	a.QoS = w.QoS
+	if w.Default != nil {
+		a.DefaultQoS = w.Default.QoS
+	}
 	a.Limits = AssocLimits{}
 	if w.Max != nil {
 		if w.Max.Jobs != nil && w.Max.Jobs.Per != nil {

@@ -98,6 +98,17 @@ func (s *Service) SetQoSGrant(ctx context.Context, allocationID string, qos []st
 	return qos, s.change(ctx, AllocationScope, allocationID, func(tx *sql.Tx) error { return s.store.replaceGrant(ctx, tx, allocationID, qos) })
 }
 
+// AppliedAssociation returns what Custos last wrote to an association by property, nil if it never wrote one.
+// An account association has an empty user.
+func (s *Service) AppliedAssociation(ctx context.Context, cluster, account, user string) (map[string]string, error) {
+	return s.store.appliedAssociation(ctx, cluster, account, user)
+}
+
+// SetAppliedAssociation records state as what Custos last wrote to an association.
+func (s *Service) SetAppliedAssociation(ctx context.Context, cluster, account, user string, state map[string]string) error {
+	return s.store.replaceAppliedAssociation(ctx, cluster, account, user, state)
+}
+
 // change looks up the owner, a missing one being ErrNotFound, then writes and publishes the change in one transaction.
 func (s *Service) change(ctx context.Context, sc Scope, id string, write func(tx *sql.Tx) error) error {
 	var payload any

@@ -18,8 +18,10 @@
 package limits
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 
 	"github.com/jmoiron/sqlx"
@@ -65,5 +67,25 @@ func (s *store) replaceGrant(ctx context.Context, tx *sql.Tx, allocationID strin
 		return err
 	}
 	_, err := tx.ExecContext(ctx, `INSERT INTO slurm_qos_grants (compute_allocation_id, qos) VALUES ($1, $2)`, allocationID, qos)
+	return err
+}
+
+func (s *store) appliedAssociation(ctx context.Context, cluster, account, user string) (map[string]string, error) {
+	var state []byte
+	err := s.db.GetContext(ctx, &state,
+		`SELECT state FROM slurm_applied_associations WHERE cluster = $1 AND account = $2 AND "user" = $3`, cluster, account, user)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	applied := map[string]string{}
+	return applied, cmp.Or(err, json.Unmarshal(state, &applied))
+}
+
+func (s *store) replaceAppliedAssociation(ctx context.Context, cluster, account, user string, state map[string]string) error {
+	body, _ := json.Marshal(state)
+	_, err := s.db.ExecContext(ctx,
+		`INSERT INTO slurm_applied_associations (cluster, account, "user", state) VALUES ($1, $2, $3, $4)
+		 ON CONFLICT (cluster, account, "user") DO UPDATE SET state = EXCLUDED.state`,
+		cluster, account, user, string(body))
 	return err
 }

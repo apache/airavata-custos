@@ -51,6 +51,7 @@ The connector keeps its own tables, migrated on load, and publishes the `slurm_*
 | Table | Holds |
 |---|---|
 | `slurm_limits` | Per-TRES `grp_tres` of an allocation or a member |
+| `slurm_applied_associations` | What Custos last wrote to each association |
 | `slurm_qos_grants` | QoS names granted to an allocation's account; the first is its default QoS. Members inherit them. An account without a grant inherits its parent's. |
 
 SU caps come from core; the connector's own limits are `GrpTRES` only.
@@ -74,6 +75,10 @@ must name the allocation it charges.
 A membership write or any removal checks the associations it covers first. A partition association, which Custos does
 not write, is a conflict: the event fails, changes nothing, and names what it found in the audit row. Resolve a
 conflict on the cluster, then retry the failed event.
+
+A limit or QoS that SLURM changed since Custos last wrote it is also a conflict. It pauses the event's delivery with
+its diffs, shown under Events, Workflows. Custos wins writes Custos's values over SLURM. Endpoint wins copies SLURM's
+`GrpTRES` into `slurm_limits` and its QoS into the QoS grant; only Custos can win an SU cap.
 
 An association needs the member's cluster account on the cluster. The membership event writes it only if the account is
 already provisioned, such as by the COmanage Identity-Provisioner. Otherwise the provision event does. An account never

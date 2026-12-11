@@ -36,3 +36,14 @@ CREATE TABLE IF NOT EXISTS slurm_qos_grants
     qos                   TEXT[]       NOT NULL,
     CONSTRAINT fk_slurm_qos_grants_allocation FOREIGN KEY (compute_allocation_id) REFERENCES compute_allocations (id) ON DELETE CASCADE
 );
+
+-- What Custos last wrote to each association, by property. A later write compares SLURM against it to find changes
+-- made outside Custos. An account association has an empty user.
+CREATE TABLE IF NOT EXISTS slurm_applied_associations
+(
+    cluster VARCHAR(255) NOT NULL,
+    account VARCHAR(255) NOT NULL,
+    "user"  VARCHAR(255) NOT NULL,
+    state   JSONB        NOT NULL,
+    PRIMARY KEY (cluster, account, "user")
+);

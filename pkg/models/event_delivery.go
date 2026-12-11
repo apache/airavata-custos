@@ -18,6 +18,7 @@
 package models
 
 import (
+	"database/sql/driver"
 	"encoding/json"
 	"time"
 )
@@ -59,6 +60,41 @@ type EventDelivery struct {
 	LastError  *string             `json:"last_error,omitempty" db:"last_error"`
 	CreatedAt  time.Time           `json:"created_at" db:"created_at"`
 	FinishedAt *time.Time          `json:"finished_at,omitempty" db:"finished_at"`
+	// Conflict is set when the delivery failed because the endpoint differs from Custos.
+	Conflict   ConflictDiffs      `json:"conflict,omitempty" db:"conflict"`
+	Resolution ConflictResolution `json:"-" db:"resolution"`
+}
+
+// ConflictResolution picks whose values win a conflict; empty re-checks.
+type ConflictResolution string
+
+const (
+	CustosWins   ConflictResolution = "custos"   // Custos writes over the endpoint.
+	EndpointWins ConflictResolution = "endpoint" // Custos adopts the endpoint's values.
+)
+
+// ConflictDiff is one property where the endpoint differs from Custos.
+type ConflictDiff struct {
+	Property string `json:"property"`
+	Custos   string `json:"custos"`
+	Endpoint string `json:"endpoint"`
+}
+
+// ConflictDiffs is stored as JSONB, NULL when empty.
+type ConflictDiffs []ConflictDiff
+
+func (c ConflictDiffs) Value() (driver.Value, error) {
+	if len(c) == 0 {
+		return nil, nil
+	}
+	return json.Marshal(c)
+}
+
+func (c *ConflictDiffs) Scan(src any) error {
+	if src == nil {
+		return nil
+	}
+	return json.Unmarshal(src.([]byte), c)
 }
 
 // PendingDelivery is a delivery joined with its event.

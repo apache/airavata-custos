@@ -108,7 +108,7 @@ func sameTRES(want, got []client.TRES) bool {
 const noAllocation = "none"
 
 // writeAssociation upserts a user's association after making noAllocation their default.
-func (a *AssociationSubscriber) writeAssociation(assoc client.Association) error {
+func (a *AssociationSubscriber) writeAssociation(ctx context.Context, assoc client.Association, membershipID string) error {
 	noJobs := int64(0)
 	account := client.Account{Name: noAllocation, Description: "Default account; runs no jobs", GrpJobs: &noJobs}
 	if err := a.slurmClient.CreateAccount(account, assoc.Cluster); err != nil {
@@ -117,7 +117,7 @@ func (a *AssociationSubscriber) writeAssociation(assoc client.Association) error
 	if err := a.slurmClient.SetDefaultAccount(assoc.Cluster, assoc.User, noAllocation); err != nil {
 		return fmt.Errorf("set default account: %w", err)
 	}
-	return a.slurmClient.UpsertAssociation(assoc)
+	return a.upsertAssociation(ctx, assoc, limits.MembershipScope, membershipID)
 }
 
 // The event handlers use this. An event means something changed, so the
@@ -131,7 +131,7 @@ func (a *AssociationSubscriber) upsertAssociationsForMembership(ctx context.Cont
 	if err := a.checkConflict(member); err != nil {
 		return err
 	}
-	if err := a.writeAssociation(*association); err != nil {
+	if err := a.writeAssociation(ctx, *association, membership.ID); err != nil {
 		return fmt.Errorf("upsert association: %w", err)
 	}
 	slog.InfoContext(ctx, "Upserted association", "association", *association)
