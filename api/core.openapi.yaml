@@ -261,7 +261,7 @@ definitions:
         type: string
       id:
         type: string
-      resource_amount:
+      su_amount:
         description: The member's quota of the resource (e.g., number of CPUs, GPUs).
         type: integer
     type: object
@@ -287,9 +287,6 @@ definitions:
         description: resource / partition name, e.g., "cpu-01", "gpu-01", "gpu-interactive",
           etc.
         type: string
-      resource_amount:
-        description: Number of CPUs, GPUs.
-        type: integer
       resource_type:
         description: 'TRES: cpu, gres/gpu'
         type: string
@@ -302,13 +299,13 @@ definitions:
         type: string
       id:
         type: string
-      resource_amount:
-        description: Amount of the resource allocated to this allocation (e.g., number
-          of CPUs, GPUs).
-        type: integer
       resource_time:
         description: Wall-clock time in minutes that the allocated amount is granted
           for.
+        type: integer
+      su_amount:
+        description: Amount of the resource allocated to this allocation (e.g., number
+          of CPUs, GPUs).
         type: integer
     type: object
   ComputeAllocationResourceRate:
@@ -343,9 +340,6 @@ definitions:
           etc.
         type: string
       rate_count:
-        type: integer
-      resource_amount:
-        description: Number of CPUs, GPUs.
         type: integer
       resource_type:
         description: 'TRES: cpu, gres/gpu'
@@ -1234,9 +1228,9 @@ definitions:
     properties:
       compute_allocation_resource_id:
         type: string
-      resource_amount:
-        type: integer
       resource_time:
+        type: integer
+      su_amount:
         type: integer
     type: object
   consentView:
@@ -1412,9 +1406,9 @@ definitions:
     type: object
   updateAllocationResourceMappingRequest:
     properties:
-      resource_amount:
-        type: integer
       resource_time:
+        type: integer
+      su_amount:
         type: integer
     type: object
   updateProjectRequest:
