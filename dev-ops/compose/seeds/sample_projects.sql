@@ -15,9 +15,9 @@ INSERT INTO organizations (id, originated_id, name) VALUES
   ('sample-org', 'sample-org', 'Sample Research Consortium')
 ON CONFLICT DO NOTHING;
 
-INSERT INTO compute_allocation_resources (id, name, resource_type, resource_amount, compute_cluster_id) VALUES
-  ('res-cpu', 'CPU Service Units', 'CPU_HOURS', 1000000, '00000000-0000-0000-0000-000000000001'),
-  ('res-gpu', 'GPU Service Units', 'GPU_HOURS', 100000, '00000000-0000-0000-0000-000000000001')
+INSERT INTO compute_allocation_resources (id, name, resource_type, compute_cluster_id) VALUES
+  ('res-cpu', 'CPU Service Units', 'CPU_HOURS', '00000000-0000-0000-0000-000000000001'),
+  ('res-gpu', 'GPU Service Units', 'GPU_HOURS', '00000000-0000-0000-0000-000000000001')
 ON CONFLICT DO NOTHING;
 
 INSERT INTO users (id, organization_id, first_name, last_name, middle_name, email, status, type) VALUES

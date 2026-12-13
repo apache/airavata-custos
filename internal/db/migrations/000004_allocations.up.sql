@@ -42,7 +42,6 @@ CREATE TABLE IF NOT EXISTS compute_allocation_resources
     id                 VARCHAR(255) NOT NULL,
     name               VARCHAR(255) NOT NULL,
     resource_type      VARCHAR(64)  NOT NULL,
-    resource_amount    BIGINT       NOT NULL DEFAULT 0,
     compute_cluster_id VARCHAR(255) NOT NULL,
     created_at         TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     updated_at         TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),

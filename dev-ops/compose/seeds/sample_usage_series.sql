@@ -35,10 +35,10 @@ INSERT INTO compute_clusters (id, name) VALUES
   ('smpu-cluster', 'Aurora')
 ON CONFLICT DO NOTHING;
 
-INSERT INTO compute_allocation_resources (id, name, resource_type, resource_amount, compute_cluster_id) VALUES
-  ('smpu-res-gpu',     'B200 GPU Hours',       'GPU_HOURS',  100000, 'smpu-cluster'),
-  ('smpu-res-cpu',     'CPU Core Hours',       'CPU_HOURS', 4000000, 'smpu-cluster'),
-  ('smpu-res-storage', 'Project Storage',      'STORAGE_TB',    800, 'smpu-cluster')
+INSERT INTO compute_allocation_resources (id, name, resource_type, compute_cluster_id) VALUES
+  ('smpu-res-gpu',     'B200 GPU Hours',       'GPU_HOURS',  'smpu-cluster'),
+  ('smpu-res-cpu',     'CPU Core Hours',       'CPU_HOURS',  'smpu-cluster'),
+  ('smpu-res-storage', 'Project Storage',      'STORAGE_TB', 'smpu-cluster')
 ON CONFLICT DO NOTHING;
 
 INSERT INTO projects (id, originated_id, title, origination, project_pi_id, status, created_time) VALUES

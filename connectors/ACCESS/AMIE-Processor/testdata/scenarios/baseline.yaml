@@ -48,7 +48,7 @@ trigger:
         row: { id: "${AMIE_CLUSTER_ID}", name: default-cluster }
       - table: compute_allocation_resources
         # Matches every packet's ResourceList so project_create attaches it.
-        row: { id: baseline-resource, name: baseline-cluster.example.edu, resource_type: CPU_HOURS, resource_amount: 0, compute_cluster_id: "${AMIE_CLUSTER_ID}" }
+        row: { id: baseline-resource, name: baseline-cluster.example.edu, resource_type: CPU_HOURS, compute_cluster_id: "${AMIE_CLUSTER_ID}" }
 
 expectations:
 

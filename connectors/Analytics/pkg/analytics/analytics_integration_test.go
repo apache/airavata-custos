@@ -86,9 +86,9 @@ func seedResource(t *testing.T, db *sqlx.DB, clusterID, name, resourceType strin
 	t.Helper()
 	id := uuid.NewString()
 	if _, err := db.Exec(
-		`INSERT INTO compute_allocation_resources (id, name, resource_type, resource_amount, compute_cluster_id)
-		 VALUES ($1, $2, $3, $4, $5)`,
-		id, name, resourceType, 0, clusterID,
+		`INSERT INTO compute_allocation_resources (id, name, resource_type, compute_cluster_id)
+		 VALUES ($1, $2, $3, $4)`,
+		id, name, resourceType, clusterID,
 	); err != nil {
 		t.Fatalf("seed resource: %v", err)
 	}

@@ -267,7 +267,7 @@ func TestHandleComputeAllocationResourceMappingCreated(t *testing.T) {
 			return &models.ComputeAllocation{ID: id, Name: computeAllocationName, ComputeClusterID: clusterID}, nil
 		},
 		GetComputeAllocationResourceFunc: func(ctx context.Context, id string) (*models.ComputeAllocationResource, error) {
-			return &models.ComputeAllocationResource{ID: id, Name: partitionName, ResourceType: "cpu", ResourceAmount: 1000}, nil
+			return &models.ComputeAllocationResource{ID: id, Name: partitionName, ResourceType: "cpu"}, nil
 		},
 		ListAllAuditEventsFunc: func(ctx context.Context) ([]*models.AuditEvent, error) {
 			return auditEvents, nil
@@ -337,7 +337,7 @@ func TestHandleComputeAllocationResourceMappingWrongClusterCreated(t *testing.T)
 			return &models.ComputeAllocation{ID: id, Name: computeAllocationName, ComputeClusterID: clusterID}, nil
 		},
 		GetComputeAllocationResourceFunc: func(ctx context.Context, id string) (*models.ComputeAllocationResource, error) {
-			return &models.ComputeAllocationResource{ID: id, Name: partitionName, ResourceType: "cpu", ResourceAmount: 1000}, nil
+			return &models.ComputeAllocationResource{ID: id, Name: partitionName, ResourceType: "cpu"}, nil
 		},
 		ListAllAuditEventsFunc: func(ctx context.Context) ([]*models.AuditEvent, error) {
 			return auditEvents, nil
@@ -413,7 +413,7 @@ func TestHandleComputeAllocationResourceMappingWrongResourceTypeCreated(t *testi
 		GetComputeAllocationResourceFunc: func(ctx context.Context, id string) (*models.ComputeAllocationResource, error) {
 			// Return a resource type that is not compatible with SLURM to simulate the error case where the
 			//resource mapping creation fails due to invalid resource type. Test cluster does not have gpu
-			return &models.ComputeAllocationResource{ID: id, Name: partitionName, ResourceType: "gpu", ResourceAmount: 1000}, nil
+			return &models.ComputeAllocationResource{ID: id, Name: partitionName, ResourceType: "gpu"}, nil
 		},
 		ListAllAuditEventsFunc: func(ctx context.Context) ([]*models.AuditEvent, error) {
 			return auditEvents, nil

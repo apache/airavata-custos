@@ -27,7 +27,7 @@ import (
 	"github.com/apache/airavata-custos/pkg/models"
 )
 
-const computeAllocationResourceColumns = "id, name, resource_type, resource_amount, compute_cluster_id"
+const computeAllocationResourceColumns = "id, name, resource_type, compute_cluster_id"
 
 type pgComputeAllocationResourceStore struct {
 	db *sqlx.DB
@@ -93,7 +93,7 @@ func (s *pgComputeAllocationResourceStore) List(ctx context.Context) ([]models.C
 func (s *pgComputeAllocationResourceStore) ListSummaries(ctx context.Context) ([]ComputeAllocationResourceSummary, error) {
 	var rows []ComputeAllocationResourceSummary
 	err := s.db.SelectContext(ctx, &rows,
-		`SELECT r.id, r.name, r.resource_type, r.resource_amount, r.compute_cluster_id,
+		`SELECT r.id, r.name, r.resource_type, r.compute_cluster_id,
 		        COALESCE(m.allocation_count, 0) AS allocation_count,
 		        COALESCE(m.total_allocated, 0)  AS total_allocated,
 		        COALESCE(u.total_used_su, 0)    AS total_used_su,
@@ -117,18 +117,18 @@ func (s *pgComputeAllocationResourceStore) ListSummaries(ctx context.Context) ([
 
 func (s *pgComputeAllocationResourceStore) Create(ctx context.Context, tx *sql.Tx, r *models.ComputeAllocationResource) error {
 	_, err := tx.ExecContext(ctx,
-		`INSERT INTO compute_allocation_resources (id, name, resource_type, resource_amount, compute_cluster_id)
-		 VALUES ($1, $2, $3, $4, $5)`,
-		r.ID, r.Name, r.ResourceType, r.ResourceAmount, r.ComputeClusterID)
+		`INSERT INTO compute_allocation_resources (id, name, resource_type, compute_cluster_id)
+		 VALUES ($1, $2, $3, $4)`,
+		r.ID, r.Name, r.ResourceType, r.ComputeClusterID)
 	return err
 }
 
 func (s *pgComputeAllocationResourceStore) Update(ctx context.Context, tx *sql.Tx, r *models.ComputeAllocationResource) error {
 	_, err := tx.ExecContext(ctx,
 		`UPDATE compute_allocation_resources
-		 SET name = $1, resource_type = $2, resource_amount = $3, compute_cluster_id = $4
-		 WHERE id = $5`,
-		r.Name, r.ResourceType, r.ResourceAmount, r.ComputeClusterID, r.ID)
+		 SET name = $1, resource_type = $2, compute_cluster_id = $3
+		 WHERE id = $4`,
+		r.Name, r.ResourceType, r.ComputeClusterID, r.ID)
 	return err
 }
 

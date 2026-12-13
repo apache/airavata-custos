@@ -131,9 +131,9 @@ ALLOC_ID=$(curl -s -X POST $BASE/compute-allocations -H "$AUTH" -H "$JSON" \
         \"end_time\":\"2026-06-30T23:59:59Z\"
       }" | jq -r .id)
 
-# A resource belongs to a cluster, here a partition with 24 units.
+# A resource belongs to a cluster, here a partition.
 RES_ID=$(curl -s -X POST $BASE/compute-allocation-resources -H "$AUTH" -H "$JSON" \
-  -d "{\"name\":\"debug\",\"resource_type\":\"cpu\",\"resource_amount\":24,\"compute_cluster_id\":\"$CLUSTER_ID\"}" \
+  -d "{\"name\":\"debug\",\"resource_type\":\"cpu\",\"compute_cluster_id\":\"$CLUSTER_ID\"}" \
   | jq -r .id)
 
 # Grant the allocation 24 units for 1440 minutes.
