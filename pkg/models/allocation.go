@@ -100,8 +100,8 @@ type ComputeAllocationResourceMapping struct {
 	ID                          string `json:"id"                             db:"id"`
 	ComputeAllocationID         string `json:"compute_allocation_id"          db:"compute_allocation_id"`
 	ComputeAllocationResourceID string `json:"compute_allocation_resource_id" db:"compute_allocation_resource_id"`
-	ResourceAmount              int64  `json:"resource_amount"                db:"resource_amount"` // Amount of the resource allocated to this allocation (e.g., number of CPUs, GPUs).
-	ResourceTime                int64  `json:"resource_time"                  db:"resource_time"`   // Wall-clock time in minutes that the allocated amount is granted for.
+	SUAmount                    int64  `json:"su_amount"                db:"su_amount"`           // Amount of the resource allocated to this allocation (e.g., number of CPUs, GPUs).
+	ResourceTime                int64  `json:"resource_time"                  db:"resource_time"` // Wall-clock time in minutes that the allocated amount is granted for.
 }
 
 type ComputeAllocationResourceRate struct {
@@ -157,7 +157,7 @@ type ComputeAllocationMembershipResourceQuota struct {
 	ID                            string `json:"id"                             db:"id"`
 	ComputeAllocationMembershipID string `json:"compute_allocation_membership_id" db:"compute_allocation_membership_id"`
 	ComputeAllocationResourceID   string `json:"compute_allocation_resource_id" db:"compute_allocation_resource_id"`
-	ResourceAmount                int64  `json:"resource_amount"         db:"resource_amount"` // The member's quota of the resource (e.g., number of CPUs, GPUs).
+	SUAmount                      int64  `json:"su_amount"         db:"su_amount"` // The member's quota of the resource (e.g., number of CPUs, GPUs).
 }
 
 type ComputeAllocationMembership struct {

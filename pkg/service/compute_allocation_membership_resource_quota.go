@@ -40,8 +40,8 @@ func (s *Service) CreateComputeAllocationMembershipResourceQuota(ctx context.Con
 	if o.ComputeAllocationResourceID == "" {
 		return nil, fmt.Errorf("%w: compute_allocation_resource_id is required", ErrInvalidInput)
 	}
-	if o.ResourceAmount < 0 {
-		return nil, fmt.Errorf("%w: resource_amount must be non-negative", ErrInvalidInput)
+	if o.SUAmount < 0 {
+		return nil, fmt.Errorf("%w: su_amount must be non-negative", ErrInvalidInput)
 	}
 
 	if m, err := s.allocMemberships.FindByID(ctx, o.ComputeAllocationMembershipID); err != nil {
@@ -117,8 +117,8 @@ func (s *Service) UpdateComputeAllocationMembershipResourceQuota(ctx context.Con
 	if o == nil {
 		return nil, fmt.Errorf("%w: membership resource quota is nil", ErrInvalidInput)
 	}
-	if o.ResourceAmount < 0 {
-		return nil, fmt.Errorf("%w: resource_amount must be non-negative", ErrInvalidInput)
+	if o.SUAmount < 0 {
+		return nil, fmt.Errorf("%w: su_amount must be non-negative", ErrInvalidInput)
 	}
 	existing, err := s.GetComputeAllocationMembershipResourceQuotaByPair(ctx, o.ComputeAllocationMembershipID, o.ComputeAllocationResourceID)
 	if err != nil {

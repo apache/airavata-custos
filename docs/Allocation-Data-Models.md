@@ -67,7 +67,7 @@ A single project can bundle multiple compute allocations — for example, one al
 **ComputeAllocationResource** represents a specific type of computing unit available within a cluster — for example, "GPU B200", "GPU RTX6000", or "CPU". Each resource records its type and the quantity allocated.
 
 Resources are linked to allocations through **ComputeAllocationResourceMapping**, which is a many-to-many join: a single allocation can include multiple resource types, and the same resource definition can appear across allocations. Each mapping sets the amount
-granted (`ResourceAmount`, such as a number of GPUs) and the wall-clock time (`ResourceTime`, in minutes).
+granted (`SUAmount`, such as a number of GPUs) and the wall-clock time (`ResourceTime`, in minutes).
 
 **ComputeAllocationResourceRate** defines the SU conversion rate for a given resource over a time window. This is the mechanism that normalizes raw resource consumption into the common SU currency. Usage in SUs is
 the raw amount times the rate. For example:
@@ -93,7 +93,7 @@ Aggregating all `ComputeAllocationUsage` records for a given allocation yields t
 **ComputeAllocationMembership** controls which users can submit jobs against an allocation. Each membership has its own validity window and status, independent of the parent allocation.
 
 A member draws on the allocation's full resource grant by default. A **ComputeAllocationMembershipResourceQuota**
-caps one member on one resource: `ResourceAmount` replaces the mapping's amount.
+caps one member on one resource: `SUAmount` replaces the mapping's amount.
 
 ## Recording changes
 

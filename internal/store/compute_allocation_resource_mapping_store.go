@@ -27,7 +27,7 @@ import (
 	"github.com/apache/airavata-custos/pkg/models"
 )
 
-const computeAllocationResourceMappingColumns = "id, compute_allocation_id, compute_allocation_resource_id, resource_amount, resource_time"
+const computeAllocationResourceMappingColumns = "id, compute_allocation_id, compute_allocation_resource_id, su_amount, resource_time"
 
 type pgComputeAllocationResourceMappingStore struct {
 	db *sqlx.DB
@@ -86,19 +86,19 @@ func (s *pgComputeAllocationResourceMappingStore) FindAllocationsByResource(ctx 
 func (s *pgComputeAllocationResourceMappingStore) Create(ctx context.Context, tx *sql.Tx, m *models.ComputeAllocationResourceMapping) error {
 	_, err := tx.ExecContext(ctx,
 		`INSERT INTO compute_allocation_resource_mappings
-		     (id, compute_allocation_id, compute_allocation_resource_id, resource_amount, resource_time)
+		     (id, compute_allocation_id, compute_allocation_resource_id, su_amount, resource_time)
 		 VALUES ($1, $2, $3, $4, $5)`,
-		m.ID, m.ComputeAllocationID, m.ComputeAllocationResourceID, m.ResourceAmount, m.ResourceTime)
+		m.ID, m.ComputeAllocationID, m.ComputeAllocationResourceID, m.SUAmount, m.ResourceTime)
 	return err
 }
 
 func (s *pgComputeAllocationResourceMappingStore) Update(ctx context.Context, tx *sql.Tx, m *models.ComputeAllocationResourceMapping) error {
 	_, err := tx.ExecContext(ctx,
 		`UPDATE compute_allocation_resource_mappings
-		    SET resource_amount = $1,
+		    SET su_amount = $1,
 		        resource_time   = $2
 		  WHERE id = $3`,
-		m.ResourceAmount, m.ResourceTime, m.ID)
+		m.SUAmount, m.ResourceTime, m.ID)
 	return err
 }
 

@@ -31,14 +31,14 @@ ON CONFLICT DO NOTHING;
 -- and one GPU mapping on BL-001 so the UI shows multi-resource state).
 -- ---------------------------------------------------------------------------
 INSERT INTO compute_allocation_resource_mappings (id, compute_allocation_id, compute_allocation_resource_id,
-                                                  resource_amount, resource_time)
+                                                  su_amount, resource_time)
 SELECT CONCAT('arm-cpu-', SUBSTRING(ca.id, 1, 8)), ca.id, 'res-cpu', 10000, 3600
 FROM compute_allocations ca
 WHERE ca.compute_cluster_id = '00000000-0000-0000-0000-000000000001'
 ON CONFLICT DO NOTHING;
 
 INSERT INTO compute_allocation_resource_mappings (id, compute_allocation_id, compute_allocation_resource_id,
-                                                  resource_amount, resource_time)
+                                                  su_amount, resource_time)
 SELECT CONCAT('arm-gpu-', SUBSTRING(ca.id, 1, 8)), ca.id, 'res-gpu', 200, 3600
 FROM compute_allocations ca
          JOIN projects p ON p.id = ca.project_id
@@ -106,7 +106,7 @@ ON CONFLICT DO NOTHING;
 -- Membership quota (one example: cap a member's GPU resource amount)
 -- ---------------------------------------------------------------------------
 INSERT INTO compute_allocation_membership_resource_quotas
-(id, compute_allocation_membership_id, compute_allocation_resource_id, resource_amount)
+(id, compute_allocation_membership_id, compute_allocation_resource_id, su_amount)
 SELECT CONCAT('quota-', SUBSTRING(m.id, 1, 8)), m.id, 'res-gpu', 50
 FROM compute_allocation_memberships m
          JOIN compute_allocations ca ON ca.id = m.compute_allocation_id

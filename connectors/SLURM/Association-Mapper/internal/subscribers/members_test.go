@@ -320,7 +320,7 @@ func TestMembershipCreationKeepsQuotaLimits(t *testing.T) {
 		provisionedAt: ago(time.Minute),
 		quotas: []models.ComputeAllocationMembershipResourceQuota{{
 			ID: "quota-1", ComputeAllocationMembershipID: "mem-1", ComputeAllocationResourceID: "res-1",
-			ResourceAmount: 4,
+			SUAmount: 4,
 		}},
 	})
 	slurm := &fakeSlurmClient{}
@@ -346,7 +346,7 @@ func TestMembershipCreationSplitsGpuTres(t *testing.T) {
 		},
 		quotas: []models.ComputeAllocationMembershipResourceQuota{{
 			ID: "quota-1", ComputeAllocationMembershipID: "mem-1", ComputeAllocationResourceID: "res-1",
-			ResourceAmount: 2,
+			SUAmount: 2,
 		}},
 	})
 	slurm := &fakeSlurmClient{}
@@ -390,8 +390,8 @@ func TestMembershipCreationAddsUpQuotasOfOneType(t *testing.T) {
 			{ID: "res-2", Name: "gpu-l40", ResourceType: "gres/gpu"},
 		},
 		quotas: []models.ComputeAllocationMembershipResourceQuota{
-			{ID: "quota-1", ComputeAllocationMembershipID: "mem-1", ComputeAllocationResourceID: "res-1", ResourceAmount: 2},
-			{ID: "quota-2", ComputeAllocationMembershipID: "mem-1", ComputeAllocationResourceID: "res-2", ResourceAmount: 4},
+			{ID: "quota-1", ComputeAllocationMembershipID: "mem-1", ComputeAllocationResourceID: "res-1", SUAmount: 2},
+			{ID: "quota-2", ComputeAllocationMembershipID: "mem-1", ComputeAllocationResourceID: "res-2", SUAmount: 4},
 		},
 	})
 	slurm := &fakeSlurmClient{}
@@ -542,7 +542,7 @@ func TestReconcilerRewritesAssociationWithDriftedLimits(t *testing.T) {
 		memberships:   []models.ComputeAllocationMembership{testMembership()},
 		quotas: []models.ComputeAllocationMembershipResourceQuota{{
 			ID: "quota-1", ComputeAllocationMembershipID: "mem-1", ComputeAllocationResourceID: "res-1",
-			ResourceAmount: 4,
+			SUAmount: 4,
 		}},
 	})
 	// Cluster has the association but without the quota's limits.

@@ -213,7 +213,7 @@ func (a *AssociationSubscriber) setAccountLimits(ctx context.Context, mapping mo
 
 	grpTres := []client.TRES{}
 
-	if mapping.ResourceAmount > 0 {
+	if mapping.SUAmount > 0 {
 
 		if resource.ResourceType == "" {
 			slog.ErrorContext(ctx, "Resource type is empty for resource mapping creation", "mapping", mapping)
@@ -222,7 +222,7 @@ func (a *AssociationSubscriber) setAccountLimits(ctx context.Context, mapping mo
 			return errEmptyResourceType
 		}
 
-		grpTres = append(grpTres, tresFor(resource.ResourceType, mapping.ResourceAmount))
+		grpTres = append(grpTres, tresFor(resource.ResourceType, mapping.SUAmount))
 	}
 
 	grpTresMins := []client.TRES{}
@@ -252,8 +252,8 @@ func (a *AssociationSubscriber) setAccountLimits(ctx context.Context, mapping mo
 		for _, t := range x.Limits.GrpTRES {
 			if t.Type != mapped.Type || t.Name != mapped.Name {
 				grpTres = append(grpTres, t)
-			} else if deleted && t.Count != float64(mapping.ResourceAmount) {
-				err = fmt.Errorf("%w: account limit for %s is not %d", errConflict, resource.ResourceType, mapping.ResourceAmount)
+			} else if deleted && t.Count != float64(mapping.SUAmount) {
+				err = fmt.Errorf("%w: account limit for %s is not %d", errConflict, resource.ResourceType, mapping.SUAmount)
 			}
 		}
 		for _, t := range x.Limits.GrpTRESMins {

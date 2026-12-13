@@ -99,7 +99,7 @@ func (s *pgComputeAllocationResourceStore) ListSummaries(ctx context.Context) ([
 		        COALESCE(u.total_used_su, 0)    AS total_used_su,
 		        COALESCE(rt.rate_count, 0)      AS rate_count
 		 FROM compute_allocation_resources r
-		 LEFT JOIN (SELECT compute_allocation_resource_id, COUNT(DISTINCT compute_allocation_id) AS allocation_count, SUM(resource_amount) AS total_allocated
+		 LEFT JOIN (SELECT compute_allocation_resource_id, COUNT(DISTINCT compute_allocation_id) AS allocation_count, SUM(su_amount) AS total_allocated
 		            FROM compute_allocation_resource_mappings
 		            GROUP BY compute_allocation_resource_id) m ON m.compute_allocation_resource_id = r.id
 		 LEFT JOIN (SELECT compute_allocation_resource_id, SUM(used_su_amount) AS total_used_su

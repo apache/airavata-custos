@@ -193,8 +193,8 @@ func (a *AssociationSubscriber) limitsFor(ctx context.Context, quotas []models.C
 		if err != nil {
 			return limits, fmt.Errorf("get compute allocation resource: %w", err)
 		}
-		if o.ResourceAmount > 0 {
-			limits.GrpTRES = addTRES(limits.GrpTRES, tresFor(resource.ResourceType, o.ResourceAmount))
+		if o.SUAmount > 0 {
+			limits.GrpTRES = addTRES(limits.GrpTRES, tresFor(resource.ResourceType, o.SUAmount))
 		}
 	}
 	return limits, nil

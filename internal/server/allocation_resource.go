@@ -149,7 +149,7 @@ func (s *Server) listComputeAllocationResourceSummaries(w http.ResponseWriter, r
 
 type attachResourceRequest struct {
 	ComputeAllocationResourceID string `json:"compute_allocation_resource_id"`
-	ResourceAmount              int64  `json:"resource_amount"`
+	SUAmount                    int64  `json:"su_amount"`
 	ResourceTime                int64  `json:"resource_time"`
 }
 
@@ -171,7 +171,7 @@ func (s *Server) attachResourceToAllocation(w http.ResponseWriter, r *http.Reque
 		common.WriteError(w, http.StatusBadRequest, err)
 		return
 	}
-	mapping, err := s.svc.AttachResourceToAllocation(r.Context(), r.PathValue("id"), body.ComputeAllocationResourceID, body.ResourceAmount, body.ResourceTime)
+	mapping, err := s.svc.AttachResourceToAllocation(r.Context(), r.PathValue("id"), body.ComputeAllocationResourceID, body.SUAmount, body.ResourceTime)
 	if err != nil {
 		common.WriteServiceError(w, err)
 		return
@@ -180,8 +180,8 @@ func (s *Server) attachResourceToAllocation(w http.ResponseWriter, r *http.Reque
 }
 
 type updateAllocationResourceMappingRequest struct {
-	ResourceAmount int64 `json:"resource_amount"`
-	ResourceTime   int64 `json:"resource_time"`
+	SUAmount     int64 `json:"su_amount"`
+	ResourceTime int64 `json:"resource_time"`
 }
 
 // @Summary	Update a compute allocation -> resource mapping
@@ -202,7 +202,7 @@ func (s *Server) updateAllocationResourceMapping(w http.ResponseWriter, r *http.
 		common.WriteError(w, http.StatusBadRequest, err)
 		return
 	}
-	mapping, err := s.svc.UpdateAllocationResourceMapping(r.Context(), r.PathValue("id"), r.PathValue("resourceId"), body.ResourceAmount, body.ResourceTime)
+	mapping, err := s.svc.UpdateAllocationResourceMapping(r.Context(), r.PathValue("id"), r.PathValue("resourceId"), body.SUAmount, body.ResourceTime)
 	if err != nil {
 		common.WriteServiceError(w, err)
 		return

@@ -246,7 +246,7 @@ func TestHandleComputeAllocationMembershipResourceQuotaCreated(t *testing.T) {
 		ID:                            "quota-001",
 		ComputeAllocationMembershipID: "membership-001",
 		ComputeAllocationResourceID:   allocationResourceId,
-		ResourceAmount:                1,
+		SUAmount:                      1,
 	}
 
 	associationSubscriber := NewAssociationSubscriber(client, nil, mockCoreService, 0, 0)
