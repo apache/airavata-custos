@@ -58,9 +58,6 @@ func (a *AssociationSubscriber) removeAssociationsForMembership(ctx context.Cont
 		Account: slurmAccount(allocation.Name),
 		User:    csu.LocalUsername,
 	}
-	if err := a.checkConflict(filter); err != nil {
-		return err
-	}
 	if err := a.slurmClient.DeleteAssociation(filter); err != nil {
 		return fmt.Errorf("delete associations for %s on %s: %w", csu.LocalUsername, allocation.Name, err)
 	}
@@ -89,9 +86,6 @@ func (a *AssociationSubscriber) removeAssociationsForAllocation(ctx context.Cont
 		Cluster: cluster.Name,
 		Account: slurmAccount(allocation.Name),
 	}
-	if err := a.checkConflict(filter); err != nil {
-		return err
-	}
 	if err := a.slurmClient.DeleteAssociation(filter); err != nil {
 		return fmt.Errorf("delete associations for allocation %s: %w", allocation.Name, err)
 	}
@@ -107,9 +101,6 @@ func (a *AssociationSubscriber) removeUserFromCluster(ctx context.Context, csu m
 		return fmt.Errorf("get compute cluster: %w", err)
 	}
 	user := csu.LocalUsername
-	if err := a.checkConflict(client.AssocFilter{Cluster: cluster.Name, User: user}); err != nil {
-		return err
-	}
 	assocs, err := a.slurmClient.ListAssociations(client.AssocFilter{User: user})
 	if err != nil || len(assocs) == 0 {
 		return err

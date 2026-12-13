@@ -168,7 +168,7 @@ func (a *AssociationSubscriber) reconcileCluster(ctx context.Context, cluster mo
 		}
 	}
 
-	removed := a.pruneStaleAssociations(ctx, cluster, existing, desired, conflicts)
+	removed := a.pruneStaleAssociations(ctx, cluster, existing, desired)
 	slog.DebugContext(ctx, "Association reconciler pass complete",
 		"cluster", cluster.Name, "written", written, "removed", removed)
 }
@@ -176,9 +176,9 @@ func (a *AssociationSubscriber) reconcileCluster(ctx context.Context, cluster mo
 // pruneStaleAssociations removes member associations the allocations no longer
 // call for. Two things are never touched: associations on accounts Custos does
 // not manage, and the account-level records that carry an allocation's own
-// limits rather than a member's access. A member whose associations
-// conflict is left whole for an admin.
-func (a *AssociationSubscriber) pruneStaleAssociations(ctx context.Context, cluster models.ComputeCluster, existing map[assocKey]client.Association, desired, conflicts map[assocKey]struct{}) int {
+// limits rather than a member's access. An active member's partition
+// association is a conflict, left for an admin.
+func (a *AssociationSubscriber) pruneStaleAssociations(ctx context.Context, cluster models.ComputeCluster, existing map[assocKey]client.Association, desired map[assocKey]struct{}) int {
 	if len(existing) == 0 {
 		return 0
 	}
@@ -209,8 +209,8 @@ func (a *AssociationSubscriber) pruneStaleAssociations(ctx context.Context, clus
 		if _, ok := desired[key]; ok {
 			continue
 		}
-		if _, ok := conflicts[assocKey{account: assoc.Account, user: assoc.User}]; ok {
-			slog.WarnContext(ctx, "Association reconciler: conflict, left the stale association for an admin",
+		if _, ok := desired[assocKey{account: assoc.Account, user: assoc.User}]; ok {
+			slog.WarnContext(ctx, "Association reconciler: conflict, left the association for an admin",
 				"account", assoc.Account, "user", assoc.User, "partition", assoc.Partition)
 			continue
 		}
