@@ -299,10 +299,6 @@ definitions:
         type: string
       id:
         type: string
-      resource_time:
-        description: Wall-clock time in minutes that the allocated amount is granted
-          for.
-        type: integer
       su_amount:
         description: Amount of the resource allocated to this allocation (e.g., number
           of CPUs, GPUs).
@@ -1228,8 +1224,6 @@ definitions:
     properties:
       compute_allocation_resource_id:
         type: string
-      resource_time:
-        type: integer
       su_amount:
         type: integer
     type: object
@@ -1406,8 +1400,6 @@ definitions:
     type: object
   updateAllocationResourceMappingRequest:
     properties:
-      resource_time:
-        type: integer
       su_amount:
         type: integer
     type: object
@@ -3128,7 +3120,7 @@ paths:
       consumes:
       - application/json
       description: Creates a mapping between a compute allocation and a resource (partition)
-        with a specific amount and wall-clock time grant.
+        with a specific amount.
       parameters:
       - description: Compute allocation ID
         in: path
