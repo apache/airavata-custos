@@ -118,6 +118,8 @@ def gen_valid_project_create():
         "StartDate": "2026-01-01",
         "EndDate": "2026-12-31",
         "ResourceList": [RESOURCE],
+        "RecordID": f"XRAS-{random.randint(100000, 999999)}-{RESOURCE}",
+        "AllocationType": "new",
     })
 
 
@@ -332,6 +334,8 @@ def gen_dev_email_scenario():
         "StartDate": "2026-01-01",
         "EndDate": "2026-12-31",
         "ResourceList": [RESOURCE],
+        "RecordID": f"XRAS-{random.randint(100000, 999999)}-{RESOURCE}",
+        "AllocationType": "new",
     }))
     for grant, title, pi_first, pi_last, pi_email, pi_gid, dev_role in DEV_MEMBER_PROJECTS:
         packets.append(make_packet("request_project_create", {
@@ -350,6 +354,8 @@ def gen_dev_email_scenario():
             "StartDate": "2026-01-01",
             "EndDate": "2026-12-31",
             "ResourceList": [RESOURCE],
+            "RecordID": f"XRAS-{random.randint(100000, 999999)}-{RESOURCE}",
+            "AllocationType": "new",
         }))
         packets.append(make_packet("request_account_create", {
             "ProjectID": f"PRJ-{grant}",
@@ -505,6 +511,7 @@ def gen_baseline_scenario():
             "StartDate": "2026-01-01",
             "EndDate": "2026-12-31",
             "ResourceList": ["baseline-cluster.example.edu"],
+            "RecordID": "XRAS-100001-baseline-cluster.example.edu",
             "AllocationType": "new",
         }),
         make_packet("request_project_create", {
@@ -523,6 +530,7 @@ def gen_baseline_scenario():
             "StartDate": "2026-01-01",
             "EndDate": "2026-12-31",
             "ResourceList": ["baseline-cluster.example.edu"],
+            "RecordID": "XRAS-100002-baseline-cluster.example.edu",
             "AllocationType": "new",
         }),
         # Re-delivery of BL-001 as a supplement; writes a compute_allocation_diffs row.
@@ -541,6 +549,7 @@ def gen_baseline_scenario():
             "StartDate": "2026-01-01",
             "EndDate": "2026-12-31",
             "ResourceList": ["baseline-cluster.example.edu"],
+            "RecordID": "XRAS-100003-baseline-cluster.example.edu",
             "AllocationType": "supplement",
         }),
         make_packet("data_project_create", {
