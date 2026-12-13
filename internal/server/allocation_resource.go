@@ -150,11 +150,10 @@ func (s *Server) listComputeAllocationResourceSummaries(w http.ResponseWriter, r
 type attachResourceRequest struct {
 	ComputeAllocationResourceID string `json:"compute_allocation_resource_id"`
 	SUAmount                    int64  `json:"su_amount"`
-	ResourceTime                int64  `json:"resource_time"`
 }
 
 // @Summary	Attach a resource to a compute allocation
-// @Description	Creates a mapping between a compute allocation and a resource (partition) with a specific amount and wall-clock time grant.
+// @Description	Creates a mapping between a compute allocation and a resource (partition) with a specific amount.
 // @Tags	Compute Allocation Resources
 // @Security	BearerAuth
 // @Accept	json
@@ -171,7 +170,7 @@ func (s *Server) attachResourceToAllocation(w http.ResponseWriter, r *http.Reque
 		common.WriteError(w, http.StatusBadRequest, err)
 		return
 	}
-	mapping, err := s.svc.AttachResourceToAllocation(r.Context(), r.PathValue("id"), body.ComputeAllocationResourceID, body.SUAmount, body.ResourceTime)
+	mapping, err := s.svc.AttachResourceToAllocation(r.Context(), r.PathValue("id"), body.ComputeAllocationResourceID, body.SUAmount)
 	if err != nil {
 		common.WriteServiceError(w, err)
 		return
@@ -180,8 +179,7 @@ func (s *Server) attachResourceToAllocation(w http.ResponseWriter, r *http.Reque
 }
 
 type updateAllocationResourceMappingRequest struct {
-	SUAmount     int64 `json:"su_amount"`
-	ResourceTime int64 `json:"resource_time"`
+	SUAmount int64 `json:"su_amount"`
 }
 
 // @Summary	Update a compute allocation -> resource mapping
@@ -202,7 +200,7 @@ func (s *Server) updateAllocationResourceMapping(w http.ResponseWriter, r *http.
 		common.WriteError(w, http.StatusBadRequest, err)
 		return
 	}
-	mapping, err := s.svc.UpdateAllocationResourceMapping(r.Context(), r.PathValue("id"), r.PathValue("resourceId"), body.SUAmount, body.ResourceTime)
+	mapping, err := s.svc.UpdateAllocationResourceMapping(r.Context(), r.PathValue("id"), r.PathValue("resourceId"), body.SUAmount)
 	if err != nil {
 		common.WriteServiceError(w, err)
 		return

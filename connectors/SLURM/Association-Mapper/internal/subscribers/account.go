@@ -225,25 +225,14 @@ func (a *AssociationSubscriber) setAccountLimits(ctx context.Context, mapping mo
 		grpTres = append(grpTres, tresFor(resource.ResourceType, mapping.SUAmount))
 	}
 
-	grpTresMins := []client.TRES{}
-	if mapping.ResourceTime > 0 {
-
-		if resource.ResourceType == "" {
-			slog.ErrorContext(ctx, "Resource type is empty for resource mapping creation", "mapping", mapping)
-			span.SetStatus(codes.Error, "resource type is empty")
-			a.recordAuditEvent(ctx, "ComputeAllocationResourceMapping"+event+"Failed", "compute_allocation_resource_mapping", mapping.ID, "Resource type is empty for resource mapping")
-			return errEmptyResourceType
-		}
-
-		grpTresMins = append(grpTresMins, tresFor(resource.ResourceType, mapping.ResourceTime))
-	}
+	var grpTresMins []client.TRES
 
 	// Slurm clears a limit left out of the write, so the account's limits for other resources are carried over.
 	// A deletion drops the mapped resource's limit, unless it is not what the mapping set.
 	current, err := a.slurmClient.ListAssociations(client.AssocFilter{Cluster: cluster.Name, Account: slurmAccount(allocation.Name)})
 	deleted, mapped := event == "Deletion", tresFor(resource.ResourceType, 0)
 	if deleted {
-		grpTres, grpTresMins = grpTres[:0], grpTresMins[:0]
+		grpTres = grpTres[:0]
 	}
 	for _, x := range current {
 		if x.User != "" || x.Partition != "" {
@@ -256,13 +245,7 @@ func (a *AssociationSubscriber) setAccountLimits(ctx context.Context, mapping mo
 				err = fmt.Errorf("%w: account limit for %s is not %d", errConflict, resource.ResourceType, mapping.SUAmount)
 			}
 		}
-		for _, t := range x.Limits.GrpTRESMins {
-			if t.Type != mapped.Type || t.Name != mapped.Name {
-				grpTresMins = append(grpTresMins, t)
-			} else if deleted && t.Count != float64(mapping.ResourceTime) {
-				err = fmt.Errorf("%w: account limit for %s is not %d", errConflict, resource.ResourceType, mapping.ResourceTime)
-			}
-		}
+		grpTresMins = append(grpTresMins, x.Limits.GrpTRESMins...)
 	}
 	if err != nil {
 		slog.ErrorContext(ctx, "Failed to check account limits for resource mapping", "error", err)

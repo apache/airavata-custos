@@ -161,8 +161,8 @@ expectations:
       # supplement re-delivery does not duplicate.
       total_count: 2
       rows:
-        - { compute_allocation_resource_id: baseline-resource, su_amount: 0, resource_time: 0 }
-        - { compute_allocation_resource_id: baseline-resource, su_amount: 0, resource_time: 0 }
+        - { compute_allocation_resource_id: baseline-resource, su_amount: 0 }
+        - { compute_allocation_resource_id: baseline-resource, su_amount: 0 }
 
   audit_log:
     # audit_events (source='amie') and amie_audit_extras carry the same count;

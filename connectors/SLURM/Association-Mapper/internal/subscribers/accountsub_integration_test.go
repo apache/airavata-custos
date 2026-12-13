@@ -193,7 +193,6 @@ func createAllocationMapping(client *operations.Client, mockCoreService *service
 		ComputeAllocationID:         computeAllocation.ID,
 		ComputeAllocationResourceID: allocationResourceId,
 		SUAmount:                    10,
-		ResourceTime:                100,
 	}
 
 	associationSubscriber.handleComputeAllocationResourceMappingCreated(context.Background(), resourceMapping)
