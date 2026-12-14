@@ -147,7 +147,7 @@ func TestListResourceSummaries_ReturnsAggregates(t *testing.T) {
 
 	rr := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodGet, "/compute-cluster-resources/summary", nil)
-	req = withTestCaller(req, "u-1", models.ClustersRead)
+	req = withTestCaller(req, "u-1", models.ClusterResourcesRead)
 	srv.ServeHTTP(rr, req)
 	if rr.Code != http.StatusOK {
 		t.Fatalf("status: got %d, want 200", rr.Code)

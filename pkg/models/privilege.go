@@ -29,6 +29,8 @@ type PrivilegeKey string
 const (
 	ClustersRead          PrivilegeKey = "core:clusters:read"
 	ClustersWrite         PrivilegeKey = "core:clusters:write"
+	ClusterResourcesRead  PrivilegeKey = "core:cluster-resources:read"
+	ClusterResourcesWrite PrivilegeKey = "core:cluster-resources:write"
 	AllocationsRead       PrivilegeKey = "core:allocations:read"
 	AllocationsWrite      PrivilegeKey = "core:allocations:write"
 	ProjectsRead          PrivilegeKey = "core:projects:read"
@@ -60,6 +62,8 @@ func init() {
 	Register(
 		ClustersRead,
 		ClustersWrite,
+		ClusterResourcesRead,
+		ClusterResourcesWrite,
 		AllocationsRead,
 		AllocationsWrite,
 		ProjectsRead,
