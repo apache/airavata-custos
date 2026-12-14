@@ -571,7 +571,7 @@ func TestRequestProjectCreate_AttachesRegisteredResources(t *testing.T) {
 	amie := &fakeAmieClient{}
 	h := NewRequestProjectCreateHandler(svc, testClusterID, amie, audit, nil)
 
-	resource, err := svc.CreateComputeAllocationResource(context.Background(), &models.ComputeAllocationResource{
+	resource, err := svc.CreateComputeClusterResource(context.Background(), &models.ComputeClusterResource{
 		Name:             "compute.access-ci.org",
 		ResourceType:     "slurm",
 		ComputeClusterID: testClusterID,
@@ -589,16 +589,16 @@ func TestRequestProjectCreate_AttachesRegisteredResources(t *testing.T) {
 	}
 
 	var mapping struct {
-		ComputeAllocationResourceID string `db:"compute_allocation_resource_id"`
-		SUAmount                    int64  `db:"su_amount"`
+		ComputeClusterResourceID string `db:"compute_cluster_resource_id"`
+		SUAmount                 int64  `db:"su_amount"`
 	}
 	if err := database.Get(&mapping,
-		"SELECT compute_allocation_resource_id, su_amount FROM compute_allocation_resource_mappings LIMIT 1",
+		"SELECT compute_cluster_resource_id, su_amount FROM compute_allocation_resource_mappings LIMIT 1",
 	); err != nil {
 		t.Fatalf("read mapping: %v", err)
 	}
-	if mapping.ComputeAllocationResourceID != resource.ID {
-		t.Errorf("mapping.resource_id: got %q, want %q", mapping.ComputeAllocationResourceID, resource.ID)
+	if mapping.ComputeClusterResourceID != resource.ID {
+		t.Errorf("mapping.resource_id: got %q, want %q", mapping.ComputeClusterResourceID, resource.ID)
 	}
 	// The packet carries no native amounts; the SU budget is the limit.
 	if mapping.SUAmount != 0 {
@@ -633,7 +633,7 @@ func TestRequestProjectCreate_AttachesEveryAliasedResource(t *testing.T) {
 		"compute.access-ci.org": {"gpu-b200", "gpu-rtxpro"},
 	})
 	for _, name := range []string{"gpu-b200", "gpu-rtxpro"} {
-		if _, err := svc.CreateComputeAllocationResource(context.Background(), &models.ComputeAllocationResource{
+		if _, err := svc.CreateComputeClusterResource(context.Background(), &models.ComputeClusterResource{
 			Name: name, ResourceType: "slurm", ComputeClusterID: testClusterID,
 		}); err != nil {
 			t.Fatalf("seed catalog resource %s: %v", name, err)
@@ -651,7 +651,7 @@ func TestRequestProjectCreate_AttachesEveryAliasedResource(t *testing.T) {
 	var attached []string
 	if err := database.Select(&attached,
 		`SELECT r.name FROM compute_allocation_resource_mappings m
-		 JOIN compute_allocation_resources r ON r.id = m.compute_allocation_resource_id ORDER BY r.name`); err != nil {
+		 JOIN compute_cluster_resources r ON r.id = m.compute_cluster_resource_id ORDER BY r.name`); err != nil {
 		t.Fatalf("read mappings: %v", err)
 	}
 	if strings.Join(attached, ",") != "gpu-b200,gpu-rtxpro" {

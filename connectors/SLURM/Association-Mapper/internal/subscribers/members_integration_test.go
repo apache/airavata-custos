@@ -104,8 +104,8 @@ func TestHandleComputeAllocationMembershipCreated(t *testing.T) {
 		GetComputeClusterUserByPairFunc: func(ctx context.Context, clusterID, userID string) (*models.ComputeClusterUser, error) {
 			return &models.ComputeClusterUser{ID: "csu-001", LocalUsername: localUsername}, nil
 		},
-		ListResourcesForAllocationFunc: func(ctx context.Context, allocationID string) ([]models.ComputeAllocationResource, error) {
-			return []models.ComputeAllocationResource{
+		ListResourcesForAllocationFunc: func(ctx context.Context, allocationID string) ([]models.ComputeClusterResource, error) {
+			return []models.ComputeClusterResource{
 				{ID: allocationResourceId, Name: partitionName, ResourceType: "slurm"},
 			}, nil
 		},
@@ -221,8 +221,8 @@ func TestHandleComputeAllocationMembershipResourceQuotaCreated(t *testing.T) {
 		GetComputeClusterUserByPairFunc: func(ctx context.Context, clusterID, userID string) (*models.ComputeClusterUser, error) {
 			return &models.ComputeClusterUser{ID: "csu-001", LocalUsername: localUsername}, nil
 		},
-		ListResourcesForAllocationFunc: func(ctx context.Context, allocationID string) ([]models.ComputeAllocationResource, error) {
-			return []models.ComputeAllocationResource{
+		ListResourcesForAllocationFunc: func(ctx context.Context, allocationID string) ([]models.ComputeClusterResource, error) {
+			return []models.ComputeClusterResource{
 				{ID: allocationResourceId, Name: partitionName, ResourceType: "slurm"},
 			}, nil
 		},
@@ -239,7 +239,7 @@ func TestHandleComputeAllocationMembershipResourceQuotaCreated(t *testing.T) {
 	quota := &models.ComputeAllocationMembershipResourceQuota{
 		ID:                            "quota-001",
 		ComputeAllocationMembershipID: "membership-001",
-		ComputeAllocationResourceID:   allocationResourceId,
+		ComputeClusterResourceID:      allocationResourceId,
 		SUAmount:                      1,
 	}
 

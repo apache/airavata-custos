@@ -37,8 +37,8 @@ func (s *Service) CreateComputeAllocationMembershipResourceQuota(ctx context.Con
 	if o.ComputeAllocationMembershipID == "" {
 		return nil, fmt.Errorf("%w: compute_allocation_membership_id is required", ErrInvalidInput)
 	}
-	if o.ComputeAllocationResourceID == "" {
-		return nil, fmt.Errorf("%w: compute_allocation_resource_id is required", ErrInvalidInput)
+	if o.ComputeClusterResourceID == "" {
+		return nil, fmt.Errorf("%w: compute_cluster_resource_id is required", ErrInvalidInput)
 	}
 	if o.SUAmount < 0 {
 		return nil, fmt.Errorf("%w: su_amount must be non-negative", ErrInvalidInput)
@@ -50,18 +50,18 @@ func (s *Service) CreateComputeAllocationMembershipResourceQuota(ctx context.Con
 		return nil, fmt.Errorf("%w: compute allocation membership %q not found",
 			ErrInvalidInput, o.ComputeAllocationMembershipID)
 	}
-	if r, err := s.resources.FindByID(ctx, o.ComputeAllocationResourceID); err != nil {
-		return nil, fmt.Errorf("lookup compute allocation resource: %w", err)
+	if r, err := s.resources.FindByID(ctx, o.ComputeClusterResourceID); err != nil {
+		return nil, fmt.Errorf("lookup compute cluster resource: %w", err)
 	} else if r == nil {
-		return nil, fmt.Errorf("%w: compute allocation resource %q not found",
-			ErrInvalidInput, o.ComputeAllocationResourceID)
+		return nil, fmt.Errorf("%w: compute cluster resource %q not found",
+			ErrInvalidInput, o.ComputeClusterResourceID)
 	}
 
-	if existing, err := s.membershipQuotas.FindByPair(ctx, o.ComputeAllocationMembershipID, o.ComputeAllocationResourceID); err != nil {
+	if existing, err := s.membershipQuotas.FindByPair(ctx, o.ComputeAllocationMembershipID, o.ComputeClusterResourceID); err != nil {
 		return nil, fmt.Errorf("lookup membership resource quota: %w", err)
 	} else if existing != nil {
 		return nil, fmt.Errorf("%w: quota already exists for membership %q resource %q",
-			ErrAlreadyExists, o.ComputeAllocationMembershipID, o.ComputeAllocationResourceID)
+			ErrAlreadyExists, o.ComputeAllocationMembershipID, o.ComputeClusterResourceID)
 	}
 
 	if o.ID == "" {
@@ -86,7 +86,7 @@ func (s *Service) GetComputeAllocationMembershipResourceQuotaByPair(ctx context.
 		return nil, fmt.Errorf("%w: compute_allocation_membership_id is required", ErrInvalidInput)
 	}
 	if resourceID == "" {
-		return nil, fmt.Errorf("%w: compute_allocation_resource_id is required", ErrInvalidInput)
+		return nil, fmt.Errorf("%w: compute_cluster_resource_id is required", ErrInvalidInput)
 	}
 	o, err := s.membershipQuotas.FindByPair(ctx, membershipID, resourceID)
 	if err != nil {
@@ -120,7 +120,7 @@ func (s *Service) UpdateComputeAllocationMembershipResourceQuota(ctx context.Con
 	if o.SUAmount < 0 {
 		return nil, fmt.Errorf("%w: su_amount must be non-negative", ErrInvalidInput)
 	}
-	existing, err := s.GetComputeAllocationMembershipResourceQuotaByPair(ctx, o.ComputeAllocationMembershipID, o.ComputeAllocationResourceID)
+	existing, err := s.GetComputeAllocationMembershipResourceQuotaByPair(ctx, o.ComputeAllocationMembershipID, o.ComputeClusterResourceID)
 	if err != nil {
 		return nil, err
 	}

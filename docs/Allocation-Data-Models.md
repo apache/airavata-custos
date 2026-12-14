@@ -64,12 +64,12 @@ A single project can bundle multiple compute allocations — for example, one al
 
 ## Resources and rates
 
-**ComputeAllocationResource** represents a specific type of computing unit available within a cluster — for example, "GPU B200", "GPU RTX6000", or "CPU". Each resource records its type.
+**ComputeClusterResource** represents a specific type of computing unit available within a cluster — for example, "GPU B200", "GPU RTX6000", or "CPU". Each resource records its type.
 
 Resources are linked to allocations through **ComputeAllocationResourceMapping**, which is a many-to-many join: a single allocation can include multiple resource types, and the same resource definition can appear across allocations. Each mapping sets the amount
 granted (`SUAmount`, in SUs).
 
-**ComputeAllocationResourceRate** defines the SU conversion rate for a given resource over a time window. This is the mechanism that normalizes raw resource consumption into the common SU currency. Usage in SUs is
+**ComputeClusterResourceRate** defines the SU conversion rate for a given resource over a time window. This is the mechanism that normalizes raw resource consumption into the common SU currency. Usage in SUs is
 the raw amount times the rate. For example:
 
 | Resource | Rate | Meaning |
@@ -135,9 +135,9 @@ allocation and each membership `INACTIVE`, and records a diff per allocation.
 | `ComputeCluster`                       | A cluster where resources are provisioned.                     |
 | `ComputeClusterUser`                   | A user's account on a cluster, with its approval status.       |
 | `ComputeAllocation`                    | SU budget for a project on a specific cluster.                 |
-| `ComputeAllocationResource`            | A specific resource type (GPU model, CPU, etc.).               |
+| `ComputeClusterResource`            | A specific resource type (GPU model, CPU, etc.).               |
 | `ComputeAllocationResourceMapping`     | Links resources to allocations (many-to-many).                 |
-| `ComputeAllocationResourceRate`        | SU conversion rate for a resource, time-bounded.               |
+| `ComputeClusterResourceRate`        | SU conversion rate for a resource, time-bounded.               |
 | `ComputeAllocationDiff`                | A record of one change to an allocation.                       |
 | `ComputeAllocationChangeRequest`       | User-submitted request to modify an allocation.                |
 | `ComputeAllocationChangeRequestEvent`  | Lifecycle events on a change request.                          |

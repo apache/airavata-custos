@@ -94,9 +94,9 @@ func truncateAll(t *testing.T, database *sqlx.DB) {
 		"compute_allocation_change_request_events",
 		"compute_allocation_change_requests",
 		"compute_allocation_diffs",
-		"compute_allocation_resource_rates",
+		"compute_cluster_resource_rates",
 		"compute_allocation_resource_mappings",
-		"compute_allocation_resources",
+		"compute_cluster_resources",
 		"compute_allocations",
 		"compute_cluster_users",
 		"compute_clusters",
@@ -121,7 +121,7 @@ func seedCluster(t *testing.T, database *sqlx.DB) {
 	// Catalog entry matching the mock packets' ResourceList, so
 	// request_project_create exercises the resource-mapping path.
 	if _, err := database.Exec(
-		"INSERT INTO compute_allocation_resources (id, name, resource_type, compute_cluster_id) VALUES ($1, $2, $3, $4)",
+		"INSERT INTO compute_cluster_resources (id, name, resource_type, compute_cluster_id) VALUES ($1, $2, $3, $4)",
 		"baseline-resource", "baseline-cluster.example.edu", "slurm", testClusterID,
 	); err != nil {
 		t.Fatalf("seed catalog resource: %v", err)

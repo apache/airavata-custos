@@ -164,12 +164,12 @@ func (m *SlurmMonitor) recordJob(ctx context.Context, job client.JobInfo, cluste
 			return
 		}
 
-		resource, err := m.coreService.GetComputeAllocationResourceByNameAndCluster(ctx, job.Partition, cluster.ID)
+		resource, err := m.coreService.GetComputeClusterResourceByNameAndCluster(ctx, job.Partition, cluster.ID)
 		if err != nil {
 			if err == service.ErrNotFound {
-				slog.WarnContext(ctx, "compute allocation resource not found for SLURM job, skipping usage recording", "resource_name", job.Partition, "cluster_id", cluster.ID)
+				slog.WarnContext(ctx, "compute cluster resource not found for SLURM job, skipping usage recording", "resource_name", job.Partition, "cluster_id", cluster.ID)
 			} else {
-				slog.ErrorContext(ctx, "failed to get compute allocation resource", "error", err)
+				slog.ErrorContext(ctx, "failed to get compute cluster resource", "error", err)
 			}
 			return
 		}
@@ -214,13 +214,13 @@ func (m *SlurmMonitor) recordJob(ctx context.Context, job client.JobInfo, cluste
 		}
 
 		usageModel := &models.ComputeAllocationUsage{
-			ComputeAllocationID:         alloc.ID,
-			UsedRawAmount:               calculatedRawAmount,
-			UsedSUAmount:                calculatedRawAmount * rate.Rate,
-			CalculatedTime:              time.Unix(job.Time.End, 0),
-			UserID:                      user.UserID,
-			JobID:                       jobId,
-			ComputeAllocationResourceID: resource.ID,
+			ComputeAllocationID:      alloc.ID,
+			UsedRawAmount:            calculatedRawAmount,
+			UsedSUAmount:             calculatedRawAmount * rate.Rate,
+			CalculatedTime:           time.Unix(job.Time.End, 0),
+			UserID:                   user.UserID,
+			JobID:                    jobId,
+			ComputeClusterResourceID: resource.ID,
 		}
 
 		if existing != nil {

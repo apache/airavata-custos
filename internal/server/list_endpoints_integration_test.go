@@ -128,7 +128,7 @@ func TestListResourceSummaries_ReturnsAggregates(t *testing.T) {
 	if err != nil {
 		t.Fatalf("seed cluster: %v", err)
 	}
-	res, err := svc.CreateComputeAllocationResource(t.Context(), &models.ComputeAllocationResource{
+	res, err := svc.CreateComputeClusterResource(t.Context(), &models.ComputeClusterResource{
 		Name: fmt.Sprintf("summary-test-cpu-%d", suffix), ResourceType: "slurm",
 		ComputeClusterID: cluster.ID,
 	})
@@ -136,8 +136,8 @@ func TestListResourceSummaries_ReturnsAggregates(t *testing.T) {
 		t.Fatalf("seed resource: %v", err)
 	}
 	for i, rate := range []float64{1.0, 1.25} {
-		if _, err := svc.CreateComputeAllocationResourceRate(t.Context(), &models.ComputeAllocationResourceRate{
-			ComputeAllocationResourceID: res.ID, Rate: rate,
+		if _, err := svc.CreateComputeClusterResourceRate(t.Context(), &models.ComputeClusterResourceRate{
+			ComputeClusterResourceID: res.ID, Rate: rate,
 			StartTime: time.Date(2025+i, 1, 1, 0, 0, 0, 0, time.UTC),
 			EndTime:   time.Date(2026+i, 1, 1, 0, 0, 0, 0, time.UTC),
 		}); err != nil {
@@ -146,17 +146,17 @@ func TestListResourceSummaries_ReturnsAggregates(t *testing.T) {
 	}
 
 	rr := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, "/compute-allocation-resources/summary", nil)
+	req := httptest.NewRequest(http.MethodGet, "/compute-cluster-resources/summary", nil)
 	req = withTestCaller(req, "u-1", models.AllocationsRead)
 	srv.ServeHTTP(rr, req)
 	if rr.Code != http.StatusOK {
 		t.Fatalf("status: got %d, want 200", rr.Code)
 	}
-	var rows []store.ComputeAllocationResourceSummary
+	var rows []store.ComputeClusterResourceSummary
 	if err := json.NewDecoder(rr.Body).Decode(&rows); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
-	var found *store.ComputeAllocationResourceSummary
+	var found *store.ComputeClusterResourceSummary
 	for i := range rows {
 		if rows[i].ID == res.ID {
 			found = &rows[i]
@@ -178,7 +178,7 @@ func TestListResourceSummaries_ReturnsAggregates(t *testing.T) {
 func TestListResourceSummaries_RequiresPrivilege(t *testing.T) {
 	_, _, srv := setupTestStack(t)
 	rr := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, "/compute-allocation-resources/summary", nil)
+	req := httptest.NewRequest(http.MethodGet, "/compute-cluster-resources/summary", nil)
 	req = withTestCaller(req, "u-1")
 	srv.ServeHTTP(rr, req)
 	if rr.Code != http.StatusForbidden {

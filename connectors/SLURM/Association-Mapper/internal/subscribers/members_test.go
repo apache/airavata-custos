@@ -92,7 +92,7 @@ type mockOpts struct {
 	allocationStatus  models.ComputeAllocationStatus
 	unmanagedAccounts bool
 	provisionedAt     *time.Time
-	resources         []models.ComputeAllocationResource
+	resources         []models.ComputeClusterResource
 	quotas            []models.ComputeAllocationMembershipResourceQuota
 	memberships       []models.ComputeAllocationMembership
 }
@@ -104,7 +104,7 @@ func coreMock(o mockOpts) *service.CoreServiceMock {
 	}
 	resources := o.resources
 	if resources == nil {
-		resources = []models.ComputeAllocationResource{{ID: "res-1", Name: "compute", ResourceType: "slurm"}}
+		resources = []models.ComputeClusterResource{{ID: "res-1", Name: "compute", ResourceType: "slurm"}}
 	}
 	allocName := o.allocationName
 	if allocName == "" {
@@ -120,10 +120,10 @@ func coreMock(o mockOpts) *service.CoreServiceMock {
 		GetUserFunc: func(ctx context.Context, id string) (*models.User, error) {
 			return &models.User{ID: id}, nil
 		},
-		ListResourcesForAllocationFunc: func(ctx context.Context, allocationID string) ([]models.ComputeAllocationResource, error) {
+		ListResourcesForAllocationFunc: func(ctx context.Context, allocationID string) ([]models.ComputeClusterResource, error) {
 			return resources, nil
 		},
-		GetComputeAllocationResourceFunc: func(ctx context.Context, id string) (*models.ComputeAllocationResource, error) {
+		GetComputeClusterResourceFunc: func(ctx context.Context, id string) (*models.ComputeClusterResource, error) {
 			for _, r := range resources {
 				if r.ID == id {
 					return &r, nil
@@ -320,7 +320,7 @@ func TestMembershipCreationKeepsQuotaLimits(t *testing.T) {
 	core := coreMock(mockOpts{
 		provisionedAt: ago(time.Minute),
 		quotas: []models.ComputeAllocationMembershipResourceQuota{{
-			ID: "quota-1", ComputeAllocationMembershipID: "mem-1", ComputeAllocationResourceID: "res-1",
+			ID: "quota-1", ComputeAllocationMembershipID: "mem-1", ComputeClusterResourceID: "res-1",
 			SUAmount: 4,
 		}},
 	})
@@ -343,7 +343,7 @@ func TestMembershipCreationKeepsQuotaLimits(t *testing.T) {
 func TestMembershipCreationWritesAssociationWithoutResources(t *testing.T) {
 	core := coreMock(mockOpts{
 		provisionedAt: ago(time.Minute),
-		resources:     []models.ComputeAllocationResource{},
+		resources:     []models.ComputeClusterResource{},
 	})
 	slurm := &fakeSlurmClient{}
 	NewAssociationSubscriber(slurm, nil, core, 0, 0).
@@ -359,8 +359,8 @@ func TestMembershipCreationAddsUpQuotas(t *testing.T) {
 	core := coreMock(mockOpts{
 		provisionedAt: ago(time.Minute),
 		quotas: []models.ComputeAllocationMembershipResourceQuota{
-			{ID: "quota-1", ComputeAllocationMembershipID: "mem-1", ComputeAllocationResourceID: "res-1", SUAmount: 2},
-			{ID: "quota-2", ComputeAllocationMembershipID: "mem-1", ComputeAllocationResourceID: "res-2", SUAmount: 4},
+			{ID: "quota-1", ComputeAllocationMembershipID: "mem-1", ComputeClusterResourceID: "res-1", SUAmount: 2},
+			{ID: "quota-2", ComputeAllocationMembershipID: "mem-1", ComputeClusterResourceID: "res-2", SUAmount: 4},
 		},
 	})
 	slurm := &fakeSlurmClient{}
@@ -510,7 +510,7 @@ func TestReconcilerRewritesAssociationWithDriftedLimits(t *testing.T) {
 		provisionedAt: ago(time.Minute),
 		memberships:   []models.ComputeAllocationMembership{testMembership()},
 		quotas: []models.ComputeAllocationMembershipResourceQuota{{
-			ID: "quota-1", ComputeAllocationMembershipID: "mem-1", ComputeAllocationResourceID: "res-1",
+			ID: "quota-1", ComputeAllocationMembershipID: "mem-1", ComputeClusterResourceID: "res-1",
 			SUAmount: 4,
 		}},
 	})

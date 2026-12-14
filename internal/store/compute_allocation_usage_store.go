@@ -28,7 +28,7 @@ import (
 	"github.com/apache/airavata-custos/pkg/models"
 )
 
-const computeAllocationUsageColumns = "id, compute_allocation_id, used_raw_amount, used_su_amount, calculated_time, user_id, job_id, compute_allocation_resource_id"
+const computeAllocationUsageColumns = "id, compute_allocation_id, used_raw_amount, used_su_amount, calculated_time, user_id, job_id, compute_cluster_resource_id"
 
 // The end date counts as a whole day.
 const inAllocationPeriod = `u.calculated_time >= a.start_time AND u.calculated_time < a.end_time + INTERVAL '1 day'`
@@ -60,7 +60,7 @@ func (s *pgComputeAllocationUsageStore) FindByAllocation(ctx context.Context, al
 	var rows []models.ComputeAllocationUsage
 	err := s.db.SelectContext(ctx, &rows,
 		`SELECT u.id, u.compute_allocation_id, u.used_raw_amount, u.used_su_amount,
-		        u.calculated_time, u.user_id, u.job_id, u.compute_allocation_resource_id
+		        u.calculated_time, u.user_id, u.job_id, u.compute_cluster_resource_id
 		 FROM compute_allocation_usages u
 		 JOIN compute_allocations a ON a.id = u.compute_allocation_id
 		 WHERE u.compute_allocation_id = $1 AND `+inAllocationPeriod+`
@@ -133,9 +133,9 @@ func (s *pgComputeAllocationUsageStore) LatestCalculatedTimeForCluster(ctx conte
 func (s *pgComputeAllocationUsageStore) Create(ctx context.Context, tx *sql.Tx, u *models.ComputeAllocationUsage) error {
 	_, err := tx.ExecContext(ctx,
 		`INSERT INTO compute_allocation_usages
-		     (id, compute_allocation_id, used_raw_amount, used_su_amount, calculated_time, user_id, job_id, compute_allocation_resource_id)
+		     (id, compute_allocation_id, used_raw_amount, used_su_amount, calculated_time, user_id, job_id, compute_cluster_resource_id)
 		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-		u.ID, u.ComputeAllocationID, u.UsedRawAmount, u.UsedSUAmount, u.CalculatedTime, u.UserID, u.JobID, u.ComputeAllocationResourceID)
+		u.ID, u.ComputeAllocationID, u.UsedRawAmount, u.UsedSUAmount, u.CalculatedTime, u.UserID, u.JobID, u.ComputeClusterResourceID)
 	return err
 }
 

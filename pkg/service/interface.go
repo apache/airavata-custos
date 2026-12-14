@@ -130,16 +130,16 @@ type ComputeAllocationService interface {
 	DeleteComputeAllocation(ctx context.Context, id string) error
 }
 
-// ComputeAllocationResourceService exposes resource-definition CRUD.
-type ComputeAllocationResourceService interface {
-	CreateComputeAllocationResource(ctx context.Context, resource *models.ComputeAllocationResource) (*models.ComputeAllocationResource, error)
-	GetComputeAllocationResource(ctx context.Context, id string) (*models.ComputeAllocationResource, error)
-	GetComputeAllocationResourceByNameAndCluster(ctx context.Context, name, clusterID string) (*models.ComputeAllocationResource, error)
-	ListComputeAllocationResources(ctx context.Context) ([]models.ComputeAllocationResource, error)
-	ListComputeAllocationResourceSummaries(ctx context.Context) ([]store.ComputeAllocationResourceSummary, error)
-	ListComputeAllocationResourcesByTypeAndCluster(ctx context.Context, resourceType, clusterID string) ([]models.ComputeAllocationResource, error)
-	UpdateComputeAllocationResource(ctx context.Context, resource *models.ComputeAllocationResource) error
-	DeleteComputeAllocationResource(ctx context.Context, id string) error
+// ComputeClusterResourceService exposes resource-definition CRUD.
+type ComputeClusterResourceService interface {
+	CreateComputeClusterResource(ctx context.Context, resource *models.ComputeClusterResource) (*models.ComputeClusterResource, error)
+	GetComputeClusterResource(ctx context.Context, id string) (*models.ComputeClusterResource, error)
+	GetComputeClusterResourceByNameAndCluster(ctx context.Context, name, clusterID string) (*models.ComputeClusterResource, error)
+	ListComputeClusterResources(ctx context.Context) ([]models.ComputeClusterResource, error)
+	ListComputeClusterResourceSummaries(ctx context.Context) ([]store.ComputeClusterResourceSummary, error)
+	ListComputeClusterResourcesByTypeAndCluster(ctx context.Context, resourceType, clusterID string) ([]models.ComputeClusterResource, error)
+	UpdateComputeClusterResource(ctx context.Context, resource *models.ComputeClusterResource) error
+	DeleteComputeClusterResource(ctx context.Context, id string) error
 }
 
 // ComputeAllocationResourceMappingService exposes attach/detach for resources on allocations.
@@ -147,19 +147,19 @@ type ComputeAllocationResourceMappingService interface {
 	AttachResourceToAllocation(ctx context.Context, allocationID, resourceID string, suAmount int64) (*models.ComputeAllocationResourceMapping, error)
 	UpdateAllocationResourceMapping(ctx context.Context, allocationID, resourceID string, suAmount int64) (*models.ComputeAllocationResourceMapping, error)
 	DetachResourceFromAllocation(ctx context.Context, allocationID, resourceID string) error
-	ListResourcesForAllocation(ctx context.Context, allocationID string) ([]models.ComputeAllocationResource, error)
+	ListResourcesForAllocation(ctx context.Context, allocationID string) ([]models.ComputeClusterResource, error)
 	ListResourceMappingsForAllocation(ctx context.Context, allocationID string) ([]models.ComputeAllocationResourceMapping, error)
 	ListAllocationsForResource(ctx context.Context, resourceID string) ([]models.ComputeAllocation, error)
 }
 
-// ComputeAllocationResourceRateService exposes resource-rate CRUD.
-type ComputeAllocationResourceRateService interface {
-	CreateComputeAllocationResourceRate(ctx context.Context, rate *models.ComputeAllocationResourceRate) (*models.ComputeAllocationResourceRate, error)
-	GetComputeAllocationResourceRate(ctx context.Context, id string) (*models.ComputeAllocationResourceRate, error)
-	ListRatesForResource(ctx context.Context, resourceID string) ([]models.ComputeAllocationResourceRate, error)
-	GetEffectiveRateForResource(ctx context.Context, resourceID string, at time.Time) (*models.ComputeAllocationResourceRate, error)
-	UpdateComputeAllocationResourceRate(ctx context.Context, rate *models.ComputeAllocationResourceRate) error
-	DeleteComputeAllocationResourceRate(ctx context.Context, id string) error
+// ComputeClusterResourceRateService exposes resource-rate CRUD.
+type ComputeClusterResourceRateService interface {
+	CreateComputeClusterResourceRate(ctx context.Context, rate *models.ComputeClusterResourceRate) (*models.ComputeClusterResourceRate, error)
+	GetComputeClusterResourceRate(ctx context.Context, id string) (*models.ComputeClusterResourceRate, error)
+	ListRatesForResource(ctx context.Context, resourceID string) ([]models.ComputeClusterResourceRate, error)
+	GetEffectiveRateForResource(ctx context.Context, resourceID string, at time.Time) (*models.ComputeClusterResourceRate, error)
+	UpdateComputeClusterResourceRate(ctx context.Context, rate *models.ComputeClusterResourceRate) error
+	DeleteComputeClusterResourceRate(ctx context.Context, id string) error
 }
 
 // ComputeAllocationDiffService exposes allocation-diff records.
@@ -311,9 +311,9 @@ type CoreService interface {
 	ComputeClusterUserService
 	StorageService
 	ComputeAllocationService
-	ComputeAllocationResourceService
+	ComputeClusterResourceService
 	ComputeAllocationResourceMappingService
-	ComputeAllocationResourceRateService
+	ComputeClusterResourceRateService
 	ComputeAllocationDiffService
 	ComputeAllocationChangeRequestService
 	ComputeAllocationChangeRequestEventService

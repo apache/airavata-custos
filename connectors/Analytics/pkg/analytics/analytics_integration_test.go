@@ -86,7 +86,7 @@ func seedResource(t *testing.T, db *sqlx.DB, clusterID, name, resourceType strin
 	t.Helper()
 	id := uuid.NewString()
 	if _, err := db.Exec(
-		`INSERT INTO compute_allocation_resources (id, name, resource_type, compute_cluster_id)
+		`INSERT INTO compute_cluster_resources (id, name, resource_type, compute_cluster_id)
 		 VALUES ($1, $2, $3, $4)`,
 		id, name, resourceType, clusterID,
 	); err != nil {
@@ -99,7 +99,7 @@ func seedUsage(t *testing.T, db *sqlx.DB, allocID, resourceID, userID string, su
 	t.Helper()
 	if _, err := db.Exec(
 		`INSERT INTO compute_allocation_usages
-		     (id, compute_allocation_id, used_raw_amount, used_su_amount, calculated_time, user_id, job_id, compute_allocation_resource_id)
+		     (id, compute_allocation_id, used_raw_amount, used_su_amount, calculated_time, user_id, job_id, compute_cluster_resource_id)
 		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
 		uuid.NewString(), allocID, raw, su, at, userID, "job-"+uuid.NewString()[:8], resourceID,
 	); err != nil {

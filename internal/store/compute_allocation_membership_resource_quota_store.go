@@ -27,7 +27,7 @@ import (
 	"github.com/apache/airavata-custos/pkg/models"
 )
 
-const computeAllocationMembershipResourceQuotaColumns = "id, compute_allocation_membership_id, compute_allocation_resource_id, su_amount"
+const computeAllocationMembershipResourceQuotaColumns = "id, compute_allocation_membership_id, compute_cluster_resource_id, su_amount"
 
 type pgComputeAllocationMembershipResourceQuotaStore struct {
 	db *sqlx.DB
@@ -44,7 +44,7 @@ func (s *pgComputeAllocationMembershipResourceQuotaStore) FindByPair(ctx context
 	err := s.db.GetContext(ctx, &o,
 		`SELECT `+computeAllocationMembershipResourceQuotaColumns+`
            FROM compute_allocation_membership_resource_quotas
-          WHERE compute_allocation_membership_id = $1 AND compute_allocation_resource_id = $2`,
+          WHERE compute_allocation_membership_id = $1 AND compute_cluster_resource_id = $2`,
 		membershipID, resourceID)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
@@ -61,7 +61,7 @@ func (s *pgComputeAllocationMembershipResourceQuotaStore) FindByMembership(ctx c
 		`SELECT `+computeAllocationMembershipResourceQuotaColumns+`
            FROM compute_allocation_membership_resource_quotas
           WHERE compute_allocation_membership_id = $1
-          ORDER BY compute_allocation_resource_id`, membershipID)
+          ORDER BY compute_cluster_resource_id`, membershipID)
 	if err != nil {
 		return nil, err
 	}
@@ -71,9 +71,9 @@ func (s *pgComputeAllocationMembershipResourceQuotaStore) FindByMembership(ctx c
 func (s *pgComputeAllocationMembershipResourceQuotaStore) Create(ctx context.Context, tx *sql.Tx, o *models.ComputeAllocationMembershipResourceQuota) error {
 	_, err := tx.ExecContext(ctx,
 		`INSERT INTO compute_allocation_membership_resource_quotas
-             (id, compute_allocation_membership_id, compute_allocation_resource_id, su_amount)
+             (id, compute_allocation_membership_id, compute_cluster_resource_id, su_amount)
          VALUES ($1, $2, $3, $4)`,
-		o.ID, o.ComputeAllocationMembershipID, o.ComputeAllocationResourceID, o.SUAmount)
+		o.ID, o.ComputeAllocationMembershipID, o.ComputeClusterResourceID, o.SUAmount)
 	return err
 }
 
@@ -81,10 +81,10 @@ func (s *pgComputeAllocationMembershipResourceQuotaStore) Update(ctx context.Con
 	_, err := tx.ExecContext(ctx,
 		`UPDATE compute_allocation_membership_resource_quotas
             SET compute_allocation_membership_id = $1,
-                compute_allocation_resource_id   = $2,
+                compute_cluster_resource_id   = $2,
                 su_amount                  = $3
           WHERE id = $4`,
-		o.ComputeAllocationMembershipID, o.ComputeAllocationResourceID, o.SUAmount, o.ID)
+		o.ComputeAllocationMembershipID, o.ComputeClusterResourceID, o.SUAmount, o.ID)
 	return err
 }
 

@@ -235,49 +235,49 @@ type AllocationListFilter struct {
 	Offset    int
 }
 
-// ComputeAllocationResourceSummary is a resource plus its aggregate
+// ComputeClusterResourceSummary is a resource plus its aggregate
 // allocation, usage, and rate figures.
-type ComputeAllocationResourceSummary struct {
-	models.ComputeAllocationResource
+type ComputeClusterResourceSummary struct {
+	models.ComputeClusterResource
 	AllocationCount int64   `json:"allocation_count" db:"allocation_count"`
 	TotalAllocated  int64   `json:"total_allocated"  db:"total_allocated"`
 	TotalUsedSU     float64 `json:"total_used_su"    db:"total_used_su"`
 	RateCount       int64   `json:"rate_count"       db:"rate_count"`
 }
 
-// ComputeAllocationResourceStore defines persistence operations for compute
-// allocation resources (CPU, GPU, etc.).
-type ComputeAllocationResourceStore interface {
+// ComputeClusterResourceStore defines persistence operations for compute
+// cluster resources (CPU, GPU, etc.).
+type ComputeClusterResourceStore interface {
 	// FindByID returns the resource with the given ID, or nil if not found.
-	FindByID(ctx context.Context, id string) (*models.ComputeAllocationResource, error)
+	FindByID(ctx context.Context, id string) (*models.ComputeClusterResource, error)
 	// FindByNameAndCluster returns the resource with the given name on the
 	// given compute cluster, or nil if not found.
-	FindByNameAndCluster(ctx context.Context, name, clusterID string) (*models.ComputeAllocationResource, error)
+	FindByNameAndCluster(ctx context.Context, name, clusterID string) (*models.ComputeClusterResource, error)
 	// FindByTypeAndCluster returns all resources of the given type on the
 	// given compute cluster.
-	FindByTypeAndCluster(ctx context.Context, resourceType, clusterID string) ([]models.ComputeAllocationResource, error)
-	// List returns all compute allocation resources.
-	List(ctx context.Context) ([]models.ComputeAllocationResource, error)
+	FindByTypeAndCluster(ctx context.Context, resourceType, clusterID string) ([]models.ComputeClusterResource, error)
+	// List returns all compute cluster resources.
+	List(ctx context.Context) ([]models.ComputeClusterResource, error)
 	// ListSummaries returns all resources with their aggregate allocation,
 	// usage, and rate figures.
-	ListSummaries(ctx context.Context) ([]ComputeAllocationResourceSummary, error)
+	ListSummaries(ctx context.Context) ([]ComputeClusterResourceSummary, error)
 	// Create inserts a new resource within the provided transaction.
-	Create(ctx context.Context, tx *sql.Tx, r *models.ComputeAllocationResource) error
+	Create(ctx context.Context, tx *sql.Tx, r *models.ComputeClusterResource) error
 	// Update replaces mutable fields of an existing resource within the provided transaction.
-	Update(ctx context.Context, tx *sql.Tx, r *models.ComputeAllocationResource) error
+	Update(ctx context.Context, tx *sql.Tx, r *models.ComputeClusterResource) error
 	// Delete removes a resource by ID within the provided transaction.
 	Delete(ctx context.Context, tx *sql.Tx, id string) error
 }
 
 // ComputeAllocationResourceMappingStore defines persistence operations for
-// the join table linking compute allocations and compute allocation resources.
+// the join table linking compute allocations and compute cluster resources.
 type ComputeAllocationResourceMappingStore interface {
 	// FindByPair returns the mapping for a (allocation, resource) pair, or nil if absent.
 	FindByPair(ctx context.Context, allocationID, resourceID string) (*models.ComputeAllocationResourceMapping, error)
 	// FindByAllocation returns every mapping of the given allocation.
 	FindByAllocation(ctx context.Context, allocationID string) ([]models.ComputeAllocationResourceMapping, error)
 	// FindResourcesByAllocation returns every resource attached to the given allocation.
-	FindResourcesByAllocation(ctx context.Context, allocationID string) ([]models.ComputeAllocationResource, error)
+	FindResourcesByAllocation(ctx context.Context, allocationID string) ([]models.ComputeClusterResource, error)
 	// FindAllocationsByResource returns every allocation that has the given resource attached.
 	FindAllocationsByResource(ctx context.Context, resourceID string) ([]models.ComputeAllocation, error)
 	// Create inserts a new mapping within the provided transaction.
@@ -288,22 +288,22 @@ type ComputeAllocationResourceMappingStore interface {
 	DeleteByPair(ctx context.Context, tx *sql.Tx, allocationID, resourceID string) error
 }
 
-// ComputeAllocationResourceRateStore defines persistence operations for
-// the time-windowed rate at which a compute allocation resource is charged
+// ComputeClusterResourceRateStore defines persistence operations for
+// the time-windowed rate at which a compute cluster resource is charged
 // in Service Units.
-type ComputeAllocationResourceRateStore interface {
+type ComputeClusterResourceRateStore interface {
 	// FindByID returns the rate with the given ID, or nil if it does not exist.
-	FindByID(ctx context.Context, id string) (*models.ComputeAllocationResourceRate, error)
+	FindByID(ctx context.Context, id string) (*models.ComputeClusterResourceRate, error)
 	// FindByResource returns every rate ever defined for the given resource,
 	// ordered by start_time ascending.
-	FindByResource(ctx context.Context, resourceID string) ([]models.ComputeAllocationResourceRate, error)
+	FindByResource(ctx context.Context, resourceID string) ([]models.ComputeClusterResourceRate, error)
 	// FindEffective returns the rate effective for the given resource at the
 	// supplied instant (start_time <= at < end_time), or nil if none applies.
-	FindEffective(ctx context.Context, resourceID string, at time.Time) (*models.ComputeAllocationResourceRate, error)
+	FindEffective(ctx context.Context, resourceID string, at time.Time) (*models.ComputeClusterResourceRate, error)
 	// Create inserts a new rate within the provided transaction.
-	Create(ctx context.Context, tx *sql.Tx, r *models.ComputeAllocationResourceRate) error
+	Create(ctx context.Context, tx *sql.Tx, r *models.ComputeClusterResourceRate) error
 	// Update replaces mutable fields of an existing rate within the provided transaction.
-	Update(ctx context.Context, tx *sql.Tx, r *models.ComputeAllocationResourceRate) error
+	Update(ctx context.Context, tx *sql.Tx, r *models.ComputeClusterResourceRate) error
 	// Delete removes a rate by ID within the provided transaction.
 	Delete(ctx context.Context, tx *sql.Tx, id string) error
 }

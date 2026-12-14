@@ -48,9 +48,9 @@ type Service struct {
 	clusters            store.ComputeClusterStore
 	clusterUsers        store.ComputeClusterUserStore
 	allocs              store.ComputeAllocationStore
-	resources           store.ComputeAllocationResourceStore
+	resources           store.ComputeClusterResourceStore
 	resourceMappings    store.ComputeAllocationResourceMappingStore
-	resourceRates       store.ComputeAllocationResourceRateStore
+	resourceRates       store.ComputeClusterResourceRateStore
 	allocDiffs          store.ComputeAllocationDiffStore
 	changeRequests      store.ComputeAllocationChangeRequestStore
 	changeRequestEvents store.ComputeAllocationChangeRequestEventStore
@@ -88,9 +88,9 @@ func New(database *sqlx.DB, eventBus *events.Bus) *Service {
 		clusters:            store.NewComputeClusterStore(database),
 		clusterUsers:        store.NewComputeClusterUserStore(database),
 		allocs:              store.NewComputeAllocationStore(database),
-		resources:           store.NewComputeAllocationResourceStore(database),
+		resources:           store.NewComputeClusterResourceStore(database),
 		resourceMappings:    store.NewComputeAllocationResourceMappingStore(database),
-		resourceRates:       store.NewComputeAllocationResourceRateStore(database),
+		resourceRates:       store.NewComputeClusterResourceRateStore(database),
 		allocDiffs:          store.NewComputeAllocationDiffStore(database),
 		changeRequests:      store.NewComputeAllocationChangeRequestStore(database),
 		changeRequestEvents: store.NewComputeAllocationChangeRequestEventStore(database),
@@ -126,9 +126,9 @@ func NewWithStores(
 	clusters store.ComputeClusterStore,
 	clusterUsers store.ComputeClusterUserStore,
 	allocs store.ComputeAllocationStore,
-	resources store.ComputeAllocationResourceStore,
+	resources store.ComputeClusterResourceStore,
 	resourceMappings store.ComputeAllocationResourceMappingStore,
-	resourceRates store.ComputeAllocationResourceRateStore,
+	resourceRates store.ComputeClusterResourceRateStore,
 	allocDiffs store.ComputeAllocationDiffStore,
 	changeRequests store.ComputeAllocationChangeRequestStore,
 	changeRequestEvents store.ComputeAllocationChangeRequestEventStore,

@@ -27,11 +27,11 @@ import (
 	"github.com/apache/airavata-custos/pkg/models"
 )
 
-// CreateComputeAllocationResource persists a new compute allocation resource.
+// CreateComputeClusterResource persists a new compute cluster resource.
 // If resource.ID is empty a new UUID is generated.
-func (s *Service) CreateComputeAllocationResource(ctx context.Context, resource *models.ComputeAllocationResource) (*models.ComputeAllocationResource, error) {
+func (s *Service) CreateComputeClusterResource(ctx context.Context, resource *models.ComputeClusterResource) (*models.ComputeClusterResource, error) {
 	if resource == nil {
-		return nil, fmt.Errorf("%w: compute allocation resource is nil", ErrInvalidInput)
+		return nil, fmt.Errorf("%w: compute cluster resource is nil", ErrInvalidInput)
 	}
 	if resource.Name == "" {
 		return nil, fmt.Errorf("%w: resource name is required", ErrInvalidInput)
@@ -55,19 +55,19 @@ func (s *Service) CreateComputeAllocationResource(ctx context.Context, resource 
 		if err := s.resources.Create(ctx, tx, resource); err != nil {
 			return err
 		}
-		return s.eventBus.Publish(ctx, tx, events.ComputeAllocationResourceCreateEvent, resource)
+		return s.eventBus.Publish(ctx, tx, events.ComputeClusterResourceCreateEvent, resource)
 	}); err != nil {
-		return nil, fmt.Errorf("create compute allocation resource: %w", err)
+		return nil, fmt.Errorf("create compute cluster resource: %w", err)
 	}
 	return resource, nil
 }
 
-// GetComputeAllocationResource retrieves a compute allocation resource by its ID.
+// GetComputeClusterResource retrieves a compute cluster resource by its ID.
 // Returns ErrNotFound when no resource matches.
-func (s *Service) GetComputeAllocationResource(ctx context.Context, id string) (*models.ComputeAllocationResource, error) {
+func (s *Service) GetComputeClusterResource(ctx context.Context, id string) (*models.ComputeClusterResource, error) {
 	r, err := s.resources.FindByID(ctx, id)
 	if err != nil {
-		return nil, fmt.Errorf("get compute allocation resource: %w", err)
+		return nil, fmt.Errorf("get compute cluster resource: %w", err)
 	}
 	if r == nil {
 		return nil, ErrNotFound
@@ -75,10 +75,10 @@ func (s *Service) GetComputeAllocationResource(ctx context.Context, id string) (
 	return r, nil
 }
 
-// GetComputeAllocationResourceByNameAndCluster retrieves a compute allocation
+// GetComputeClusterResourceByNameAndCluster retrieves a compute allocation
 // resource by its name within a given compute cluster. Returns ErrNotFound
 // when no resource matches.
-func (s *Service) GetComputeAllocationResourceByNameAndCluster(ctx context.Context, name, clusterID string) (*models.ComputeAllocationResource, error) {
+func (s *Service) GetComputeClusterResourceByNameAndCluster(ctx context.Context, name, clusterID string) (*models.ComputeClusterResource, error) {
 	if name == "" {
 		return nil, fmt.Errorf("%w: resource name is required", ErrInvalidInput)
 	}
@@ -87,7 +87,7 @@ func (s *Service) GetComputeAllocationResourceByNameAndCluster(ctx context.Conte
 	}
 	r, err := s.resources.FindByNameAndCluster(ctx, name, clusterID)
 	if err != nil {
-		return nil, fmt.Errorf("get compute allocation resource by name and cluster: %w", err)
+		return nil, fmt.Errorf("get compute cluster resource by name and cluster: %w", err)
 	}
 	if r == nil {
 		return nil, ErrNotFound
@@ -95,28 +95,28 @@ func (s *Service) GetComputeAllocationResourceByNameAndCluster(ctx context.Conte
 	return r, nil
 }
 
-// ListComputeAllocationResources returns every compute allocation resource.
-func (s *Service) ListComputeAllocationResources(ctx context.Context) ([]models.ComputeAllocationResource, error) {
+// ListComputeClusterResources returns every compute cluster resource.
+func (s *Service) ListComputeClusterResources(ctx context.Context) ([]models.ComputeClusterResource, error) {
 	resources, err := s.resources.List(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("list compute allocation resources: %w", err)
+		return nil, fmt.Errorf("list compute cluster resources: %w", err)
 	}
 	return resources, nil
 }
 
-// ListComputeAllocationResourceSummaries returns every resource with its
+// ListComputeClusterResourceSummaries returns every resource with its
 // aggregate allocation, usage, and rate figures.
-func (s *Service) ListComputeAllocationResourceSummaries(ctx context.Context) ([]store.ComputeAllocationResourceSummary, error) {
+func (s *Service) ListComputeClusterResourceSummaries(ctx context.Context) ([]store.ComputeClusterResourceSummary, error) {
 	rows, err := s.resources.ListSummaries(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("list compute allocation resource summaries: %w", err)
+		return nil, fmt.Errorf("list compute cluster resource summaries: %w", err)
 	}
 	return rows, nil
 }
 
-// ListComputeAllocationResourcesByTypeAndCluster returns all resources of the
+// ListComputeClusterResourcesByTypeAndCluster returns all resources of the
 // given type on the given compute cluster.
-func (s *Service) ListComputeAllocationResourcesByTypeAndCluster(ctx context.Context, resourceType, clusterID string) ([]models.ComputeAllocationResource, error) {
+func (s *Service) ListComputeClusterResourcesByTypeAndCluster(ctx context.Context, resourceType, clusterID string) ([]models.ComputeClusterResource, error) {
 	if resourceType == "" {
 		return nil, fmt.Errorf("%w: resource_type is required", ErrInvalidInput)
 	}
@@ -125,35 +125,35 @@ func (s *Service) ListComputeAllocationResourcesByTypeAndCluster(ctx context.Con
 	}
 	resources, err := s.resources.FindByTypeAndCluster(ctx, resourceType, clusterID)
 	if err != nil {
-		return nil, fmt.Errorf("list compute allocation resources by type and cluster: %w", err)
+		return nil, fmt.Errorf("list compute cluster resources by type and cluster: %w", err)
 	}
 	return resources, nil
 }
 
-// UpdateComputeAllocationResource persists changes to an existing resource.
-func (s *Service) UpdateComputeAllocationResource(ctx context.Context, resource *models.ComputeAllocationResource) error {
+// UpdateComputeClusterResource persists changes to an existing resource.
+func (s *Service) UpdateComputeClusterResource(ctx context.Context, resource *models.ComputeClusterResource) error {
 	if resource == nil || resource.ID == "" {
-		return fmt.Errorf("%w: compute allocation resource id is required", ErrInvalidInput)
+		return fmt.Errorf("%w: compute cluster resource id is required", ErrInvalidInput)
 	}
 	if err := s.inTx(ctx, func(tx *sql.Tx) error {
 		if err := s.resources.Update(ctx, tx, resource); err != nil {
 			return err
 		}
-		return s.eventBus.Publish(ctx, tx, events.ComputeAllocationResourceUpdateEvent, resource)
+		return s.eventBus.Publish(ctx, tx, events.ComputeClusterResourceUpdateEvent, resource)
 	}); err != nil {
-		return fmt.Errorf("update compute allocation resource: %w", err)
+		return fmt.Errorf("update compute cluster resource: %w", err)
 	}
 	return nil
 }
 
-// DeleteComputeAllocationResource removes a compute allocation resource by ID.
-func (s *Service) DeleteComputeAllocationResource(ctx context.Context, id string) error {
+// DeleteComputeClusterResource removes a compute cluster resource by ID.
+func (s *Service) DeleteComputeClusterResource(ctx context.Context, id string) error {
 	if id == "" {
-		return fmt.Errorf("%w: compute allocation resource id is required", ErrInvalidInput)
+		return fmt.Errorf("%w: compute cluster resource id is required", ErrInvalidInput)
 	}
 	resource, err := s.resources.FindByID(ctx, id)
 	if err != nil {
-		return fmt.Errorf("lookup compute allocation resource: %w", err)
+		return fmt.Errorf("lookup compute cluster resource: %w", err)
 	}
 	if resource == nil {
 		return ErrNotFound
@@ -162,9 +162,9 @@ func (s *Service) DeleteComputeAllocationResource(ctx context.Context, id string
 		if err := s.resources.Delete(ctx, tx, id); err != nil {
 			return err
 		}
-		return s.eventBus.Publish(ctx, tx, events.ComputeAllocationResourceDeleteEvent, resource)
+		return s.eventBus.Publish(ctx, tx, events.ComputeClusterResourceDeleteEvent, resource)
 	}); err != nil {
-		return fmt.Errorf("delete compute allocation resource: %w", err)
+		return fmt.Errorf("delete compute cluster resource: %w", err)
 	}
 	return nil
 }

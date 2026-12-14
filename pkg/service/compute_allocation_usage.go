@@ -46,11 +46,11 @@ func (s *Service) CreateComputeAllocationUsage(ctx context.Context, u *models.Co
 	} else if alloc == nil {
 		return nil, fmt.Errorf("%w: compute allocation %q not found", ErrInvalidInput, u.ComputeAllocationID)
 	}
-	if u.ComputeAllocationResourceID != "" {
-		if r, err := s.resources.FindByID(ctx, u.ComputeAllocationResourceID); err != nil {
-			return nil, fmt.Errorf("lookup compute allocation resource: %w", err)
+	if u.ComputeClusterResourceID != "" {
+		if r, err := s.resources.FindByID(ctx, u.ComputeClusterResourceID); err != nil {
+			return nil, fmt.Errorf("lookup compute cluster resource: %w", err)
 		} else if r == nil {
-			return nil, fmt.Errorf("%w: compute allocation resource %q not found", ErrInvalidInput, u.ComputeAllocationResourceID)
+			return nil, fmt.Errorf("%w: compute cluster resource %q not found", ErrInvalidInput, u.ComputeClusterResourceID)
 		}
 	}
 

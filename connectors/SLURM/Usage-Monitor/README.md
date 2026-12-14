@@ -32,7 +32,7 @@ For each finished job, the monitor:
 
 1. Matches the job's account to an allocation by name, ignoring case.
 2. Looks up the job's user as a cluster account on the cluster.
-3. Looks up the job's partition as an allocation resource on the cluster.
+3. Looks up the job's partition as a cluster resource.
 4. Computes the raw amount as the job's `billing` TRES times its run time in hours.
 5. Multiplies it by the resource's rate in effect at the job's end time, giving service units.
 6. Writes the usage row. A row for the same allocation and job ID is replaced.

@@ -26,7 +26,7 @@ import (
 	"github.com/apache/airavata-custos/pkg/models"
 )
 
-// AttachResourceToAllocation links a compute allocation resource to a compute
+// AttachResourceToAllocation links a compute cluster resource to a compute
 // allocation, recording the resource amount granted to
 // the allocation. Both entities must already exist. The link is idempotent —
 // if the same (allocation, resource) pair is already linked, ErrAlreadyExists
@@ -36,7 +36,7 @@ func (s *Service) AttachResourceToAllocation(ctx context.Context, allocationID, 
 		return nil, fmt.Errorf("%w: compute_allocation_id is required", ErrInvalidInput)
 	}
 	if resourceID == "" {
-		return nil, fmt.Errorf("%w: compute_allocation_resource_id is required", ErrInvalidInput)
+		return nil, fmt.Errorf("%w: compute_cluster_resource_id is required", ErrInvalidInput)
 	}
 	if suAmount < 0 {
 		return nil, fmt.Errorf("%w: su_amount must be non-negative", ErrInvalidInput)
@@ -49,9 +49,9 @@ func (s *Service) AttachResourceToAllocation(ctx context.Context, allocationID, 
 	}
 
 	if res, err := s.resources.FindByID(ctx, resourceID); err != nil {
-		return nil, fmt.Errorf("lookup compute allocation resource: %w", err)
+		return nil, fmt.Errorf("lookup compute cluster resource: %w", err)
 	} else if res == nil {
-		return nil, fmt.Errorf("%w: compute allocation resource %q not found", ErrInvalidInput, resourceID)
+		return nil, fmt.Errorf("%w: compute cluster resource %q not found", ErrInvalidInput, resourceID)
 	}
 
 	if existing, err := s.resourceMappings.FindByPair(ctx, allocationID, resourceID); err != nil {
@@ -61,10 +61,10 @@ func (s *Service) AttachResourceToAllocation(ctx context.Context, allocationID, 
 	}
 
 	mapping := &models.ComputeAllocationResourceMapping{
-		ID:                          newID(),
-		ComputeAllocationID:         allocationID,
-		ComputeAllocationResourceID: resourceID,
-		SUAmount:                    suAmount,
+		ID:                       newID(),
+		ComputeAllocationID:      allocationID,
+		ComputeClusterResourceID: resourceID,
+		SUAmount:                 suAmount,
 	}
 	if err := s.inTx(ctx, func(tx *sql.Tx) error {
 		if err := s.resourceMappings.Create(ctx, tx, mapping); err != nil {
@@ -108,7 +108,7 @@ func (s *Service) UpdateAllocationResourceMapping(ctx context.Context, allocatio
 }
 
 // DetachResourceFromAllocation removes the link between a compute allocation
-// and a compute allocation resource. Returns ErrNotFound when no such mapping
+// and a compute cluster resource. Returns ErrNotFound when no such mapping
 // exists.
 func (s *Service) DetachResourceFromAllocation(ctx context.Context, allocationID, resourceID string) error {
 	if allocationID == "" || resourceID == "" {
@@ -134,9 +134,9 @@ func (s *Service) DetachResourceFromAllocation(ctx context.Context, allocationID
 	return nil
 }
 
-// ListResourcesForAllocation returns every compute allocation resource
+// ListResourcesForAllocation returns every compute cluster resource
 // attached to the given compute allocation.
-func (s *Service) ListResourcesForAllocation(ctx context.Context, allocationID string) ([]models.ComputeAllocationResource, error) {
+func (s *Service) ListResourcesForAllocation(ctx context.Context, allocationID string) ([]models.ComputeClusterResource, error) {
 	if allocationID == "" {
 		return nil, fmt.Errorf("%w: compute_allocation_id is required", ErrInvalidInput)
 	}
@@ -169,7 +169,7 @@ func (s *Service) SetAllocationResources(ctx context.Context, allocationID strin
 	}
 	want := make(map[string]bool, len(resourceIDs))
 	for _, id := range resourceIDs {
-		res, err := s.GetComputeAllocationResource(ctx, id)
+		res, err := s.GetComputeClusterResource(ctx, id)
 		if err != nil {
 			return err
 		}
@@ -198,10 +198,10 @@ func (s *Service) SetAllocationResources(ctx context.Context, allocationID strin
 }
 
 // ListAllocationsForResource returns every compute allocation that has the
-// given compute allocation resource attached.
+// given compute cluster resource attached.
 func (s *Service) ListAllocationsForResource(ctx context.Context, resourceID string) ([]models.ComputeAllocation, error) {
 	if resourceID == "" {
-		return nil, fmt.Errorf("%w: compute_allocation_resource_id is required", ErrInvalidInput)
+		return nil, fmt.Errorf("%w: compute_cluster_resource_id is required", ErrInvalidInput)
 	}
 	allocs, err := s.resourceMappings.FindAllocationsByResource(ctx, resourceID)
 	if err != nil {
