@@ -120,6 +120,7 @@ func TestHandleComputeAllocationMembershipCreated(t *testing.T) {
 		ID:                  "membership-001",
 		UserID:              "user-001",
 		ComputeAllocationID: computeAllocationID,
+		MembershipStatus:    models.ComputeAllocationMembershipActive,
 	}
 	associationSubscriber := NewAssociationSubscriber(client, nil, mockCoreService, 0, 0)
 	associationSubscriber.handleComputeAllocationMembershipCreated(context.Background(), *membership)
@@ -236,6 +237,7 @@ func TestHandleComputeAllocationMembershipResourceQuotaCreated(t *testing.T) {
 				ID:                  "membership-001",
 				UserID:              "user-001",
 				ComputeAllocationID: computeAllocationID,
+				MembershipStatus:    models.ComputeAllocationMembershipActive,
 			}, nil
 		},
 	}

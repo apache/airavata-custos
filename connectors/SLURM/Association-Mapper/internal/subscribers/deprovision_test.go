@@ -19,6 +19,7 @@ package subscribers
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -298,5 +299,59 @@ func TestReconcilerRemovesAssociationsForInactiveAllocation(t *testing.T) {
 	// holds and nothing is revoked. The event handler does that job.
 	if n := len(slurm.allDeletes()); n != 0 {
 		t.Fatalf("expected the empty-desired guard to hold, got %d deletes", n)
+	}
+}
+
+// Make sure a conflict fails a write and never keeps access that Custos revokes.
+func TestPartitionAssociationConflictFailsWritesNotRemovals(t *testing.T) {
+	flows := map[string]struct {
+		removal bool
+		run     func(*AssociationSubscriber) error
+	}{
+		"membership creation": {false, func(a *AssociationSubscriber) error {
+			return a.handleComputeAllocationMembershipCreated(context.Background(), testMembership())
+		}},
+		"allocation reactivation": {false, func(a *AssociationSubscriber) error {
+			return a.restoreAssociationsForAllocation(context.Background(), models.ComputeAllocation{ID: "alloc-1", Name: "test-alloc", ComputeClusterID: "cluster-1", Status: models.ComputeAllocationActive})
+		}},
+		"membership revoke": {true, func(a *AssociationSubscriber) error {
+			return a.handleComputeAllocationMembershipUpdated(context.Background(), deactivatedMembership())
+		}},
+		"allocation deletion": {true, func(a *AssociationSubscriber) error {
+			return a.handleComputeAllocationDeleted(context.Background(), models.ComputeAllocation{ID: "alloc-1", Name: "test-alloc", ComputeClusterID: "cluster-1"})
+		}},
+		"cluster user deletion": {true, func(a *AssociationSubscriber) error {
+			return a.handleComputeClusterUserDeleted(context.Background(), deletedAccount)
+		}},
+	}
+	for name, flow := range flows {
+		slurm := &fakeSlurmClient{existing: []client.Association{
+			{Account: "test-alloc", Cluster: "testcluster", User: "testuser"},
+			{Account: "test-alloc", Cluster: "testcluster", User: "testuser", Partition: "gpu"},
+		}}
+		err := flow.run(NewAssociationSubscriber(slurm, nil, coreMock(mockOpts{provisionedAt: ago(time.Minute)}), 0, 0))
+		removed := len(slurm.allDeletes())+len(slurm.deletedUsers) > 0
+		if errors.Is(err, errConflict) == flow.removal || (err == nil) != flow.removal || removed != flow.removal || len(slurm.all()) != 0 {
+			t.Errorf("%s: err = %v, upserts %+v, deletes %+v, deleted users %v",
+				name, err, slurm.all(), slurm.allDeletes(), slurm.deletedUsers)
+		}
+	}
+}
+
+// Make sure the sweep leaves an active member with a conflict alone and still prunes a stale one.
+func TestReconcilerLeavesActiveMembersWithAConflict(t *testing.T) {
+	core := coreMock(mockOpts{
+		provisionedAt: ago(time.Minute),
+		memberships:   []models.ComputeAllocationMembership{testMembership()},
+	})
+	slurm := &fakeSlurmClient{existing: []client.Association{
+		{Account: "test-alloc", Cluster: "testcluster", User: "testuser", Partition: "gpu"},
+		{Account: "test-alloc", Cluster: "testcluster", User: "ghost"},
+		{Account: "test-alloc", Cluster: "testcluster", User: "ghost", Partition: "gpu"},
+	}}
+	NewAssociationSubscriber(slurm, nil, core, 0, 0).reconcile(context.Background())
+	deletes := slurm.allDeletes()
+	if len(slurm.all()) != 0 || len(deletes) != 2 || deletes[0].User != "ghost" || deletes[1].User != "ghost" {
+		t.Fatalf("upserts %+v, deletes %+v; want no upsert and only ghost's two removed", slurm.all(), deletes)
 	}
 }
