@@ -15,13 +15,13 @@
 SET TIME ZONE 'UTC';
 
 INSERT INTO compute_allocation_resources (id, name, resource_type, compute_cluster_id)
-SELECT 'res-cpu', 'CPU Service Units', 'CPU_HOURS', id
+SELECT 'res-cpu', 'CPU Service Units', 'slurm', id
 FROM compute_clusters
 WHERE id = '00000000-0000-0000-0000-000000000001'
 ON CONFLICT DO NOTHING;
 
 INSERT INTO compute_allocation_resources (id, name, resource_type, compute_cluster_id)
-SELECT 'res-gpu', 'GPU Service Units', 'GPU_HOURS', id
+SELECT 'res-gpu', 'GPU Service Units', 'slurm', id
 FROM compute_clusters
 WHERE id = '00000000-0000-0000-0000-000000000001'
 ON CONFLICT DO NOTHING;

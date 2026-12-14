@@ -129,7 +129,7 @@ func TestListResourceSummaries_ReturnsAggregates(t *testing.T) {
 		t.Fatalf("seed cluster: %v", err)
 	}
 	res, err := svc.CreateComputeAllocationResource(t.Context(), &models.ComputeAllocationResource{
-		Name: fmt.Sprintf("summary-test-cpu-%d", suffix), ResourceType: "CPU",
+		Name: fmt.Sprintf("summary-test-cpu-%d", suffix), ResourceType: "slurm",
 		ComputeClusterID: cluster.ID,
 	})
 	if err != nil {

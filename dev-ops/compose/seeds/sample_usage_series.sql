@@ -36,8 +36,8 @@ INSERT INTO compute_clusters (id, name) VALUES
 ON CONFLICT DO NOTHING;
 
 INSERT INTO compute_allocation_resources (id, name, resource_type, compute_cluster_id) VALUES
-  ('smpu-res-gpu',     'B200 GPU Hours',       'GPU_HOURS',  'smpu-cluster'),
-  ('smpu-res-cpu',     'CPU Core Hours',       'CPU_HOURS',  'smpu-cluster'),
+  ('smpu-res-gpu',     'B200 GPU Hours',       'slurm',  'smpu-cluster'),
+  ('smpu-res-cpu',     'CPU Core Hours',       'slurm',  'smpu-cluster'),
   ('smpu-res-storage', 'Project Storage',      'STORAGE_TB', 'smpu-cluster')
 ON CONFLICT DO NOTHING;
 

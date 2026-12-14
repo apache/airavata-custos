@@ -20,10 +20,10 @@ INSERT INTO compute_clusters (id, name) VALUES
 ON CONFLICT DO NOTHING;
 
 INSERT INTO compute_allocation_resources (id, name, resource_type, compute_cluster_id) VALUES
-  ('smpr-res-a-cpu', 'ClusterA CPU Core Hours', 'CPU_HOURS', 'smpr-cluster-a'),
+  ('smpr-res-a-cpu', 'ClusterA CPU Core Hours', 'slurm', 'smpr-cluster-a'),
   ('smpr-res-a-storage', 'ClusterA Project Storage', 'STORAGE_TB', 'smpr-cluster-a'),
-  ('smpr-res-b-gpu', 'ClusterB GPU Hours', 'GPU_HOURS', 'smpr-cluster-b'),
-  ('smpr-res-b-mem', 'ClusterB Large Memory Hours', 'CPU_HOURS', 'smpr-cluster-b')
+  ('smpr-res-b-gpu', 'ClusterB GPU Hours', 'slurm', 'smpr-cluster-b'),
+  ('smpr-res-b-mem', 'ClusterB Large Memory Hours', 'slurm', 'smpr-cluster-b')
 ON CONFLICT DO NOTHING;
 
 -- ClusterA CPU: full lifecycle. The 2025 window is superseded from

@@ -48,7 +48,7 @@ trigger:
         row: { id: "${AMIE_CLUSTER_ID}", name: default-cluster }
       - table: compute_allocation_resources
         # Matches every packet's ResourceList so project_create attaches it.
-        row: { id: baseline-resource, name: baseline-cluster.example.edu, resource_type: CPU_HOURS, compute_cluster_id: "${AMIE_CLUSTER_ID}" }
+        row: { id: baseline-resource, name: baseline-cluster.example.edu, resource_type: slurm, compute_cluster_id: "${AMIE_CLUSTER_ID}" }
 
 expectations:
 
@@ -207,9 +207,9 @@ seed_rows:
   compute_allocation_resources:
     minimum_count: 2        # CPU + GPU, cluster-scoped
     rows:
-      - { id: res-cpu, name: "CPU Service Units", resource_type: CPU_HOURS,
+      - { id: res-cpu, name: "CPU Service Units", resource_type: slurm,
           compute_cluster_id: "${AMIE_CLUSTER_ID}" }
-      - { id: res-gpu, name: "GPU Service Units", resource_type: GPU_HOURS,
+      - { id: res-gpu, name: "GPU Service Units", resource_type: slurm,
           compute_cluster_id: "${AMIE_CLUSTER_ID}" }
 
   compute_allocation_resource_mappings:

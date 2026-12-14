@@ -133,7 +133,7 @@ ALLOC_ID=$(curl -s -X POST $BASE/compute-allocations -H "$AUTH" -H "$JSON" \
 
 # A resource belongs to a cluster, here a partition.
 RES_ID=$(curl -s -X POST $BASE/compute-allocation-resources -H "$AUTH" -H "$JSON" \
-  -d "{\"name\":\"debug\",\"resource_type\":\"cpu\",\"compute_cluster_id\":\"$CLUSTER_ID\"}" \
+  -d "{\"name\":\"debug\",\"resource_type\":\"slurm\",\"compute_cluster_id\":\"$CLUSTER_ID\"}" \
   | jq -r .id)
 
 # Grant the allocation 24 units.

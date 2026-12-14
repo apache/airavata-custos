@@ -90,7 +90,7 @@ type ComputeAllocation struct {
 type ComputeAllocationResource struct {
 	ID               string `json:"id"                 db:"id"`
 	Name             string `json:"name"               db:"name"`               // resource / partition name, e.g., "cpu-01", "gpu-01", "gpu-interactive", etc.
-	ResourceType     string `json:"resource_type"      db:"resource_type"`      // TRES: cpu, gres/gpu
+	ResourceType     string `json:"resource_type"      db:"resource_type"`      // The connector that fulfils the resource: slurm
 	ComputeClusterID string `json:"compute_cluster_id" db:"compute_cluster_id"` // The ID of the compute cluster the resource (partition) belongs to.
 }
 

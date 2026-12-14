@@ -573,7 +573,7 @@ func TestRequestProjectCreate_AttachesRegisteredResources(t *testing.T) {
 
 	resource, err := svc.CreateComputeAllocationResource(context.Background(), &models.ComputeAllocationResource{
 		Name:             "compute.access-ci.org",
-		ResourceType:     "CPU_HOURS",
+		ResourceType:     "slurm",
 		ComputeClusterID: testClusterID,
 	})
 	if err != nil {
@@ -634,7 +634,7 @@ func TestRequestProjectCreate_AttachesEveryAliasedResource(t *testing.T) {
 	})
 	for _, name := range []string{"gpu-b200", "gpu-rtxpro"} {
 		if _, err := svc.CreateComputeAllocationResource(context.Background(), &models.ComputeAllocationResource{
-			Name: name, ResourceType: "gres/gpu", ComputeClusterID: testClusterID,
+			Name: name, ResourceType: "slurm", ComputeClusterID: testClusterID,
 		}); err != nil {
 			t.Fatalf("seed catalog resource %s: %v", name, err)
 		}

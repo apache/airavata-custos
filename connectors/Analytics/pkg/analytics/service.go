@@ -347,10 +347,8 @@ func buildDailyBuckets(start time.Time, rows []DailyRow) []UsageDailyBucket {
 // types fall back to the raw type string.
 func nativeUnit(resourceType string) string {
 	switch resourceType {
-	case "CPU_HOURS":
-		return "core-hours"
-	case "GPU_HOURS":
-		return "GPU-hours"
+	case "slurm":
+		return "billing-hours"
 	case "STORAGE_TB":
 		return "TB-months"
 	default:

@@ -122,7 +122,7 @@ func seedCluster(t *testing.T, database *sqlx.DB) {
 	// request_project_create exercises the resource-mapping path.
 	if _, err := database.Exec(
 		"INSERT INTO compute_allocation_resources (id, name, resource_type, compute_cluster_id) VALUES ($1, $2, $3, $4)",
-		"baseline-resource", "baseline-cluster.example.edu", "CPU_HOURS", testClusterID,
+		"baseline-resource", "baseline-cluster.example.edu", "slurm", testClusterID,
 	); err != nil {
 		t.Fatalf("seed catalog resource: %v", err)
 	}
