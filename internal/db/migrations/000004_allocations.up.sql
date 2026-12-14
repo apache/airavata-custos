@@ -46,7 +46,7 @@ CREATE TABLE IF NOT EXISTS compute_cluster_resources
     created_at         TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     updated_at         TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     PRIMARY KEY (id),
-    CONSTRAINT uq_compute_cluster_resources_cluster_name UNIQUE (compute_cluster_id, name),
+    CONSTRAINT uq_compute_cluster_resources_name UNIQUE (compute_cluster_id, name),
     CONSTRAINT fk_compute_cluster_resources_cluster FOREIGN KEY (compute_cluster_id)
         REFERENCES compute_clusters (id) ON DELETE RESTRICT
 );
