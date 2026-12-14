@@ -15,11 +15,23 @@
 // specific language governing permissions and limitations
 // under the License.
 
+import { AllocationSlurmTab } from "@/features/connectors/slurm/components/AllocationSlurmTab";
 import { AllocationDetail } from "@/features/core/allocations/components/AllocationDetail";
 
 export default async function AllocationDetailPage(props: {
   params: Promise<{ allocationId: string }>;
 }) {
   const { allocationId } = await props.params;
-  return <AllocationDetail allocationId={allocationId} />;
+  return (
+    <AllocationDetail
+      allocationId={allocationId}
+      extraTabs={[
+        {
+          value: "slurm",
+          label: "SLURM",
+          content: <AllocationSlurmTab allocationId={allocationId} />,
+        },
+      ]}
+    />
+  );
 }
