@@ -637,6 +637,8 @@ definitions:
     enum:
     - core:clusters:read
     - core:clusters:write
+    - core:cluster-resources:read
+    - core:cluster-resources:write
     - core:allocations:read
     - core:allocations:write
     - core:projects:read
@@ -656,6 +658,8 @@ definitions:
     x-enum-varnames:
     - ClustersRead
     - ClustersWrite
+    - ClusterResourcesRead
+    - ClusterResourcesWrite
     - AllocationsRead
     - AllocationsWrite
     - ProjectsRead
@@ -4255,6 +4259,8 @@ paths:
         enum:
         - core:clusters:read
         - core:clusters:write
+        - core:cluster-resources:read
+        - core:cluster-resources:write
         - core:allocations:read
         - core:allocations:write
         - core:projects:read
@@ -4918,6 +4924,8 @@ paths:
         enum:
         - core:clusters:read
         - core:clusters:write
+        - core:cluster-resources:read
+        - core:cluster-resources:write
         - core:allocations:read
         - core:allocations:write
         - core:projects:read
@@ -6414,6 +6422,8 @@ paths:
         enum:
         - core:clusters:read
         - core:clusters:write
+        - core:cluster-resources:read
+        - core:cluster-resources:write
         - core:allocations:read
         - core:allocations:write
         - core:projects:read
