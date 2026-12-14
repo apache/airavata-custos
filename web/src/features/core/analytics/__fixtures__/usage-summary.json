@@ -323,31 +323,31 @@
       {
         "resource_id": "res-gpu-b200",
         "name": "B200 GPU",
-        "resource_type": "slurm",
+        "resource_type": "GPU_HOURS",
         "used": 397936,
         "cap": null,
         "used_native": 49742,
-        "native_unit": "billing-hours",
+        "native_unit": "GPU-hours",
         "used_by_caller": 15046
       },
       {
         "resource_id": "res-gpu-rtx",
         "name": "RTX PRO 6000",
-        "resource_type": "slurm",
+        "resource_type": "GPU_HOURS",
         "used": 66646,
         "cap": null,
         "used_native": 8331,
-        "native_unit": "billing-hours",
+        "native_unit": "GPU-hours",
         "used_by_caller": 5566
       },
       {
         "resource_id": "res-cpu",
         "name": "CPU",
-        "resource_type": "slurm",
+        "resource_type": "CPU_HOURS",
         "used": 97510,
         "cap": null,
         "used_native": 97510,
-        "native_unit": "billing-hours",
+        "native_unit": "core-hours",
         "used_by_caller": 61720
       },
       {
@@ -687,31 +687,31 @@
       {
         "resource_id": "res-gpu-b200",
         "name": "B200 GPU",
-        "resource_type": "slurm",
+        "resource_type": "GPU_HOURS",
         "used": 482790,
         "cap": null,
         "used_native": 60349,
-        "native_unit": "billing-hours",
+        "native_unit": "GPU-hours",
         "used_by_caller": 271700
       },
       {
         "resource_id": "res-gpu-rtx",
         "name": "RTX PRO 6000",
-        "resource_type": "slurm",
+        "resource_type": "GPU_HOURS",
         "used": 165590,
         "cap": null,
         "used_native": 20699,
-        "native_unit": "billing-hours",
+        "native_unit": "GPU-hours",
         "used_by_caller": 0
       },
       {
         "resource_id": "res-cpu",
         "name": "CPU",
-        "resource_type": "slurm",
+        "resource_type": "CPU_HOURS",
         "used": 152181,
         "cap": null,
         "used_native": 152181,
-        "native_unit": "billing-hours",
+        "native_unit": "core-hours",
         "used_by_caller": 31846
       },
       {
