@@ -38,11 +38,11 @@ function resource(id: string, used: number, name = id): UsageResource {
   return {
     resource_id: id,
     name,
-    resource_type: "GPU_HOURS",
+    resource_type: "slurm",
     used,
     cap: null,
     used_native: used,
-    native_unit: "GPU-hours",
+    native_unit: "billing-hours",
     used_by_caller: 0,
   };
 }

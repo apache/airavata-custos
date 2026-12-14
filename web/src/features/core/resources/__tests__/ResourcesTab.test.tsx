@@ -63,7 +63,7 @@ beforeEach(() => {
     {
       id: "res-a-cpu",
       name: "ClusterA CPU",
-      resource_type: "CPU",
+      resource_type: "slurm",
       compute_cluster_id: "cluster-a",
       allocation_count: 3,
       total_allocated: 50000,
@@ -73,7 +73,7 @@ beforeEach(() => {
     {
       id: "res-b-gpu",
       name: "ClusterB GPU",
-      resource_type: "GPU",
+      resource_type: "slurm",
       compute_cluster_id: "cluster-b",
       allocation_count: 0,
       total_allocated: 0,

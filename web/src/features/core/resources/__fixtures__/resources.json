@@ -2,19 +2,19 @@
   {
     "id": "res-a-cpu",
     "name": "ClusterA CPU",
-    "resource_type": "CPU",
+    "resource_type": "slurm",
     "compute_cluster_id": "cluster-a"
   },
   {
     "id": "res-a-gpu",
     "name": "ClusterA GPU",
-    "resource_type": "GPU",
+    "resource_type": "slurm",
     "compute_cluster_id": "cluster-a"
   },
   {
     "id": "res-c-cpu",
     "name": "ClusterC RM",
-    "resource_type": "CPU",
+    "resource_type": "slurm",
     "compute_cluster_id": "cluster-c"
   },
   {
@@ -26,19 +26,19 @@
   {
     "id": "res-d-gpu",
     "name": "ClusterD GPU",
-    "resource_type": "GPU",
+    "resource_type": "slurm",
     "compute_cluster_id": "cluster-d"
   },
   {
     "id": "res-b-cpu",
     "name": "ClusterB CPU",
-    "resource_type": "CPU",
+    "resource_type": "slurm",
     "compute_cluster_id": "cluster-b"
   },
   {
     "id": "res-b-gpu",
     "name": "ClusterB GPU A100",
-    "resource_type": "GPU",
+    "resource_type": "slurm",
     "compute_cluster_id": "cluster-b"
   }
 ]

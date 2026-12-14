@@ -57,11 +57,11 @@ function resource(id: string, used: number, usedByCaller: number): UsageResource
   return {
     resource_id: id,
     name: id.toUpperCase(),
-    resource_type: "GPU_HOURS",
+    resource_type: "slurm",
     used,
     cap: null,
     used_native: used,
-    native_unit: "GPU-hours",
+    native_unit: "billing-hours",
     used_by_caller: usedByCaller,
   };
 }

@@ -36,9 +36,9 @@
         "user_name": "Tomás Klein",
         "resource_id": "res-cpu",
         "resource_name": "CPU",
-        "resource_type": "CPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 900,
-        "native_unit": "core-hours",
+        "native_unit": "billing-hours",
         "used": 900
       },
       {
@@ -49,9 +49,9 @@
         "user_name": "Riley Diaz",
         "resource_id": "res-cpu",
         "resource_name": "CPU",
-        "resource_type": "CPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 1600,
-        "native_unit": "core-hours",
+        "native_unit": "billing-hours",
         "used": 1600
       },
       {
@@ -62,9 +62,9 @@
         "user_name": "Tomás Klein",
         "resource_id": "res-gpu-rtx",
         "resource_name": "RTX PRO 6000",
-        "resource_type": "GPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 188,
-        "native_unit": "GPU-hours",
+        "native_unit": "billing-hours",
         "used": 1500
       },
       {
@@ -75,9 +75,9 @@
         "user_name": "Riley Diaz",
         "resource_id": "res-gpu-rtx",
         "resource_name": "RTX PRO 6000",
-        "resource_type": "GPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 14,
-        "native_unit": "GPU-hours",
+        "native_unit": "billing-hours",
         "used": 110
       },
       {
@@ -88,9 +88,9 @@
         "user_name": "Jun Park",
         "resource_id": "res-gpu-b200",
         "resource_name": "B200 GPU",
-        "resource_type": "GPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 600,
-        "native_unit": "GPU-hours",
+        "native_unit": "billing-hours",
         "used": 4800
       },
       {
@@ -101,9 +101,9 @@
         "user_name": "Tomás Klein",
         "resource_id": "res-gpu-b200",
         "resource_name": "B200 GPU",
-        "resource_type": "GPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 650,
-        "native_unit": "GPU-hours",
+        "native_unit": "billing-hours",
         "used": 5200
       },
       {
@@ -114,9 +114,9 @@
         "user_name": "Riley Diaz",
         "resource_id": "res-gpu-b200",
         "resource_name": "B200 GPU",
-        "resource_type": "GPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 43,
-        "native_unit": "GPU-hours",
+        "native_unit": "billing-hours",
         "used": 340
       },
       {
@@ -127,9 +127,9 @@
         "user_name": "Riley Diaz",
         "resource_id": "res-cpu",
         "resource_name": "CPU",
-        "resource_type": "CPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 1920,
-        "native_unit": "core-hours",
+        "native_unit": "billing-hours",
         "used": 1920
       },
       {
@@ -140,9 +140,9 @@
         "user_name": "Tomás Klein",
         "resource_id": "res-gpu-rtx",
         "resource_name": "RTX PRO 6000",
-        "resource_type": "GPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 248,
-        "native_unit": "GPU-hours",
+        "native_unit": "billing-hours",
         "used": 1980
       },
       {
@@ -153,9 +153,9 @@
         "user_name": "Riley Diaz",
         "resource_id": "res-gpu-rtx",
         "resource_name": "RTX PRO 6000",
-        "resource_type": "GPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 26,
-        "native_unit": "GPU-hours",
+        "native_unit": "billing-hours",
         "used": 206
       },
       {
@@ -166,9 +166,9 @@
         "user_name": "Jun Park",
         "resource_id": "res-gpu-b200",
         "resource_name": "B200 GPU",
-        "resource_type": "GPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 710,
-        "native_unit": "GPU-hours",
+        "native_unit": "billing-hours",
         "used": 5680
       },
       {
@@ -179,9 +179,9 @@
         "user_name": "Tomás Klein",
         "resource_id": "res-gpu-b200",
         "resource_name": "B200 GPU",
-        "resource_type": "GPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 770,
-        "native_unit": "GPU-hours",
+        "native_unit": "billing-hours",
         "used": 6160
       },
       {
@@ -192,9 +192,9 @@
         "user_name": "Riley Diaz",
         "resource_id": "res-gpu-b200",
         "resource_name": "B200 GPU",
-        "resource_type": "GPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 65,
-        "native_unit": "GPU-hours",
+        "native_unit": "billing-hours",
         "used": 516
       },
       {
@@ -231,9 +231,9 @@
         "user_name": "Tomás Klein",
         "resource_id": "res-cpu",
         "resource_name": "CPU",
-        "resource_type": "CPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 1140,
-        "native_unit": "core-hours",
+        "native_unit": "billing-hours",
         "used": 1140
       },
       {
@@ -244,9 +244,9 @@
         "user_name": "Jun Park",
         "resource_id": "res-gpu-b200",
         "resource_name": "B200 GPU",
-        "resource_type": "GPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 696,
-        "native_unit": "GPU-hours",
+        "native_unit": "billing-hours",
         "used": 5570
       },
       {
@@ -257,9 +257,9 @@
         "user_name": "Tomás Klein",
         "resource_id": "res-gpu-b200",
         "resource_name": "B200 GPU",
-        "resource_type": "GPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 755,
-        "native_unit": "GPU-hours",
+        "native_unit": "billing-hours",
         "used": 6040
       },
       {
@@ -270,9 +270,9 @@
         "user_name": "Riley Diaz",
         "resource_id": "res-gpu-b200",
         "resource_name": "B200 GPU",
-        "resource_type": "GPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 62,
-        "native_unit": "GPU-hours",
+        "native_unit": "billing-hours",
         "used": 494
       },
       {
@@ -309,9 +309,9 @@
         "user_name": "Tomás Klein",
         "resource_id": "res-cpu",
         "resource_name": "CPU",
-        "resource_type": "CPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 1110,
-        "native_unit": "core-hours",
+        "native_unit": "billing-hours",
         "used": 1110
       },
       {
@@ -322,9 +322,9 @@
         "user_name": "Riley Diaz",
         "resource_id": "res-cpu",
         "resource_name": "CPU",
-        "resource_type": "CPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 1880,
-        "native_unit": "core-hours",
+        "native_unit": "billing-hours",
         "used": 1880
       },
       {
@@ -335,9 +335,9 @@
         "user_name": "Tomás Klein",
         "resource_id": "res-gpu-rtx",
         "resource_name": "RTX PRO 6000",
-        "resource_type": "GPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 240,
-        "native_unit": "GPU-hours",
+        "native_unit": "billing-hours",
         "used": 1920
       },
       {
@@ -348,9 +348,9 @@
         "user_name": "Riley Diaz",
         "resource_id": "res-gpu-rtx",
         "resource_name": "RTX PRO 6000",
-        "resource_type": "GPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 24,
-        "native_unit": "GPU-hours",
+        "native_unit": "billing-hours",
         "used": 194
       },
       {
@@ -387,9 +387,9 @@
         "user_name": "Tomás Klein",
         "resource_id": "res-cpu",
         "resource_name": "CPU",
-        "resource_type": "CPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 1080,
-        "native_unit": "core-hours",
+        "native_unit": "billing-hours",
         "used": 1080
       },
       {
@@ -400,9 +400,9 @@
         "user_name": "Riley Diaz",
         "resource_id": "res-cpu",
         "resource_name": "CPU",
-        "resource_type": "CPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 1840,
-        "native_unit": "core-hours",
+        "native_unit": "billing-hours",
         "used": 1840
       },
       {
@@ -413,9 +413,9 @@
         "user_name": "Tomás Klein",
         "resource_id": "res-gpu-rtx",
         "resource_name": "RTX PRO 6000",
-        "resource_type": "GPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 233,
-        "native_unit": "GPU-hours",
+        "native_unit": "billing-hours",
         "used": 1860
       },
       {
@@ -426,9 +426,9 @@
         "user_name": "Riley Diaz",
         "resource_id": "res-gpu-rtx",
         "resource_name": "RTX PRO 6000",
-        "resource_type": "GPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 23,
-        "native_unit": "GPU-hours",
+        "native_unit": "billing-hours",
         "used": 182
       },
       {
@@ -439,9 +439,9 @@
         "user_name": "Jun Park",
         "resource_id": "res-gpu-b200",
         "resource_name": "B200 GPU",
-        "resource_type": "GPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 683,
-        "native_unit": "GPU-hours",
+        "native_unit": "billing-hours",
         "used": 5460
       },
       {
@@ -452,9 +452,9 @@
         "user_name": "Tomás Klein",
         "resource_id": "res-gpu-b200",
         "resource_name": "B200 GPU",
-        "resource_type": "GPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 740,
-        "native_unit": "GPU-hours",
+        "native_unit": "billing-hours",
         "used": 5920
       },
       {
@@ -465,9 +465,9 @@
         "user_name": "Riley Diaz",
         "resource_id": "res-gpu-b200",
         "resource_name": "B200 GPU",
-        "resource_type": "GPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 59,
-        "native_unit": "GPU-hours",
+        "native_unit": "billing-hours",
         "used": 472
       },
       {
@@ -504,9 +504,9 @@
         "user_name": "Tomás Klein",
         "resource_id": "res-cpu",
         "resource_name": "CPU",
-        "resource_type": "CPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 1050,
-        "native_unit": "core-hours",
+        "native_unit": "billing-hours",
         "used": 1050
       },
       {
@@ -517,9 +517,9 @@
         "user_name": "Riley Diaz",
         "resource_id": "res-cpu",
         "resource_name": "CPU",
-        "resource_type": "CPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 1800,
-        "native_unit": "core-hours",
+        "native_unit": "billing-hours",
         "used": 1800
       },
       {
@@ -530,9 +530,9 @@
         "user_name": "Tomás Klein",
         "resource_id": "res-gpu-rtx",
         "resource_name": "RTX PRO 6000",
-        "resource_type": "GPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 225,
-        "native_unit": "GPU-hours",
+        "native_unit": "billing-hours",
         "used": 1800
       },
       {
@@ -543,9 +543,9 @@
         "user_name": "Riley Diaz",
         "resource_id": "res-gpu-rtx",
         "resource_name": "RTX PRO 6000",
-        "resource_type": "GPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 21,
-        "native_unit": "GPU-hours",
+        "native_unit": "billing-hours",
         "used": 170
       },
       {
@@ -556,9 +556,9 @@
         "user_name": "Jun Park",
         "resource_id": "res-gpu-b200",
         "resource_name": "B200 GPU",
-        "resource_type": "GPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 669,
-        "native_unit": "GPU-hours",
+        "native_unit": "billing-hours",
         "used": 5350
       },
       {
@@ -569,9 +569,9 @@
         "user_name": "Tomás Klein",
         "resource_id": "res-gpu-b200",
         "resource_name": "B200 GPU",
-        "resource_type": "GPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 725,
-        "native_unit": "GPU-hours",
+        "native_unit": "billing-hours",
         "used": 5800
       },
       {
@@ -582,9 +582,9 @@
         "user_name": "Riley Diaz",
         "resource_id": "res-gpu-b200",
         "resource_name": "B200 GPU",
-        "resource_type": "GPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 56,
-        "native_unit": "GPU-hours",
+        "native_unit": "billing-hours",
         "used": 450
       },
       {
@@ -595,9 +595,9 @@
         "user_name": "Riley Diaz",
         "resource_id": "res-cpu",
         "resource_name": "CPU",
-        "resource_type": "CPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 1760,
-        "native_unit": "core-hours",
+        "native_unit": "billing-hours",
         "used": 1760
       },
       {
@@ -608,9 +608,9 @@
         "user_name": "Tomás Klein",
         "resource_id": "res-gpu-rtx",
         "resource_name": "RTX PRO 6000",
-        "resource_type": "GPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 218,
-        "native_unit": "GPU-hours",
+        "native_unit": "billing-hours",
         "used": 1740
       },
       {
@@ -621,9 +621,9 @@
         "user_name": "Riley Diaz",
         "resource_id": "res-gpu-rtx",
         "resource_name": "RTX PRO 6000",
-        "resource_type": "GPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 20,
-        "native_unit": "GPU-hours",
+        "native_unit": "billing-hours",
         "used": 158
       },
       {
@@ -634,9 +634,9 @@
         "user_name": "Jun Park",
         "resource_id": "res-gpu-b200",
         "resource_name": "B200 GPU",
-        "resource_type": "GPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 655,
-        "native_unit": "GPU-hours",
+        "native_unit": "billing-hours",
         "used": 5240
       },
       {
@@ -647,9 +647,9 @@
         "user_name": "Tomás Klein",
         "resource_id": "res-gpu-b200",
         "resource_name": "B200 GPU",
-        "resource_type": "GPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 710,
-        "native_unit": "GPU-hours",
+        "native_unit": "billing-hours",
         "used": 5680
       },
       {
@@ -660,9 +660,9 @@
         "user_name": "Riley Diaz",
         "resource_id": "res-gpu-b200",
         "resource_name": "B200 GPU",
-        "resource_type": "GPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 54,
-        "native_unit": "GPU-hours",
+        "native_unit": "billing-hours",
         "used": 428
       },
       {
@@ -699,9 +699,9 @@
         "user_name": "Tomás Klein",
         "resource_id": "res-cpu",
         "resource_name": "CPU",
-        "resource_type": "CPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 1020,
-        "native_unit": "core-hours",
+        "native_unit": "billing-hours",
         "used": 1020
       },
       {
@@ -712,9 +712,9 @@
         "user_name": "Jun Park",
         "resource_id": "res-gpu-b200",
         "resource_name": "B200 GPU",
-        "resource_type": "GPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 641,
-        "native_unit": "GPU-hours",
+        "native_unit": "billing-hours",
         "used": 5130
       },
       {
@@ -725,9 +725,9 @@
         "user_name": "Tomás Klein",
         "resource_id": "res-gpu-b200",
         "resource_name": "B200 GPU",
-        "resource_type": "GPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 695,
-        "native_unit": "GPU-hours",
+        "native_unit": "billing-hours",
         "used": 5560
       },
       {
@@ -738,9 +738,9 @@
         "user_name": "Riley Diaz",
         "resource_id": "res-gpu-b200",
         "resource_name": "B200 GPU",
-        "resource_type": "GPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 51,
-        "native_unit": "GPU-hours",
+        "native_unit": "billing-hours",
         "used": 406
       },
       {
@@ -777,9 +777,9 @@
         "user_name": "Tomás Klein",
         "resource_id": "res-cpu",
         "resource_name": "CPU",
-        "resource_type": "CPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 990,
-        "native_unit": "core-hours",
+        "native_unit": "billing-hours",
         "used": 990
       },
       {
@@ -790,9 +790,9 @@
         "user_name": "Riley Diaz",
         "resource_id": "res-cpu",
         "resource_name": "CPU",
-        "resource_type": "CPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 1720,
-        "native_unit": "core-hours",
+        "native_unit": "billing-hours",
         "used": 1720
       },
       {
@@ -803,9 +803,9 @@
         "user_name": "Tomás Klein",
         "resource_id": "res-gpu-rtx",
         "resource_name": "RTX PRO 6000",
-        "resource_type": "GPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 210,
-        "native_unit": "GPU-hours",
+        "native_unit": "billing-hours",
         "used": 1680
       },
       {
@@ -816,9 +816,9 @@
         "user_name": "Riley Diaz",
         "resource_id": "res-gpu-rtx",
         "resource_name": "RTX PRO 6000",
-        "resource_type": "GPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 18,
-        "native_unit": "GPU-hours",
+        "native_unit": "billing-hours",
         "used": 146
       },
       {
@@ -855,9 +855,9 @@
         "user_name": "Tomás Klein",
         "resource_id": "res-cpu",
         "resource_name": "CPU",
-        "resource_type": "CPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 960,
-        "native_unit": "core-hours",
+        "native_unit": "billing-hours",
         "used": 960
       },
       {
@@ -868,9 +868,9 @@
         "user_name": "Riley Diaz",
         "resource_id": "res-cpu",
         "resource_name": "CPU",
-        "resource_type": "CPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 1680,
-        "native_unit": "core-hours",
+        "native_unit": "billing-hours",
         "used": 1680
       },
       {
@@ -881,9 +881,9 @@
         "user_name": "Tomás Klein",
         "resource_id": "res-gpu-rtx",
         "resource_name": "RTX PRO 6000",
-        "resource_type": "GPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 203,
-        "native_unit": "GPU-hours",
+        "native_unit": "billing-hours",
         "used": 1620
       },
       {
@@ -894,9 +894,9 @@
         "user_name": "Riley Diaz",
         "resource_id": "res-gpu-rtx",
         "resource_name": "RTX PRO 6000",
-        "resource_type": "GPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 17,
-        "native_unit": "GPU-hours",
+        "native_unit": "billing-hours",
         "used": 134
       },
       {
@@ -907,9 +907,9 @@
         "user_name": "Jun Park",
         "resource_id": "res-gpu-b200",
         "resource_name": "B200 GPU",
-        "resource_type": "GPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 628,
-        "native_unit": "GPU-hours",
+        "native_unit": "billing-hours",
         "used": 5020
       },
       {
@@ -920,9 +920,9 @@
         "user_name": "Tomás Klein",
         "resource_id": "res-gpu-b200",
         "resource_name": "B200 GPU",
-        "resource_type": "GPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 680,
-        "native_unit": "GPU-hours",
+        "native_unit": "billing-hours",
         "used": 5440
       },
       {
@@ -933,9 +933,9 @@
         "user_name": "Riley Diaz",
         "resource_id": "res-gpu-b200",
         "resource_name": "B200 GPU",
-        "resource_type": "GPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 48,
-        "native_unit": "GPU-hours",
+        "native_unit": "billing-hours",
         "used": 384
       }
     ]
@@ -964,9 +964,9 @@
         "user_name": "Maria Okoro",
         "resource_id": "res-cpu",
         "resource_name": "CPU",
-        "resource_type": "CPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 820,
-        "native_unit": "core-hours",
+        "native_unit": "billing-hours",
         "used": 820
       },
       {
@@ -977,9 +977,9 @@
         "user_name": "Ana López",
         "resource_id": "res-cpu",
         "resource_name": "CPU",
-        "resource_type": "CPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 3050,
-        "native_unit": "core-hours",
+        "native_unit": "billing-hours",
         "used": 3050
       },
       {
@@ -990,9 +990,9 @@
         "user_name": "Ravi Desai",
         "resource_id": "res-gpu-rtx",
         "resource_name": "RTX PRO 6000",
-        "resource_type": "GPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 175,
-        "native_unit": "GPU-hours",
+        "native_unit": "billing-hours",
         "used": 1400
       },
       {
@@ -1003,9 +1003,9 @@
         "user_name": "Mei Chen",
         "resource_id": "res-gpu-rtx",
         "resource_name": "RTX PRO 6000",
-        "resource_type": "GPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 350,
-        "native_unit": "GPU-hours",
+        "native_unit": "billing-hours",
         "used": 2800
       },
       {
@@ -1016,9 +1016,9 @@
         "user_name": "Jordan Olsen",
         "resource_id": "res-gpu-b200",
         "resource_name": "B200 GPU",
-        "resource_type": "GPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 688,
-        "native_unit": "GPU-hours",
+        "native_unit": "billing-hours",
         "used": 5500
       },
       {
@@ -1029,9 +1029,9 @@
         "user_name": "Maria Okoro",
         "resource_id": "res-gpu-b200",
         "resource_name": "B200 GPU",
-        "resource_type": "GPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 894,
-        "native_unit": "GPU-hours",
+        "native_unit": "billing-hours",
         "used": 7150
       },
       {
@@ -1042,9 +1042,9 @@
         "user_name": "Maria Okoro",
         "resource_id": "res-cpu",
         "resource_name": "CPU",
-        "resource_type": "CPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 996,
-        "native_unit": "core-hours",
+        "native_unit": "billing-hours",
         "used": 996
       },
       {
@@ -1055,9 +1055,9 @@
         "user_name": "Ana López",
         "resource_id": "res-cpu",
         "resource_name": "CPU",
-        "resource_type": "CPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 3810,
-        "native_unit": "core-hours",
+        "native_unit": "billing-hours",
         "used": 3810
       },
       {
@@ -1068,9 +1068,9 @@
         "user_name": "Ravi Desai",
         "resource_id": "res-gpu-rtx",
         "resource_name": "RTX PRO 6000",
-        "resource_type": "GPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 220,
-        "native_unit": "GPU-hours",
+        "native_unit": "billing-hours",
         "used": 1760
       },
       {
@@ -1081,9 +1081,9 @@
         "user_name": "Mei Chen",
         "resource_id": "res-gpu-rtx",
         "resource_name": "RTX PRO 6000",
-        "resource_type": "GPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 435,
-        "native_unit": "GPU-hours",
+        "native_unit": "billing-hours",
         "used": 3480
       },
       {
@@ -1094,9 +1094,9 @@
         "user_name": "Jordan Olsen",
         "resource_id": "res-gpu-b200",
         "resource_name": "B200 GPU",
-        "resource_type": "GPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 818,
-        "native_unit": "GPU-hours",
+        "native_unit": "billing-hours",
         "used": 6540
       },
       {
@@ -1107,9 +1107,9 @@
         "user_name": "Maria Okoro",
         "resource_id": "res-gpu-b200",
         "resource_name": "B200 GPU",
-        "resource_type": "GPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 1044,
-        "native_unit": "GPU-hours",
+        "native_unit": "billing-hours",
         "used": 8350
       },
       {
@@ -1133,9 +1133,9 @@
         "user_name": "Maria Okoro",
         "resource_id": "res-gpu-b200",
         "resource_name": "B200 GPU",
-        "resource_type": "GPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 1025,
-        "native_unit": "GPU-hours",
+        "native_unit": "billing-hours",
         "used": 8200
       },
       {
@@ -1159,9 +1159,9 @@
         "user_name": "Maria Okoro",
         "resource_id": "res-cpu",
         "resource_name": "CPU",
-        "resource_type": "CPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 974,
-        "native_unit": "core-hours",
+        "native_unit": "billing-hours",
         "used": 974
       },
       {
@@ -1172,9 +1172,9 @@
         "user_name": "Ana López",
         "resource_id": "res-cpu",
         "resource_name": "CPU",
-        "resource_type": "CPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 3715,
-        "native_unit": "core-hours",
+        "native_unit": "billing-hours",
         "used": 3715
       },
       {
@@ -1185,9 +1185,9 @@
         "user_name": "Ravi Desai",
         "resource_id": "res-gpu-rtx",
         "resource_name": "RTX PRO 6000",
-        "resource_type": "GPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 214,
-        "native_unit": "GPU-hours",
+        "native_unit": "billing-hours",
         "used": 1715
       },
       {
@@ -1198,9 +1198,9 @@
         "user_name": "Mei Chen",
         "resource_id": "res-gpu-rtx",
         "resource_name": "RTX PRO 6000",
-        "resource_type": "GPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 424,
-        "native_unit": "GPU-hours",
+        "native_unit": "billing-hours",
         "used": 3395
       },
       {
@@ -1211,9 +1211,9 @@
         "user_name": "Jordan Olsen",
         "resource_id": "res-gpu-b200",
         "resource_name": "B200 GPU",
-        "resource_type": "GPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 801,
-        "native_unit": "GPU-hours",
+        "native_unit": "billing-hours",
         "used": 6410
       },
       {
@@ -1237,9 +1237,9 @@
         "user_name": "Maria Okoro",
         "resource_id": "res-cpu",
         "resource_name": "CPU",
-        "resource_type": "CPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 952,
-        "native_unit": "core-hours",
+        "native_unit": "billing-hours",
         "used": 952
       },
       {
@@ -1250,9 +1250,9 @@
         "user_name": "Ana López",
         "resource_id": "res-cpu",
         "resource_name": "CPU",
-        "resource_type": "CPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 3620,
-        "native_unit": "core-hours",
+        "native_unit": "billing-hours",
         "used": 3620
       },
       {
@@ -1263,9 +1263,9 @@
         "user_name": "Ravi Desai",
         "resource_id": "res-gpu-rtx",
         "resource_name": "RTX PRO 6000",
-        "resource_type": "GPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 209,
-        "native_unit": "GPU-hours",
+        "native_unit": "billing-hours",
         "used": 1670
       },
       {
@@ -1276,9 +1276,9 @@
         "user_name": "Mei Chen",
         "resource_id": "res-gpu-rtx",
         "resource_name": "RTX PRO 6000",
-        "resource_type": "GPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 414,
-        "native_unit": "GPU-hours",
+        "native_unit": "billing-hours",
         "used": 3310
       },
       {
@@ -1289,9 +1289,9 @@
         "user_name": "Jordan Olsen",
         "resource_id": "res-gpu-b200",
         "resource_name": "B200 GPU",
-        "resource_type": "GPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 785,
-        "native_unit": "GPU-hours",
+        "native_unit": "billing-hours",
         "used": 6280
       },
       {
@@ -1302,9 +1302,9 @@
         "user_name": "Maria Okoro",
         "resource_id": "res-gpu-b200",
         "resource_name": "B200 GPU",
-        "resource_type": "GPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 1006,
-        "native_unit": "GPU-hours",
+        "native_unit": "billing-hours",
         "used": 8050
       },
       {
@@ -1315,9 +1315,9 @@
         "user_name": "Mei Chen",
         "resource_id": "res-gpu-rtx",
         "resource_name": "RTX PRO 6000",
-        "resource_type": "GPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 403,
-        "native_unit": "GPU-hours",
+        "native_unit": "billing-hours",
         "used": 3225
       },
       {
@@ -1328,9 +1328,9 @@
         "user_name": "Jordan Olsen",
         "resource_id": "res-gpu-b200",
         "resource_name": "B200 GPU",
-        "resource_type": "GPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 769,
-        "native_unit": "GPU-hours",
+        "native_unit": "billing-hours",
         "used": 6150
       },
       {
@@ -1341,9 +1341,9 @@
         "user_name": "Maria Okoro",
         "resource_id": "res-gpu-b200",
         "resource_name": "B200 GPU",
-        "resource_type": "GPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 988,
-        "native_unit": "GPU-hours",
+        "native_unit": "billing-hours",
         "used": 7900
       },
       {
@@ -1367,9 +1367,9 @@
         "user_name": "Maria Okoro",
         "resource_id": "res-cpu",
         "resource_name": "CPU",
-        "resource_type": "CPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 930,
-        "native_unit": "core-hours",
+        "native_unit": "billing-hours",
         "used": 930
       },
       {
@@ -1380,9 +1380,9 @@
         "user_name": "Ana López",
         "resource_id": "res-cpu",
         "resource_name": "CPU",
-        "resource_type": "CPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 3525,
-        "native_unit": "core-hours",
+        "native_unit": "billing-hours",
         "used": 3525
       },
       {
@@ -1393,9 +1393,9 @@
         "user_name": "Ravi Desai",
         "resource_id": "res-gpu-rtx",
         "resource_name": "RTX PRO 6000",
-        "resource_type": "GPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 203,
-        "native_unit": "GPU-hours",
+        "native_unit": "billing-hours",
         "used": 1625
       },
       {
@@ -1419,9 +1419,9 @@
         "user_name": "Maria Okoro",
         "resource_id": "res-cpu",
         "resource_name": "CPU",
-        "resource_type": "CPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 908,
-        "native_unit": "core-hours",
+        "native_unit": "billing-hours",
         "used": 908
       },
       {
@@ -1432,9 +1432,9 @@
         "user_name": "Ana López",
         "resource_id": "res-cpu",
         "resource_name": "CPU",
-        "resource_type": "CPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 3430,
-        "native_unit": "core-hours",
+        "native_unit": "billing-hours",
         "used": 3430
       },
       {
@@ -1445,9 +1445,9 @@
         "user_name": "Ravi Desai",
         "resource_id": "res-gpu-rtx",
         "resource_name": "RTX PRO 6000",
-        "resource_type": "GPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 198,
-        "native_unit": "GPU-hours",
+        "native_unit": "billing-hours",
         "used": 1580
       },
       {
@@ -1458,9 +1458,9 @@
         "user_name": "Mei Chen",
         "resource_id": "res-gpu-rtx",
         "resource_name": "RTX PRO 6000",
-        "resource_type": "GPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 393,
-        "native_unit": "GPU-hours",
+        "native_unit": "billing-hours",
         "used": 3140
       },
       {
@@ -1471,9 +1471,9 @@
         "user_name": "Jordan Olsen",
         "resource_id": "res-gpu-b200",
         "resource_name": "B200 GPU",
-        "resource_type": "GPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 753,
-        "native_unit": "GPU-hours",
+        "native_unit": "billing-hours",
         "used": 6020
       },
       {
@@ -1484,9 +1484,9 @@
         "user_name": "Maria Okoro",
         "resource_id": "res-gpu-b200",
         "resource_name": "B200 GPU",
-        "resource_type": "GPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 969,
-        "native_unit": "GPU-hours",
+        "native_unit": "billing-hours",
         "used": 7750
       },
       {
@@ -1497,9 +1497,9 @@
         "user_name": "Ana López",
         "resource_id": "res-cpu",
         "resource_name": "CPU",
-        "resource_type": "CPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 3335,
-        "native_unit": "core-hours",
+        "native_unit": "billing-hours",
         "used": 3335
       },
       {
@@ -1510,9 +1510,9 @@
         "user_name": "Ravi Desai",
         "resource_id": "res-gpu-rtx",
         "resource_name": "RTX PRO 6000",
-        "resource_type": "GPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 192,
-        "native_unit": "GPU-hours",
+        "native_unit": "billing-hours",
         "used": 1535
       },
       {
@@ -1523,9 +1523,9 @@
         "user_name": "Mei Chen",
         "resource_id": "res-gpu-rtx",
         "resource_name": "RTX PRO 6000",
-        "resource_type": "GPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 382,
-        "native_unit": "GPU-hours",
+        "native_unit": "billing-hours",
         "used": 3055
       },
       {
@@ -1536,9 +1536,9 @@
         "user_name": "Jordan Olsen",
         "resource_id": "res-gpu-b200",
         "resource_name": "B200 GPU",
-        "resource_type": "GPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 736,
-        "native_unit": "GPU-hours",
+        "native_unit": "billing-hours",
         "used": 5890
       },
       {
@@ -1549,9 +1549,9 @@
         "user_name": "Maria Okoro",
         "resource_id": "res-gpu-b200",
         "resource_name": "B200 GPU",
-        "resource_type": "GPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 950,
-        "native_unit": "GPU-hours",
+        "native_unit": "billing-hours",
         "used": 7600
       },
       {
@@ -1575,9 +1575,9 @@
         "user_name": "Maria Okoro",
         "resource_id": "res-cpu",
         "resource_name": "CPU",
-        "resource_type": "CPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 886,
-        "native_unit": "core-hours",
+        "native_unit": "billing-hours",
         "used": 886
       },
       {
@@ -1601,9 +1601,9 @@
         "user_name": "Maria Okoro",
         "resource_id": "res-cpu",
         "resource_name": "CPU",
-        "resource_type": "CPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 864,
-        "native_unit": "core-hours",
+        "native_unit": "billing-hours",
         "used": 864
       },
       {
@@ -1614,9 +1614,9 @@
         "user_name": "Ana López",
         "resource_id": "res-cpu",
         "resource_name": "CPU",
-        "resource_type": "CPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 3240,
-        "native_unit": "core-hours",
+        "native_unit": "billing-hours",
         "used": 3240
       },
       {
@@ -1627,9 +1627,9 @@
         "user_name": "Ravi Desai",
         "resource_id": "res-gpu-rtx",
         "resource_name": "RTX PRO 6000",
-        "resource_type": "GPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 186,
-        "native_unit": "GPU-hours",
+        "native_unit": "billing-hours",
         "used": 1490
       },
       {
@@ -1640,9 +1640,9 @@
         "user_name": "Mei Chen",
         "resource_id": "res-gpu-rtx",
         "resource_name": "RTX PRO 6000",
-        "resource_type": "GPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 371,
-        "native_unit": "GPU-hours",
+        "native_unit": "billing-hours",
         "used": 2970
       },
       {
@@ -1653,9 +1653,9 @@
         "user_name": "Jordan Olsen",
         "resource_id": "res-gpu-b200",
         "resource_name": "B200 GPU",
-        "resource_type": "GPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 720,
-        "native_unit": "GPU-hours",
+        "native_unit": "billing-hours",
         "used": 5760
       },
       {
@@ -1666,9 +1666,9 @@
         "user_name": "Maria Okoro",
         "resource_id": "res-gpu-b200",
         "resource_name": "B200 GPU",
-        "resource_type": "GPU_HOURS",
+        "resource_type": "slurm",
         "used_raw": 931,
-        "native_unit": "GPU-hours",
+        "native_unit": "billing-hours",
         "used": 7450
       }
     ]

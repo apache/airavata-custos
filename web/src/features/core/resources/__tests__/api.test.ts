@@ -33,7 +33,7 @@ afterEach(() => {
 const summary = {
   id: "res-a-cpu",
   name: "ClusterA CPU",
-  resource_type: "CPU",
+  resource_type: "slurm",
   compute_cluster_id: "cluster-a",
   allocation_count: 2,
   total_allocated: 50000,

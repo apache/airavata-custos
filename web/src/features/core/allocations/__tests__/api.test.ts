@@ -111,14 +111,14 @@ describe("listAllocationResources", () => {
     const resource = {
       id: "res-a-gpu",
       name: "ClusterA GPU",
-      resource_type: "GPU",
+      resource_type: "slurm",
       compute_cluster_id: "cluster-a",
     };
     fetchMock.mockResolvedValueOnce(mockResponse(200, [resource]));
     const out = await listAllocationResources("alloc-001");
     expect(out).toHaveLength(1);
     expect(out[0]?.name).toBe("ClusterA GPU");
-    expect(out[0]?.resource_type).toBe("GPU");
+    expect(out[0]?.resource_type).toBe("slurm");
   });
 
   it("returns [] when backend returns null", async () => {

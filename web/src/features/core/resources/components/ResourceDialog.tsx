@@ -33,8 +33,8 @@ import * as React from "react";
 import { toast } from "sonner";
 import { useEffectiveRate, useSaveResource } from "../queries";
 
-// SLURM TRES names the usage monitor bills against.
-const RESOURCE_TYPES = ["cpu", "gres/gpu"] as const;
+// The connector that fulfils the resource.
+const RESOURCE_TYPES = ["slurm"] as const;
 
 export type ResourceDialogProps = {
   open: boolean;
