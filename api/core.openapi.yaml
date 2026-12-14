@@ -288,7 +288,7 @@ definitions:
           etc.
         type: string
       resource_type:
-        description: 'TRES: cpu, gres/gpu'
+        description: 'The connector that fulfils the resource: slurm'
         type: string
     type: object
   ComputeAllocationResourceMapping:
@@ -338,7 +338,7 @@ definitions:
       rate_count:
         type: integer
       resource_type:
-        description: 'TRES: cpu, gres/gpu'
+        description: 'The connector that fulfils the resource: slurm'
         type: string
       total_allocated:
         type: integer
