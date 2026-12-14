@@ -99,12 +99,12 @@ func (s *Server) routes() {
 	s.router.RequireScoped("GET /compute-allocations/{id}", s.canReadAllocation, s.getComputeAllocation)
 	s.router.RequirePrivilege("DELETE /compute-allocations/{id}", models.AllocationsWrite, s.deleteComputeAllocation)
 
-	s.router.RequirePrivilege("POST /compute-cluster-resources", models.AllocationsWrite, s.createComputeClusterResource)
-	s.router.RequirePrivilege("GET /compute-cluster-resources", models.AllocationsRead, s.listComputeClusterResources)
-	s.router.RequirePrivilege("GET /compute-cluster-resources/summary", models.AllocationsRead, s.listComputeClusterResourceSummaries)
-	s.router.RequirePrivilege("GET /compute-cluster-resources/{id}", models.AllocationsRead, s.getComputeClusterResource)
-	s.router.RequirePrivilege("PUT /compute-cluster-resources/{id}", models.AllocationsWrite, s.updateComputeClusterResource)
-	s.router.RequirePrivilege("DELETE /compute-cluster-resources/{id}", models.AllocationsWrite, s.deleteComputeClusterResource)
+	s.router.RequirePrivilege("POST /compute-cluster-resources", models.ClustersWrite, s.createComputeClusterResource)
+	s.router.RequirePrivilege("GET /compute-cluster-resources", models.ClustersRead, s.listComputeClusterResources)
+	s.router.RequirePrivilege("GET /compute-cluster-resources/summary", models.ClustersRead, s.listComputeClusterResourceSummaries)
+	s.router.RequirePrivilege("GET /compute-cluster-resources/{id}", models.ClustersRead, s.getComputeClusterResource)
+	s.router.RequirePrivilege("PUT /compute-cluster-resources/{id}", models.ClustersWrite, s.updateComputeClusterResource)
+	s.router.RequirePrivilege("DELETE /compute-cluster-resources/{id}", models.ClustersWrite, s.deleteComputeClusterResource)
 
 	s.router.RequireScoped("GET /compute-allocations/{id}/resources", s.canReadAllocation, s.listResourcesForAllocation)
 	s.router.RequirePrivilege("POST /compute-allocations/{id}/resources", models.AllocationsWrite, s.attachResourceToAllocation)
@@ -113,10 +113,10 @@ func (s *Server) routes() {
 	s.router.RequirePrivilege("DELETE /compute-allocations/{id}/resources/{resourceId}", models.AllocationsWrite, s.detachResourceFromAllocation)
 	s.router.RequirePrivilege("GET /compute-cluster-resources/{id}/allocations", models.AllocationsRead, s.listAllocationsForResource)
 
-	s.router.RequirePrivilege("POST /compute-cluster-resources/{id}/rates", models.AllocationsWrite, s.createComputeClusterResourceRate)
-	s.router.RequirePrivilege("GET /compute-cluster-resource-rates/{id}", models.AllocationsRead, s.getComputeClusterResourceRate)
-	s.router.RequirePrivilege("GET /compute-cluster-resources/{id}/rates", models.AllocationsRead, s.listRatesForResource)
-	s.router.RequirePrivilege("GET /compute-cluster-resources/{id}/rates/effective", models.AllocationsRead, s.getEffectiveRateForResource)
+	s.router.RequirePrivilege("POST /compute-cluster-resources/{id}/rates", models.ClustersWrite, s.createComputeClusterResourceRate)
+	s.router.RequirePrivilege("GET /compute-cluster-resource-rates/{id}", models.ClustersRead, s.getComputeClusterResourceRate)
+	s.router.RequirePrivilege("GET /compute-cluster-resources/{id}/rates", models.ClustersRead, s.listRatesForResource)
+	s.router.RequirePrivilege("GET /compute-cluster-resources/{id}/rates/effective", models.ClustersRead, s.getEffectiveRateForResource)
 
 	s.router.RequirePrivilege("POST /compute-allocations/{id}/diffs", models.AllocationsWrite, s.createComputeAllocationDiff)
 	s.router.RequirePrivilege("GET /compute-allocation-diffs/{id}", models.AllocationsRead, s.getComputeAllocationDiff)
