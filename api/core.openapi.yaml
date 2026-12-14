@@ -2124,6 +2124,7 @@ paths:
       - Compute Allocation Memberships
   /compute-allocation-memberships/{id}/resource-quotas:
     get:
+      description: Requires caller to be PI or have allocation read privileges.
       parameters:
       - description: Membership ID
         in: path
@@ -2154,6 +2155,7 @@ paths:
     post:
       consumes:
       - application/json
+      description: Requires caller to be PI or have allocation write privileges.
       parameters:
       - description: Membership ID
         in: path
@@ -2180,6 +2182,13 @@ paths:
               error:
                 type: string
             type: object
+        "404":
+          description: Not Found
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
       security:
       - BearerAuth: []
       summary: Create a membership resource quota
@@ -2187,6 +2196,7 @@ paths:
       - Membership Resource Quotas
   /compute-allocation-memberships/{id}/resource-quotas/{resourceId}:
     delete:
+      description: Requires caller to be PI or have allocation write privileges.
       parameters:
       - description: Membership ID
         in: path
@@ -2216,6 +2226,7 @@ paths:
     put:
       consumes:
       - application/json
+      description: Requires caller to be PI or have allocation write privileges.
       parameters:
       - description: Membership ID
         in: path

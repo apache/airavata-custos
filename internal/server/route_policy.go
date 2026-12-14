@@ -50,6 +50,34 @@ func (s *Server) canReadAllocation(w http.ResponseWriter, r *http.Request) bool 
 	return true
 }
 
+// canManageResourceQuotas is the RequireScoped policy for resource quotas keyed by the membership {id} path value. It admits the privilege or the allocation's PI.
+func (s *Server) canManageResourceQuotas(privilege models.PrivilegeKey) func(http.ResponseWriter, *http.Request) bool {
+	return func(w http.ResponseWriter, r *http.Request) bool {
+		caller := common.RequireCaller(w, r)
+		if caller == nil {
+			return false
+		}
+		if identity.HasPrivilege(r.Context(), privilege) {
+			return true
+		}
+		membership, err := s.svc.GetComputeAllocationMembership(r.Context(), r.PathValue("id"))
+		if err != nil {
+			common.WriteServiceError(w, err)
+			return false
+		}
+		role, err := s.svc.AllocationRoleForUser(r.Context(), membership.ComputeAllocationID, caller.UserID)
+		if err != nil {
+			common.WriteServiceError(w, err)
+			return false
+		}
+		if role != models.ProjectRolePI {
+			common.WriteServiceError(w, service.ErrNotFound)
+			return false
+		}
+		return true
+	}
+}
+
 // canReadProject is the RequireScoped policy for project reads keyed by the
 // {id} path value. It admits the read privilege or a project participant (a
 // governance role or an active allocation membership). Everyone else gets the
