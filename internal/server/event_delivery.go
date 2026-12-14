@@ -93,7 +93,9 @@ func (s *Server) getEventDelivery(w http.ResponseWriter, r *http.Request) {
 // @Security	BearerAuth
 // @Produce	json
 // @Param	id	path	string	true	"Delivery id"
+// @Param	resolve	query	string	false	"Whose values win a conflict; empty re-checks"	Enums(custos, endpoint)
 // @Success	204
+// @Failure	400	{object}	object{error=string}	"Invalid resolve"
 // @Failure	404	{object}	object{error=string}	"Delivery not found"
 // @Failure	409	{object}	object{error=string}	"Delivery has not failed"
 // @Router	/events/deliveries/{id}/retry [post]
@@ -102,7 +104,14 @@ func (s *Server) retryEventDelivery(w http.ResponseWriter, r *http.Request) {
 	if caller == nil {
 		return
 	}
-	err := s.svc.EventBus().RetryDelivery(r.Context(), r.PathValue("id"), caller.UserID)
+	resolution := models.ConflictResolution(r.URL.Query().Get("resolve"))
+	switch resolution {
+	case "", models.CustosWins, models.EndpointWins:
+	default:
+		common.WriteError(w, http.StatusBadRequest, fmt.Errorf("unknown resolve %q", resolution))
+		return
+	}
+	err := s.svc.EventBus().RetryDelivery(r.Context(), r.PathValue("id"), caller.UserID, resolution)
 	switch {
 	case err == nil:
 		w.WriteHeader(http.StatusNoContent)

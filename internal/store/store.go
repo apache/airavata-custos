@@ -491,9 +491,9 @@ type EventDeliveryStore interface {
 	// MarkDeliveryRetry records a failed attempt and when to try again, within the provided transaction.
 	MarkDeliveryRetry(ctx context.Context, tx *sql.Tx, id string, attempts int, nextRunAt time.Time, lastError string) error
 	// MarkDeliveryFailed records that delivery has given up, within the provided transaction.
-	MarkDeliveryFailed(ctx context.Context, tx *sql.Tx, id string, attempts int, lastError string, finishedAt time.Time) error
-	// ResetDeliveryToPending makes a delivery due again with a fresh attempt count, within the provided transaction. The last error is kept.
-	ResetDeliveryToPending(ctx context.Context, tx *sql.Tx, id string, nextRunAt time.Time) error
+	MarkDeliveryFailed(ctx context.Context, tx *sql.Tx, id string, attempts int, lastError string, conflict models.ConflictDiffs, finishedAt time.Time) error
+	// ResetDeliveryToPending makes a delivery due again with a fresh attempt count and the admin's resolution, within the provided transaction. The last error is kept; the conflict is cleared.
+	ResetDeliveryToPending(ctx context.Context, tx *sql.Tx, id string, nextRunAt time.Time, resolution models.ConflictResolution) error
 }
 
 // RoleStore covers role definitions and the privilege bundle each carries.
