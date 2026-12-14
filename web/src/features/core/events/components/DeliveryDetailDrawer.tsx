@@ -18,12 +18,15 @@
 "use client";
 
 import { ViewTraceLink } from "@/features/core/audit/components/ViewTraceLink";
+import type { ConflictDiff } from "@/generated/core/zod.gen";
+import { DataTable, type DataTableColumn } from "@/shared/ui/DataTable";
 import { ErrorState } from "@/shared/ui/ErrorState";
 import { CenteredSpinner } from "@/shared/ui/Loading";
 import { SideDrawer } from "@/shared/ui/SideDrawer";
 import { Button } from "@/shared/ui/button";
 import { CircleCheckIcon, CircleXIcon, RotateCcwIcon } from "lucide-react";
 import * as React from "react";
+import type { ConflictResolution } from "../api";
 import { useUserName } from "../queries";
 import type { DeliveryDetail } from "../types";
 import {
@@ -47,9 +50,17 @@ export type DeliveryDetailDrawerProps = {
   // Opens with the retry confirmation already showing, for the Retry button in the list.
   confirmRetryOnOpen: boolean;
   isRetrying: boolean;
-  onRetry: () => void;
+  // A resolution picks whose values win a conflict; without one the retry re-checks.
+  onRetry: (resolve?: ConflictResolution) => void;
   onRefresh: () => void;
 };
+
+const mono = (value: string) => <span className="font-mono text-xs">{value || "—"}</span>;
+const diffColumns: Array<DataTableColumn<ConflictDiff>> = [
+  { key: "property", header: "Property", cell: (d) => d.property },
+  { key: "custos", header: "Custos", cell: (d) => mono(d.custos) },
+  { key: "endpoint", header: "Endpoint", cell: (d) => mono(d.endpoint) },
+];
 
 function RetriedBy({ actorId }: { actorId: string }) {
   const name = useUserName(actorId);
@@ -252,13 +263,41 @@ export function DeliveryDetailDrawer({
             </div>
           ) : null}
 
+          {delivery.conflict?.length ? (
+            <section aria-label="Conflict" className="space-y-3">
+              <p className="text-sm">
+                The endpoint changed since Custos last wrote it. Pick whose values win, or fix the
+                endpoint and retry.
+              </p>
+              <DataTable
+                columns={diffColumns}
+                rows={delivery.conflict}
+                rowKey={(d) => d.property}
+              />
+              {canRetry ? (
+                <div className="flex justify-end gap-2">
+                  <Button variant="outline" onClick={() => onRetry("custos")} disabled={isRetrying}>
+                    Custos wins
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={() => onRetry("endpoint")}
+                    disabled={isRetrying}
+                  >
+                    Endpoint wins
+                  </Button>
+                </div>
+              ) : null}
+            </section>
+          ) : null}
+
           {/* Above the history, so it stays in view when the list Retry button opens the drawer. */}
           {canRetry && delivery.status === "FAILED" ? (
             <RetryBox
               key={delivery.id}
               confirmOnOpen={confirmRetryOnOpen}
               isRetrying={isRetrying}
-              onRetry={onRetry}
+              onRetry={() => onRetry()}
             />
           ) : null}
 

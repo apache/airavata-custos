@@ -15,6 +15,7 @@
 // specific language governing permissions and limitations
 // under the License.
 
+import type { PostEventsDeliveriesByIdRetryData } from "@/generated/core/types.gen";
 import type { EventDeliveryStatus } from "@/generated/core/zod.gen";
 import { apiFetch } from "@/shared/api/client";
 import {
@@ -45,8 +46,11 @@ export async function getDelivery(id: string): Promise<DeliveryDetail> {
   return deliveryDetailSchema.parse(raw);
 }
 
-export async function retryDelivery(id: string): Promise<void> {
-  await apiFetch(`/events/deliveries/${encodeURIComponent(id)}/retry`, { method: "POST" });
+export type ConflictResolution = NonNullable<PostEventsDeliveriesByIdRetryData["query"]>["resolve"];
+
+export async function retryDelivery(id: string, resolve?: ConflictResolution): Promise<void> {
+  const query = resolve ? `?resolve=${resolve}` : "";
+  await apiFetch(`/events/deliveries/${encodeURIComponent(id)}/retry${query}`, { method: "POST" });
 }
 
 // The name of the admin who retried a delivery. Falls back to the id when the

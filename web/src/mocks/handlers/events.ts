@@ -71,6 +71,7 @@ export const eventsHandlers = [
     delivery.attempts = 0;
     delivery.next_run_at = now;
     delivery.finished_at = undefined;
+    delivery.conflict = undefined;
     return new HttpResponse(null, { status: 204 });
   }),
 
