@@ -147,6 +147,18 @@ func (s *Service) ListResourcesForAllocation(ctx context.Context, allocationID s
 	return resources, nil
 }
 
+// ListResourceMappingsForAllocation returns every mapping of the given compute allocation.
+func (s *Service) ListResourceMappingsForAllocation(ctx context.Context, allocationID string) ([]models.ComputeAllocationResourceMapping, error) {
+	if allocationID == "" {
+		return nil, fmt.Errorf("%w: compute_allocation_id is required", ErrInvalidInput)
+	}
+	mappings, err := s.resourceMappings.FindByAllocation(ctx, allocationID)
+	if err != nil {
+		return nil, fmt.Errorf("list resource mappings for allocation: %w", err)
+	}
+	return mappings, nil
+}
+
 // SetAllocationResources makes resourceIDs the allocation's only resources,
 // attaching and detaching the difference. Usage on any of them is charged to
 // the allocation's SUs at the resource's rate.

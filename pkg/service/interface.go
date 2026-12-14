@@ -148,6 +148,7 @@ type ComputeAllocationResourceMappingService interface {
 	UpdateAllocationResourceMapping(ctx context.Context, allocationID, resourceID string, suAmount int64) (*models.ComputeAllocationResourceMapping, error)
 	DetachResourceFromAllocation(ctx context.Context, allocationID, resourceID string) error
 	ListResourcesForAllocation(ctx context.Context, allocationID string) ([]models.ComputeAllocationResource, error)
+	ListResourceMappingsForAllocation(ctx context.Context, allocationID string) ([]models.ComputeAllocationResourceMapping, error)
 	ListAllocationsForResource(ctx context.Context, resourceID string) ([]models.ComputeAllocation, error)
 }
 

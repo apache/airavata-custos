@@ -274,6 +274,8 @@ type ComputeAllocationResourceStore interface {
 type ComputeAllocationResourceMappingStore interface {
 	// FindByPair returns the mapping for a (allocation, resource) pair, or nil if absent.
 	FindByPair(ctx context.Context, allocationID, resourceID string) (*models.ComputeAllocationResourceMapping, error)
+	// FindByAllocation returns every mapping of the given allocation.
+	FindByAllocation(ctx context.Context, allocationID string) ([]models.ComputeAllocationResourceMapping, error)
 	// FindResourcesByAllocation returns every resource attached to the given allocation.
 	FindResourcesByAllocation(ctx context.Context, allocationID string) ([]models.ComputeAllocationResource, error)
 	// FindAllocationsByResource returns every allocation that has the given resource attached.
