@@ -97,8 +97,8 @@ export function ResourcesTab() {
           <GuardedButton
             variant="outline"
             size="sm"
-            allowed={can.allocationsWrite}
-            reason={requires("allocationsWrite")}
+            allowed={can.clustersWrite}
+            reason={requires("clustersWrite")}
             onClick={() => setEditing(row)}
           >
             Edit
@@ -109,8 +109,8 @@ export function ResourcesTab() {
           <GuardedButton
             variant="destructive"
             size="sm"
-            allowed={can.allocationsWrite}
-            reason={requires("allocationsWrite")}
+            allowed={can.clustersWrite}
+            reason={requires("clustersWrite")}
             onClick={() => {
               remove.reset();
               setDeleting(row);
@@ -135,8 +135,8 @@ export function ResourcesTab() {
           className="sm:w-72"
         />
         <GuardedButton
-          allowed={can.allocationsWrite}
-          reason={requires("allocationsWrite")}
+          allowed={can.clustersWrite}
+          reason={requires("clustersWrite")}
           onClick={() => setEditing("new")}
         >
           + Add resource

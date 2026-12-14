@@ -41,7 +41,7 @@ vi.mock("../queries", () => ({
 
 vi.mock("@/shared/casl/permissions", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/shared/casl/permissions")>()),
-  usePermissions: () => ({ allocationsWrite: false }),
+  usePermissions: () => ({ clustersWrite: false }),
 }));
 
 vi.mock("@/features/core/clusters/queries", () => ({
