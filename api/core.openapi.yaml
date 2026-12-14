@@ -262,7 +262,7 @@ definitions:
       id:
         type: string
       su_amount:
-        description: The member's quota of the resource (e.g., number of CPUs, GPUs).
+        description: Amount of the resource mapping's SUs assigned to this member.
         type: integer
     type: object
   ComputeAllocationMembershipStatus:
@@ -284,8 +284,7 @@ definitions:
       id:
         type: string
       su_amount:
-        description: Amount of the resource allocated to this allocation (e.g., number
-          of CPUs, GPUs).
+        description: Amount of the allocation's SUs assigned to this resource.
         type: integer
     type: object
   ComputeAllocationStatus:
