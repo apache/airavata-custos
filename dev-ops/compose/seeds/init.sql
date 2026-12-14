@@ -29,12 +29,12 @@ INSERT INTO compute_clusters (id, name)
 VALUES ('00000000-0000-0000-0000-000000000001', 'default-cluster')
 ON CONFLICT DO NOTHING;
 
-INSERT INTO compute_allocation_resources (id, name, resource_type, resource_amount, compute_cluster_id) VALUES
-  ('default-res-debug', 'debug', 'CPU_HOURS', 1000000, '00000000-0000-0000-0000-000000000001'),
-  ('default-res-gpu',   'gpu',   'GPU_HOURS', 100000,  '00000000-0000-0000-0000-000000000001')
+INSERT INTO compute_cluster_resources (id, name, resource_type, compute_cluster_id) VALUES
+  ('default-res-debug', 'debug', 'slurm', '00000000-0000-0000-0000-000000000001'),
+  ('default-res-gpu',   'gpu',   'slurm', '00000000-0000-0000-0000-000000000001')
 ON CONFLICT DO NOTHING;
 
-INSERT INTO compute_allocation_resource_rates (id, compute_allocation_resource_id, rate, start_time, end_time) VALUES
+INSERT INTO compute_cluster_resource_rates (id, compute_cluster_resource_id, rate, start_time, end_time) VALUES
   ('default-rate-debug', 'default-res-debug', 1.00, '2026-01-01 00:00:00', '2028-01-01 00:00:00'),
   ('default-rate-gpu',   'default-res-gpu',   8.00, '2026-01-01 00:00:00', '2028-01-01 00:00:00')
 ON CONFLICT DO NOTHING;

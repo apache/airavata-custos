@@ -26,15 +26,15 @@ import (
 	"github.com/apache/airavata-custos/pkg/models"
 )
 
-// CreateComputeAllocationResourceRate persists a new rate for a compute
+// CreateComputeClusterResourceRate persists a new rate for a compute
 // allocation resource. The referenced resource must exist, start_time must be
 // strictly before end_time, and rate must be non-negative.
-func (s *Service) CreateComputeAllocationResourceRate(ctx context.Context, rate *models.ComputeAllocationResourceRate) (*models.ComputeAllocationResourceRate, error) {
+func (s *Service) CreateComputeClusterResourceRate(ctx context.Context, rate *models.ComputeClusterResourceRate) (*models.ComputeClusterResourceRate, error) {
 	if rate == nil {
-		return nil, fmt.Errorf("%w: compute allocation resource rate is nil", ErrInvalidInput)
+		return nil, fmt.Errorf("%w: compute cluster resource rate is nil", ErrInvalidInput)
 	}
-	if rate.ComputeAllocationResourceID == "" {
-		return nil, fmt.Errorf("%w: compute_allocation_resource_id is required", ErrInvalidInput)
+	if rate.ComputeClusterResourceID == "" {
+		return nil, fmt.Errorf("%w: compute_cluster_resource_id is required", ErrInvalidInput)
 	}
 	if rate.Rate < 0 {
 		return nil, fmt.Errorf("%w: rate must be non-negative", ErrInvalidInput)
@@ -46,10 +46,10 @@ func (s *Service) CreateComputeAllocationResourceRate(ctx context.Context, rate 
 		return nil, fmt.Errorf("%w: start_time must be before end_time", ErrInvalidInput)
 	}
 
-	if res, err := s.resources.FindByID(ctx, rate.ComputeAllocationResourceID); err != nil {
-		return nil, fmt.Errorf("lookup compute allocation resource: %w", err)
+	if res, err := s.resources.FindByID(ctx, rate.ComputeClusterResourceID); err != nil {
+		return nil, fmt.Errorf("lookup compute cluster resource: %w", err)
 	} else if res == nil {
-		return nil, fmt.Errorf("%w: compute allocation resource %q not found", ErrInvalidInput, rate.ComputeAllocationResourceID)
+		return nil, fmt.Errorf("%w: compute cluster resource %q not found", ErrInvalidInput, rate.ComputeClusterResourceID)
 	}
 
 	if rate.ID == "" {
@@ -59,17 +59,17 @@ func (s *Service) CreateComputeAllocationResourceRate(ctx context.Context, rate 
 	if err := s.inTx(ctx, func(tx *sql.Tx) error {
 		return s.resourceRates.Create(ctx, tx, rate)
 	}); err != nil {
-		return nil, fmt.Errorf("create compute allocation resource rate: %w", err)
+		return nil, fmt.Errorf("create compute cluster resource rate: %w", err)
 	}
 	return rate, nil
 }
 
-// GetComputeAllocationResourceRate retrieves a rate by its ID. Returns
+// GetComputeClusterResourceRate retrieves a rate by its ID. Returns
 // ErrNotFound when no rate matches.
-func (s *Service) GetComputeAllocationResourceRate(ctx context.Context, id string) (*models.ComputeAllocationResourceRate, error) {
+func (s *Service) GetComputeClusterResourceRate(ctx context.Context, id string) (*models.ComputeClusterResourceRate, error) {
 	r, err := s.resourceRates.FindByID(ctx, id)
 	if err != nil {
-		return nil, fmt.Errorf("get compute allocation resource rate: %w", err)
+		return nil, fmt.Errorf("get compute cluster resource rate: %w", err)
 	}
 	if r == nil {
 		return nil, ErrNotFound
@@ -79,9 +79,9 @@ func (s *Service) GetComputeAllocationResourceRate(ctx context.Context, id strin
 
 // ListRatesForResource returns every rate ever defined for the given resource,
 // ordered chronologically by start_time.
-func (s *Service) ListRatesForResource(ctx context.Context, resourceID string) ([]models.ComputeAllocationResourceRate, error) {
+func (s *Service) ListRatesForResource(ctx context.Context, resourceID string) ([]models.ComputeClusterResourceRate, error) {
 	if resourceID == "" {
-		return nil, fmt.Errorf("%w: compute_allocation_resource_id is required", ErrInvalidInput)
+		return nil, fmt.Errorf("%w: compute_cluster_resource_id is required", ErrInvalidInput)
 	}
 	rates, err := s.resourceRates.FindByResource(ctx, resourceID)
 	if err != nil {
@@ -92,9 +92,9 @@ func (s *Service) ListRatesForResource(ctx context.Context, resourceID string) (
 
 // GetEffectiveRateForResource returns the rate effective for the given resource
 // at the supplied instant. Returns ErrNotFound when no rate applies.
-func (s *Service) GetEffectiveRateForResource(ctx context.Context, resourceID string, at time.Time) (*models.ComputeAllocationResourceRate, error) {
+func (s *Service) GetEffectiveRateForResource(ctx context.Context, resourceID string, at time.Time) (*models.ComputeClusterResourceRate, error) {
 	if resourceID == "" {
-		return nil, fmt.Errorf("%w: compute_allocation_resource_id is required", ErrInvalidInput)
+		return nil, fmt.Errorf("%w: compute_cluster_resource_id is required", ErrInvalidInput)
 	}
 	if at.IsZero() {
 		at = nowUTC()
@@ -109,12 +109,12 @@ func (s *Service) GetEffectiveRateForResource(ctx context.Context, resourceID st
 	return r, nil
 }
 
-// UpdateComputeAllocationResourceRate persists changes to an existing rate.
+// UpdateComputeClusterResourceRate persists changes to an existing rate.
 // The referenced resource and ID are immutable from this call's perspective —
 // only rate, start_time, and end_time are updated.
-func (s *Service) UpdateComputeAllocationResourceRate(ctx context.Context, rate *models.ComputeAllocationResourceRate) error {
+func (s *Service) UpdateComputeClusterResourceRate(ctx context.Context, rate *models.ComputeClusterResourceRate) error {
 	if rate == nil || rate.ID == "" {
-		return fmt.Errorf("%w: compute allocation resource rate id is required", ErrInvalidInput)
+		return fmt.Errorf("%w: compute cluster resource rate id is required", ErrInvalidInput)
 	}
 	if rate.Rate < 0 {
 		return fmt.Errorf("%w: rate must be non-negative", ErrInvalidInput)
@@ -125,20 +125,20 @@ func (s *Service) UpdateComputeAllocationResourceRate(ctx context.Context, rate 
 	if err := s.inTx(ctx, func(tx *sql.Tx) error {
 		return s.resourceRates.Update(ctx, tx, rate)
 	}); err != nil {
-		return fmt.Errorf("update compute allocation resource rate: %w", err)
+		return fmt.Errorf("update compute cluster resource rate: %w", err)
 	}
 	return nil
 }
 
-// DeleteComputeAllocationResourceRate removes a rate by ID.
-func (s *Service) DeleteComputeAllocationResourceRate(ctx context.Context, id string) error {
+// DeleteComputeClusterResourceRate removes a rate by ID.
+func (s *Service) DeleteComputeClusterResourceRate(ctx context.Context, id string) error {
 	if id == "" {
-		return fmt.Errorf("%w: compute allocation resource rate id is required", ErrInvalidInput)
+		return fmt.Errorf("%w: compute cluster resource rate id is required", ErrInvalidInput)
 	}
 	if err := s.inTx(ctx, func(tx *sql.Tx) error {
 		return s.resourceRates.Delete(ctx, tx, id)
 	}); err != nil {
-		return fmt.Errorf("delete compute allocation resource rate: %w", err)
+		return fmt.Errorf("delete compute cluster resource rate: %w", err)
 	}
 	return nil
 }

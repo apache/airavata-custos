@@ -14,14 +14,14 @@
 -- ---------------------------------------------------------------------------
 SET TIME ZONE 'UTC';
 
-INSERT INTO compute_allocation_resources (id, name, resource_type, resource_amount, compute_cluster_id)
-SELECT 'res-cpu', 'CPU Service Units', 'CPU_HOURS', 1000000, id
+INSERT INTO compute_cluster_resources (id, name, resource_type, compute_cluster_id)
+SELECT 'res-cpu', 'CPU Service Units', 'slurm', id
 FROM compute_clusters
 WHERE id = '00000000-0000-0000-0000-000000000001'
 ON CONFLICT DO NOTHING;
 
-INSERT INTO compute_allocation_resources (id, name, resource_type, resource_amount, compute_cluster_id)
-SELECT 'res-gpu', 'GPU Service Units', 'GPU_HOURS', 100000, id
+INSERT INTO compute_cluster_resources (id, name, resource_type, compute_cluster_id)
+SELECT 'res-gpu', 'GPU Service Units', 'slurm', id
 FROM compute_clusters
 WHERE id = '00000000-0000-0000-0000-000000000001'
 ON CONFLICT DO NOTHING;
@@ -30,16 +30,16 @@ ON CONFLICT DO NOTHING;
 -- Resource → Allocation mappings (one CPU mapping per baseline allocation,
 -- and one GPU mapping on BL-001 so the UI shows multi-resource state).
 -- ---------------------------------------------------------------------------
-INSERT INTO compute_allocation_resource_mappings (id, compute_allocation_id, compute_allocation_resource_id,
-                                                  resource_amount, resource_time)
-SELECT CONCAT('arm-cpu-', SUBSTRING(ca.id, 1, 8)), ca.id, 'res-cpu', 10000, 3600
+INSERT INTO compute_allocation_resource_mappings (id, compute_allocation_id, compute_cluster_resource_id,
+                                                  su_amount)
+SELECT CONCAT('arm-cpu-', SUBSTRING(ca.id, 1, 8)), ca.id, 'res-cpu', 10000
 FROM compute_allocations ca
 WHERE ca.compute_cluster_id = '00000000-0000-0000-0000-000000000001'
 ON CONFLICT DO NOTHING;
 
-INSERT INTO compute_allocation_resource_mappings (id, compute_allocation_id, compute_allocation_resource_id,
-                                                  resource_amount, resource_time)
-SELECT CONCAT('arm-gpu-', SUBSTRING(ca.id, 1, 8)), ca.id, 'res-gpu', 200, 3600
+INSERT INTO compute_allocation_resource_mappings (id, compute_allocation_id, compute_cluster_resource_id,
+                                                  su_amount)
+SELECT CONCAT('arm-gpu-', SUBSTRING(ca.id, 1, 8)), ca.id, 'res-gpu', 200
 FROM compute_allocations ca
          JOIN projects p ON p.id = ca.project_id
 WHERE p.title = 'Baseline Project 1'
@@ -49,7 +49,7 @@ ON CONFLICT DO NOTHING;
 -- ---------------------------------------------------------------------------
 -- Resource rates
 -- ---------------------------------------------------------------------------
-INSERT INTO compute_allocation_resource_rates (id, compute_allocation_resource_id, rate, start_time, end_time)
+INSERT INTO compute_cluster_resource_rates (id, compute_cluster_resource_id, rate, start_time, end_time)
 VALUES ('rate-cpu', 'res-cpu', 1.0, '2026-01-01 00:00:00', '2026-12-31 23:59:59'),
        ('rate-gpu', 'res-gpu', 10.0, '2026-01-01 00:00:00', '2026-12-31 23:59:59')
 ON CONFLICT DO NOTHING;
@@ -59,7 +59,7 @@ ON CONFLICT DO NOTHING;
 -- ---------------------------------------------------------------------------
 INSERT INTO compute_allocation_usages
 (id, compute_allocation_id, used_raw_amount, used_su_amount, calculated_time, user_id, job_id,
- compute_allocation_resource_id)
+ compute_cluster_resource_id)
 SELECT CONCAT('usage-', SUBSTRING(ca.id, 1, 8)),
        ca.id,
        250,
@@ -106,7 +106,7 @@ ON CONFLICT DO NOTHING;
 -- Membership quota (one example: cap a member's GPU resource amount)
 -- ---------------------------------------------------------------------------
 INSERT INTO compute_allocation_membership_resource_quotas
-(id, compute_allocation_membership_id, compute_allocation_resource_id, resource_amount)
+(id, compute_allocation_membership_id, compute_cluster_resource_id, su_amount)
 SELECT CONCAT('quota-', SUBSTRING(m.id, 1, 8)), m.id, 'res-gpu', 50
 FROM compute_allocation_memberships m
          JOIN compute_allocations ca ON ca.id = m.compute_allocation_id

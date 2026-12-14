@@ -204,7 +204,7 @@ func (s *pgStore) DailyUsage(ctx context.Context, allocationID string) ([]DailyR
 	var rows []DailyRow
 	err := s.db.SelectContext(ctx, &rows,
 		`SELECT DATE(u.calculated_time) AS day,
-		        u.compute_allocation_resource_id AS resource_id,
+		        u.compute_cluster_resource_id AS resource_id,
 		        SUM(u.used_su_amount) AS credits
 		   FROM compute_allocation_usages u
 		   JOIN compute_allocations ca ON ca.id = u.compute_allocation_id
@@ -225,8 +225,8 @@ func (s *pgStore) ResourceUsage(ctx context.Context, allocationID, callerID stri
 		        COALESCE(SUM(u.used_raw_amount), 0) AS used_native,
 		        SUM(CASE WHEN u.user_id = $1 THEN u.used_su_amount ELSE 0 END) AS used_by_caller
 		   FROM compute_allocation_usages u
-		   JOIN compute_allocation_resources r
-		     ON r.id = u.compute_allocation_resource_id
+		   JOIN compute_cluster_resources r
+		     ON r.id = u.compute_cluster_resource_id
 		   JOIN compute_allocations ca ON ca.id = u.compute_allocation_id
 		  WHERE u.compute_allocation_id = $2 AND `+inAllocationPeriod+`
 		  GROUP BY r.id, r.name, r.resource_type
@@ -255,7 +255,7 @@ func (s *pgStore) Jobs(ctx context.Context, allocationID string, userID *string,
 	err := s.db.SelectContext(ctx, &rows,
 		s.db.Rebind(`SELECT u.id, u.job_id, u.calculated_time, u.user_id,
 		        TRIM(CONCAT(COALESCE(usr.first_name, ''), ' ', COALESCE(usr.last_name, ''))) AS user_name,
-		        u.compute_allocation_resource_id AS resource_id,
+		        u.compute_cluster_resource_id AS resource_id,
 		        COALESCE(r.name, '') AS resource_name,
 		        COALESCE(r.resource_type, '') AS resource_type,
 		        u.used_raw_amount,
@@ -263,7 +263,7 @@ func (s *pgStore) Jobs(ctx context.Context, allocationID string, userID *string,
 		   FROM compute_allocation_usages u
 		   JOIN compute_allocations ca ON ca.id = u.compute_allocation_id
 		   LEFT JOIN users usr ON usr.id = u.user_id
-		   LEFT JOIN compute_allocation_resources r ON r.id = u.compute_allocation_resource_id
+		   LEFT JOIN compute_cluster_resources r ON r.id = u.compute_cluster_resource_id
 		  WHERE `+where+`
 		  ORDER BY u.calculated_time DESC, u.id
 		  LIMIT ? OFFSET ?`), append(args, limit, offset)...)

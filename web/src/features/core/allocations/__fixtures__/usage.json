@@ -8,7 +8,7 @@
       "last_updated": "2026-05-18T11:00:00.000Z",
       "user_id": "user-pi-002",
       "job_id": "job-5501",
-      "compute_allocation_resource_id": "res-a-gpu"
+      "compute_cluster_resource_id": "res-a-gpu"
     },
     {
       "id": "use-002",
@@ -18,7 +18,7 @@
       "last_updated": "2026-05-22T09:30:00.000Z",
       "user_id": "user-pi-002",
       "job_id": "job-5502",
-      "compute_allocation_resource_id": "res-a-gpu"
+      "compute_cluster_resource_id": "res-a-gpu"
     },
     {
       "id": "use-003",
@@ -28,7 +28,7 @@
       "last_updated": "2026-06-01T15:45:00.000Z",
       "user_id": "user-collab-009",
       "job_id": "job-5510",
-      "compute_allocation_resource_id": "res-c-cpu"
+      "compute_cluster_resource_id": "res-c-cpu"
     }
   ]
 }

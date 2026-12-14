@@ -87,29 +87,27 @@ type ComputeAllocation struct {
 }
 
 // Typically store the a paritition information
-type ComputeAllocationResource struct {
+type ComputeClusterResource struct {
 	ID               string `json:"id"                 db:"id"`
 	Name             string `json:"name"               db:"name"`               // resource / partition name, e.g., "cpu-01", "gpu-01", "gpu-interactive", etc.
-	ResourceType     string `json:"resource_type"      db:"resource_type"`      // TRES: cpu, gres/gpu
-	ResourceAmount   int64  `json:"resource_amount"    db:"resource_amount"`    // Number of CPUs, GPUs.
+	ResourceType     string `json:"resource_type"      db:"resource_type"`      // The connector that fulfils the resource: slurm
 	ComputeClusterID string `json:"compute_cluster_id" db:"compute_cluster_id"` // The ID of the compute cluster the resource (partition) belongs to.
 }
 
 // Store the association amount for a parition and allocation
 type ComputeAllocationResourceMapping struct {
-	ID                          string `json:"id"                             db:"id"`
-	ComputeAllocationID         string `json:"compute_allocation_id"          db:"compute_allocation_id"`
-	ComputeAllocationResourceID string `json:"compute_allocation_resource_id" db:"compute_allocation_resource_id"`
-	ResourceAmount              int64  `json:"resource_amount"                db:"resource_amount"` // Amount of the resource allocated to this allocation (e.g., number of CPUs, GPUs).
-	ResourceTime                int64  `json:"resource_time"                  db:"resource_time"`   // Wall-clock time in minutes that the allocated amount is granted for.
+	ID                       string `json:"id"                             db:"id"`
+	ComputeAllocationID      string `json:"compute_allocation_id"          db:"compute_allocation_id"`
+	ComputeClusterResourceID string `json:"compute_cluster_resource_id" db:"compute_cluster_resource_id"`
+	SUAmount                 int64  `json:"su_amount"                db:"su_amount"` // Amount of the allocation's SUs assigned to this resource.
 }
 
-type ComputeAllocationResourceRate struct {
-	ID                          string    `json:"id"                             db:"id"`
-	ComputeAllocationResourceID string    `json:"compute_allocation_resource_id" db:"compute_allocation_resource_id"`
-	Rate                        float64   `json:"rate"                           db:"rate"`       // The rate for the resource in SUs per unit, e.g., 0.5 SU per CPU hour, 2 SU per GPU hour, etc.
-	StartTime                   time.Time `json:"start_time"                     db:"start_time"` // The time when this rate becomes effective.
-	EndTime                     time.Time `json:"end_time"                       db:"end_time"`   // The time when this rate expires.
+type ComputeClusterResourceRate struct {
+	ID                       string    `json:"id"                             db:"id"`
+	ComputeClusterResourceID string    `json:"compute_cluster_resource_id" db:"compute_cluster_resource_id"`
+	Rate                     float64   `json:"rate"                           db:"rate"`       // The rate for the resource in SUs per unit, e.g., 0.5 SU per CPU hour, 2 SU per GPU hour, etc.
+	StartTime                time.Time `json:"start_time"                     db:"start_time"` // The time when this rate becomes effective.
+	EndTime                  time.Time `json:"end_time"                       db:"end_time"`   // The time when this rate expires.
 }
 
 type ComputeAllocationDiff struct { // Diff will occur either through a change reqest or automated workflow like ACCESS AIME
@@ -143,21 +141,21 @@ type ComputeAllocationChangeRequestEvent struct {
 }
 
 type ComputeAllocationUsage struct { // Represents the usage of a compute allocation, e.g., when a job consumes some of the allocated SUs, etc.
-	ID                          string    `json:"id"                             db:"id"`
-	ComputeAllocationID         string    `json:"compute_allocation_id"          db:"compute_allocation_id"`
-	UsedRawAmount               float64   `json:"used_raw_amount"                db:"used_raw_amount"`                // The raw amount of resource used, e.g., 20 CPU hours, 10 GPU hours, etc.
-	UsedSUAmount                float64   `json:"used_su_amount"                 db:"used_su_amount"`                 // SUs used by the allocation, e.g., 200 SUs, etc.
-	CalculatedTime              time.Time `json:"last_updated"                   db:"calculated_time"`                // When the job ended. Picks the rate and the allocation period the usage counts against.
-	UserID                      string    `json:"user_id"                        db:"user_id"`                        // The ID of the user who used the allocation.
-	JobID                       string    `json:"job_id"                         db:"job_id"`                         // The ID of the job that consumed the allocation.
-	ComputeAllocationResourceID string    `json:"compute_allocation_resource_id" db:"compute_allocation_resource_id"` // The specific resource consumed, e.g., 20 CPU hours, 10 GPU hours, etc.
+	ID                       string    `json:"id"                             db:"id"`
+	ComputeAllocationID      string    `json:"compute_allocation_id"          db:"compute_allocation_id"`
+	UsedRawAmount            float64   `json:"used_raw_amount"                db:"used_raw_amount"`          // The raw amount of resource used, e.g., 20 CPU hours, 10 GPU hours, etc.
+	UsedSUAmount             float64   `json:"used_su_amount"                 db:"used_su_amount"`           // SUs used by the allocation, e.g., 200 SUs, etc.
+	CalculatedTime           time.Time `json:"last_updated"                   db:"calculated_time"`          // When the job ended. Picks the rate and the allocation period the usage counts against.
+	UserID                   string    `json:"user_id"                        db:"user_id"`                  // The ID of the user who used the allocation.
+	JobID                    string    `json:"job_id"                         db:"job_id"`                   // The ID of the job that consumed the allocation.
+	ComputeClusterResourceID string    `json:"compute_cluster_resource_id" db:"compute_cluster_resource_id"` // The specific resource consumed, e.g., 20 CPU hours, 10 GPU hours, etc.
 }
 
 type ComputeAllocationMembershipResourceQuota struct {
 	ID                            string `json:"id"                             db:"id"`
 	ComputeAllocationMembershipID string `json:"compute_allocation_membership_id" db:"compute_allocation_membership_id"`
-	ComputeAllocationResourceID   string `json:"compute_allocation_resource_id" db:"compute_allocation_resource_id"`
-	ResourceAmount                int64  `json:"resource_amount"         db:"resource_amount"` // The member's quota of the resource (e.g., number of CPUs, GPUs).
+	ComputeClusterResourceID      string `json:"compute_cluster_resource_id" db:"compute_cluster_resource_id"`
+	SUAmount                      int64  `json:"su_amount"         db:"su_amount"` // Amount of the resource mapping's SUs assigned to this member.
 }
 
 type ComputeAllocationMembership struct {

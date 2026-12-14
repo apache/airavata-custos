@@ -210,7 +210,7 @@ func (s *Server) createComputeAllocationMembershipResourceQuota(w http.ResponseW
 // @Accept	json
 // @Produce	json
 // @Param	id	path	string	true	"Membership ID"
-// @Param	resourceId	path	string	true	"Compute allocation resource ID"
+// @Param	resourceId	path	string	true	"Compute cluster resource ID"
 // @Param	request	body	models.ComputeAllocationMembershipResourceQuota	true	"Quota payload"
 // @Success	200	{object}	models.ComputeAllocationMembershipResourceQuota
 // @Failure	400	{object}	object{error=string}
@@ -223,7 +223,7 @@ func (s *Server) updateComputeAllocationMembershipResourceQuota(w http.ResponseW
 		return
 	}
 	o.ComputeAllocationMembershipID = r.PathValue("id")
-	o.ComputeAllocationResourceID = r.PathValue("resourceId")
+	o.ComputeClusterResourceID = r.PathValue("resourceId")
 	updated, err := s.svc.UpdateComputeAllocationMembershipResourceQuota(r.Context(), &o)
 	if err != nil {
 		common.WriteServiceError(w, err)
@@ -236,7 +236,7 @@ func (s *Server) updateComputeAllocationMembershipResourceQuota(w http.ResponseW
 // @Tags	Membership Resource Quotas
 // @Security	BearerAuth
 // @Param	id	path	string	true	"Membership ID"
-// @Param	resourceId	path	string	true	"Compute allocation resource ID"
+// @Param	resourceId	path	string	true	"Compute cluster resource ID"
 // @Success	204	"No Content"
 // @Failure	404	{object}	object{error=string}
 // @Router	/compute-allocation-memberships/{id}/resource-quotas/{resourceId} [delete]

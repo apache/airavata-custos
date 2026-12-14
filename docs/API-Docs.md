@@ -88,7 +88,7 @@ The [architecture doc](architecture.md#identity-and-authentication) lists each `
 | Clusters and cluster accounts | `/compute-clusters*`, `/compute-cluster-users*`                                                                                                   | Cluster accounts are approved or denied with `POST /compute-cluster-users/{id}/approve` and `/deny` |
 | Storages                      | `/storages*`                                                                                                                                      | Storages core decides each owner gets on a cluster                                                  |
 | Allocations                   | `/compute-allocations*`                                                                                                                           | Includes the allocation's resources, memberships, diffs, change requests and usage                  |
-| Resources and rates           | `/compute-allocation-resources*`, `/compute-allocation-resource-rates*`                                                                           |                                                                                                     |
+| Resources and rates           | `/compute-cluster-resources*`, `/compute-cluster-resource-rates*`                                                                           |                                                                                                     |
 | Memberships and quotas        | `/compute-allocation-memberships*`                                                                                                                |                                                                                                     |
 | Diffs, change requests, usage | `/compute-allocation-diffs*`, `/compute-allocation-change-requests*`, `/compute-allocation-change-request-events*`, `/compute-allocation-usages*` |                                                                                                     |
 | Privileges and roles          | `/privileges/*`, `/roles*`, `/users/{id}/privileges*`, `/users/{id}/roles*`                                                                       |                                                                                                     |
@@ -131,17 +131,17 @@ ALLOC_ID=$(curl -s -X POST $BASE/compute-allocations -H "$AUTH" -H "$JSON" \
         \"end_time\":\"2026-06-30T23:59:59Z\"
       }" | jq -r .id)
 
-# A resource belongs to a cluster, here a partition with 24 units.
-RES_ID=$(curl -s -X POST $BASE/compute-allocation-resources -H "$AUTH" -H "$JSON" \
-  -d "{\"name\":\"debug\",\"resource_type\":\"cpu\",\"resource_amount\":24,\"compute_cluster_id\":\"$CLUSTER_ID\"}" \
+# A resource belongs to a cluster, here a partition.
+RES_ID=$(curl -s -X POST $BASE/compute-cluster-resources -H "$AUTH" -H "$JSON" \
+  -d "{\"name\":\"debug\",\"resource_type\":\"slurm\",\"compute_cluster_id\":\"$CLUSTER_ID\"}" \
   | jq -r .id)
 
-# Grant the allocation 24 units for 1440 minutes.
+# Grant the allocation 24 units.
 curl -s -X POST $BASE/compute-allocations/$ALLOC_ID/resources -H "$AUTH" -H "$JSON" \
-  -d "{\"compute_allocation_resource_id\":\"$RES_ID\",\"resource_amount\":24,\"resource_time\":1440}" | jq
+  -d "{\"compute_cluster_resource_id\":\"$RES_ID\",\"su_amount\":24}" | jq
 
 # Charge 2 SU per unit-hour during 2026.
-curl -s -X POST $BASE/compute-allocation-resources/$RES_ID/rates -H "$AUTH" -H "$JSON" \
+curl -s -X POST $BASE/compute-cluster-resources/$RES_ID/rates -H "$AUTH" -H "$JSON" \
   -d "{
         \"rate\":2.0,
         \"start_time\":\"2026-01-01T00:00:00Z\",
@@ -149,7 +149,7 @@ curl -s -X POST $BASE/compute-allocation-resources/$RES_ID/rates -H "$AUTH" -H "
       }" | jq
 
 # Read it back.
-curl -s -H "$AUTH" $BASE/compute-allocation-resources/$RES_ID/rates/effective | jq
+curl -s -H "$AUTH" $BASE/compute-cluster-resources/$RES_ID/rates/effective | jq
 curl -s -H "$AUTH" $BASE/compute-allocations/$ALLOC_ID/resources | jq
 curl -s -H "$AUTH" $BASE/projects/$PROJ_ID | jq
 ```

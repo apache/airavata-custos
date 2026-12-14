@@ -15,11 +15,11 @@
 // specific language governing permissions and limitations
 // under the License.
 
-import type { ComputeAllocation, ComputeAllocationResource } from "@/generated/core/zod.gen";
+import type { ComputeAllocation, ComputeClusterResource } from "@/generated/core/zod.gen";
 import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-let attached: ComputeAllocationResource[] = [];
+let attached: ComputeClusterResource[] = [];
 
 vi.mock("../queries", () => ({
   useAllocationResources: () => ({
@@ -64,15 +64,13 @@ beforeEach(() => {
     {
       id: "res-a-gpu",
       name: "ClusterA GPU",
-      resource_type: "GPU",
-      resource_amount: 50000,
+      resource_type: "slurm",
       compute_cluster_id: "cluster-a",
     },
     {
       id: "res-b-gpu",
       name: "ClusterB GPU A100",
-      resource_type: "GPU",
-      resource_amount: 16000,
+      resource_type: "slurm",
       compute_cluster_id: "cluster-b",
     },
   ];

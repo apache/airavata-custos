@@ -38,8 +38,8 @@ func TestSetAllocationResources_ReplacesTheSet(t *testing.T) {
 	otherCluster, _ := newClusterAllocation(t, svc, pi)
 
 	resource := func(cluster string) string {
-		res, err := svc.CreateComputeAllocationResource(ctx(), &models.ComputeAllocationResource{
-			Name: "r-" + uuid.NewString()[:8], ResourceType: "cpu", ComputeClusterID: cluster,
+		res, err := svc.CreateComputeClusterResource(ctx(), &models.ComputeClusterResource{
+			Name: "r-" + uuid.NewString()[:8], ResourceType: "slurm", ComputeClusterID: cluster,
 		})
 		if err != nil {
 			t.Fatalf("create resource: %v", err)

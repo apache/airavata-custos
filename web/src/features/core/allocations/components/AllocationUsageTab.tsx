@@ -48,7 +48,7 @@ export function AllocationUsageTab({ allocation }: AllocationUsageTabProps) {
   // exists, so bars show each resource's share of total usage, not a quota.
   const byResource = new Map<string, number>();
   for (const row of rows) {
-    const key = row.compute_allocation_resource_id;
+    const key = row.compute_cluster_resource_id;
     byResource.set(key, (byResource.get(key) ?? 0) + row.used_su_amount);
   }
 

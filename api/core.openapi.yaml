@@ -257,12 +257,12 @@ definitions:
     properties:
       compute_allocation_membership_id:
         type: string
-      compute_allocation_resource_id:
+      compute_cluster_resource_id:
         type: string
       id:
         type: string
-      resource_amount:
-        description: The member's quota of the resource (e.g., number of CPUs, GPUs).
+      su_amount:
+        description: Amount of the resource mapping's SUs assigned to this member.
         type: integer
     type: object
   ComputeAllocationMembershipStatus:
@@ -275,85 +275,17 @@ definitions:
     - ComputeAllocationMembershipActive
     - ComputeAllocationMembershipInactive
     - ComputeAllocationMembershipDeleted
-  ComputeAllocationResource:
-    properties:
-      compute_cluster_id:
-        description: The ID of the compute cluster the resource (partition) belongs
-          to.
-        type: string
-      id:
-        type: string
-      name:
-        description: resource / partition name, e.g., "cpu-01", "gpu-01", "gpu-interactive",
-          etc.
-        type: string
-      resource_amount:
-        description: Number of CPUs, GPUs.
-        type: integer
-      resource_type:
-        description: 'TRES: cpu, gres/gpu'
-        type: string
-    type: object
   ComputeAllocationResourceMapping:
     properties:
       compute_allocation_id:
         type: string
-      compute_allocation_resource_id:
+      compute_cluster_resource_id:
         type: string
       id:
         type: string
-      resource_amount:
-        description: Amount of the resource allocated to this allocation (e.g., number
-          of CPUs, GPUs).
+      su_amount:
+        description: Amount of the allocation's SUs assigned to this resource.
         type: integer
-      resource_time:
-        description: Wall-clock time in minutes that the allocated amount is granted
-          for.
-        type: integer
-    type: object
-  ComputeAllocationResourceRate:
-    properties:
-      compute_allocation_resource_id:
-        type: string
-      end_time:
-        description: The time when this rate expires.
-        type: string
-      id:
-        type: string
-      rate:
-        description: The rate for the resource in SUs per unit, e.g., 0.5 SU per CPU
-          hour, 2 SU per GPU hour, etc.
-        type: number
-      start_time:
-        description: The time when this rate becomes effective.
-        type: string
-    type: object
-  ComputeAllocationResourceSummary:
-    properties:
-      allocation_count:
-        type: integer
-      compute_cluster_id:
-        description: The ID of the compute cluster the resource (partition) belongs
-          to.
-        type: string
-      id:
-        type: string
-      name:
-        description: resource / partition name, e.g., "cpu-01", "gpu-01", "gpu-interactive",
-          etc.
-        type: string
-      rate_count:
-        type: integer
-      resource_amount:
-        description: Number of CPUs, GPUs.
-        type: integer
-      resource_type:
-        description: 'TRES: cpu, gres/gpu'
-        type: string
-      total_allocated:
-        type: integer
-      total_used_su:
-        type: number
     type: object
   ComputeAllocationStatus:
     enum:
@@ -369,7 +301,7 @@ definitions:
     properties:
       compute_allocation_id:
         type: string
-      compute_allocation_resource_id:
+      compute_cluster_resource_id:
         description: The specific resource consumed, e.g., 20 CPU hours, 10 GPU hours,
           etc.
         type: string
@@ -401,6 +333,63 @@ definitions:
         description: A human-readable name for the compute cluster, e.g., "Cluster
           A", "Cluster B", etc.
         type: string
+    type: object
+  ComputeClusterResource:
+    properties:
+      compute_cluster_id:
+        description: The ID of the compute cluster the resource (partition) belongs
+          to.
+        type: string
+      id:
+        type: string
+      name:
+        description: resource / partition name, e.g., "cpu-01", "gpu-01", "gpu-interactive",
+          etc.
+        type: string
+      resource_type:
+        description: 'The connector that fulfils the resource: slurm'
+        type: string
+    type: object
+  ComputeClusterResourceRate:
+    properties:
+      compute_cluster_resource_id:
+        type: string
+      end_time:
+        description: The time when this rate expires.
+        type: string
+      id:
+        type: string
+      rate:
+        description: The rate for the resource in SUs per unit, e.g., 0.5 SU per CPU
+          hour, 2 SU per GPU hour, etc.
+        type: number
+      start_time:
+        description: The time when this rate becomes effective.
+        type: string
+    type: object
+  ComputeClusterResourceSummary:
+    properties:
+      allocation_count:
+        type: integer
+      compute_cluster_id:
+        description: The ID of the compute cluster the resource (partition) belongs
+          to.
+        type: string
+      id:
+        type: string
+      name:
+        description: resource / partition name, e.g., "cpu-01", "gpu-01", "gpu-interactive",
+          etc.
+        type: string
+      rate_count:
+        type: integer
+      resource_type:
+        description: 'The connector that fulfils the resource: slurm'
+        type: string
+      total_allocated:
+        type: integer
+      total_used_su:
+        type: number
     type: object
   ComputeClusterUser:
     properties:
@@ -1232,11 +1221,9 @@ definitions:
     type: object
   attachResourceRequest:
     properties:
-      compute_allocation_resource_id:
+      compute_cluster_resource_id:
         type: string
-      resource_amount:
-        type: integer
-      resource_time:
+      su_amount:
         type: integer
     type: object
   consentView:
@@ -1412,9 +1399,7 @@ definitions:
     type: object
   updateAllocationResourceMappingRequest:
     properties:
-      resource_amount:
-        type: integer
-      resource_time:
+      su_amount:
         type: integer
     type: object
   updateProjectRequest:
@@ -2192,7 +2177,7 @@ paths:
         name: id
         required: true
         type: string
-      - description: Compute allocation resource ID
+      - description: Compute cluster resource ID
         in: path
         name: resourceId
         required: true
@@ -2221,7 +2206,7 @@ paths:
         name: id
         required: true
         type: string
-      - description: Compute allocation resource ID
+      - description: Compute cluster resource ID
         in: path
         name: resourceId
         required: true
@@ -2330,351 +2315,6 @@ paths:
       summary: Get total SU usage for a compute allocation membership
       tags:
       - Compute Allocation Usages
-  /compute-allocation-resource-rates/{id}:
-    get:
-      parameters:
-      - description: Rate ID
-        in: path
-        name: id
-        required: true
-        type: string
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/ComputeAllocationResourceRate'
-        "404":
-          description: Not Found
-          schema:
-            properties:
-              error:
-                type: string
-            type: object
-      security:
-      - BearerAuth: []
-      summary: Get a compute allocation resource rate
-      tags:
-      - Compute Allocation Resource Rates
-  /compute-allocation-resources:
-    get:
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            items:
-              $ref: '#/definitions/ComputeAllocationResource'
-            type: array
-        "401":
-          description: Unauthorized
-          schema:
-            properties:
-              error:
-                type: string
-            type: object
-      security:
-      - BearerAuth: []
-      summary: List all compute allocation resources
-      tags:
-      - Compute Allocation Resources
-    post:
-      consumes:
-      - application/json
-      description: Defines a resource (partition) — e.g. a CPU or GPU partition that
-        allocations can be attached to.
-      parameters:
-      - description: Resource payload
-        in: body
-        name: request
-        required: true
-        schema:
-          $ref: '#/definitions/ComputeAllocationResource'
-      produces:
-      - application/json
-      responses:
-        "201":
-          description: Created
-          schema:
-            $ref: '#/definitions/ComputeAllocationResource'
-        "400":
-          description: Bad Request
-          schema:
-            properties:
-              error:
-                type: string
-            type: object
-        "401":
-          description: Unauthorized
-          schema:
-            properties:
-              error:
-                type: string
-            type: object
-      security:
-      - BearerAuth: []
-      summary: Create a compute allocation resource
-      tags:
-      - Compute Allocation Resources
-  /compute-allocation-resources/{id}:
-    delete:
-      description: Removes the resource with its rates and its grants to allocations.
-      parameters:
-      - description: Resource ID
-        in: path
-        name: id
-        required: true
-        type: string
-      responses:
-        "204":
-          description: No Content
-        "404":
-          description: Not Found
-          schema:
-            properties:
-              error:
-                type: string
-            type: object
-      security:
-      - BearerAuth: []
-      summary: Delete a compute allocation resource
-      tags:
-      - Compute Allocation Resources
-    get:
-      parameters:
-      - description: Resource ID
-        in: path
-        name: id
-        required: true
-        type: string
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/ComputeAllocationResource'
-        "404":
-          description: Not Found
-          schema:
-            properties:
-              error:
-                type: string
-            type: object
-      security:
-      - BearerAuth: []
-      summary: Get a compute allocation resource
-      tags:
-      - Compute Allocation Resources
-    put:
-      consumes:
-      - application/json
-      parameters:
-      - description: Resource ID
-        in: path
-        name: id
-        required: true
-        type: string
-      - description: Resource payload
-        in: body
-        name: request
-        required: true
-        schema:
-          $ref: '#/definitions/ComputeAllocationResource'
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/ComputeAllocationResource'
-        "400":
-          description: Bad Request
-          schema:
-            properties:
-              error:
-                type: string
-            type: object
-        "404":
-          description: Not Found
-          schema:
-            properties:
-              error:
-                type: string
-            type: object
-      security:
-      - BearerAuth: []
-      summary: Update a compute allocation resource
-      tags:
-      - Compute Allocation Resources
-  /compute-allocation-resources/{id}/allocations:
-    get:
-      parameters:
-      - description: Compute allocation resource ID
-        in: path
-        name: id
-        required: true
-        type: string
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            items:
-              $ref: '#/definitions/ComputeAllocation'
-            type: array
-        "404":
-          description: Not Found
-          schema:
-            properties:
-              error:
-                type: string
-            type: object
-      security:
-      - BearerAuth: []
-      summary: List compute allocations attached to a resource
-      tags:
-      - Compute Allocation Resources
-  /compute-allocation-resources/{id}/rates:
-    get:
-      parameters:
-      - description: Compute allocation resource ID
-        in: path
-        name: id
-        required: true
-        type: string
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            items:
-              $ref: '#/definitions/ComputeAllocationResourceRate'
-            type: array
-        "404":
-          description: Not Found
-          schema:
-            properties:
-              error:
-                type: string
-            type: object
-      security:
-      - BearerAuth: []
-      summary: List rate history for a resource
-      tags:
-      - Compute Allocation Resource Rates
-    post:
-      consumes:
-      - application/json
-      description: Records the SU rate (e.g. SU per CPU-hour) for a resource over
-        a time window.
-      parameters:
-      - description: Compute allocation resource ID
-        in: path
-        name: id
-        required: true
-        type: string
-      - description: Rate payload
-        in: body
-        name: request
-        required: true
-        schema:
-          $ref: '#/definitions/ComputeAllocationResourceRate'
-      produces:
-      - application/json
-      responses:
-        "201":
-          description: Created
-          schema:
-            $ref: '#/definitions/ComputeAllocationResourceRate'
-        "400":
-          description: Bad Request
-          schema:
-            properties:
-              error:
-                type: string
-            type: object
-        "404":
-          description: Not Found
-          schema:
-            properties:
-              error:
-                type: string
-            type: object
-      security:
-      - BearerAuth: []
-      summary: Create a compute allocation resource rate
-      tags:
-      - Compute Allocation Resource Rates
-  /compute-allocation-resources/{id}/rates/effective:
-    get:
-      description: Returns the rate whose `[start_time, end_time)` window contains
-        the `at` timestamp. Defaults to now when `at` is omitted.
-      parameters:
-      - description: Compute allocation resource ID
-        in: path
-        name: id
-        required: true
-        type: string
-      - description: RFC3339 time; defaults to now
-        in: query
-        name: at
-        type: string
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/ComputeAllocationResourceRate'
-        "400":
-          description: Invalid 'at' query parameter
-          schema:
-            properties:
-              error:
-                type: string
-            type: object
-        "404":
-          description: Not Found
-          schema:
-            properties:
-              error:
-                type: string
-            type: object
-      security:
-      - BearerAuth: []
-      summary: Get the effective rate for a resource at a given time
-      tags:
-      - Compute Allocation Resource Rates
-  /compute-allocation-resources/summary:
-    get:
-      description: Each row is a resource plus its allocation count, total allocated
-        amount, total used SUs, and rate count.
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            items:
-              $ref: '#/definitions/ComputeAllocationResourceSummary'
-            type: array
-        "401":
-          description: Unauthorized
-          schema:
-            properties:
-              error:
-                type: string
-            type: object
-      security:
-      - BearerAuth: []
-      summary: List compute allocation resources with aggregate figures
-      tags:
-      - Compute Allocation Resources
   /compute-allocation-usages/{id}:
     delete:
       parameters:
@@ -3129,12 +2769,12 @@ paths:
       - BearerAuth: []
       summary: List resources attached to a compute allocation
       tags:
-      - Compute Allocation Resources
+      - Compute Cluster Resources
     post:
       consumes:
       - application/json
       description: Creates a mapping between a compute allocation and a resource (partition)
-        with a specific amount and wall-clock time grant.
+        with a specific amount.
       parameters:
       - description: Compute allocation ID
         in: path
@@ -3172,7 +2812,7 @@ paths:
       - BearerAuth: []
       summary: Attach a resource to a compute allocation
       tags:
-      - Compute Allocation Resources
+      - Compute Cluster Resources
     put:
       consumes:
       - application/json
@@ -3211,7 +2851,7 @@ paths:
       - BearerAuth: []
       summary: Set the resources a compute allocation grants
       tags:
-      - Compute Allocation Resources
+      - Compute Cluster Resources
   /compute-allocations/{id}/resources/{resourceId}:
     delete:
       parameters:
@@ -3220,7 +2860,7 @@ paths:
         name: id
         required: true
         type: string
-      - description: Compute allocation resource ID
+      - description: Compute cluster resource ID
         in: path
         name: resourceId
         required: true
@@ -3239,7 +2879,7 @@ paths:
       - BearerAuth: []
       summary: Detach a resource from a compute allocation
       tags:
-      - Compute Allocation Resources
+      - Compute Cluster Resources
     put:
       consumes:
       - application/json
@@ -3249,7 +2889,7 @@ paths:
         name: id
         required: true
         type: string
-      - description: Compute allocation resource ID
+      - description: Compute cluster resource ID
         in: path
         name: resourceId
         required: true
@@ -3285,7 +2925,7 @@ paths:
       - BearerAuth: []
       summary: Update a compute allocation -> resource mapping
       tags:
-      - Compute Allocation Resources
+      - Compute Cluster Resources
   /compute-allocations/{id}/usages:
     get:
       description: Callers without the allocations read privilege must hold a membership
@@ -3394,6 +3034,351 @@ paths:
       summary: Get total SU usage for a compute allocation
       tags:
       - Compute Allocation Usages
+  /compute-cluster-resource-rates/{id}:
+    get:
+      parameters:
+      - description: Rate ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/ComputeClusterResourceRate'
+        "404":
+          description: Not Found
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Get a compute cluster resource rate
+      tags:
+      - Compute Cluster Resource Rates
+  /compute-cluster-resources:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/ComputeClusterResource'
+            type: array
+        "401":
+          description: Unauthorized
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: List all compute cluster resources
+      tags:
+      - Compute Cluster Resources
+    post:
+      consumes:
+      - application/json
+      description: Defines a resource (partition) — e.g. a CPU or GPU partition that
+        allocations can be attached to.
+      parameters:
+      - description: Resource payload
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/ComputeClusterResource'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/ComputeClusterResource'
+        "400":
+          description: Bad Request
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Create a compute cluster resource
+      tags:
+      - Compute Cluster Resources
+  /compute-cluster-resources/{id}:
+    delete:
+      description: Removes the resource with its rates and its grants to allocations.
+      parameters:
+      - description: Resource ID
+        in: path
+        name: id
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+        "404":
+          description: Not Found
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Delete a compute cluster resource
+      tags:
+      - Compute Cluster Resources
+    get:
+      parameters:
+      - description: Resource ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/ComputeClusterResource'
+        "404":
+          description: Not Found
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Get a compute cluster resource
+      tags:
+      - Compute Cluster Resources
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: Resource ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Resource payload
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/ComputeClusterResource'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/ComputeClusterResource'
+        "400":
+          description: Bad Request
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Update a compute cluster resource
+      tags:
+      - Compute Cluster Resources
+  /compute-cluster-resources/{id}/allocations:
+    get:
+      parameters:
+      - description: Compute cluster resource ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/ComputeAllocation'
+            type: array
+        "404":
+          description: Not Found
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: List compute allocations attached to a resource
+      tags:
+      - Compute Cluster Resources
+  /compute-cluster-resources/{id}/rates:
+    get:
+      parameters:
+      - description: Compute cluster resource ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/ComputeClusterResourceRate'
+            type: array
+        "404":
+          description: Not Found
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: List rate history for a resource
+      tags:
+      - Compute Cluster Resource Rates
+    post:
+      consumes:
+      - application/json
+      description: Records the SU rate (e.g. SU per CPU-hour) for a resource over
+        a time window.
+      parameters:
+      - description: Compute cluster resource ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Rate payload
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/ComputeClusterResourceRate'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/ComputeClusterResourceRate'
+        "400":
+          description: Bad Request
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Create a compute cluster resource rate
+      tags:
+      - Compute Cluster Resource Rates
+  /compute-cluster-resources/{id}/rates/effective:
+    get:
+      description: Returns the rate whose `[start_time, end_time)` window contains
+        the `at` timestamp. Defaults to now when `at` is omitted.
+      parameters:
+      - description: Compute cluster resource ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: RFC3339 time; defaults to now
+        in: query
+        name: at
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/ComputeClusterResourceRate'
+        "400":
+          description: Invalid 'at' query parameter
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Get the effective rate for a resource at a given time
+      tags:
+      - Compute Cluster Resource Rates
+  /compute-cluster-resources/summary:
+    get:
+      description: Each row is a resource plus its allocation count, total allocated
+        amount, total used SUs, and rate count.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/ComputeClusterResourceSummary'
+            type: array
+        "401":
+          description: Unauthorized
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: List compute cluster resources with aggregate figures
+      tags:
+      - Compute Cluster Resources
   /compute-cluster-users:
     get:
       description: Cluster users with their user, cluster, and the user's newest allocation

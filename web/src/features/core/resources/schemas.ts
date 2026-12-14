@@ -15,11 +15,11 @@
 // specific language governing permissions and limitations
 // under the License.
 
-import type { ComputeAllocationResourceRate } from "@/generated/core/zod.gen";
+import type { ComputeClusterResourceRate } from "@/generated/core/zod.gen";
 import { z } from "zod";
 
 // A rate is active when now falls within [start_time, end_time).
-export function isRateActive(rate: ComputeAllocationResourceRate, at: Date = new Date()): boolean {
+export function isRateActive(rate: ComputeClusterResourceRate, at: Date = new Date()): boolean {
   const start = new Date(rate.start_time).getTime();
   const end = new Date(rate.end_time).getTime();
   const now = at.getTime();
@@ -31,8 +31,8 @@ export type RateStatus = "ACTIVE" | "SCHEDULED" | "SUPERSEDED" | "EXPIRED";
 // Effective = the containing window with the latest start_time, mirroring the
 // backend ORDER BY start_time DESC. Overlaps resolve to SUPERSEDED, not errors.
 export function classifyRate(
-  rate: ComputeAllocationResourceRate,
-  all: ComputeAllocationResourceRate[],
+  rate: ComputeClusterResourceRate,
+  all: ComputeClusterResourceRate[],
   now: number = Date.now(),
 ): RateStatus {
   const start = Date.parse(rate.start_time);

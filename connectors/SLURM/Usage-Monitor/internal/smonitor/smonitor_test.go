@@ -74,18 +74,18 @@ func newMockCore(rates map[string]float64, knownUsers map[string]bool) *service.
 			}
 			return &models.ComputeClusterUser{ID: "ccu-" + localUsername, UserID: "user-" + localUsername, LocalUsername: localUsername}, nil
 		},
-		GetComputeAllocationResourceByNameAndClusterFunc: func(ctx context.Context, name, clusterID string) (*models.ComputeAllocationResource, error) {
-			return &models.ComputeAllocationResource{ID: "res-" + name, Name: name, ResourceType: "cpu"}, nil
+		GetComputeClusterResourceByNameAndClusterFunc: func(ctx context.Context, name, clusterID string) (*models.ComputeClusterResource, error) {
+			return &models.ComputeClusterResource{ID: "res-" + name, Name: name, ResourceType: "slurm"}, nil
 		},
 		GetComputeAllocationUsageByComputeAllocationIDAndJobIDFunc: func(ctx context.Context, allocationID, jobID string) (*models.ComputeAllocationUsage, error) {
 			return nil, service.ErrNotFound
 		},
-		GetEffectiveRateForResourceFunc: func(ctx context.Context, resourceID string, at time.Time) (*models.ComputeAllocationResourceRate, error) {
+		GetEffectiveRateForResourceFunc: func(ctx context.Context, resourceID string, at time.Time) (*models.ComputeClusterResourceRate, error) {
 			rate, ok := rates[resourceID]
 			if !ok {
 				return nil, service.ErrNotFound
 			}
-			return &models.ComputeAllocationResourceRate{ID: "rate-1", ComputeAllocationResourceID: resourceID, Rate: rate}, nil
+			return &models.ComputeClusterResourceRate{ID: "rate-1", ComputeClusterResourceID: resourceID, Rate: rate}, nil
 		},
 		CreateComputeAllocationUsageFunc: func(ctx context.Context, u *models.ComputeAllocationUsage) (*models.ComputeAllocationUsage, error) {
 			return u, nil
@@ -212,7 +212,7 @@ func TestPollRecordsRawAndSUExactly(t *testing.T) {
 	if u.UsedSUAmount != 40.0 {
 		t.Errorf("expected used_su == 40.0 (5.0 raw x 8.0 rate), got %v", u.UsedSUAmount)
 	}
-	if u.JobID != "42" || u.ComputeAllocationID != "alloc-1" || u.ComputeAllocationResourceID != "res-debug" {
+	if u.JobID != "42" || u.ComputeAllocationID != "alloc-1" || u.ComputeClusterResourceID != "res-debug" {
 		t.Errorf("unexpected usage row identity: %+v", u)
 	}
 	// Attribution must carry the portal user, not the cluster-user mapping row.
@@ -252,8 +252,8 @@ func TestPollMultiNodeDoesNotOvercount(t *testing.T) {
 // job holds a whole node worth 4.
 func TestPollUsesBillingTresNotThePartitionResourceType(t *testing.T) {
 	core := newMockCore(map[string]float64{"res-gpu": 2.0}, map[string]bool{"alice": true})
-	core.GetComputeAllocationResourceByNameAndClusterFunc = func(ctx context.Context, name, clusterID string) (*models.ComputeAllocationResource, error) {
-		return &models.ComputeAllocationResource{ID: "res-gpu", Name: name, ResourceType: "gres/gpu"}, nil
+	core.GetComputeClusterResourceByNameAndClusterFunc = func(ctx context.Context, name, clusterID string) (*models.ComputeClusterResource, error) {
+		return &models.ComputeClusterResource{ID: "res-gpu", Name: name, ResourceType: "slurm"}, nil
 	}
 	job := client.JobInfo{
 		JobID:     44,

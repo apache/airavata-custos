@@ -21,7 +21,7 @@ import {
   type ComputeAllocationDiff,
   type ComputeAllocationListResponse,
   type ComputeAllocationMembership,
-  type ComputeAllocationResource,
+  type ComputeClusterResource,
   type ComputeAllocationUsage,
   zGetComputeAllocationChangeRequestsByIdEventsResponse,
   zGetComputeAllocationsByIdDiffsResponse,
@@ -81,7 +81,7 @@ export async function getAllocation(id: string): Promise<ComputeAllocation> {
   return zGetComputeAllocationsByIdResponse.parse(raw);
 }
 
-export async function listAllocationResources(id: string): Promise<ComputeAllocationResource[]> {
+export async function listAllocationResources(id: string): Promise<ComputeClusterResource[]> {
   const raw = await apiFetch(`/compute-allocations/${id}/resources`);
   return zGetComputeAllocationsByIdResourcesResponse.parse(raw ?? []);
 }

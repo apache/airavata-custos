@@ -35,10 +35,10 @@ INSERT INTO compute_clusters (id, name) VALUES
   ('smpu-cluster', 'Aurora')
 ON CONFLICT DO NOTHING;
 
-INSERT INTO compute_allocation_resources (id, name, resource_type, resource_amount, compute_cluster_id) VALUES
-  ('smpu-res-gpu',     'B200 GPU Hours',       'GPU_HOURS',  100000, 'smpu-cluster'),
-  ('smpu-res-cpu',     'CPU Core Hours',       'CPU_HOURS', 4000000, 'smpu-cluster'),
-  ('smpu-res-storage', 'Project Storage',      'STORAGE_TB',    800, 'smpu-cluster')
+INSERT INTO compute_cluster_resources (id, name, resource_type, compute_cluster_id) VALUES
+  ('smpu-res-gpu',     'B200 GPU Hours',       'slurm',  'smpu-cluster'),
+  ('smpu-res-cpu',     'CPU Core Hours',       'slurm',  'smpu-cluster'),
+  ('smpu-res-storage', 'Project Storage',      'STORAGE_TB', 'smpu-cluster')
 ON CONFLICT DO NOTHING;
 
 INSERT INTO projects (id, originated_id, title, origination, project_pi_id, status, created_time) VALUES
@@ -73,7 +73,7 @@ ON CONFLICT DO NOTHING;
 -- carry a small deterministic wobble (via the day index) so bars are not flat.
 -- su = credits (BIGINT); raw = native units shown in tooltips.
 INSERT INTO compute_allocation_usages
-  (id, compute_allocation_id, used_raw_amount, used_su_amount, calculated_time, user_id, job_id, compute_allocation_resource_id)
+  (id, compute_allocation_id, used_raw_amount, used_su_amount, calculated_time, user_id, job_id, compute_cluster_resource_id)
 WITH RECURSIVE days AS (
   SELECT 0 AS n UNION ALL SELECT n + 1 FROM days WHERE n < 34
 ),

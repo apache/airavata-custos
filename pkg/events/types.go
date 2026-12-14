@@ -92,11 +92,11 @@ const (
 	ComputeAllocationDiffDeleteEvent EventType = "compute_allocation_diff::delete"
 )
 
-// ComputeAllocationResource lifecycle message types.
+// ComputeClusterResource lifecycle message types.
 const (
-	ComputeAllocationResourceCreateEvent EventType = "compute_allocation_resource::create"
-	ComputeAllocationResourceUpdateEvent EventType = "compute_allocation_resource::update"
-	ComputeAllocationResourceDeleteEvent EventType = "compute_allocation_resource::delete"
+	ComputeClusterResourceCreateEvent EventType = "compute_cluster_resource::create"
+	ComputeClusterResourceUpdateEvent EventType = "compute_cluster_resource::update"
+	ComputeClusterResourceDeleteEvent EventType = "compute_cluster_resource::delete"
 )
 
 // ComputeAllocationMembership lifecycle message types.

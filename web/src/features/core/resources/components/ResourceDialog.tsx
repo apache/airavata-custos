@@ -17,7 +17,7 @@
 
 "use client";
 
-import type { ComputeAllocationResourceSummary, ComputeCluster } from "@/generated/core/zod.gen";
+import type { ComputeClusterResourceSummary, ComputeCluster } from "@/generated/core/zod.gen";
 import { Button } from "@/shared/ui/button";
 import {
   Dialog,
@@ -33,14 +33,14 @@ import * as React from "react";
 import { toast } from "sonner";
 import { useEffectiveRate, useSaveResource } from "../queries";
 
-// SLURM TRES names the usage monitor bills against.
-const RESOURCE_TYPES = ["cpu", "gres/gpu"] as const;
+// The connector that fulfils the resource.
+const RESOURCE_TYPES = ["slurm"] as const;
 
 export type ResourceDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   clusters: ComputeCluster[];
-  resource: ComputeAllocationResourceSummary | null;
+  resource: ComputeClusterResourceSummary | null;
 };
 
 export function ResourceDialog({ open, onOpenChange, clusters, resource }: ResourceDialogProps) {
@@ -65,7 +65,7 @@ function ResourceForm({
   onDone,
 }: {
   clusters: ComputeCluster[];
-  resource: ComputeAllocationResourceSummary | null;
+  resource: ComputeClusterResourceSummary | null;
   onDone: () => void;
 }) {
   const save = useSaveResource();

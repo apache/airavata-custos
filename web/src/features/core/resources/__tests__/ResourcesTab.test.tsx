@@ -15,11 +15,11 @@
 // specific language governing permissions and limitations
 // under the License.
 
-import type { ComputeAllocationResourceSummary, ComputeCluster } from "@/generated/core/zod.gen";
+import type { ComputeClusterResourceSummary, ComputeCluster } from "@/generated/core/zod.gen";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-let resources: ComputeAllocationResourceSummary[] = [];
+let resources: ComputeClusterResourceSummary[] = [];
 const clusters: ComputeCluster[] = [
   { id: "cluster-a", name: "ClusterA" },
   { id: "cluster-b", name: "ClusterB" },
@@ -41,7 +41,7 @@ vi.mock("../queries", () => ({
 
 vi.mock("@/shared/casl/permissions", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/shared/casl/permissions")>()),
-  usePermissions: () => ({ allocationsWrite: false }),
+  usePermissions: () => ({ clustersWrite: false }),
 }));
 
 vi.mock("@/features/core/clusters/queries", () => ({
@@ -63,8 +63,7 @@ beforeEach(() => {
     {
       id: "res-a-cpu",
       name: "ClusterA CPU",
-      resource_type: "CPU",
-      resource_amount: 1000,
+      resource_type: "slurm",
       compute_cluster_id: "cluster-a",
       allocation_count: 3,
       total_allocated: 50000,
@@ -74,8 +73,7 @@ beforeEach(() => {
     {
       id: "res-b-gpu",
       name: "ClusterB GPU",
-      resource_type: "GPU",
-      resource_amount: 200,
+      resource_type: "slurm",
       compute_cluster_id: "cluster-b",
       allocation_count: 0,
       total_allocated: 0,

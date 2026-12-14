@@ -259,7 +259,7 @@ func (h *RequestProjectCreateHandler) ensureResourceMappings(ctx context.Context
 }
 
 func (h *RequestProjectCreateHandler) attachResource(ctx context.Context, tx *sql.Tx, allocation *models.ComputeAllocation, packet *model.Packet, eventID, name string) error {
-	resource, err := h.svc.GetComputeAllocationResourceByNameAndCluster(ctx, name, h.clusterID)
+	resource, err := h.svc.GetComputeClusterResourceByNameAndCluster(ctx, name, h.clusterID)
 	if errors.Is(err, service.ErrNotFound) {
 		slog.WarnContext(ctx, "amie: packet resource not in the cluster catalog, mapping skipped",
 			"resource", name, "allocation_id", allocation.ID)
@@ -268,7 +268,7 @@ func (h *RequestProjectCreateHandler) attachResource(ctx context.Context, tx *sq
 	if err != nil {
 		return fmt.Errorf("lookup resource %q: %w", name, err)
 	}
-	mapping, err := h.svc.AttachResourceToAllocation(ctx, allocation.ID, resource.ID, 0, 0)
+	mapping, err := h.svc.AttachResourceToAllocation(ctx, allocation.ID, resource.ID, 0)
 	if errors.Is(err, service.ErrAlreadyExists) {
 		return nil
 	}

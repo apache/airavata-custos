@@ -30,14 +30,12 @@ import (
 	"github.com/apache/airavata-custos/pkg/service"
 )
 
-// tresFor builds a SLURM TRES from a stored resource type and count. A GRES
-// resource is stored joined as "gres/gpu" but SLURM wants it split into type
-// and name; a plain resource like "cpu" has no name.
-func tresFor(resourceType string, count int64) client.TRES {
-	if typ, name, ok := strings.Cut(resourceType, "/"); ok {
-		return client.TRES{Type: typ, Name: name, Count: float64(count)}
+// suCap caps the billing TRES at the SUs, as GrpTRESMins at one SU per billing-hour. No SUs is no cap.
+func suCap(sus int64) []client.TRES {
+	if sus <= 0 {
+		return nil
 	}
-	return client.TRES{Type: resourceType, Count: float64(count)}
+	return []client.TRES{{Type: "billing", Count: float64(sus * 60)}}
 }
 
 // errNotProvisioned means the account does not exist on the cluster yet, so
@@ -66,10 +64,6 @@ func (a *AssociationSubscriber) checkConflict(filter client.AssocFilter) error {
 	}
 	return nil
 }
-
-// errEmptyResourceType means the resource row has an empty resource_type. A
-// retry cannot fix the row, so the delivery is not retried.
-var errEmptyResourceType = fmt.Errorf("%w: resource type is empty", events.ErrPermanent)
 
 // assocKey identifies an association the way Slurm does. Cluster is not part
 // of it because callers scope their lookups to one cluster already.
@@ -171,41 +165,14 @@ func (a *AssociationSubscriber) desiredAssociationForMembership(ctx context.Cont
 	if err != nil {
 		return nil, fmt.Errorf("list quotas for membership: %w", err)
 	}
-	limits, err := a.limitsFor(ctx, quotas)
-	if err != nil {
-		return nil, err
+	var sus int64
+	for _, o := range quotas {
+		sus += o.SUAmount
 	}
 	return &client.Association{
 		Account: slurmAccount(allocation.Name),
 		Cluster: cluster.Name,
 		User:    csu.LocalUsername,
-		Limits:  limits,
+		Limits:  client.AssocLimits{GrpTRESMins: suCap(sus)}, // The association covers every partition, so the quotas add up to one SU cap.
 	}, nil
-}
-
-// Builds the member's limits from their quotas. The association covers
-// every partition, so quotas on two GPU resources become one GPU limit,
-// their sum. CPU and GPU stay separate.
-func (a *AssociationSubscriber) limitsFor(ctx context.Context, quotas []models.ComputeAllocationMembershipResourceQuota) (client.AssocLimits, error) {
-	var limits client.AssocLimits
-	for _, o := range quotas {
-		resource, err := a.coreService.GetComputeAllocationResource(ctx, o.ComputeAllocationResourceID)
-		if err != nil {
-			return limits, fmt.Errorf("get compute allocation resource: %w", err)
-		}
-		if o.ResourceAmount > 0 {
-			limits.GrpTRES = addTRES(limits.GrpTRES, tresFor(resource.ResourceType, o.ResourceAmount))
-		}
-	}
-	return limits, nil
-}
-
-func addTRES(list []client.TRES, t client.TRES) []client.TRES {
-	for i := range list {
-		if list[i].Type == t.Type && list[i].Name == t.Name {
-			list[i].Count += t.Count
-			return list
-		}
-	}
-	return append(list, t)
 }

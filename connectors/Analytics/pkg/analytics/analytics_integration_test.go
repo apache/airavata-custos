@@ -86,9 +86,9 @@ func seedResource(t *testing.T, db *sqlx.DB, clusterID, name, resourceType strin
 	t.Helper()
 	id := uuid.NewString()
 	if _, err := db.Exec(
-		`INSERT INTO compute_allocation_resources (id, name, resource_type, resource_amount, compute_cluster_id)
-		 VALUES ($1, $2, $3, $4, $5)`,
-		id, name, resourceType, 0, clusterID,
+		`INSERT INTO compute_cluster_resources (id, name, resource_type, compute_cluster_id)
+		 VALUES ($1, $2, $3, $4)`,
+		id, name, resourceType, clusterID,
 	); err != nil {
 		t.Fatalf("seed resource: %v", err)
 	}
@@ -99,7 +99,7 @@ func seedUsage(t *testing.T, db *sqlx.DB, allocID, resourceID, userID string, su
 	t.Helper()
 	if _, err := db.Exec(
 		`INSERT INTO compute_allocation_usages
-		     (id, compute_allocation_id, used_raw_amount, used_su_amount, calculated_time, user_id, job_id, compute_allocation_resource_id)
+		     (id, compute_allocation_id, used_raw_amount, used_su_amount, calculated_time, user_id, job_id, compute_cluster_resource_id)
 		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
 		uuid.NewString(), allocID, raw, su, at, userID, "job-"+uuid.NewString()[:8], resourceID,
 	); err != nil {
@@ -145,7 +145,7 @@ func TestAnalyticsContexts_PIRoleAndAllocations(t *testing.T) {
 	end2 := time.Now().UTC().AddDate(0, 0, 40)
 	alloc1 := seedAllocation(t, database, project, cluster, 1000, start, end1)
 	_ = seedAllocation(t, database, project, cluster, 2000, start, end2)
-	res := seedResource(t, database, cluster, "gpu-01", "GPU_HOURS")
+	res := seedResource(t, database, cluster, "gpu-01", "slurm")
 	seedUsage(t, database, alloc1, res, pi, 300, 30, time.Now().UTC().AddDate(0, 0, -1))
 
 	rr := httptest.NewRecorder()
@@ -319,7 +319,7 @@ func TestUsageSummary_MemberSeesOwnSliceNoMembers(t *testing.T) {
 	start := time.Now().UTC().AddDate(0, 0, -3)
 	alloc := seedAllocation(t, database, project, cluster, 1000, start, time.Now().UTC().AddDate(0, 0, 27))
 	seedAllocMember(t, database, alloc, member)
-	res := seedResource(t, database, cluster, "gpu-01", "GPU_HOURS")
+	res := seedResource(t, database, cluster, "gpu-01", "slurm")
 	seedUsage(t, database, alloc, res, member, 100, 10, time.Now().UTC().AddDate(0, 0, -1))
 	seedUsage(t, database, alloc, res, pi, 400, 40, time.Now().UTC().AddDate(0, 0, -1))
 
@@ -352,8 +352,8 @@ func TestUsageSummary_MemberSeesOwnSliceNoMembers(t *testing.T) {
 	if r.UsedByCaller != 100 {
 		t.Errorf("used_by_caller: got %v, want 100 (member's own slice)", r.UsedByCaller)
 	}
-	if r.NativeUnit != "GPU-hours" {
-		t.Errorf("native_unit: got %q, want GPU-hours", r.NativeUnit)
+	if r.NativeUnit != "billing-hours" {
+		t.Errorf("native_unit: got %q, want billing-hours", r.NativeUnit)
 	}
 	if r.Cap != nil {
 		t.Errorf("cap: got %v, want null in v1", r.Cap)
@@ -368,7 +368,7 @@ func TestUsageSummary_PISeesRankedMembers(t *testing.T) {
 	project := seedProject(t, database, pi)
 	start := time.Now().UTC().AddDate(0, 0, -2)
 	alloc := seedAllocation(t, database, project, cluster, 1000, start, time.Now().UTC().AddDate(0, 0, 28))
-	res := seedResource(t, database, cluster, "gpu-01", "GPU_HOURS")
+	res := seedResource(t, database, cluster, "gpu-01", "slurm")
 	seedUsage(t, database, alloc, res, member, 100, 10, time.Now().UTC().AddDate(0, 0, -1))
 	seedUsage(t, database, alloc, res, pi, 400, 40, time.Now().UTC().AddDate(0, 0, -1))
 
@@ -404,7 +404,7 @@ func TestUsageSummary_MemberWithoutNameFallsBackToEmail(t *testing.T) {
 	project := seedProject(t, database, pi)
 	start := time.Now().UTC().AddDate(0, 0, -2)
 	alloc := seedAllocation(t, database, project, cluster, 1000, start, time.Now().UTC().AddDate(0, 0, 28))
-	res := seedResource(t, database, cluster, "gpu-01", "GPU_HOURS")
+	res := seedResource(t, database, cluster, "gpu-01", "slurm")
 	if _, err := database.Exec("UPDATE users SET first_name = '', last_name = '' WHERE id = $1", pi); err != nil {
 		t.Fatalf("blank name: %v", err)
 	}
@@ -434,7 +434,7 @@ func TestUsageSummary_AllocationsReadGivesFullView(t *testing.T) {
 	project := seedProject(t, database, pi)
 	start := time.Now().UTC().AddDate(0, 0, -2)
 	alloc := seedAllocation(t, database, project, cluster, 1000, start, time.Now().UTC().AddDate(0, 0, 28))
-	res := seedResource(t, database, cluster, "gpu-01", "GPU_HOURS")
+	res := seedResource(t, database, cluster, "gpu-01", "slurm")
 	seedUsage(t, database, alloc, res, pi, 400, 40, time.Now().UTC().AddDate(0, 0, -1))
 
 	rr := httptest.NewRecorder()
@@ -516,7 +516,7 @@ func TestAllocationJobs_MemberSeesOnlyOwn(t *testing.T) {
 	alloc := seedAllocation(t, database, project, cluster, 1000,
 		time.Now().UTC().AddDate(0, 0, -3), time.Now().UTC().AddDate(0, 0, 27))
 	seedAllocMember(t, database, alloc, member)
-	res := seedResource(t, database, cluster, "gpu-01", "GPU_HOURS")
+	res := seedResource(t, database, cluster, "gpu-01", "slurm")
 	seedUsage(t, database, alloc, res, member, 100, 10, time.Now().UTC().AddDate(0, 0, -1))
 	seedUsage(t, database, alloc, res, pi, 400, 40, time.Now().UTC().AddDate(0, 0, -1))
 
@@ -537,8 +537,8 @@ func TestAllocationJobs_MemberSeesOnlyOwn(t *testing.T) {
 	if got.Jobs[0].UserID != member {
 		t.Errorf("job user: got %s, want the member", got.Jobs[0].UserID)
 	}
-	if got.Jobs[0].NativeUnit != "GPU-hours" {
-		t.Errorf("native_unit: got %q, want GPU-hours", got.Jobs[0].NativeUnit)
+	if got.Jobs[0].NativeUnit != "billing-hours" {
+		t.Errorf("native_unit: got %q, want billing-hours", got.Jobs[0].NativeUnit)
 	}
 }
 
@@ -550,7 +550,7 @@ func TestAllocationJobs_ManagerSeesAllAndCanFilterMine(t *testing.T) {
 	project := seedProject(t, database, pi)
 	alloc := seedAllocation(t, database, project, cluster, 1000,
 		time.Now().UTC().AddDate(0, 0, -3), time.Now().UTC().AddDate(0, 0, 27))
-	res := seedResource(t, database, cluster, "gpu-01", "GPU_HOURS")
+	res := seedResource(t, database, cluster, "gpu-01", "slurm")
 	seedUsage(t, database, alloc, res, member, 100, 10, time.Now().UTC().AddDate(0, 0, -2))
 	seedUsage(t, database, alloc, res, pi, 400, 40, time.Now().UTC().AddDate(0, 0, -1))
 
@@ -589,7 +589,7 @@ func TestAllocationJobs_Pagination(t *testing.T) {
 	project := seedProject(t, database, pi)
 	alloc := seedAllocation(t, database, project, cluster, 100000,
 		time.Now().UTC().AddDate(0, 0, -5), time.Now().UTC().AddDate(0, 0, 25))
-	res := seedResource(t, database, cluster, "gpu-01", "GPU_HOURS")
+	res := seedResource(t, database, cluster, "gpu-01", "slurm")
 	for i := 0; i < 5; i++ {
 		seedUsage(t, database, alloc, res, pi, int64(100+i), 10, time.Now().UTC().AddDate(0, 0, -i))
 	}
@@ -628,7 +628,7 @@ func TestUsageSummary_DailyBucketsContinuous(t *testing.T) {
 	project := seedProject(t, database, pi)
 	start := time.Now().UTC().AddDate(0, 0, -5)
 	alloc := seedAllocation(t, database, project, cluster, 1000, start, time.Now().UTC().AddDate(0, 0, 25))
-	res := seedResource(t, database, cluster, "gpu-01", "GPU_HOURS")
+	res := seedResource(t, database, cluster, "gpu-01", "slurm")
 	// Usage only on two days; the rest must still appear as zero buckets.
 	seedUsage(t, database, alloc, res, pi, 100, 10, time.Now().UTC().AddDate(0, 0, -4))
 	seedUsage(t, database, alloc, res, pi, 250, 25, time.Now().UTC().AddDate(0, 0, -1))
@@ -683,7 +683,7 @@ func TestAnalyticsContexts_CoPIMemberAndProjectWithoutAllocations(t *testing.T) 
 	alloc1 := seedAllocation(t, database, project, cluster, 1000, start, end)
 	_ = seedAllocation(t, database, project, cluster, 2000, start, end)
 	seedAllocMember(t, database, alloc1, copi)
-	seedUsage(t, database, alloc1, seedResource(t, database, cluster, "gpu-02", "GPU_HOURS"), copi, 300, 30, time.Now().UTC().AddDate(0, 0, -1))
+	seedUsage(t, database, alloc1, seedResource(t, database, cluster, "gpu-02", "slurm"), copi, 300, 30, time.Now().UTC().AddDate(0, 0, -1))
 
 	rr := httptest.NewRecorder()
 	srv.ServeHTTP(rr, withTestCaller(httptest.NewRequest(http.MethodGet, "/connectors/analytics/contexts", nil), copi))

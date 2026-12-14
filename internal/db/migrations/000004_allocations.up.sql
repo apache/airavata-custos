@@ -37,56 +37,54 @@ CREATE TABLE IF NOT EXISTS compute_allocations
 CREATE INDEX IF NOT EXISTS idx_compute_allocations_project ON compute_allocations (project_id);
 CREATE INDEX IF NOT EXISTS idx_compute_allocations_cluster ON compute_allocations (compute_cluster_id);
 
-CREATE TABLE IF NOT EXISTS compute_allocation_resources
+CREATE TABLE IF NOT EXISTS compute_cluster_resources
 (
     id                 VARCHAR(255) NOT NULL,
     name               VARCHAR(255) NOT NULL,
     resource_type      VARCHAR(64)  NOT NULL,
-    resource_amount    BIGINT       NOT NULL DEFAULT 0,
     compute_cluster_id VARCHAR(255) NOT NULL,
     created_at         TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     updated_at         TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     PRIMARY KEY (id),
-    CONSTRAINT uq_compute_allocation_resources_cluster_name UNIQUE (compute_cluster_id, name),
-    CONSTRAINT fk_compute_allocation_resources_cluster FOREIGN KEY (compute_cluster_id)
+    CONSTRAINT uq_compute_cluster_resources_name UNIQUE (compute_cluster_id, name),
+    CONSTRAINT fk_compute_cluster_resources_cluster FOREIGN KEY (compute_cluster_id)
         REFERENCES compute_clusters (id) ON DELETE RESTRICT
 );
-CREATE INDEX IF NOT EXISTS idx_compute_allocation_resources_type ON compute_allocation_resources (resource_type);
-CREATE INDEX IF NOT EXISTS idx_compute_allocation_resources_cluster ON compute_allocation_resources (compute_cluster_id);
+CREATE INDEX IF NOT EXISTS idx_compute_cluster_resources_type ON compute_cluster_resources (resource_type);
+CREATE INDEX IF NOT EXISTS idx_compute_cluster_resources_cluster ON compute_cluster_resources (compute_cluster_id);
 
 CREATE TABLE IF NOT EXISTS compute_allocation_resource_mappings
 (
     id                             VARCHAR(255) NOT NULL,
     compute_allocation_id          VARCHAR(255) NOT NULL,
-    compute_allocation_resource_id VARCHAR(255) NOT NULL,
-    resource_amount                BIGINT       NOT NULL DEFAULT 0,
-    resource_time                  BIGINT       NOT NULL DEFAULT 0,
+    compute_cluster_resource_id    VARCHAR(255) NOT NULL,
+    su_amount                      BIGINT       NOT NULL DEFAULT 0,
     created_at                     TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     PRIMARY KEY (id),
-    CONSTRAINT uq_carm_pair UNIQUE (compute_allocation_id, compute_allocation_resource_id),
+    CONSTRAINT uq_carm_pair UNIQUE (compute_allocation_id, compute_cluster_resource_id),
     CONSTRAINT fk_carm_allocation FOREIGN KEY (compute_allocation_id)
         REFERENCES compute_allocations (id) ON DELETE CASCADE,
-    CONSTRAINT fk_carm_resource FOREIGN KEY (compute_allocation_resource_id)
-        REFERENCES compute_allocation_resources (id) ON DELETE CASCADE
+    CONSTRAINT fk_carm_resource FOREIGN KEY (compute_cluster_resource_id)
+        REFERENCES compute_cluster_resources (id) ON DELETE CASCADE
 );
 CREATE INDEX IF NOT EXISTS idx_carm_allocation ON compute_allocation_resource_mappings (compute_allocation_id);
-CREATE INDEX IF NOT EXISTS idx_carm_resource ON compute_allocation_resource_mappings (compute_allocation_resource_id);
+CREATE INDEX IF NOT EXISTS idx_carm_resource ON compute_allocation_resource_mappings (compute_cluster_resource_id);
 
-CREATE TABLE IF NOT EXISTS compute_allocation_resource_rates
+CREATE TABLE IF NOT EXISTS compute_cluster_resource_rates
 (
     id                             VARCHAR(255) NOT NULL,
-    compute_allocation_resource_id VARCHAR(255) NOT NULL,
+    compute_cluster_resource_id    VARCHAR(255) NOT NULL,
     rate                           DOUBLE PRECISION       NOT NULL DEFAULT 0,
     start_time                     TIMESTAMPTZ(6) NOT NULL,
     end_time                       TIMESTAMPTZ(6) NOT NULL,
     created_at                     TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     updated_at                     TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     PRIMARY KEY (id),
-    CONSTRAINT fk_carr_rates_resource FOREIGN KEY (compute_allocation_resource_id)
-        REFERENCES compute_allocation_resources (id) ON DELETE CASCADE
+    CONSTRAINT fk_carr_rates_resource FOREIGN KEY (compute_cluster_resource_id)
+        REFERENCES compute_cluster_resources (id) ON DELETE CASCADE
 );
-CREATE INDEX IF NOT EXISTS idx_carr_rates_resource ON compute_allocation_resource_rates (compute_allocation_resource_id);
-CREATE INDEX IF NOT EXISTS idx_carr_rates_window ON compute_allocation_resource_rates (compute_allocation_resource_id, start_time, end_time);
+CREATE INDEX IF NOT EXISTS idx_carr_rates_resource ON compute_cluster_resource_rates (compute_cluster_resource_id);
+CREATE INDEX IF NOT EXISTS idx_carr_rates_window ON compute_cluster_resource_rates (compute_cluster_resource_id, start_time, end_time);
 
 CREATE TABLE IF NOT EXISTS compute_allocation_diffs
 (
@@ -165,42 +163,42 @@ CREATE TABLE IF NOT EXISTS compute_allocation_usages
     calculated_time                TIMESTAMPTZ(6) NOT NULL,
     user_id                        VARCHAR(255) NOT NULL DEFAULT '',
     job_id                         VARCHAR(255) NOT NULL DEFAULT '',
-    compute_allocation_resource_id VARCHAR(255) NOT NULL DEFAULT '',
+    compute_cluster_resource_id    VARCHAR(255) NOT NULL DEFAULT '',
     created_at                     TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     PRIMARY KEY (id)
 );
 CREATE INDEX IF NOT EXISTS idx_compute_allocation_usages_allocation ON compute_allocation_usages (compute_allocation_id, calculated_time);
 CREATE INDEX IF NOT EXISTS idx_compute_allocation_usages_user ON compute_allocation_usages (user_id);
 CREATE INDEX IF NOT EXISTS idx_compute_allocation_usages_job ON compute_allocation_usages (job_id);
-CREATE INDEX IF NOT EXISTS idx_compute_allocation_usages_resource ON compute_allocation_usages (compute_allocation_resource_id);
+CREATE INDEX IF NOT EXISTS idx_compute_allocation_usages_resource ON compute_allocation_usages (compute_cluster_resource_id);
 
 CREATE TABLE IF NOT EXISTS compute_allocation_membership_resource_quotas
 (
     id                               VARCHAR(255) NOT NULL,
     compute_allocation_membership_id VARCHAR(255) NOT NULL,
-    compute_allocation_resource_id   VARCHAR(255) NOT NULL,
-    resource_amount                  BIGINT       NOT NULL DEFAULT 0,
+    compute_cluster_resource_id      VARCHAR(255) NOT NULL,
+    su_amount                        BIGINT       NOT NULL DEFAULT 0,
     created_at                       TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     updated_at                       TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     PRIMARY KEY (id),
-    CONSTRAINT uq_camrq_membership_resource UNIQUE (compute_allocation_membership_id, compute_allocation_resource_id),
+    CONSTRAINT uq_camrq_membership_resource UNIQUE (compute_allocation_membership_id, compute_cluster_resource_id),
     CONSTRAINT fk_camrq_membership FOREIGN KEY (compute_allocation_membership_id)
         REFERENCES compute_allocation_memberships (id) ON DELETE CASCADE,
-    CONSTRAINT fk_camrq_resource FOREIGN KEY (compute_allocation_resource_id)
-        REFERENCES compute_allocation_resources (id) ON DELETE CASCADE
+    CONSTRAINT fk_camrq_resource FOREIGN KEY (compute_cluster_resource_id)
+        REFERENCES compute_cluster_resources (id) ON DELETE CASCADE
 );
-CREATE INDEX IF NOT EXISTS idx_camrq_resource ON compute_allocation_membership_resource_quotas (compute_allocation_resource_id);
+CREATE INDEX IF NOT EXISTS idx_camrq_resource ON compute_allocation_membership_resource_quotas (compute_cluster_resource_id);
 
 CREATE OR REPLACE TRIGGER trg_compute_allocations_updated_at
     BEFORE UPDATE ON compute_allocations
     FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 
-CREATE OR REPLACE TRIGGER trg_compute_allocation_resources_updated_at
-    BEFORE UPDATE ON compute_allocation_resources
+CREATE OR REPLACE TRIGGER trg_compute_cluster_resources_updated_at
+    BEFORE UPDATE ON compute_cluster_resources
     FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 
-CREATE OR REPLACE TRIGGER trg_compute_allocation_resource_rates_updated_at
-    BEFORE UPDATE ON compute_allocation_resource_rates
+CREATE OR REPLACE TRIGGER trg_compute_cluster_resource_rates_updated_at
+    BEFORE UPDATE ON compute_cluster_resource_rates
     FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 
 CREATE OR REPLACE TRIGGER trg_compute_allocation_membership_resource_quotas_updated_at

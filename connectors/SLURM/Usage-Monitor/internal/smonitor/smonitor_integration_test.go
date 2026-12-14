@@ -222,18 +222,17 @@ func TestSlurmMonitorIntegration(t *testing.T) {
 			return u, nil
 		},
 
-		GetComputeAllocationResourceByNameAndClusterFunc: func(ctx context.Context, name string, clusterId string) (*models.ComputeAllocationResource, error) {
-			return &models.ComputeAllocationResource{
+		GetComputeClusterResourceByNameAndClusterFunc: func(ctx context.Context, name string, clusterId string) (*models.ComputeClusterResource, error) {
+			return &models.ComputeClusterResource{
 				ID:               "resource-" + name,
 				Name:             name,
-				ResourceType:     "cpu",
-				ResourceAmount:   4,
+				ResourceType:     "slurm",
 				ComputeClusterID: clusterId,
 			}, nil
 		},
 
-		GetEffectiveRateForResourceFunc: func(context.Context, string, time.Time) (*models.ComputeAllocationResourceRate, error) {
-			return &models.ComputeAllocationResourceRate{Rate: 1}, nil
+		GetEffectiveRateForResourceFunc: func(context.Context, string, time.Time) (*models.ComputeClusterResourceRate, error) {
+			return &models.ComputeClusterResourceRate{Rate: 1}, nil
 		},
 
 		GetComputeAllocationUsageByComputeAllocationIDAndJobIDFunc: func(ctx context.Context, allocationID string, jobID string) (*models.ComputeAllocationUsage, error) {

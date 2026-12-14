@@ -46,9 +46,9 @@ trigger:
     seed:
       - table: compute_clusters
         row: { id: "${AMIE_CLUSTER_ID}", name: default-cluster }
-      - table: compute_allocation_resources
+      - table: compute_cluster_resources
         # Matches every packet's ResourceList so project_create attaches it.
-        row: { id: baseline-resource, name: baseline-cluster.example.edu, resource_type: CPU_HOURS, resource_amount: 0, compute_cluster_id: "${AMIE_CLUSTER_ID}" }
+        row: { id: baseline-resource, name: baseline-cluster.example.edu, resource_type: slurm, compute_cluster_id: "${AMIE_CLUSTER_ID}" }
 
 expectations:
 
@@ -161,8 +161,8 @@ expectations:
       # supplement re-delivery does not duplicate.
       total_count: 2
       rows:
-        - { compute_allocation_resource_id: baseline-resource, resource_amount: 0, resource_time: 0 }
-        - { compute_allocation_resource_id: baseline-resource, resource_amount: 0, resource_time: 0 }
+        - { compute_cluster_resource_id: baseline-resource, su_amount: 0 }
+        - { compute_cluster_resource_id: baseline-resource, su_amount: 0 }
 
   audit_log:
     # audit_events (source='amie') and amie_audit_extras carry the same count;
@@ -204,37 +204,37 @@ expectations:
 
 seed_rows:
 
-  compute_allocation_resources:
+  compute_cluster_resources:
     minimum_count: 2        # CPU + GPU, cluster-scoped
     rows:
-      - { id: res-cpu, name: "CPU Service Units", resource_type: CPU_HOURS,
+      - { id: res-cpu, name: "CPU Service Units", resource_type: slurm,
           compute_cluster_id: "${AMIE_CLUSTER_ID}" }
-      - { id: res-gpu, name: "GPU Service Units", resource_type: GPU_HOURS,
+      - { id: res-gpu, name: "GPU Service Units", resource_type: slurm,
           compute_cluster_id: "${AMIE_CLUSTER_ID}" }
 
   compute_allocation_resource_mappings:
     minimum_count: 3        # CPU on both allocations, GPU on BL-001
     rows:
       - { compute_allocation_id: { from: "compute_allocations.id where name=BL-001" },
-          compute_allocation_resource_id: res-cpu, resource_amount: 10000 }
+          compute_cluster_resource_id: res-cpu, su_amount: 10000 }
       - { compute_allocation_id: { from: "compute_allocations.id where name=BL-002" },
-          compute_allocation_resource_id: res-cpu, resource_amount: 10000 }
+          compute_cluster_resource_id: res-cpu, su_amount: 10000 }
       - { compute_allocation_id: { from: "compute_allocations.id where name=BL-001" },
-          compute_allocation_resource_id: res-gpu, resource_amount: 200 }
+          compute_cluster_resource_id: res-gpu, su_amount: 200 }
 
-  compute_allocation_resource_rates:
+  compute_cluster_resource_rates:
     minimum_count: 2
     rows:
-      - { id: rate-cpu, compute_allocation_resource_id: res-cpu, rate: 1.0 }
-      - { id: rate-gpu, compute_allocation_resource_id: res-gpu, rate: 10.0 }
+      - { id: rate-cpu, compute_cluster_resource_id: res-cpu, rate: 1.0 }
+      - { id: rate-gpu, compute_cluster_resource_id: res-gpu, rate: 10.0 }
 
   compute_allocation_usages:
     minimum_count: 2        # one sample job per baseline allocation
     rows:
       - { compute_allocation_id: { from: "compute_allocations.id where name=BL-001" },
-          used_su_amount: 250.5, compute_allocation_resource_id: res-cpu }
+          used_su_amount: 250.5, compute_cluster_resource_id: res-cpu }
       - { compute_allocation_id: { from: "compute_allocations.id where name=BL-002" },
-          used_su_amount: 250.5, compute_allocation_resource_id: res-cpu }
+          used_su_amount: 250.5, compute_cluster_resource_id: res-cpu }
 
   compute_allocation_change_requests:
     minimum_count: 1        # one PENDING request on BL-001
@@ -253,7 +253,7 @@ seed_rows:
   compute_allocation_membership_resource_quotas:
     minimum_count: 1
     rows:
-      - { compute_allocation_resource_id: res-gpu, resource_amount: 50,
+      - { compute_cluster_resource_id: res-gpu, su_amount: 50,
           compute_allocation_membership_id: { from: "compute_allocation_memberships.id where compute_allocation_id=(compute_allocations.id where name=BL-001)" } }
 
   user_privileges:

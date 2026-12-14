@@ -18,7 +18,7 @@
 "use client";
 
 import { useClusters } from "@/features/core/clusters/queries";
-import type { ComputeAllocationResourceSummary } from "@/generated/core/zod.gen";
+import type { ComputeClusterResourceSummary } from "@/generated/core/zod.gen";
 import { requires, usePermissions } from "@/shared/casl/permissions";
 import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
 import { DataTable, type DataTableColumn } from "@/shared/ui/DataTable";
@@ -33,7 +33,7 @@ import { ResourceDialog } from "./ResourceDialog";
 import { ResourcesRatesDrawer } from "./ResourcesRatesDrawer";
 
 // Rates are SU per billing unit-hour: usage is units × hours × rate.
-export function EffectiveRateCell({ resource }: { resource: ComputeAllocationResourceSummary }) {
+export function EffectiveRateCell({ resource }: { resource: ComputeClusterResourceSummary }) {
   const rate = useEffectiveRate(resource.rate_count ? resource.id : undefined);
   if (rate.isLoading) return <span className="text-sm text-muted-foreground">…</span>;
   if (!rate.data) return <span className="text-sm text-muted-foreground">No rate</span>;
@@ -49,11 +49,11 @@ export function ResourcesTab() {
   const query = useResourceSummaries();
   const clusters = useClusters().data ?? [];
   const [search, setSearch] = React.useState("");
-  const [editing, setEditing] = React.useState<ComputeAllocationResourceSummary | "new" | null>(
+  const [editing, setEditing] = React.useState<ComputeClusterResourceSummary | "new" | null>(
     null,
   );
-  const [ratesFor, setRatesFor] = React.useState<ComputeAllocationResourceSummary | null>(null);
-  const [deleting, setDeleting] = React.useState<ComputeAllocationResourceSummary | null>(null);
+  const [ratesFor, setRatesFor] = React.useState<ComputeClusterResourceSummary | null>(null);
+  const [deleting, setDeleting] = React.useState<ComputeClusterResourceSummary | null>(null);
   const remove = useDeleteResource();
 
   const rows = query.data ?? [];
@@ -62,7 +62,7 @@ export function ResourcesTab() {
     return rows.filter((row) => `${row.name} ${row.resource_type}`.toLowerCase().includes(needle));
   }, [rows, search]);
 
-  const columns: Array<DataTableColumn<ComputeAllocationResourceSummary>> = [
+  const columns: Array<DataTableColumn<ComputeClusterResourceSummary>> = [
     {
       key: "name",
       header: "Resource",
@@ -97,8 +97,8 @@ export function ResourcesTab() {
           <GuardedButton
             variant="outline"
             size="sm"
-            allowed={can.allocationsWrite}
-            reason={requires("allocationsWrite")}
+            allowed={can.clustersWrite}
+            reason={requires("clustersWrite")}
             onClick={() => setEditing(row)}
           >
             Edit
@@ -109,8 +109,8 @@ export function ResourcesTab() {
           <GuardedButton
             variant="destructive"
             size="sm"
-            allowed={can.allocationsWrite}
-            reason={requires("allocationsWrite")}
+            allowed={can.clustersWrite}
+            reason={requires("clustersWrite")}
             onClick={() => {
               remove.reset();
               setDeleting(row);
@@ -135,8 +135,8 @@ export function ResourcesTab() {
           className="sm:w-72"
         />
         <GuardedButton
-          allowed={can.allocationsWrite}
-          reason={requires("allocationsWrite")}
+          allowed={can.clustersWrite}
+          reason={requires("clustersWrite")}
           onClick={() => setEditing("new")}
         >
           + Add resource
