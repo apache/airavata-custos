@@ -192,9 +192,9 @@ function DraftLine({ draft }: { draft: AllocationDraft }) {
   const names = resources.filter((r) => draft.resourceIds.includes(r.id)).map((r) => r.name);
   return (
     <span className="text-xs text-muted-foreground">
-      <ClusterName id={draft.clusterId} /> · {Number(draft.sus).toLocaleString()} SUs ·{" "}
-      {day(draft.start)} – {day(draft.end)}
-      {names.length ? ` · ${names.join(", ")}` : ""}
+      <ClusterName id={draft.clusterId} /> ·{" "}
+      {draft.resourceIds.reduce((sum, id) => sum + Number(draft.sus[id]), 0).toLocaleString()} SUs
+      {names.length ? ` · ${names.join(", ")} · ${day(draft.start)} – ${day(draft.end)}` : ""}
     </span>
   );
 }

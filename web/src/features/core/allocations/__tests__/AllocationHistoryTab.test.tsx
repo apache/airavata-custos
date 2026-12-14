@@ -15,11 +15,14 @@
 // specific language governing permissions and limitations
 // under the License.
 
-import type { ComputeAllocation, ComputeAllocationDiff } from "@/generated/core/zod.gen";
+import type {
+  ComputeAllocation,
+  ComputeAllocationResourceMappingDiff,
+} from "@/generated/core/zod.gen";
 import { render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-let diffs: ComputeAllocationDiff[] = [];
+let diffs: ComputeAllocationResourceMappingDiff[] = [];
 
 vi.mock("../queries", () => ({
   useAllocationDiffs: () => ({ data: diffs, isLoading: false, error: null, refetch: vi.fn() }),
@@ -33,40 +36,29 @@ const allocation: ComputeAllocation = {
   name: "Genomic GPU Pool",
   status: "ACTIVE",
   compute_cluster_id: "cluster-a",
-  initial_su_amount: 250000,
+  su_amount: 250000,
   start_time: "2026-04-01T00:00:00.000Z",
   end_time: "2027-03-31T00:00:00.000Z",
   posix_group: null,
   group_provisioned_at: null,
 };
 
+const diff = (id: string, diff_type: string, su_amount_delta: number, created_at: string) => ({
+  id,
+  compute_allocation_resource_mapping_id: "carm-001",
+  compute_cluster_resource_id: "res-a-gpu",
+  diff_type,
+  su_amount_delta,
+  start_time: "2026-04-01T00:00:00.000Z",
+  end_time: "2027-03-31T00:00:00.000Z",
+  created_at,
+});
+
 beforeEach(() => {
   diffs = [
-    {
-      id: "diff-a",
-      compute_allocation_id: "alloc-001",
-      diff_type: "ALLOCATION_STATUS_CHANGE",
-      new_su_amount: 250000,
-      status: "ACTIVE",
-      timestamp: "2026-04-01T00:00:00.000Z",
-      description: "Activated for the funding period.",
-    },
-    {
-      id: "diff-b",
-      compute_allocation_id: "alloc-001",
-      diff_type: "USAGE_UPDATE",
-      new_su_amount: 250000,
-      status: "ACTIVE",
-      timestamp: "2026-06-20T14:05:00.000Z",
-    },
-    {
-      id: "diff-c",
-      compute_allocation_id: "alloc-001",
-      diff_type: "RESOURCE_ATTACHED",
-      new_su_amount: 250000,
-      status: "INACTIVE",
-      timestamp: "2026-05-15T08:30:00.000Z",
-    },
+    diff("diff-a", "ALLOCATION_STATUS_CHANGE", 250000, "2026-04-01T00:00:00.000Z"),
+    diff("diff-b", "USAGE_UPDATE", 5000, "2026-06-20T14:05:00.000Z"),
+    diff("diff-c", "RESOURCE_ATTACHED", -300, "2026-05-15T08:30:00.000Z"),
   ];
 });
 
@@ -78,11 +70,6 @@ describe("<AllocationHistoryTab />", () => {
     expect(within(first).getByText("USAGE_UPDATE")).toBeInTheDocument();
     expect(within(second).getByText("RESOURCE_ATTACHED")).toBeInTheDocument();
     expect(within(third).getByText("ALLOCATION_STATUS_CHANGE")).toBeInTheDocument();
-  });
-
-  it("renders the status badge", () => {
-    render(<AllocationHistoryTab allocation={allocation} />);
-    expect(screen.getByText("INACTIVE")).toBeInTheDocument();
   });
 
   it("shows the empty state when there is no history", () => {

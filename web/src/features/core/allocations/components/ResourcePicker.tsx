@@ -19,15 +19,26 @@
 
 import { EffectiveRateCell } from "@/features/core/resources/components/ResourcesTab";
 import { useResourceSummaries } from "@/features/core/resources/queries";
+import { Input } from "@/shared/ui/input";
 
+// SUs typed per resource ID for the resources being attached.
+export type ResourceSUs = Record<string, string>;
+
+// Each checked resource not in kept takes its SUs in sus.
 export function ResourcePicker({
   clusterId,
   value,
   onChange,
+  sus,
+  onSusChange,
+  kept = [],
 }: {
   clusterId: string;
   value: string[];
   onChange: (next: string[]) => void;
+  sus: ResourceSUs;
+  onSusChange: (next: ResourceSUs) => void;
+  kept?: string[];
 }) {
   const resources = (useResourceSummaries().data ?? []).filter(
     (r) => r.compute_cluster_id === clusterId,
@@ -48,6 +59,18 @@ export function ResourcePicker({
               }
             />
             <span className="flex-1 text-sm font-medium">{r.name}</span>
+            {value.includes(r.id) && !kept.includes(r.id) ? (
+              <Input
+                aria-label={`${r.name} SUs`}
+                type="number"
+                min={0}
+                step={1}
+                placeholder="SUs"
+                className="h-8 w-28"
+                value={sus[r.id] ?? ""}
+                onChange={(e) => onSusChange({ ...sus, [r.id]: e.target.value })}
+              />
+            ) : null}
             <EffectiveRateCell resource={r} />
           </label>
         </li>

@@ -41,9 +41,24 @@ type HeroTilesProps = {
 // with the viewer's own share, and when the allocation ends. left + used sum to
 // the award, so "your share" is a subline, not the headline.
 export function HeroTiles({ allocation, callerUsed, now }: HeroTilesProps) {
-  const total = allocation.initial_su_amount;
+  const total = allocation.su_amount;
   const used = allocation.used_su_amount;
   const left = Math.max(0, total - used);
+  if (!allocation.end_time) {
+    // Its dates derive from its resource periods, so it has none while none is active.
+    return (
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <Tile title="Credits left" value={formatCredits(left)} sub="No active period" band="ok" />
+        <Tile
+          title="Credits used"
+          value={formatCredits(used)}
+          sub={`your share: ${formatCredits(callerUsed)}`}
+          band="ok"
+        />
+        <Tile title="Time remaining" value="—" sub="No active period" band="ok" />
+      </div>
+    );
+  }
   const pctLeft = pctRemaining(total, used);
   const allocDays = daysUntil(allocation.end_time, now);
 

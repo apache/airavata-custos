@@ -46,7 +46,7 @@ export function MetaRow({
   );
 }
 
-type MetaTone = "success" | "warning" | "danger";
+type MetaTone = "success" | "warning" | "danger" | "neutral";
 
 type MetaItemBase = {
   className?: string;
@@ -74,6 +74,7 @@ const toneToVariant: Record<MetaTone, StatusBadgeVariant> = {
   success: "active",
   warning: "warning",
   danger: "rejected",
+  neutral: "inactive",
 };
 
 export function MetaItem(props: MetaItemProps) {

@@ -37,7 +37,7 @@ import {
   type ComputeAllocationChangeRequestEvent,
   zComputeAllocation,
   zComputeAllocationChangeRequestEvent,
-  zComputeAllocationDiff,
+  zComputeAllocationResourceMappingDiff,
   zComputeClusterResource,
   zComputeAllocationUsage,
   zPutComputeAllocationMembershipsByIdStatusBody,
@@ -51,7 +51,7 @@ const byId = <T extends z.ZodType>(row: T) => z.record(z.string(), z.array(row))
 const allocations = z.array(zComputeAllocation).parse(allocationsFixture);
 const resourcesByAlloc = byId(zComputeClusterResource).parse(resourcesFixture);
 const usageByAlloc = byId(zComputeAllocationUsage).parse(usageFixture);
-const diffsByAlloc = byId(zComputeAllocationDiff).parse(diffsFixture);
+const diffsByAlloc = byId(zComputeAllocationResourceMappingDiff).parse(diffsFixture);
 const membersByAlloc = byId(allocationMembershipSchema).parse(membersFixture);
 const changeRequests = z.array(changeRequestSchema).parse(changeRequestsFixture);
 const eventsByCr = byId(zComputeAllocationChangeRequestEvent).parse(eventsFixture);
@@ -96,6 +96,9 @@ export const allocationsHandlers = [
     const payload = createAllocationPayloadSchema.parse(await request.json());
     const created: ComputeAllocation = {
       ...payload,
+      su_amount: 0,
+      start_time: null,
+      end_time: null,
       id: `alloc-${Date.now()}-${allocations.length}`,
       status: "ACTIVE",
       posix_group: null,
@@ -108,10 +111,22 @@ export const allocationsHandlers = [
   http.put<{ id: string }>(
     "*/api/v1/compute-allocations/:id/resources",
     async ({ params, request }) => {
-      const { resource_ids } = z
-        .object({ resource_ids: z.array(z.string()) })
+      const { resource_ids, su_amounts, start_time, end_time } = z
+        .object({
+          resource_ids: z.array(z.string()),
+          su_amounts: z.record(z.string(), z.number()).optional(),
+          start_time: z.string().optional(),
+          end_time: z.string().optional(),
+        })
         .parse(await request.json());
       resourcesByAlloc[String(params.id)] = resources.filter((r) => resource_ids.includes(r.id));
+      // Approximates the derived SUs and span: grown by each attach, never shrunk.
+      const found = allocations.find((a) => a.id === String(params.id));
+      if (found) found.su_amount += Object.values(su_amounts ?? {}).reduce((n, v) => n + v, 0);
+      if (found && start_time && end_time && resource_ids.length) {
+        if (!found.start_time || start_time < found.start_time) found.start_time = start_time;
+        if (!found.end_time || end_time > found.end_time) found.end_time = end_time;
+      }
       return new HttpResponse(null, { status: 204 });
     },
   ),
@@ -119,7 +134,7 @@ export const allocationsHandlers = [
   http.get<{ id: string }>("*/api/v1/compute-allocations/:id/usages/total", ({ params }) =>
     HttpResponse.json({
       compute_allocation_id: String(params.id),
-      total_su_amount: (usageByAlloc[String(params.id)] ?? []).reduce(
+      used_su_amount: (usageByAlloc[String(params.id)] ?? []).reduce(
         (n, u) => n + u.used_su_amount,
         0,
       ),
@@ -143,19 +158,13 @@ export const allocationsHandlers = [
     return HttpResponse.json(usageByAlloc[id] ?? []);
   }),
 
-  http.get<{ id: string }>("*/api/v1/compute-allocations/:id/diffs", ({ params }) => {
-    const id = String(params.id);
-    return HttpResponse.json(diffsByAlloc[id] ?? []);
-  }),
-
-  http.get<{ id: string }>("*/api/v1/compute-allocations/:id/diffs/latest", ({ params }) => {
-    const id = String(params.id);
-    const rows = [...(diffsByAlloc[id] ?? [])].sort(
-      (a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime(),
-    );
-    if (rows.length === 0) return HttpResponse.json({ error: "no diffs" }, { status: 404 });
-    return HttpResponse.json(rows[0]);
-  }),
+  http.get<{ id: string }>(
+    "*/api/v1/compute-allocations/:id/resource-mapping-diffs",
+    ({ params }) => {
+      const id = String(params.id);
+      return HttpResponse.json(diffsByAlloc[id] ?? []);
+    },
+  ),
 
   http.get<{ id: string }>("*/api/v1/compute-allocations/:id/memberships", ({ params }) => {
     const id = String(params.id);
@@ -170,7 +179,7 @@ export const allocationsHandlers = [
       compute_allocation_id: body.compute_allocation_id,
       user_id: body.user_id,
       start_time: body.start_time,
-      end_time: body.end_time,
+      end_time: body.end_time ?? "0001-01-01T00:00:00Z",
       membership_status: body.membership_status,
       role: "MEMBER",
       display_name: body.user_id,

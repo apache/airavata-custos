@@ -16,8 +16,9 @@
 // under the License.
 
 // "Aug 1, 2026"
-export function formatDate(iso: string): string {
+export function formatDate(iso: string, timeZone?: string): string {
   return new Date(iso).toLocaleDateString(undefined, {
+    timeZone,
     year: "numeric",
     month: "short",
     day: "numeric",

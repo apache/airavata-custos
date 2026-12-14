@@ -18,13 +18,14 @@
 import {
   type ComputeAllocation,
   type ComputeAllocationChangeRequestEvent,
-  type ComputeAllocationDiff,
+  type ComputeAllocationResourceMappingDiff,
   type ComputeAllocationListResponse,
   type ComputeAllocationMembership,
   type ComputeClusterResource,
   type ComputeAllocationUsage,
+  type SetAllocationResourcesRequest,
   zGetComputeAllocationChangeRequestsByIdEventsResponse,
-  zGetComputeAllocationsByIdDiffsResponse,
+  zGetComputeAllocationsByIdResourceMappingDiffsResponse,
   zGetComputeAllocationsByIdResourcesResponse,
   zGetComputeAllocationsByIdResponse,
   zGetComputeAllocationsByIdUsagesResponse,
@@ -89,19 +90,23 @@ export async function deleteAllocation(id: string): Promise<void> {
   await apiFetch(`/compute-allocations/${id}`, { method: "DELETE" });
 }
 
-export async function setAllocationResources(id: string, resourceIds: string[]): Promise<void> {
-  const body = { resource_ids: resourceIds };
+export async function setAllocationResources(
+  id: string,
+  body: SetAllocationResourcesRequest,
+): Promise<void> {
   await apiFetch(`/compute-allocations/${id}/resources`, { method: "PUT", body });
 }
 
-export async function listAllocationDiffs(id: string): Promise<ComputeAllocationDiff[]> {
-  const raw = await apiFetch(`/compute-allocations/${id}/diffs`);
-  return zGetComputeAllocationsByIdDiffsResponse.parse(raw ?? []);
+export async function listAllocationDiffs(
+  id: string,
+): Promise<ComputeAllocationResourceMappingDiff[]> {
+  const raw = await apiFetch(`/compute-allocations/${id}/resource-mapping-diffs`);
+  return zGetComputeAllocationsByIdResourceMappingDiffsResponse.parse(raw ?? []);
 }
 
 export async function getAllocationUsedSU(id: string): Promise<number> {
   const raw = await apiFetch(`/compute-allocations/${id}/usages/total`);
-  return zGetComputeAllocationsByIdUsagesTotalResponse.parse(raw).total_su_amount;
+  return zGetComputeAllocationsByIdUsagesTotalResponse.parse(raw).used_su_amount;
 }
 
 export async function listAllocationUsage(id: string): Promise<ComputeAllocationUsage[]> {

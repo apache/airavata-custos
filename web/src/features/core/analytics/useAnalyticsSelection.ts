@@ -34,7 +34,7 @@ function mostAtRisk(
   let best: { project: AnalyticsContext; allocation: Allocation; pct: number } | undefined;
   for (const c of contexts) {
     for (const a of c.allocations) {
-      const pct = pctRemaining(a.initial_su_amount, a.used_su_amount);
+      const pct = pctRemaining(a.su_amount, a.used_su_amount);
       if (!best || pct < best.pct) best = { project: c, allocation: a, pct };
     }
   }

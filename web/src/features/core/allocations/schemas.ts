@@ -59,17 +59,11 @@ export const createAllocationPayloadSchema = zComputeAllocation
     project_id: true,
     name: true,
     compute_cluster_id: true,
-    initial_su_amount: true,
-    start_time: true,
-    end_time: true,
   })
   .extend({
     project_id: z.string().min(1),
     name: z.string().min(1).max(255),
     compute_cluster_id: z.string().min(1),
-    initial_su_amount: z.number().nonnegative(),
-    start_time: z.string().min(1),
-    end_time: z.string().min(1),
   });
 export type CreateAllocationPayload = z.infer<typeof createAllocationPayloadSchema>;
 
@@ -77,7 +71,8 @@ export const createMembershipPayloadSchema = zComputeAllocationMembershipInput.e
   compute_allocation_id: z.string().min(1),
   user_id: z.string().min(1),
   start_time: z.string().min(1),
-  end_time: z.string().min(1),
+  // Omitted while the allocation has no resources, and so no end date.
+  end_time: z.string().min(1).optional(),
   membership_status: zComputeAllocationMembershipStatus.default("ACTIVE"),
 });
 export type CreateMembershipPayload = z.input<typeof createMembershipPayloadSchema>;

@@ -41,7 +41,7 @@ function renderDialog(overrides: Partial<Parameters<typeof AddUserDialog>[0]> = 
           name: "CHM-240013",
           status: "ACTIVE",
           compute_cluster_id: "cluster-1",
-          initial_su_amount: 1000,
+          su_amount: 1000,
           start_time: "2026-01-01T00:00:00Z",
           end_time: "2027-01-01T00:00:00Z",
           posix_group: null,

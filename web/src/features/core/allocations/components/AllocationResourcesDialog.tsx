@@ -30,7 +30,15 @@ import {
 import * as React from "react";
 import { toast } from "sonner";
 import { useSetAllocationResources } from "../queries";
-import { ResourcePicker } from "./ResourcePicker";
+import {
+  ResourcePeriodFields,
+  areSUsReady,
+  defaultResourcePeriod,
+  isPeriodReady,
+  periodPayload,
+  suAmountsPayload,
+} from "./AllocationFields";
+import { ResourcePicker, type ResourceSUs } from "./ResourcePicker";
 
 // Mounted only while open, so the picker starts from the current grants each time.
 export function AllocationResourcesDialog({
@@ -44,6 +52,13 @@ export function AllocationResourcesDialog({
 }) {
   const save = useSetAllocationResources(allocation.id);
   const [resourceIds, setResourceIds] = React.useState(() => granted.map((r) => r.id));
+  const [sus, setSus] = React.useState<ResourceSUs>({});
+  const [period, setPeriod] = React.useState(() => defaultResourcePeriod(allocation));
+  // Only newly attached resources take SUs and the period; kept ones keep their own.
+  const kept = granted.map((r) => r.id);
+  const attachingIds = resourceIds.filter((id) => !kept.includes(id));
+  const attaching = attachingIds.length > 0;
+  const ready = !attaching || (isPeriodReady(period) && areSUsReady(attachingIds, sus));
   return (
     <Dialog open onOpenChange={onOpenChange}>
       <DialogContent>
@@ -51,32 +66,43 @@ export function AllocationResourcesDialog({
           <DialogTitle>Resources</DialogTitle>
           <DialogDescription>
             Usage on these resources is charged to the allocation&apos;s{" "}
-            {allocation.initial_su_amount.toLocaleString()} SUs at each resource&apos;s rate.
+            {allocation.su_amount.toLocaleString()} SUs at each resource&apos;s rate.
           </DialogDescription>
         </DialogHeader>
         <form
           className="space-y-4"
           onSubmit={(e) => {
             e.preventDefault();
-            save.mutate(resourceIds, {
-              onSuccess: () => {
-                toast.success("Resources saved.");
-                onOpenChange(false);
+            save.mutate(
+              {
+                resource_ids: resourceIds,
+                su_amounts: suAmountsPayload(attachingIds, sus),
+                ...periodPayload(period),
               },
-            });
+              {
+                onSuccess: () => {
+                  toast.success("Resources saved.");
+                  onOpenChange(false);
+                },
+              },
+            );
           }}
         >
           <ResourcePicker
             clusterId={allocation.compute_cluster_id}
             value={resourceIds}
             onChange={setResourceIds}
+            sus={sus}
+            onSusChange={setSus}
+            kept={kept}
           />
+          {attaching ? <ResourcePeriodFields value={period} onChange={setPeriod} /> : null}
           {save.error ? <p className="text-destructive text-sm">{save.error.message}</p> : null}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Cancel
             </Button>
-            <Button type="submit" disabled={save.isPending}>
+            <Button type="submit" disabled={save.isPending || !ready}>
               {save.isPending ? "Saving…" : "Save"}
             </Button>
           </DialogFooter>

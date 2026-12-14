@@ -28,20 +28,24 @@ export type AllocationDetailHeaderProps = {
   memberCount: number;
 };
 
-function isExpired(endTime: string, now = new Date()): boolean {
+function isExpired(endTime: string | null, now = new Date()): boolean {
+  if (!endTime) return false;
   const t = new Date(endTime).getTime();
   return Number.isFinite(t) && t < now.getTime();
 }
 
 export function AllocationDetailHeader({ allocation, memberCount }: AllocationDetailHeaderProps) {
   const expired = allocation.status === "ACTIVE" && isExpired(allocation.end_time);
-  const tone: "success" | "warning" | "danger" =
-    allocation.status === "ACTIVE" && !expired
+  // An allocation has dates only while one of its resources' periods is active.
+  const idle = allocation.status === "ACTIVE" && !allocation.end_time;
+  const tone: "success" | "warning" | "danger" | "neutral" = idle
+    ? "neutral"
+    : allocation.status === "ACTIVE" && !expired
       ? "success"
       : allocation.status === "ACTIVE" && expired
         ? "warning"
         : "danger";
-  const label = expired ? "EXPIRED" : allocation.status;
+  const label = idle ? "No active period" : expired ? "EXPIRED" : allocation.status;
 
   return (
     <header className="space-y-4">
@@ -67,11 +71,7 @@ export function AllocationDetailHeader({ allocation, memberCount }: AllocationDe
       <div className="flex flex-wrap items-center gap-3">
         <MetaItem variant="status" tone={tone} value={label} className="py-1.5" />
         <MetaRow>
-          <MetaItem
-            icon={Gauge}
-            label="Initial SUs"
-            value={formatNumber(allocation.initial_su_amount)}
-          />
+          <MetaItem icon={Gauge} label="SUs" value={formatNumber(allocation.su_amount)} />
           <MetaItem icon={UserSquare} label="Members" value={memberCount} />
         </MetaRow>
       </div>

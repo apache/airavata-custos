@@ -52,7 +52,6 @@ const click = (name: string) => fireEvent.click(screen.getByRole("button", { nam
 
 function addDraft(name: string) {
   fireEvent.change(screen.getByLabelText("Name"), { target: { value: name } });
-  fireEvent.change(screen.getByLabelText("Initial SUs"), { target: { value: "1000" } });
   click("Add allocation");
 }
 

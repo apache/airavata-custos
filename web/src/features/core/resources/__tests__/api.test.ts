@@ -36,8 +36,8 @@ const summary = {
   resource_type: "slurm",
   compute_cluster_id: "cluster-a",
   allocation_count: 2,
-  total_allocated: 50000,
-  total_used_su: 12500,
+  allocated_su_amount: 50000,
+  used_su_amount: 12500,
   rate_count: 3,
 };
 const rate = {

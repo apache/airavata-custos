@@ -36,10 +36,10 @@ function ratesFor(resourceId: string): ComputeClusterResourceRate[] {
 // Allocation aggregates per resource; rate_count derives from live rate state.
 const ALLOCATION_AGGREGATES: Record<
   string,
-  { allocation_count: number; total_allocated: number; total_used_su: number }
+  { allocation_count: number; allocated_su_amount: number; used_su_amount: number }
 > = {
-  "res-a-cpu": { allocation_count: 3, total_allocated: 500000, total_used_su: 312400 },
-  "res-a-gpu": { allocation_count: 2, total_allocated: 40000, total_used_su: 45100 },
+  "res-a-cpu": { allocation_count: 3, allocated_su_amount: 500000, used_su_amount: 312400 },
+  "res-a-gpu": { allocation_count: 2, allocated_su_amount: 40000, used_su_amount: 45100 },
 };
 
 export const resourcesHandlers = [
@@ -51,8 +51,8 @@ export const resourcesHandlers = [
         ...r,
         ...(ALLOCATION_AGGREGATES[r.id] ?? {
           allocation_count: 0,
-          total_allocated: 0,
-          total_used_su: 0,
+          allocated_su_amount: 0,
+          used_su_amount: 0,
         }),
         rate_count: ratesFor(r.id).length,
       })),

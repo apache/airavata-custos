@@ -17,17 +17,22 @@
 
 "use client";
 
-import type { ComputeAllocation, ComputeAllocationDiff } from "@/generated/core/zod.gen";
+import type {
+  ComputeAllocation,
+  ComputeAllocationResourceMappingDiff,
+} from "@/generated/core/zod.gen";
 import { formatDateTime } from "@/lib/format";
 import { DataTable, type DataTableColumn } from "@/shared/ui/DataTable";
 import { ErrorState } from "@/shared/ui/ErrorState";
 import { TableSkeleton } from "@/shared/ui/Loading";
-import { StatusBadge, statusBadgeVariantFromAllocationStatus } from "@/shared/ui/StatusBadge";
 import { useAllocationDiffs } from "../queries";
 
 export type AllocationHistoryTabProps = {
   allocation: ComputeAllocation;
 };
+
+// Periods are UTC calendar days.
+const day = (iso: string) => iso.slice(0, 10);
 
 export function AllocationHistoryTab({ allocation }: AllocationHistoryTabProps) {
   const query = useAllocationDiffs(allocation.id);
@@ -37,16 +42,16 @@ export function AllocationHistoryTab({ allocation }: AllocationHistoryTabProps) 
     return <ErrorState message={query.error.message} onRetry={() => query.refetch()} />;
   }
   const rows = [...(query.data ?? [])].sort(
-    (a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime(),
+    (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
   );
 
-  const columns: Array<DataTableColumn<ComputeAllocationDiff>> = [
+  const columns: Array<DataTableColumn<ComputeAllocationResourceMappingDiff>> = [
     {
       key: "when",
       header: "When",
       width: "12rem",
       cell: (row) => (
-        <span className="text-sm text-muted-foreground">{formatDateTime(row.timestamp)}</span>
+        <span className="text-sm text-muted-foreground">{formatDateTime(row.created_at)}</span>
       ),
     },
     {
@@ -61,27 +66,27 @@ export function AllocationHistoryTab({ allocation }: AllocationHistoryTabProps) 
       width: "10rem",
       align: "right",
       cell: (row) => (
-        <span className="tabular-nums">{new Intl.NumberFormat().format(row.new_su_amount)}</span>
+        <span className="tabular-nums">
+          {new Intl.NumberFormat(undefined, { signDisplay: "exceptZero" }).format(
+            row.su_amount_delta,
+          )}
+        </span>
       ),
     },
     {
-      key: "status",
-      header: "Status",
-      width: "8rem",
+      key: "resource",
+      header: "Resource",
+      cell: (row) => <span className="text-sm">{row.compute_cluster_resource_id}</span>,
+    },
+    {
+      key: "period",
+      header: "Period",
+      width: "14rem",
       cell: (row) => (
-        <StatusBadge
-          variant={statusBadgeVariantFromAllocationStatus(row.status)}
-          label={row.status}
-        />
+        <span className="text-sm text-muted-foreground">
+          {day(row.start_time)} – {day(row.end_time)}
+        </span>
       ),
-    },
-    {
-      key: "description",
-      header: "Description",
-      cell: (row) =>
-        row.description ? (
-          <span className="text-sm text-muted-foreground">{row.description}</span>
-        ) : null,
     },
   ];
 

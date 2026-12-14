@@ -18,45 +18,115 @@
 "use client";
 
 import { useClusters } from "@/features/core/clusters/queries";
+import type { ComputeAllocation } from "@/generated/core/zod.gen";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
 import * as React from "react";
-import { ResourcePicker } from "./ResourcePicker";
+import { ResourcePicker, type ResourceSUs } from "./ResourcePicker";
 
 export type AllocationDraft = {
   name: string;
   clusterId: string;
-  sus: string;
+  sus: ResourceSUs;
   start: string;
   end: string;
   resourceIds: string[];
 };
 
-// Date inputs are local calendar days, so both directions stay in local time.
-const isoDate = (d: Date) => d.toLocaleDateString("en-CA");
-const startOfDay = (day: string) => new Date(`${day}T00:00:00`).toISOString();
+// Periods are UTC calendar days, stored at 00:00Z, so a date reads the same in every time zone.
+const isoDate = (d: Date) => d.toISOString().slice(0, 10);
+const startOfDay = (day: string) => `${day}T00:00:00.000Z`;
+
+// Resources attach for a period; the allocation's own dates derive from its resources' periods.
+type ResourcePeriod = Pick<AllocationDraft, "start" | "end">;
+
+// The allocation's period when it has one, else a year from today.
+export const defaultResourcePeriod = (allocation?: ComputeAllocation): ResourcePeriod => {
+  if (allocation?.start_time && allocation.end_time) {
+    return {
+      start: isoDate(new Date(allocation.start_time)),
+      end: isoDate(new Date(allocation.end_time)),
+    };
+  }
+  const start = new Date();
+  const end = new Date(start);
+  end.setUTCFullYear(end.getUTCFullYear() + 1);
+  return { start: isoDate(start), end: isoDate(end) };
+};
 
 export const emptyAllocationDraft = (): AllocationDraft => ({
   name: "",
   clusterId: "",
-  sus: "",
-  start: isoDate(new Date()),
-  end: isoDate(new Date(Date.now() + 365 * 24 * 3600 * 1000)),
+  sus: {},
+  ...defaultResourcePeriod(),
   resourceIds: [],
 });
 
+export const isPeriodReady = (p: ResourcePeriod) => Boolean(p.start && p.end && p.start < p.end);
+
+export const periodPayload = (p: ResourcePeriod) => ({
+  start_time: startOfDay(p.start),
+  end_time: startOfDay(p.end),
+});
+
+// Whether each resource being attached has whole, non-negative SUs.
+export const areSUsReady = (resourceIds: string[], sus: ResourceSUs) =>
+  resourceIds.every((id) => sus[id] !== undefined && /^\d+$/.test(sus[id]));
+
+export const suAmountsPayload = (resourceIds: string[], sus: ResourceSUs) =>
+  Object.fromEntries(resourceIds.map((id) => [id, Number(sus[id])]));
+
 export const isDraftReady = (d: AllocationDraft) =>
-  Boolean(d.name.trim() && d.clusterId && d.sus !== "" && d.start && d.end && d.start <= d.end);
+  Boolean(
+    d.name.trim() &&
+      d.clusterId &&
+      (d.resourceIds.length === 0 || (isPeriodReady(d) && areSUsReady(d.resourceIds, d.sus))),
+  );
 
 export const draftPayload = (projectId: string, d: AllocationDraft) => ({
   project_id: projectId,
   name: d.name.trim(),
   compute_cluster_id: d.clusterId,
-  initial_su_amount: Number(d.sus),
-  start_time: startOfDay(d.start),
-  end_time: startOfDay(d.end),
-  resourceIds: d.resourceIds,
+  resources: {
+    resource_ids: d.resourceIds,
+    su_amounts: suAmountsPayload(d.resourceIds, d.sus),
+    ...periodPayload(d),
+  },
 });
+
+export function ResourcePeriodFields({
+  value,
+  onChange,
+}: {
+  value: ResourcePeriod;
+  onChange: (next: ResourcePeriod) => void;
+}) {
+  return (
+    <div className="grid grid-cols-2 gap-3">
+      <div className="space-y-2">
+        <Label htmlFor="resource-start">Start date</Label>
+        <Input
+          id="resource-start"
+          type="date"
+          required
+          value={value.start}
+          onChange={(e) => onChange({ ...value, start: e.target.value })}
+        />
+      </div>
+      <div className="space-y-2">
+        <Label htmlFor="resource-end">End date</Label>
+        <Input
+          id="resource-end"
+          type="date"
+          required
+          min={value.start}
+          value={value.end}
+          onChange={(e) => onChange({ ...value, end: e.target.value })}
+        />
+      </div>
+    </div>
+  );
+}
 
 // Fields of one allocation; an unset cluster falls back to the first one listed.
 export function AllocationFields({
@@ -82,51 +152,20 @@ export function AllocationFields({
           onChange={(e) => set({ name: e.target.value })}
         />
       </div>
-      <div className="grid grid-cols-2 gap-3">
-        <div className="space-y-2">
-          <Label htmlFor="allocation-cluster">Cluster</Label>
-          <select
-            id="allocation-cluster"
-            value={value.clusterId}
-            onChange={(e) => set({ clusterId: e.target.value, resourceIds: [] })}
-            className="h-9 w-full rounded-md border bg-background px-3 text-sm"
-          >
-            {clusters.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="allocation-sus">Initial SUs</Label>
-          <Input
-            id="allocation-sus"
-            type="number"
-            min={0}
-            value={value.sus}
-            onChange={(e) => set({ sus: e.target.value })}
-          />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="allocation-start">Start date</Label>
-          <Input
-            id="allocation-start"
-            type="date"
-            value={value.start}
-            onChange={(e) => set({ start: e.target.value })}
-          />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="allocation-end">End date</Label>
-          <Input
-            id="allocation-end"
-            type="date"
-            min={value.start}
-            value={value.end}
-            onChange={(e) => set({ end: e.target.value })}
-          />
-        </div>
+      <div className="space-y-2">
+        <Label htmlFor="allocation-cluster">Cluster</Label>
+        <select
+          id="allocation-cluster"
+          value={value.clusterId}
+          onChange={(e) => set({ clusterId: e.target.value, resourceIds: [], sus: {} })}
+          className="h-9 w-full rounded-md border bg-background px-3 text-sm"
+        >
+          {clusters.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name}
+            </option>
+          ))}
+        </select>
       </div>
       <div className="space-y-2">
         <Label>Resources</Label>
@@ -134,8 +173,11 @@ export function AllocationFields({
           clusterId={value.clusterId}
           value={value.resourceIds}
           onChange={(resourceIds) => set({ resourceIds })}
+          sus={value.sus}
+          onSusChange={(sus) => set({ sus })}
         />
       </div>
+      {value.resourceIds.length ? <ResourcePeriodFields value={value} onChange={set} /> : null}
     </>
   );
 }

@@ -17,7 +17,7 @@
 
 "use client";
 
-import type { ComputeAllocation } from "@/generated/core/zod.gen";
+import type { ComputeAllocation, SetAllocationResourcesRequest } from "@/generated/core/zod.gen";
 import {
   type QueryClient,
   skipToken,
@@ -111,13 +111,13 @@ export function useCreateAllocation() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: async ({
-      resourceIds,
+      resources,
       ...payload
-    }: CreateAllocationPayload & { resourceIds: string[] }) => {
+    }: CreateAllocationPayload & { resources: SetAllocationResourcesRequest }) => {
       const created = await createAllocation(payload);
       // The allocation exists either way, so a failed grant is reported rather than retried as a create.
-      if (resourceIds.length) {
-        await setAllocationResources(created.id, resourceIds).catch((err: Error) =>
+      if (resources.resource_ids?.length) {
+        await setAllocationResources(created.id, resources).catch((err: Error) =>
           toast.error(`Allocation created without its resources: ${err.message}`),
         );
       }
@@ -140,7 +140,7 @@ export function useDeleteAllocation() {
 export function useSetAllocationResources(allocationId: string) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (resourceIds: string[]) => setAllocationResources(allocationId, resourceIds),
+    mutationFn: (body: SetAllocationResourcesRequest) => setAllocationResources(allocationId, body),
     onSuccess: () => client.invalidateQueries({ queryKey: allocationKeys.all }),
   });
 }
@@ -246,7 +246,7 @@ export function useToggleAllocationAccess() {
             compute_allocation_id: allocation.id,
             user_id: userId,
             start_time: new Date().toISOString(),
-            end_time: allocation.end_time,
+            end_time: allocation.end_time ?? undefined,
             membership_status: "ACTIVE",
           }),
     onSuccess: (_data, { allocation }) => invalidateMembers(client, allocation.id),

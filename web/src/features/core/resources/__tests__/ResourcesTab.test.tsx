@@ -66,8 +66,8 @@ beforeEach(() => {
       resource_type: "slurm",
       compute_cluster_id: "cluster-a",
       allocation_count: 3,
-      total_allocated: 50000,
-      total_used_su: 12500,
+      allocated_su_amount: 50000,
+      used_su_amount: 12500,
       rate_count: 2,
     },
     {
@@ -76,8 +76,8 @@ beforeEach(() => {
       resource_type: "slurm",
       compute_cluster_id: "cluster-b",
       allocation_count: 0,
-      total_allocated: 0,
-      total_used_su: 0,
+      allocated_su_amount: 0,
+      used_su_amount: 0,
       rate_count: 0,
     },
   ];

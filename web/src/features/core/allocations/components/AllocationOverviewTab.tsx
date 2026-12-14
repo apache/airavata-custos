@@ -99,10 +99,14 @@ export function AllocationOverviewTab({ allocation, canEdit }: AllocationOvervie
         )}
 
         <dt className="text-muted-foreground">Start</dt>
-        <dd className="text-foreground">{formatDate(allocation.start_time)}</dd>
+        <dd className="text-foreground">
+          {allocation.start_time ? formatDate(allocation.start_time, "UTC") : "—"}
+        </dd>
 
         <dt className="text-muted-foreground">End</dt>
-        <dd className="text-foreground">{formatDate(allocation.end_time)}</dd>
+        <dd className="text-foreground">
+          {allocation.end_time ? formatDate(allocation.end_time, "UTC") : "—"}
+        </dd>
 
         <dt className="text-muted-foreground">Group provisioned</dt>
         <dd className="text-foreground">

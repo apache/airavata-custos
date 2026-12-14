@@ -50,7 +50,7 @@ const allocation = {
   name: "Test",
   status: "ACTIVE" as const,
   compute_cluster_id: "cluster-001",
-  initial_su_amount: 100000,
+  su_amount: 100000,
   start_time: "2026-04-01T00:00:00Z",
   end_time: "2027-03-31T00:00:00Z",
   posix_group: null,
@@ -132,17 +132,21 @@ describe("listAllocationDiffs", () => {
   it("parses diff rows", async () => {
     const diff = {
       id: "diff-001",
-      compute_allocation_id: "alloc-001",
+      compute_allocation_resource_mapping_id: "carm-001",
+      compute_cluster_resource_id: "res-a-gpu",
       diff_type: "USAGE_UPDATE",
-      new_su_amount: 250000,
-      status: "ACTIVE",
-      timestamp: "2026-05-15T08:30:00Z",
+      su_amount_delta: 500,
+      start_time: "2026-04-01T00:00:00Z",
+      end_time: "2027-03-31T00:00:00Z",
+      created_at: "2026-05-15T08:30:00Z",
     };
     fetchMock.mockResolvedValueOnce(mockResponse(200, [diff]));
     const out = await listAllocationDiffs("alloc-001");
     expect(out).toHaveLength(1);
     expect(out[0]?.diff_type).toBe("USAGE_UPDATE");
-    expect(fetchMock.mock.calls[0]?.[0]).toContain("/compute-allocations/alloc-001/diffs");
+    expect(fetchMock.mock.calls[0]?.[0]).toContain(
+      "/compute-allocations/alloc-001/resource-mapping-diffs",
+    );
   });
 
   it("returns [] when backend returns null", async () => {
