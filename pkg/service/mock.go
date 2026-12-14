@@ -373,6 +373,9 @@ var _ CoreService = &CoreServiceMock{}
 //			ListRatesForResourceFunc: func(ctx context.Context, resourceID string) ([]models.ComputeAllocationResourceRate, error) {
 //				panic("mock out the ListRatesForResource method")
 //			},
+//			ListResourceMappingsForAllocationFunc: func(ctx context.Context, allocationID string) ([]models.ComputeAllocationResourceMapping, error) {
+//				panic("mock out the ListResourceMappingsForAllocation method")
+//			},
 //			ListResourcesForAllocationFunc: func(ctx context.Context, allocationID string) ([]models.ComputeAllocationResource, error) {
 //				panic("mock out the ListResourcesForAllocation method")
 //			},
@@ -871,6 +874,9 @@ type CoreServiceMock struct {
 
 	// ListRatesForResourceFunc mocks the ListRatesForResource method.
 	ListRatesForResourceFunc func(ctx context.Context, resourceID string) ([]models.ComputeAllocationResourceRate, error)
+
+	// ListResourceMappingsForAllocationFunc mocks the ListResourceMappingsForAllocation method.
+	ListResourceMappingsForAllocationFunc func(ctx context.Context, allocationID string) ([]models.ComputeAllocationResourceMapping, error)
 
 	// ListResourcesForAllocationFunc mocks the ListResourcesForAllocation method.
 	ListResourcesForAllocationFunc func(ctx context.Context, allocationID string) ([]models.ComputeAllocationResource, error)
@@ -1914,6 +1920,13 @@ type CoreServiceMock struct {
 			// ResourceID is the resourceID argument value.
 			ResourceID string
 		}
+		// ListResourceMappingsForAllocation holds details about calls to the ListResourceMappingsForAllocation method.
+		ListResourceMappingsForAllocation []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// AllocationID is the allocationID argument value.
+			AllocationID string
+		}
 		// ListResourcesForAllocation holds details about calls to the ListResourcesForAllocation method.
 		ListResourcesForAllocation []struct {
 			// Ctx is the ctx argument value.
@@ -2417,6 +2430,7 @@ type CoreServiceMock struct {
 	lockListProjectsForParticipant                             sync.RWMutex
 	lockListQuotasForComputeAllocationMembership               sync.RWMutex
 	lockListRatesForResource                                   sync.RWMutex
+	lockListResourceMappingsForAllocation                      sync.RWMutex
 	lockListResourcesForAllocation                             sync.RWMutex
 	lockListRoleHolders                                        sync.RWMutex
 	lockListRolePrivileges                                     sync.RWMutex
@@ -6835,6 +6849,42 @@ func (mock *CoreServiceMock) ListRatesForResourceCalls() []struct {
 	mock.lockListRatesForResource.RLock()
 	calls = mock.calls.ListRatesForResource
 	mock.lockListRatesForResource.RUnlock()
+	return calls
+}
+
+// ListResourceMappingsForAllocation calls ListResourceMappingsForAllocationFunc.
+func (mock *CoreServiceMock) ListResourceMappingsForAllocation(ctx context.Context, allocationID string) ([]models.ComputeAllocationResourceMapping, error) {
+	if mock.ListResourceMappingsForAllocationFunc == nil {
+		panic("CoreServiceMock.ListResourceMappingsForAllocationFunc: method is nil but CoreService.ListResourceMappingsForAllocation was just called")
+	}
+	callInfo := struct {
+		Ctx          context.Context
+		AllocationID string
+	}{
+		Ctx:          ctx,
+		AllocationID: allocationID,
+	}
+	mock.lockListResourceMappingsForAllocation.Lock()
+	mock.calls.ListResourceMappingsForAllocation = append(mock.calls.ListResourceMappingsForAllocation, callInfo)
+	mock.lockListResourceMappingsForAllocation.Unlock()
+	return mock.ListResourceMappingsForAllocationFunc(ctx, allocationID)
+}
+
+// ListResourceMappingsForAllocationCalls gets all the calls that were made to ListResourceMappingsForAllocation.
+// Check the length with:
+//
+//	len(mockedCoreService.ListResourceMappingsForAllocationCalls())
+func (mock *CoreServiceMock) ListResourceMappingsForAllocationCalls() []struct {
+	Ctx          context.Context
+	AllocationID string
+} {
+	var calls []struct {
+		Ctx          context.Context
+		AllocationID string
+	}
+	mock.lockListResourceMappingsForAllocation.RLock()
+	calls = mock.calls.ListResourceMappingsForAllocation
+	mock.lockListResourceMappingsForAllocation.RUnlock()
 	return calls
 }
 
