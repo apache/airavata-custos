@@ -62,3 +62,13 @@ CREATE TABLE IF NOT EXISTS slurm_partitions
     PRIMARY KEY (compute_cluster_id, name),
     CONSTRAINT fk_slurm_partitions_cluster FOREIGN KEY (compute_cluster_id) REFERENCES compute_clusters (id) ON DELETE CASCADE
 );
+
+-- What Custos last wrote to each association, by property. A later write compares SLURM against it to find changes made outside Custos. An account association has an empty user.
+CREATE TABLE IF NOT EXISTS slurm_applied_associations
+(
+    cluster VARCHAR(255) NOT NULL,
+    account VARCHAR(255) NOT NULL,
+    "user"  VARCHAR(255) NOT NULL,
+    state   JSONB        NOT NULL,
+    PRIMARY KEY (cluster, account, "user")
+);
