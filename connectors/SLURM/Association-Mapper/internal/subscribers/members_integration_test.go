@@ -98,9 +98,6 @@ func TestHandleComputeAllocationMembershipCreated(t *testing.T) {
 		GetComputeAllocationFunc: func(ctx context.Context, id string) (*models.ComputeAllocation, error) {
 			return &models.ComputeAllocation{ID: id, Name: computeAllocationName, ComputeClusterID: clusterID}, nil
 		},
-		GetComputeAllocationResourceFunc: func(ctx context.Context, id string) (*models.ComputeAllocationResource, error) {
-			return &models.ComputeAllocationResource{ID: id, Name: partitionName, ResourceType: "cpu"}, nil
-		},
 		ListAllAuditEventsFunc: func(ctx context.Context) ([]*models.AuditEvent, error) {
 			return auditEvents, nil
 		},
@@ -109,7 +106,7 @@ func TestHandleComputeAllocationMembershipCreated(t *testing.T) {
 		},
 		ListResourcesForAllocationFunc: func(ctx context.Context, allocationID string) ([]models.ComputeAllocationResource, error) {
 			return []models.ComputeAllocationResource{
-				{ID: allocationResourceId, Name: partitionName, ResourceType: "cpu"},
+				{ID: allocationResourceId, Name: partitionName, ResourceType: "slurm"},
 			}, nil
 		},
 	}
@@ -218,9 +215,6 @@ func TestHandleComputeAllocationMembershipResourceQuotaCreated(t *testing.T) {
 		GetComputeAllocationFunc: func(ctx context.Context, id string) (*models.ComputeAllocation, error) {
 			return &models.ComputeAllocation{ID: id, Name: computeAllocationName, ComputeClusterID: clusterID}, nil
 		},
-		GetComputeAllocationResourceFunc: func(ctx context.Context, id string) (*models.ComputeAllocationResource, error) {
-			return &models.ComputeAllocationResource{ID: id, Name: partitionName, ResourceType: "cpu"}, nil
-		},
 		ListAllAuditEventsFunc: func(ctx context.Context) ([]*models.AuditEvent, error) {
 			return auditEvents, nil
 		},
@@ -229,7 +223,7 @@ func TestHandleComputeAllocationMembershipResourceQuotaCreated(t *testing.T) {
 		},
 		ListResourcesForAllocationFunc: func(ctx context.Context, allocationID string) ([]models.ComputeAllocationResource, error) {
 			return []models.ComputeAllocationResource{
-				{ID: allocationResourceId, Name: partitionName, ResourceType: "cpu"},
+				{ID: allocationResourceId, Name: partitionName, ResourceType: "slurm"},
 			}, nil
 		},
 		GetComputeAllocationMembershipFunc: func(ctx context.Context, id string) (*models.ComputeAllocationMembership, error) {

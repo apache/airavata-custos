@@ -20,6 +20,7 @@ package subscribers
 import (
 	"context"
 	"errors"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -103,7 +104,7 @@ func coreMock(o mockOpts) *service.CoreServiceMock {
 	}
 	resources := o.resources
 	if resources == nil {
-		resources = []models.ComputeAllocationResource{{ID: "res-1", Name: "compute", ResourceType: "cpu"}}
+		resources = []models.ComputeAllocationResource{{ID: "res-1", Name: "compute", ResourceType: "slurm"}}
 	}
 	allocName := o.allocationName
 	if allocName == "" {
@@ -331,35 +332,8 @@ func TestMembershipCreationKeepsQuotaLimits(t *testing.T) {
 	if len(got) != 1 {
 		t.Fatalf("expected 1 association, got %d", len(got))
 	}
-	if len(got[0].Limits.GrpTRES) != 1 || got[0].Limits.GrpTRES[0].Count != 4 {
+	if len(got[0].Limits.GrpTRESMins) != 1 || got[0].Limits.GrpTRESMins[0].Count != 240 {
 		t.Errorf("quota amount not carried into the association: %+v", got[0].Limits)
-	}
-}
-
-// A GPU resource is stored joined as "gres/gpu" but SLURM wants the TRES split
-// into type and name. Sending "gres/gpu" as the type yields an invalid limit.
-func TestMembershipCreationSplitsGpuTres(t *testing.T) {
-	core := coreMock(mockOpts{
-		provisionedAt: ago(time.Minute),
-		resources: []models.ComputeAllocationResource{
-			{ID: "res-1", Name: "gpu", ResourceType: "gres/gpu"},
-		},
-		quotas: []models.ComputeAllocationMembershipResourceQuota{{
-			ID: "quota-1", ComputeAllocationMembershipID: "mem-1", ComputeAllocationResourceID: "res-1",
-			SUAmount: 2,
-		}},
-	})
-	slurm := &fakeSlurmClient{}
-	NewAssociationSubscriber(slurm, nil, core, 0, 0).
-		handleComputeAllocationMembershipCreated(context.Background(), testMembership())
-
-	got := slurm.all()
-	if len(got) != 1 {
-		t.Fatalf("expected 1 association, got %d", len(got))
-	}
-	tres := got[0].Limits.GrpTRES
-	if len(tres) != 1 || tres[0].Type != "gres" || tres[0].Name != "gpu" || tres[0].Count != 2 {
-		t.Errorf("expected GrpTRES {gres, gpu, 2}, got %+v", tres)
 	}
 }
 
@@ -380,15 +354,10 @@ func TestMembershipCreationWritesAssociationWithoutResources(t *testing.T) {
 	}
 }
 
-// Make sure quotas on two resources of the same type, here two GPU
-// partitions, add up in the one association, since it covers every partition.
-func TestMembershipCreationAddsUpQuotasOfOneType(t *testing.T) {
+// Make sure quotas on two resources add up to one SU cap in the one association, since it covers every partition.
+func TestMembershipCreationAddsUpQuotas(t *testing.T) {
 	core := coreMock(mockOpts{
 		provisionedAt: ago(time.Minute),
-		resources: []models.ComputeAllocationResource{
-			{ID: "res-1", Name: "gpu-b200", ResourceType: "gres/gpu"},
-			{ID: "res-2", Name: "gpu-l40", ResourceType: "gres/gpu"},
-		},
 		quotas: []models.ComputeAllocationMembershipResourceQuota{
 			{ID: "quota-1", ComputeAllocationMembershipID: "mem-1", ComputeAllocationResourceID: "res-1", SUAmount: 2},
 			{ID: "quota-2", ComputeAllocationMembershipID: "mem-1", ComputeAllocationResourceID: "res-2", SUAmount: 4},
@@ -402,9 +371,9 @@ func TestMembershipCreationAddsUpQuotasOfOneType(t *testing.T) {
 	if len(got) != 1 {
 		t.Fatalf("expected one association, got %d", len(got))
 	}
-	tres := got[0].Limits.GrpTRES
-	if len(tres) != 1 || tres[0].Count != 6 {
-		t.Errorf("expected one gres/gpu limit of 6, got %+v", tres)
+	tres := got[0].Limits.GrpTRESMins
+	if len(tres) != 1 || tres[0].Type != "billing" || tres[0].Count != 360 {
+		t.Errorf("expected one billing cap of 360 minutes, got %+v", tres)
 	}
 }
 
@@ -555,7 +524,39 @@ func TestReconcilerRewritesAssociationWithDriftedLimits(t *testing.T) {
 	if len(got) != 1 {
 		t.Fatalf("expected the drifted association to be rewritten, got %d writes", len(got))
 	}
-	if len(got[0].Limits.GrpTRES) != 1 || got[0].Limits.GrpTRES[0].Count != 4 {
+	if len(got[0].Limits.GrpTRESMins) != 1 || got[0].Limits.GrpTRESMins[0].Count != 240 {
 		t.Errorf("rewrite did not restore the quota limits: %+v", got[0].Limits)
+	}
+}
+
+// The account covers every partition, so its SU cap is the sum of the allocation's mappings.
+// A deletion leaves the deleted mapping out, and the account's other limits are carried over.
+func TestMappingEventsSetTheAccountSUCap(t *testing.T) {
+	core := coreMock(mockOpts{})
+	core.ListResourceMappingsForAllocationFunc = func(ctx context.Context, allocationID string) ([]models.ComputeAllocationResourceMapping, error) {
+		return []models.ComputeAllocationResourceMapping{{ID: "map-1", SUAmount: 4}, {ID: "map-2", SUAmount: 6}}, nil
+	}
+	slurm := &fakeSlurmClient{existing: []client.Association{{
+		Account: "test-alloc", Cluster: "testcluster",
+		Limits: client.AssocLimits{GrpTRES: []client.TRES{{Type: "cpu", Count: 8}}, GrpTRESMins: []client.TRES{{Type: "billing", Count: 600}, {Type: "cpu", Count: 5}}},
+	}}}
+	sub := NewAssociationSubscriber(slurm, nil, core, 0, 0)
+
+	for i, tc := range []struct {
+		handle  func(context.Context, models.ComputeAllocationResourceMapping) error
+		mapping models.ComputeAllocationResourceMapping
+		minutes float64
+	}{
+		{sub.handleComputeAllocationResourceMappingUpdated, models.ComputeAllocationResourceMapping{ID: "map-1", SUAmount: 4}, 600},
+		{sub.handleComputeAllocationResourceMappingDeleted, models.ComputeAllocationResourceMapping{ID: "map-2", SUAmount: 6}, 240},
+	} {
+		if err := tc.handle(context.Background(), tc.mapping); err != nil {
+			t.Fatalf("handle: %v", err)
+		}
+		got := slurm.all()[i].Limits
+		want := client.AssocLimits{GrpTRES: []client.TRES{{Type: "cpu", Count: 8}}, GrpTRESMins: []client.TRES{{Type: "billing", Count: tc.minutes}, {Type: "cpu", Count: 5}}}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("write %d: got %+v, want %+v", i, got, want)
+		}
 	}
 }

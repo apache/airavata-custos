@@ -67,7 +67,7 @@ A single project can bundle multiple compute allocations — for example, one al
 **ComputeAllocationResource** represents a specific type of computing unit available within a cluster — for example, "GPU B200", "GPU RTX6000", or "CPU". Each resource records its type.
 
 Resources are linked to allocations through **ComputeAllocationResourceMapping**, which is a many-to-many join: a single allocation can include multiple resource types, and the same resource definition can appear across allocations. Each mapping sets the amount
-granted (`SUAmount`, such as a number of GPUs).
+granted (`SUAmount`, in SUs).
 
 **ComputeAllocationResourceRate** defines the SU conversion rate for a given resource over a time window. This is the mechanism that normalizes raw resource consumption into the common SU currency. Usage in SUs is
 the raw amount times the rate. For example:

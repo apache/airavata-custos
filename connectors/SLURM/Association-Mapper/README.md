@@ -32,8 +32,8 @@ Events apply each change as it happens. A periodic sweep applies any change an e
 | `compute_allocation::create` | Create the SLURM account, named after the allocation in lowercase, under its organization |
 | `compute_allocation::update` | Remove all members' associations when the allocation leaves `ACTIVE`, restore them when it returns |
 | `compute_allocation::delete` | Remove all members' associations. The account stays, so its job history remains attributable. |
-| `compute_allocation_resource_mapping::create`, `::update` | Set the account's `GrpTRES` from the mapped resource amount |
-| `compute_allocation_resource_mapping::delete` | Drop the mapped resource's limits from the account |
+| `compute_allocation_resource_mapping::create`, `::update` | Set the account's `GrpTRESMins` on `billing` from the allocation's mapped SUs |
+| `compute_allocation_resource_mapping::delete` | Drop the mapping's SUs from the account's `GrpTRESMins` |
 | `compute_allocation_membership::create` | Write the member's association |
 | `compute_allocation_membership::update` | Remove the association when the membership leaves `ACTIVE`, write it again when it returns |
 | `compute_allocation_membership::delete` | Remove the member's association on that allocation only |
@@ -41,7 +41,7 @@ Events apply each change as it happens. A periodic sweep applies any change an e
 | `compute_allocation_membership_resource_quota::create`, `::update`, `::delete` | Rewrite the member's association with limits from all of their quotas |
 
 An association sets no QoS or partition, so the cluster's partition settings decide where jobs run. Quotas
-on two GPU resources become one GPU limit, their sum. CPU and GPU limits stay separate.
+on two resources become one `GrpTRESMins` limit on `billing`, their sum.
 
 Before writing an association, the connector makes `none` the user's default account. `none` runs no jobs, so each job
 must name the allocation it charges.
@@ -49,7 +49,7 @@ must name the allocation it charges.
 A membership write checks the member's associations first. A partition association, which Custos does
 not write, is a conflict: the event fails, changes nothing, and names what it found in the audit row. Resolve a
 conflict on the cluster, then retry the failed event. A removal checks nothing and also removes partition associations.
-A mapping deletion fails the same way when the account limit differs from the mapping.
+A mapping deletion fails the same way when the account's SU cap differs from the mappings.
 
 An association needs the member's cluster account on the cluster. The membership event writes it only if the account is
 already provisioned, such as by the COmanage Identity-Provisioner. Otherwise the provision event does. An account never
@@ -110,8 +110,7 @@ The event handlers write audit rows with `source=slurm`. The sweep writes none.
 | `compute_allocation_membership_resource_quota` | `ComputeAllocationMembershipResourceQuotaCreationSucceeded`, `ComputeAllocationMembershipResourceQuotaCreationFailed`, `ComputeAllocationMembershipResourceQuotaUpdateSucceeded`, `ComputeAllocationMembershipResourceQuotaUpdateFailed`, `ComputeAllocationMembershipResourceQuotaDeletionSucceeded`, `ComputeAllocationMembershipResourceQuotaDeletionFailed` |
 | `compute_cluster_user` | `ComputeClusterUserProvisioned`, `ComputeClusterUserProvisionFailed`, `ComputeClusterUserDeprovisioned`, `ComputeClusterUserDeletionFailed` |
 
-The [event bus](../../../docs/architecture.md#event-bus) retries failed handlers. A resource with an empty
-`resource_type` fails at once, because a retry cannot fix it.
+The [event bus](../../../docs/architecture.md#event-bus) retries failed handlers.
 
 ## Troubleshooting
 

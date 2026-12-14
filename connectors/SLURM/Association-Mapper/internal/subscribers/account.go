@@ -202,50 +202,41 @@ func (a *AssociationSubscriber) setAccountLimits(ctx context.Context, mapping mo
 	}
 	span.SetAttributes(attribute.String("slurm.cluster_id", cluster.ID))
 
-	resource, err := a.coreService.GetComputeAllocationResource(ctx, mapping.ComputeAllocationResourceID)
+	mappings, err := a.coreService.ListResourceMappingsForAllocation(ctx, allocation.ID)
 	if err != nil {
-		slog.ErrorContext(ctx, "Failed to get compute allocation resource for resource mapping creation", "error", err)
+		slog.ErrorContext(ctx, "Failed to list resource mappings for resource mapping creation", "error", err)
 		span.RecordError(err)
 		span.SetStatus(codes.Error, err.Error())
-		a.recordAuditEvent(ctx, "ComputeAllocationResourceMapping"+event+"Failed", "compute_allocation_resource_mapping", mapping.ID, "Failed to get compute allocation resource. Error: "+err.Error())
+		a.recordAuditEvent(ctx, "ComputeAllocationResourceMapping"+event+"Failed", "compute_allocation_resource_mapping", mapping.ID, "Failed to list resource mappings. Error: "+err.Error())
 		return err
 	}
 
-	grpTres := []client.TRES{}
-
-	if mapping.SUAmount > 0 {
-
-		if resource.ResourceType == "" {
-			slog.ErrorContext(ctx, "Resource type is empty for resource mapping creation", "mapping", mapping)
-			span.SetStatus(codes.Error, "resource type is empty")
-			a.recordAuditEvent(ctx, "ComputeAllocationResourceMapping"+event+"Failed", "compute_allocation_resource_mapping", mapping.ID, "Resource type is empty for resource mapping")
-			return errEmptyResourceType
+	// The account covers every partition, so the allocation's mappings add up to one SU cap.
+	var sus int64
+	for _, m := range mappings {
+		if event != "Deletion" || m.ID != mapping.ID {
+			sus += m.SUAmount
 		}
-
-		grpTres = append(grpTres, tresFor(resource.ResourceType, mapping.SUAmount))
 	}
 
-	var grpTresMins []client.TRES
+	grpTres := []client.TRES{}
+	grpTresMins := suCap(sus)
 
-	// Slurm clears a limit left out of the write, so the account's limits for other resources are carried over.
-	// A deletion drops the mapped resource's limit, unless it is not what the mapping set.
+	// Slurm clears a limit left out of the write, so the account's other limits are carried over.
+	// A deletion fails when the account's SU cap is not what the mappings set.
 	current, err := a.slurmClient.ListAssociations(client.AssocFilter{Cluster: cluster.Name, Account: slurmAccount(allocation.Name)})
-	deleted, mapped := event == "Deletion", tresFor(resource.ResourceType, 0)
-	if deleted {
-		grpTres = grpTres[:0]
-	}
 	for _, x := range current {
 		if x.User != "" || x.Partition != "" {
 			continue
 		}
-		for _, t := range x.Limits.GrpTRES {
-			if t.Type != mapped.Type || t.Name != mapped.Name {
-				grpTres = append(grpTres, t)
-			} else if deleted && t.Count != float64(mapping.SUAmount) {
-				err = fmt.Errorf("%w: account limit for %s is not %d", errConflict, resource.ResourceType, mapping.SUAmount)
+		grpTres = append(grpTres, x.Limits.GrpTRES...)
+		for _, t := range x.Limits.GrpTRESMins {
+			if t.Type != "billing" {
+				grpTresMins = append(grpTresMins, t)
+			} else if event == "Deletion" && t.Count != float64((sus+mapping.SUAmount)*60) {
+				err = fmt.Errorf("%w: account SU cap is not %d", errConflict, sus+mapping.SUAmount)
 			}
 		}
-		grpTresMins = append(grpTresMins, x.Limits.GrpTRESMins...)
 	}
 	if err != nil {
 		slog.ErrorContext(ctx, "Failed to check account limits for resource mapping", "error", err)
