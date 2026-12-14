@@ -16,80 +16,80 @@
 // under the License.
 
 import type {
-  PostComputeAllocationResourcesByIdRatesData,
-  PostComputeAllocationResourcesData,
+  PostComputeClusterResourcesByIdRatesData,
+  PostComputeClusterResourcesData,
 } from "@/generated/core/types.gen";
 import {
-  type ComputeAllocationResource,
-  type ComputeAllocationResourceRate,
-  type ComputeAllocationResourceSummary,
-  zGetComputeAllocationResourcesByIdRatesEffectiveResponse,
-  zGetComputeAllocationResourcesByIdRatesResponse,
-  zGetComputeAllocationResourcesSummaryResponse,
-  zPostComputeAllocationResourcesByIdRatesResponse,
-  zPostComputeAllocationResourcesResponse,
-  zPutComputeAllocationResourcesByIdResponse,
+  type ComputeClusterResource,
+  type ComputeClusterResourceRate,
+  type ComputeClusterResourceSummary,
+  zGetComputeClusterResourcesByIdRatesEffectiveResponse,
+  zGetComputeClusterResourcesByIdRatesResponse,
+  zGetComputeClusterResourcesSummaryResponse,
+  zPostComputeClusterResourcesByIdRatesResponse,
+  zPostComputeClusterResourcesResponse,
+  zPutComputeClusterResourcesByIdResponse,
 } from "@/generated/core/zod.gen";
 import { apiFetch } from "@/shared/api/client";
 
-export async function listResourceSummaries(): Promise<ComputeAllocationResourceSummary[]> {
-  const raw = await apiFetch("/compute-allocation-resources/summary");
-  return zGetComputeAllocationResourcesSummaryResponse.parse(raw) ?? [];
+export async function listResourceSummaries(): Promise<ComputeClusterResourceSummary[]> {
+  const raw = await apiFetch("/compute-cluster-resources/summary");
+  return zGetComputeClusterResourcesSummaryResponse.parse(raw) ?? [];
 }
 
-export async function listResourceRates(id: string): Promise<ComputeAllocationResourceRate[]> {
-  const raw = await apiFetch(`/compute-allocation-resources/${id}/rates`);
-  return zGetComputeAllocationResourcesByIdRatesResponse.parse(raw) ?? [];
+export async function listResourceRates(id: string): Promise<ComputeClusterResourceRate[]> {
+  const raw = await apiFetch(`/compute-cluster-resources/${id}/rates`);
+  return zGetComputeClusterResourcesByIdRatesResponse.parse(raw) ?? [];
 }
 
 export async function getEffectiveRate(
   id: string,
   at?: string,
-): Promise<ComputeAllocationResourceRate> {
+): Promise<ComputeClusterResourceRate> {
   const qs = at ? `?at=${encodeURIComponent(at)}` : "";
-  const raw = await apiFetch(`/compute-allocation-resources/${id}/rates/effective${qs}`);
-  return zGetComputeAllocationResourcesByIdRatesEffectiveResponse.parse(raw);
+  const raw = await apiFetch(`/compute-cluster-resources/${id}/rates/effective${qs}`);
+  return zGetComputeClusterResourcesByIdRatesEffectiveResponse.parse(raw);
 }
 
 export type CreateResourceRatePayload = Required<
   Pick<
-    PostComputeAllocationResourcesByIdRatesData["body"],
-    "compute_allocation_resource_id" | "rate" | "start_time" | "end_time"
+    PostComputeClusterResourcesByIdRatesData["body"],
+    "compute_cluster_resource_id" | "rate" | "start_time" | "end_time"
   >
 >;
 
 export async function createResourceRate(
   payload: CreateResourceRatePayload,
-): Promise<ComputeAllocationResourceRate> {
-  const raw = await apiFetch(`/compute-allocation-resources/${payload.compute_allocation_resource_id}/rates`, {
+): Promise<ComputeClusterResourceRate> {
+  const raw = await apiFetch(`/compute-cluster-resources/${payload.compute_cluster_resource_id}/rates`, {
     method: "POST",
     body: payload,
   });
-  return zPostComputeAllocationResourcesByIdRatesResponse.parse(raw);
+  return zPostComputeClusterResourcesByIdRatesResponse.parse(raw);
 }
 
 export type CreateResourcePayload = Required<
-  Pick<PostComputeAllocationResourcesData["body"], "name" | "resource_type" | "compute_cluster_id">
+  Pick<PostComputeClusterResourcesData["body"], "name" | "resource_type" | "compute_cluster_id">
 >;
 
 export async function createResource(
   payload: CreateResourcePayload,
-): Promise<ComputeAllocationResource> {
-  const raw = await apiFetch("/compute-allocation-resources", { method: "POST", body: payload });
-  return zPostComputeAllocationResourcesResponse.parse(raw);
+): Promise<ComputeClusterResource> {
+  const raw = await apiFetch("/compute-cluster-resources", { method: "POST", body: payload });
+  return zPostComputeClusterResourcesResponse.parse(raw);
 }
 
 export async function updateResource(
   id: string,
   payload: CreateResourcePayload,
-): Promise<ComputeAllocationResource> {
-  const raw = await apiFetch(`/compute-allocation-resources/${id}`, {
+): Promise<ComputeClusterResource> {
+  const raw = await apiFetch(`/compute-cluster-resources/${id}`, {
     method: "PUT",
     body: payload,
   });
-  return zPutComputeAllocationResourcesByIdResponse.parse(raw);
+  return zPutComputeClusterResourcesByIdResponse.parse(raw);
 }
 
 export async function deleteResource(id: string): Promise<void> {
-  await apiFetch(`/compute-allocation-resources/${id}`, { method: "DELETE" });
+  await apiFetch(`/compute-cluster-resources/${id}`, { method: "DELETE" });
 }

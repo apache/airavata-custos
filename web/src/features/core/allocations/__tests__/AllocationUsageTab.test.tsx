@@ -61,16 +61,16 @@ function usageRow(overrides: Partial<ComputeAllocationUsage>): ComputeAllocation
     last_updated: "2026-05-18T11:00:00.000Z",
     user_id: "user-pi-002",
     job_id: "job-1",
-    compute_allocation_resource_id: "res-a-gpu",
+    compute_cluster_resource_id: "res-a-gpu",
     ...overrides,
   };
 }
 
 beforeEach(() => {
   usage = [
-    usageRow({ id: "use-001", used_su_amount: 60000, compute_allocation_resource_id: "res-a-gpu" }),
-    usageRow({ id: "use-002", used_su_amount: 20000, compute_allocation_resource_id: "res-a-gpu" }),
-    usageRow({ id: "use-003", used_su_amount: 24000, compute_allocation_resource_id: "res-c-cpu" }),
+    usageRow({ id: "use-001", used_su_amount: 60000, compute_cluster_resource_id: "res-a-gpu" }),
+    usageRow({ id: "use-002", used_su_amount: 20000, compute_cluster_resource_id: "res-a-gpu" }),
+    usageRow({ id: "use-003", used_su_amount: 24000, compute_cluster_resource_id: "res-c-cpu" }),
   ];
 });
 

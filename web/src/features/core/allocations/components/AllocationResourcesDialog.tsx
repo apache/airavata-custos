@@ -17,7 +17,7 @@
 
 "use client";
 
-import type { ComputeAllocation, ComputeAllocationResource } from "@/generated/core/zod.gen";
+import type { ComputeAllocation, ComputeClusterResource } from "@/generated/core/zod.gen";
 import { Button } from "@/shared/ui/button";
 import {
   Dialog,
@@ -39,7 +39,7 @@ export function AllocationResourcesDialog({
   onOpenChange,
 }: {
   allocation: ComputeAllocation;
-  granted: ComputeAllocationResource[];
+  granted: ComputeClusterResource[];
   onOpenChange: (open: boolean) => void;
 }) {
   const save = useSetAllocationResources(allocation.id);

@@ -18,19 +18,19 @@
 import ratesFixture from "@/features/core/resources/__fixtures__/rates.json";
 import resourcesFixture from "@/features/core/resources/__fixtures__/resources.json";
 import {
-  type ComputeAllocationResourceRate,
-  zComputeAllocationResource,
-  zComputeAllocationResourceRate,
-  zPostComputeAllocationResourcesByIdRatesBody,
+  type ComputeClusterResourceRate,
+  zComputeClusterResource,
+  zComputeClusterResourceRate,
+  zPostComputeClusterResourcesByIdRatesBody,
 } from "@/generated/core/zod.gen";
 import { http, HttpResponse } from "msw";
 import { z } from "zod";
 
-export const resources = z.array(zComputeAllocationResource).parse(resourcesFixture);
-const rates = z.array(zComputeAllocationResourceRate).parse(ratesFixture);
+export const resources = z.array(zComputeClusterResource).parse(resourcesFixture);
+const rates = z.array(zComputeClusterResourceRate).parse(ratesFixture);
 
-function ratesFor(resourceId: string): ComputeAllocationResourceRate[] {
-  return rates.filter((r) => r.compute_allocation_resource_id === resourceId);
+function ratesFor(resourceId: string): ComputeClusterResourceRate[] {
+  return rates.filter((r) => r.compute_cluster_resource_id === resourceId);
 }
 
 // Allocation aggregates per resource; rate_count derives from live rate state.
@@ -43,9 +43,9 @@ const ALLOCATION_AGGREGATES: Record<
 };
 
 export const resourcesHandlers = [
-  http.get("*/api/v1/compute-allocation-resources", () => HttpResponse.json(resources)),
+  http.get("*/api/v1/compute-cluster-resources", () => HttpResponse.json(resources)),
 
-  http.get("*/api/v1/compute-allocation-resources/summary", () =>
+  http.get("*/api/v1/compute-cluster-resources/summary", () =>
     HttpResponse.json(
       resources.map((r) => ({
         ...r,
@@ -60,7 +60,7 @@ export const resourcesHandlers = [
   ),
 
   http.get<{ id: string }>(
-    "*/api/v1/compute-allocation-resources/:id/rates/effective",
+    "*/api/v1/compute-cluster-resources/:id/rates/effective",
     ({ params, request }) => {
       const id = String(params.id);
       const at = new URL(request.url).searchParams.get("at");
@@ -73,16 +73,16 @@ export const resourcesHandlers = [
     },
   ),
 
-  http.get<{ id: string }>("*/api/v1/compute-allocation-resources/:id/rates", ({ params }) => {
+  http.get<{ id: string }>("*/api/v1/compute-cluster-resources/:id/rates", ({ params }) => {
     const id = String(params.id);
     return HttpResponse.json(ratesFor(id));
   }),
 
-  http.post("*/api/v1/compute-allocation-resources/:id/rates", async ({ request }) => {
-    const body = zPostComputeAllocationResourcesByIdRatesBody.parse(await request.json());
-    const created: ComputeAllocationResourceRate = {
+  http.post("*/api/v1/compute-cluster-resources/:id/rates", async ({ request }) => {
+    const body = zPostComputeClusterResourcesByIdRatesBody.parse(await request.json());
+    const created: ComputeClusterResourceRate = {
       id: `rate-${Date.now()}`,
-      compute_allocation_resource_id: String(body.compute_allocation_resource_id),
+      compute_cluster_resource_id: String(body.compute_cluster_resource_id),
       rate: Number(body.rate),
       start_time: String(body.start_time),
       end_time: String(body.end_time),

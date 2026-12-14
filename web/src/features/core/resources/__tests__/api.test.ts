@@ -42,7 +42,7 @@ const summary = {
 };
 const rate = {
   id: "rate-1",
-  compute_allocation_resource_id: "res-a-cpu",
+  compute_cluster_resource_id: "res-a-cpu",
   rate: 0.05,
   start_time: "2020-01-01T00:00:00Z",
   end_time: "2035-01-01T00:00:00Z",
@@ -55,7 +55,7 @@ describe("listResourceSummaries", () => {
     expect(out[0]?.name).toBe("ClusterA CPU");
     expect(out[0]?.rate_count).toBe(3);
     const url = String(fetchMock.mock.calls[0]?.[0]);
-    expect(url).toContain("/compute-allocation-resources/summary");
+    expect(url).toContain("/compute-cluster-resources/summary");
   });
 
   it("returns an empty array when the backend sends null", async () => {

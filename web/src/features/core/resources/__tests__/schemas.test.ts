@@ -16,18 +16,18 @@
 // under the License.
 
 import {
-  type ComputeAllocationResourceRate,
-  zComputeAllocationResourceRate,
+  type ComputeClusterResourceRate,
+  zComputeClusterResourceRate,
 } from "@/generated/core/zod.gen";
 import { describe, expect, it } from "vitest";
 import { isRateActive } from "../schemas";
 
 describe("isRateActive", () => {
   const at = new Date("2026-06-01T00:00:00Z");
-  const rate = (start: string, end: string): ComputeAllocationResourceRate =>
-    zComputeAllocationResourceRate.parse({
+  const rate = (start: string, end: string): ComputeClusterResourceRate =>
+    zComputeClusterResourceRate.parse({
       id: "r",
-      compute_allocation_resource_id: "res-1",
+      compute_cluster_resource_id: "res-1",
       rate: 0.05,
       start_time: start,
       end_time: end,

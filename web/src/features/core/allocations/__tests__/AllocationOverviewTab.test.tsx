@@ -15,11 +15,11 @@
 // specific language governing permissions and limitations
 // under the License.
 
-import type { ComputeAllocation, ComputeAllocationResource } from "@/generated/core/zod.gen";
+import type { ComputeAllocation, ComputeClusterResource } from "@/generated/core/zod.gen";
 import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-let attached: ComputeAllocationResource[] = [];
+let attached: ComputeClusterResource[] = [];
 
 vi.mock("../queries", () => ({
   useAllocationResources: () => ({

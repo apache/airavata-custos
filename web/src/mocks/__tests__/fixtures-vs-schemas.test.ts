@@ -40,8 +40,8 @@ import { certificateSchema } from "@/features/core/signer/schemas";
 import { zJob, zUsageSummary } from "@/generated/analytics/zod.gen";
 import {
   zComputeAllocationDiff,
-  zComputeAllocationResource,
-  zComputeAllocationResourceRate,
+  zComputeClusterResource,
+  zComputeClusterResourceRate,
   zComputeAllocationStatus,
   zComputeAllocationUsage,
   zComputeCluster,
@@ -79,9 +79,9 @@ describe("MSW fixtures pass current Zod schemas", () => {
     expect(result.success, JSON.stringify(result.error?.issues, null, 2)).toBe(true);
   });
 
-  it("allocation resource fixtures validate against zComputeAllocationResource", () => {
+  it("allocation resource fixtures validate against zComputeClusterResource", () => {
     const rows = Object.values(allocationResourcesFixture).flat();
-    const result = z.array(zComputeAllocationResource).safeParse(rows);
+    const result = z.array(zComputeClusterResource).safeParse(rows);
     expect(result.success, JSON.stringify(result.error?.issues, null, 2)).toBe(true);
   });
 
@@ -107,13 +107,13 @@ describe("MSW fixtures pass current Zod schemas", () => {
     expect(result.success, JSON.stringify(result.error?.issues, null, 2)).toBe(true);
   });
 
-  it("resource fixtures validate against zComputeAllocationResource", () => {
-    const result = z.array(zComputeAllocationResource).safeParse(resourcesFixture);
+  it("resource fixtures validate against zComputeClusterResource", () => {
+    const result = z.array(zComputeClusterResource).safeParse(resourcesFixture);
     expect(result.success, JSON.stringify(result.error?.issues, null, 2)).toBe(true);
   });
 
-  it("rate fixtures validate against zComputeAllocationResourceRate", () => {
-    const result = z.array(zComputeAllocationResourceRate).safeParse(ratesFixture);
+  it("rate fixtures validate against zComputeClusterResourceRate", () => {
+    const result = z.array(zComputeClusterResourceRate).safeParse(ratesFixture);
     expect(result.success, JSON.stringify(result.error?.issues, null, 2)).toBe(true);
   });
 

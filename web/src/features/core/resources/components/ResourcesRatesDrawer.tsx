@@ -140,7 +140,7 @@ export function ResourcesRatesDrawer({
         : `${values.start_date}T00:00:00Z`;
     try {
       await createMutation.mutateAsync({
-        compute_allocation_resource_id: resourceId,
+        compute_cluster_resource_id: resourceId,
         rate: values.rate,
         start_time,
         end_time: `${values.end_date}T00:00:00Z`,

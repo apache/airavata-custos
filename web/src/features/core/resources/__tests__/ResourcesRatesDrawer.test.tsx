@@ -15,7 +15,7 @@
 // specific language governing permissions and limitations
 // under the License.
 
-import type { ComputeAllocationResourceRate } from "@/generated/core/zod.gen";
+import type { ComputeClusterResourceRate } from "@/generated/core/zod.gen";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { createResourceRate } from "../api";
@@ -32,18 +32,18 @@ function rate(
   value: number,
   start: string,
   end: string,
-): ComputeAllocationResourceRate {
+): ComputeClusterResourceRate {
   return {
     id,
-    compute_allocation_resource_id: "res-1",
+    compute_cluster_resource_id: "res-1",
     rate: value,
     start_time: start,
     end_time: end,
   };
 }
 
-let rates: ComputeAllocationResourceRate[] = [];
-let effective: ComputeAllocationResourceRate | undefined;
+let rates: ComputeClusterResourceRate[] = [];
+let effective: ComputeClusterResourceRate | undefined;
 let canManage = true;
 const mutation = { mutateAsync: vi.fn<typeof createResourceRate>(), isPending: false };
 
@@ -175,7 +175,7 @@ describe("<ResourcesRatesDrawer />", () => {
 
     await waitFor(() => expect(mutation.mutateAsync).toHaveBeenCalledTimes(1));
     const payload = mutation.mutateAsync.mock.calls[0]?.[0];
-    expect(payload?.compute_allocation_resource_id).toBe("res-1");
+    expect(payload?.compute_cluster_resource_id).toBe("res-1");
     expect(payload?.rate).toBe(0.07);
     // Today -> current wall-clock instant, not midnight.
     expect(payload?.start_time).not.toBe(`${todayUtc()}T00:00:00Z`);

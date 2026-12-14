@@ -60,7 +60,7 @@ const retyped: Record<string, Record<string, [string, string]>> = {
     // ListResourcesForAllocation returns the attached resources, not their mappings.
     "GET /compute-allocations/{id}/resources": [
       "ComputeAllocationResourceMapping",
-      "ComputeAllocationResource",
+      "ComputeClusterResource",
     ],
   },
 };
@@ -108,8 +108,8 @@ const nilLists: Record<string, string[]> = {
     "GET /users/{id}/user-identities",
     "GET /compute-clusters",
     "GET /compute-clusters/{id}/users",
-    "GET /compute-allocation-resources/summary",
-    "GET /compute-allocation-resources/{id}/rates",
+    "GET /compute-cluster-resources/summary",
+    "GET /compute-cluster-resources/{id}/rates",
   ],
 };
 

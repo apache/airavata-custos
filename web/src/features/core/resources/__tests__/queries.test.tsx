@@ -15,7 +15,7 @@
 // specific language governing permissions and limitations
 // under the License.
 
-import { zPostComputeAllocationResourcesByIdRatesBody } from "@/generated/core/zod.gen";
+import { zPostComputeClusterResourcesByIdRatesBody } from "@/generated/core/zod.gen";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderHook, waitFor } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
@@ -25,8 +25,8 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 import { resourceKeys, useCreateResourceRate } from "../queries";
 
 const server = setupServer(
-  http.post("*/api/v1/compute-allocation-resources/:id/rates", async ({ request }) => {
-    const body = zPostComputeAllocationResourcesByIdRatesBody.parse(await request.json());
+  http.post("*/api/v1/compute-cluster-resources/:id/rates", async ({ request }) => {
+    const body = zPostComputeClusterResourcesByIdRatesBody.parse(await request.json());
     return HttpResponse.json({ id: "rate-new", ...body }, { status: 201 });
   }),
 );
@@ -45,7 +45,7 @@ describe("useCreateResourceRate", () => {
 
     const { result } = renderHook(() => useCreateResourceRate("res-1"), { wrapper });
     await result.current.mutateAsync({
-      compute_allocation_resource_id: "res-1",
+      compute_cluster_resource_id: "res-1",
       rate: 0.07,
       start_time: "2026-06-01T00:00:00Z",
       end_time: "2027-06-01T00:00:00Z",

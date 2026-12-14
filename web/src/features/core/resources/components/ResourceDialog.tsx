@@ -17,7 +17,7 @@
 
 "use client";
 
-import type { ComputeAllocationResourceSummary, ComputeCluster } from "@/generated/core/zod.gen";
+import type { ComputeClusterResourceSummary, ComputeCluster } from "@/generated/core/zod.gen";
 import { Button } from "@/shared/ui/button";
 import {
   Dialog,
@@ -40,7 +40,7 @@ export type ResourceDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   clusters: ComputeCluster[];
-  resource: ComputeAllocationResourceSummary | null;
+  resource: ComputeClusterResourceSummary | null;
 };
 
 export function ResourceDialog({ open, onOpenChange, clusters, resource }: ResourceDialogProps) {
@@ -65,7 +65,7 @@ function ResourceForm({
   onDone,
 }: {
   clusters: ComputeCluster[];
-  resource: ComputeAllocationResourceSummary | null;
+  resource: ComputeClusterResourceSummary | null;
   onDone: () => void;
 }) {
   const save = useSaveResource();

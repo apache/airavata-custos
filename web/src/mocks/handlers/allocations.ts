@@ -38,7 +38,7 @@ import {
   zComputeAllocation,
   zComputeAllocationChangeRequestEvent,
   zComputeAllocationDiff,
-  zComputeAllocationResource,
+  zComputeClusterResource,
   zComputeAllocationUsage,
   zPutComputeAllocationMembershipsByIdStatusBody,
 } from "@/generated/core/zod.gen";
@@ -49,7 +49,7 @@ import { resources } from "./resources";
 const byId = <T extends z.ZodType>(row: T) => z.record(z.string(), z.array(row));
 
 const allocations = z.array(zComputeAllocation).parse(allocationsFixture);
-const resourcesByAlloc = byId(zComputeAllocationResource).parse(resourcesFixture);
+const resourcesByAlloc = byId(zComputeClusterResource).parse(resourcesFixture);
 const usageByAlloc = byId(zComputeAllocationUsage).parse(usageFixture);
 const diffsByAlloc = byId(zComputeAllocationDiff).parse(diffsFixture);
 const membersByAlloc = byId(allocationMembershipSchema).parse(membersFixture);

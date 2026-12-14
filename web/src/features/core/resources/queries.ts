@@ -96,7 +96,7 @@ export function useSaveResource() {
         const end = new Date(start);
         end.setUTCFullYear(end.getUTCFullYear() + 1);
         await createResourceRate({
-          compute_allocation_resource_id: saved.id,
+          compute_cluster_resource_id: saved.id,
           rate,
           start_time: start.toISOString(),
           end_time: end.toISOString(),
