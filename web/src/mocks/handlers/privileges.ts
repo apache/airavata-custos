@@ -23,8 +23,6 @@ import type { Privilege } from "@/features/core/identity/types";
 const ALL_PRIVILEGES: Privilege[] = [
   "core:clusters:read",
   "core:clusters:write",
-  "core:cluster-resources:read",
-  "core:cluster-resources:write",
   "core:allocations:read",
   "core:allocations:write",
   "core:projects:read",

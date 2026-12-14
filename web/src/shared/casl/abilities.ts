@@ -28,8 +28,6 @@ export type PrivilegeRule = { action: string; subject: string };
 export const PRIVILEGE_ABILITY_MAP: Record<string, PrivilegeRule[]> = {
   "core:clusters:read": [{ action: "read", subject: "Cluster" }],
   "core:clusters:write": [{ action: "manage", subject: "Cluster" }],
-  "core:cluster-resources:read": [{ action: "read", subject: "ClusterResource" }],
-  "core:cluster-resources:write": [{ action: "manage", subject: "ClusterResource" }],
   "core:allocations:read": [{ action: "read", subject: "Allocation" }],
   "core:allocations:write": [{ action: "manage", subject: "Allocation" }],
   "core:projects:read": [{ action: "read", subject: "Project" }],

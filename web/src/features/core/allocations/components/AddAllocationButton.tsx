@@ -50,8 +50,8 @@ export function AddAllocationButton({ project }: { project: Project }) {
       <GuardedButton
         variant="link"
         className="h-auto border-0 p-0"
-        allowed={can.allocationsWrite && can.clustersRead && can.clusterResourcesRead}
-        reason={requires("allocationsWrite", "clustersRead", "clusterResourcesRead")}
+        allowed={can.allocationsWrite && can.clustersRead}
+        reason={requires("allocationsWrite", "clustersRead")}
         onClick={() => setOpen(true)}
       >
         Add allocation

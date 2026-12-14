@@ -31,16 +31,7 @@ const PERMISSIONS = {
   },
   usersRead: { action: "read", subject: "User", privilege: "core:users:read" },
   clustersRead: { action: "read", subject: "Cluster", privilege: "core:clusters:read" },
-  clusterResourcesRead: {
-    action: "read",
-    subject: "ClusterResource",
-    privilege: "core:cluster-resources:read",
-  },
-  clusterResourcesWrite: {
-    action: "manage",
-    subject: "ClusterResource",
-    privilege: "core:cluster-resources:write",
-  },
+  clustersWrite: { action: "manage", subject: "Cluster", privilege: "core:clusters:write" },
 } as const;
 
 type Permission = keyof typeof PERMISSIONS;
@@ -54,8 +45,7 @@ export function usePermissions(): Record<Permission, boolean> {
     allocationsWrite: can("allocationsWrite"),
     usersRead: can("usersRead"),
     clustersRead: can("clustersRead"),
-    clusterResourcesRead: can("clusterResourcesRead"),
-    clusterResourcesWrite: can("clusterResourcesWrite"),
+    clustersWrite: can("clustersWrite"),
   };
 }
 
