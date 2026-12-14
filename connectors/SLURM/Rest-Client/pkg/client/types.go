@@ -66,6 +66,8 @@ type Association struct {
 	// QoS is the list of QoS names permitted for this association
 	// (e.g. ["normal"]). Marshaled to the top-level `qos` field on the wire.
 	QoS []string `json:"-"`
+	// DefaultQoS is the QoS of a job that names none; it must be one of QoS.
+	DefaultQoS string `json:"-"`
 	// Limits is a logical grouping — slurmrestd v0.0.41 actually encodes limits
 	// in a nested `max` object per-association. We translate between the two
 	// shapes in Marshal/UnmarshalJSON below.
@@ -132,7 +134,12 @@ type assocWire struct {
 	IsDefault     *bool     `json:"is_default,omitempty"`
 	ID            int64     `json:"id_association,omitempty"`
 	QoS           []string  `json:"qos,omitempty"`
+	Default       *assocQoS `json:"default,omitempty"`
 	Max           *assocMax `json:"max,omitempty"`
+}
+
+type assocQoS struct {
+	QoS string `json:"qos"`
 }
 
 func (a Association) MarshalJSON() ([]byte, error) {
@@ -145,6 +152,9 @@ func (a Association) MarshalJSON() ([]byte, error) {
 		IsDefault:     a.IsDefault,
 		ID:            a.ID,
 		QoS:           a.QoS,
+	}
+	if a.DefaultQoS != "" {
+		w.Default = &assocQoS{QoS: a.DefaultQoS}
 	}
 	m := &assocMax{}
 	touched := false

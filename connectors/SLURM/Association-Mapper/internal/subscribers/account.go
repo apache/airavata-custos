@@ -136,6 +136,13 @@ func (a *AssociationSubscriber) handleComputeAllocationUpdated(ctx context.Conte
 	defer cancel()
 
 	if activeAllocation(computeAllocation) {
+		if err := a.writeAccount(fetchCtx, computeAllocation); err != nil {
+			slog.ErrorContext(ctx, "Failed to write SLURM account for active allocation", "error", err)
+			span.RecordError(err)
+			span.SetStatus(codes.Error, err.Error())
+			a.recordAuditEvent(ctx, "ComputeAllocationUpdateFailed", "compute_allocation", computeAllocation.ID, "Failed to write SLURM account. Error: "+err.Error())
+			return err
+		}
 		if err := a.restoreAssociationsForAllocation(fetchCtx, computeAllocation); err != nil {
 			slog.ErrorContext(ctx, "Failed to restore associations for reactivated allocation", "error", err)
 			span.RecordError(err)
@@ -170,7 +177,7 @@ func (a *AssociationSubscriber) handleComputeAllocationResourceMappingDeleted(ct
 	return a.setAccountLimits(ctx, mapping, "slurm.compute_allocation_resource_mapping_delete", "Deletion")
 }
 
-// setAccountLimits sets the allocation's account SU cap to its active mappings' sum.
+// setAccountLimits rewrites the allocation's account after one of its mappings changed.
 func (a *AssociationSubscriber) setAccountLimits(ctx context.Context, mapping models.ComputeAllocationResourceMapping, spanName, event string) error {
 	ctx = audit.WithSource(ctx, "slurm")
 	ctx, span := tracing.Start(ctx, spanName)
@@ -201,18 +208,7 @@ func (a *AssociationSubscriber) setAccountLimits(ctx context.Context, mapping mo
 	}
 	span.SetAttributes(attribute.String("slurm.cluster_id", cluster.ID))
 
-	// The account covers every partition, so the allocation's active mappings add up to one SU cap, 0 during a gap.
-	current, err := a.slurmClient.ListAssociations(client.AssocFilter{Cluster: cluster.Name, Account: slurmAccount(allocation.Name)})
-	association := accountWithSUCap(cluster.Name, slurmAccount(allocation.Name), current, allocation.SUAmount)
-	if err != nil {
-		slog.ErrorContext(ctx, "Failed to check account limits for resource mapping", "error", err)
-		span.RecordError(err)
-		span.SetStatus(codes.Error, err.Error())
-		a.recordAuditEvent(ctx, "ComputeAllocationResourceMapping"+event+"Failed", "compute_allocation_resource_mapping", mapping.ID, "Failed to check account limits. Error: "+err.Error())
-		return err
-	}
-
-	err = a.slurmClient.UpsertAssociation(association)
+	err = a.writeAccount(ctx, *allocation)
 	if err != nil {
 		slog.ErrorContext(ctx, "Failed to upsert association for compute allocation resource mapping creation", "error", err)
 		span.RecordError(err)
@@ -220,7 +216,7 @@ func (a *AssociationSubscriber) setAccountLimits(ctx context.Context, mapping mo
 		a.recordAuditEvent(ctx, "ComputeAllocationResourceMapping"+event+"Failed", "compute_allocation_resource_mapping", mapping.ID, "Failed to upsert association. Error: "+err.Error())
 		return err
 	} else {
-		slog.InfoContext(ctx, "Successfully upserted association for compute allocation resource mapping creation", "association", association)
+		slog.InfoContext(ctx, "Successfully upserted association for compute allocation resource mapping creation", "allocation_id", allocation.ID)
 		a.recordAuditEvent(ctx, "ComputeAllocationResourceMapping"+event+"Succeeded", "compute_allocation_resource_mapping", mapping.ID, "Successfully upserted association for compute allocation resource mapping")
 	}
 	return nil

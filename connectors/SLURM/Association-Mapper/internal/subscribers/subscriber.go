@@ -22,6 +22,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/apache/airavata-custos/connectors/SLURM/Association-Mapper/internal/limits"
 	"github.com/apache/airavata-custos/connectors/SLURM/Rest-Client/pkg/client"
 	"github.com/apache/airavata-custos/pkg/events"
 	"github.com/apache/airavata-custos/pkg/models"
@@ -43,20 +44,28 @@ type SlurmClient interface {
 	DeleteUser(name string) error
 }
 
+// Limits reads the TRES limits and allocation QoS grants the connector stores.
+type Limits interface {
+	Limits(ctx context.Context, sc limits.Scope, id string) ([]limits.ResourceLimit, error)
+	QoSGrant(ctx context.Context, allocationID string) ([]string, error)
+}
+
 type AssociationSubscriber struct {
 	slurmClient       SlurmClient
 	eventBus          *events.Bus
 	coreService       service.CoreService
+	limits            Limits
 	reconcileInterval time.Duration
 	provisionGrace    time.Duration
 	name              string
 }
 
-func NewAssociationSubscriber(slurmClient SlurmClient, eventBus *events.Bus, coreService service.CoreService, reconcileInterval, provisionGrace time.Duration) *AssociationSubscriber {
+func NewAssociationSubscriber(slurmClient SlurmClient, eventBus *events.Bus, coreService service.CoreService, limits Limits, reconcileInterval, provisionGrace time.Duration) *AssociationSubscriber {
 	return &AssociationSubscriber{
 		slurmClient:       slurmClient,
 		eventBus:          eventBus,
 		coreService:       coreService,
+		limits:            limits,
 		reconcileInterval: reconcileInterval,
 		provisionGrace:    provisionGrace,
 	}
@@ -78,6 +87,8 @@ func (a *AssociationSubscriber) RegisterSubscribers(subscriber string) {
 	a.eventBus.SubscribeComputeAllocationResourceMappingUpdated(subscriber, a.handleComputeAllocationResourceMappingUpdated)
 	a.eventBus.SubscribeComputeAllocationResourceMappingDeleted(subscriber, a.handleComputeAllocationResourceMappingDeleted)
 	a.eventBus.SubscribeComputeClusterUserProvisioned(subscriber, a.handleComputeClusterUserProvisioned)
+	events.SubscribeTyped(a.eventBus, subscriber, limits.AllocationEvent, a.handleComputeAllocationUpdated)
+	events.SubscribeTyped(a.eventBus, subscriber, limits.MembershipEvent, a.handleComputeAllocationMembershipUpdated)
 	a.eventBus.SubscribeComputeClusterUserDeleted(subscriber, a.handleComputeClusterUserDeleted)
 }
 

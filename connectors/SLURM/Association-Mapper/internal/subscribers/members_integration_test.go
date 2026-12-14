@@ -119,7 +119,7 @@ func TestHandleComputeAllocationMembershipCreated(t *testing.T) {
 		ComputeAllocationID: computeAllocationID,
 		MembershipStatus:    models.ComputeAllocationMembershipActive,
 	}
-	associationSubscriber := NewAssociationSubscriber(client, nil, mockCoreService, 0, 0)
+	associationSubscriber := NewAssociationSubscriber(client, nil, mockCoreService, &fakeLimits{}, 0, 0)
 	associationSubscriber.handleComputeAllocationMembershipCreated(context.Background(), *membership)
 
 	if len(auditEvents) != 1 {
@@ -243,7 +243,7 @@ func TestHandleComputeAllocationMembershipResourceQuotaCreated(t *testing.T) {
 		SUAmount:                      1,
 	}
 
-	associationSubscriber := NewAssociationSubscriber(client, nil, mockCoreService, 0, 0)
+	associationSubscriber := NewAssociationSubscriber(client, nil, mockCoreService, &fakeLimits{}, 0, 0)
 
 	associationSubscriber.handleComputeAllocationMembershipResourceQuotaCreated(context.Background(), *quota)
 
