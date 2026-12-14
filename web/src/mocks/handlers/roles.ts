@@ -30,6 +30,8 @@ import { http, HttpResponse } from "msw";
 const PRIVILEGES: PrivilegeKey[] = [
   "core:allocations:read",
   "core:allocations:write",
+  "core:cluster-resources:read",
+  "core:cluster-resources:write",
   "core:clusters:read",
   "core:clusters:write",
   "core:organizations:read",
@@ -78,6 +80,7 @@ const initialRoles: MockRole[] = [
       "core:projects:read",
       "core:projects:write",
       "core:clusters:read",
+      "core:cluster-resources:read",
     ],
     holders: [
       {

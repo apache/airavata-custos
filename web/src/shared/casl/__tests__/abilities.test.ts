@@ -67,6 +67,20 @@ const cases: Array<[Privilege, Array<[string, string, boolean]>]> = [
     ],
   ],
   [
+    "core:cluster-resources:read",
+    [
+      ["read", "ClusterResource", true],
+      ["manage", "ClusterResource", false],
+    ],
+  ],
+  [
+    "core:cluster-resources:write",
+    [
+      ["read", "ClusterResource", true],
+      ["manage", "ClusterResource", true],
+    ],
+  ],
+  [
     "core:allocations:read",
     [
       ["read", "Allocation", true],

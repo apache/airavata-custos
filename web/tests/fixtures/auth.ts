@@ -36,6 +36,7 @@ const PRIVILEGES: Record<Persona, string[]> = {
     "core:users:read",
     "core:organizations:read",
     "core:clusters:read",
+    "core:cluster-resources:read",
     "core:allocations:read",
   ],
   manager: [
@@ -44,6 +45,7 @@ const PRIVILEGES: Record<Persona, string[]> = {
     "core:projects:read",
     "core:projects:write",
     "core:clusters:read",
+    "core:cluster-resources:read",
     "core:users:read",
     "core:organizations:read",
     "amie:packets:read",
@@ -52,6 +54,8 @@ const PRIVILEGES: Record<Persona, string[]> = {
   admin: [
     "core:clusters:read",
     "core:clusters:write",
+    "core:cluster-resources:read",
+    "core:cluster-resources:write",
     "core:allocations:read",
     "core:allocations:write",
     "core:projects:read",

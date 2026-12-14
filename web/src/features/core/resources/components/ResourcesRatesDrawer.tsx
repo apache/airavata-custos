@@ -80,7 +80,7 @@ export function ResourcesRatesDrawer({
   onOpenChange,
 }: ResourcesRatesDrawerProps) {
   const ability = useAbility();
-  const canManage = ability.can("manage", "Cluster");
+  const canManage = ability.can("manage", "ClusterResource");
 
   const rates = useResourceRates(resourceId ?? undefined);
   const effective = useEffectiveRate(resourceId ?? undefined);
