@@ -144,7 +144,7 @@ type ComputeClusterResourceService interface {
 
 // ComputeAllocationResourceMappingService exposes attach/detach for resources on allocations.
 type ComputeAllocationResourceMappingService interface {
-	AttachResourceToAllocation(ctx context.Context, allocationID, resourceID string, suAmount int64) (*models.ComputeAllocationResourceMapping, error)
+	AttachResourceToAllocation(ctx context.Context, allocationID, resourceID string, suAmount int64, start, end time.Time) (*models.ComputeAllocationResourceMapping, error)
 	UpdateAllocationResourceMapping(ctx context.Context, allocationID, resourceID string, suAmount int64) (*models.ComputeAllocationResourceMapping, error)
 	DetachResourceFromAllocation(ctx context.Context, allocationID, resourceID string) error
 	ListResourcesForAllocation(ctx context.Context, allocationID string) ([]models.ComputeClusterResource, error)
@@ -164,11 +164,7 @@ type ComputeClusterResourceRateService interface {
 
 // ComputeAllocationDiffService exposes allocation-diff records.
 type ComputeAllocationDiffService interface {
-	CreateComputeAllocationDiff(ctx context.Context, diff *models.ComputeAllocationDiff) (*models.ComputeAllocationDiff, error)
-	GetComputeAllocationDiff(ctx context.Context, id string) (*models.ComputeAllocationDiff, error)
-	ListDiffsForAllocation(ctx context.Context, allocationID string) ([]models.ComputeAllocationDiff, error)
-	GetLatestDiffForAllocation(ctx context.Context, allocationID string) (*models.ComputeAllocationDiff, error)
-	DeleteComputeAllocationDiff(ctx context.Context, id string) error
+	ListDiffsForAllocation(ctx context.Context, allocationID string) ([]models.ComputeAllocationResourceMappingDiff, error)
 }
 
 // ComputeAllocationChangeRequestService exposes change-request CRUD.

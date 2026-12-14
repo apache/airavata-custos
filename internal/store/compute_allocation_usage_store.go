@@ -30,8 +30,10 @@ import (
 
 const computeAllocationUsageColumns = "id, compute_allocation_id, used_raw_amount, used_su_amount, calculated_time, user_id, job_id, compute_cluster_resource_id"
 
-// The end date counts as a whole day.
-const inAllocationPeriod = `u.calculated_time >= a.start_time AND u.calculated_time < a.end_time + INTERVAL '1 day'`
+// A usage row counts while its resource's mapping is active, from that mapping's start.
+const inAllocationPeriod = `EXISTS (SELECT 1 FROM active_compute_allocation_resource_mappings m
+	 WHERE m.compute_allocation_id = u.compute_allocation_id AND m.compute_cluster_resource_id = u.compute_cluster_resource_id
+	   AND u.calculated_time >= m.start_time)`
 
 type pgComputeAllocationUsageStore struct {
 	db *sqlx.DB

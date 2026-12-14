@@ -78,9 +78,11 @@ type ComputeAllocation struct {
 	Name             string                  `json:"name"               db:"name"`
 	Status           ComputeAllocationStatus `json:"status"             db:"status"`             // ACTIVE, INACTIVE, DELETED, etc.
 	ComputeClusterID string                  `json:"compute_cluster_id" db:"compute_cluster_id"` // The ID of the compute cluster where the allocation is provisioned.
-	InitialSUAmount  float64                 `json:"initial_su_amount"  db:"initial_su_amount"`  // The allocation's SU budget, exactly as the source granted it.
-	StartTime        time.Time               `json:"start_time"         db:"start_time"`
-	EndTime          time.Time               `json:"end_time"           db:"end_time"`
+	// Active mappings' SU sum.
+	SUAmount int64 `json:"su_amount" db:"su_amount" readonly:"true"`
+	// Active mappings' date span.
+	StartTime *time.Time `json:"start_time" db:"start_time" readonly:"true"`
+	EndTime   *time.Time `json:"end_time"   db:"end_time"   readonly:"true"`
 
 	PosixGroup         *string    `json:"posix_group" db:"posix_group"`                   // Fixed at creation; the group's name everywhere.
 	GroupProvisionedAt *time.Time `json:"group_provisioned_at" db:"group_provisioned_at"` // When the group gained its first member and so reached the cluster; nil until then.
@@ -100,6 +102,9 @@ type ComputeAllocationResourceMapping struct {
 	ComputeAllocationID      string `json:"compute_allocation_id"          db:"compute_allocation_id"`
 	ComputeClusterResourceID string `json:"compute_cluster_resource_id" db:"compute_cluster_resource_id"`
 	SUAmount                 int64  `json:"su_amount"                db:"su_amount"` // Amount of the allocation's SUs assigned to this resource.
+
+	StartTime time.Time `json:"start_time" db:"start_time"`
+	EndTime   time.Time `json:"end_time"   db:"end_time"`
 }
 
 type ComputeClusterResourceRate struct {
@@ -110,14 +115,15 @@ type ComputeClusterResourceRate struct {
 	EndTime                  time.Time `json:"end_time"                       db:"end_time"`   // The time when this rate expires.
 }
 
-type ComputeAllocationDiff struct { // Diff will occur either through a change request or automated workflow like ACCESS AMIE
-	ID                  string                  `json:"id"                    db:"id"`
-	ComputeAllocationID string                  `json:"compute_allocation_id" db:"compute_allocation_id"`
-	DiffType            string                  `json:"diff_type"             db:"diff_type"`     // "USAGE_UPDATE", "ALLOCATION_STATUS_CHANGE", etc.
-	NewSUAmount         float64                 `json:"new_su_amount"         db:"new_su_amount"` // The signed SU change.
-	Status              ComputeAllocationStatus `json:"status"                db:"status"`        // ACTIVE, INACTIVE, DELETED, etc.
-	Timestamp           time.Time               `json:"timestamp"             db:"timestamp"`     // The time when the diff was generated.
-	Description         string                  `json:"description,omitempty" db:"description"`   // Optional description of the diff, e.g., "SU usage updated based on job completion", "Allocation marked as INACTIVE due to end time reached", etc.
+type ComputeAllocationResourceMappingDiff struct { // One change to a resource mapping: its SU change and the dates it left.
+	ID                                 string    `json:"id"                                     db:"id"`
+	ComputeAllocationResourceMappingID string    `json:"compute_allocation_resource_mapping_id" db:"compute_allocation_resource_mapping_id"`
+	ComputeClusterResourceID           string    `json:"compute_cluster_resource_id"            db:"compute_cluster_resource_id"` // The mapping's resource.
+	DiffType                           string    `json:"diff_type"                              db:"diff_type"`                   // E.g. SUPPLEMENT or ADJUSTMENT.
+	SUAmountDelta                      int64     `json:"su_amount_delta"                        db:"su_amount_delta"`
+	StartTime                          time.Time `json:"start_time"                             db:"start_time"`
+	EndTime                            time.Time `json:"end_time"                               db:"end_time"`
+	CreatedAt                          time.Time `json:"created_at"                             db:"created_at"`
 }
 
 type ComputeAllocationChangeRequest struct { // Represents a request to change the allocation, e.g., requesting more SUs, requesting a reduction in SUs, etc from users or admins.

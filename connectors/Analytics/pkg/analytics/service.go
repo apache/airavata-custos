@@ -18,6 +18,7 @@
 package analytics
 
 import (
+	"cmp"
 	"context"
 	"time"
 
@@ -40,13 +41,13 @@ const roleMember = "MEMBER"
 
 // Allocation is one allocation with its consumed credits.
 type Allocation struct {
-	ID              string    `json:"id"`
-	Name            string    `json:"name"`
-	Status          string    `json:"status"`
-	InitialSUAmount float64   `json:"initial_su_amount"`
-	UsedSUAmount    float64   `json:"used_su_amount"`
-	StartTime       time.Time `json:"start_time"`
-	EndTime         time.Time `json:"end_time"`
+	ID           string     `json:"id"`
+	Name         string     `json:"name"`
+	Status       string     `json:"status"`
+	SUAmount     int64      `json:"su_amount"`
+	UsedSUAmount float64    `json:"used_su_amount"`
+	StartTime    *time.Time `json:"start_time"`
+	EndTime      *time.Time `json:"end_time"`
 }
 
 // ProjectContext is one project the caller belongs to, their role on it, and
@@ -194,13 +195,13 @@ func (s *Service) AnalyticsContexts(ctx context.Context, userID string, readAll 
 	byProject := make(map[string][]Allocation, len(projRows))
 	for _, a := range allocRows {
 		byProject[a.ProjectID] = append(byProject[a.ProjectID], Allocation{
-			ID:              a.ID,
-			Name:            a.Name,
-			Status:          a.Status,
-			InitialSUAmount: a.InitialSUAmount,
-			UsedSUAmount:    a.UsedSUAmount,
-			StartTime:       a.StartTime,
-			EndTime:         a.EndTime,
+			ID:           a.ID,
+			Name:         a.Name,
+			Status:       a.Status,
+			SUAmount:     a.SUAmount,
+			UsedSUAmount: a.UsedSUAmount,
+			StartTime:    a.StartTime,
+			EndTime:      a.EndTime,
 		})
 	}
 
@@ -270,9 +271,9 @@ func (s *Service) AllocationUsageSummary(ctx context.Context, alloc *models.Comp
 	}
 
 	summary := &UsageSummary{
-		Total:      alloc.InitialSUAmount,
+		Total:      float64(alloc.SUAmount),
 		Used:       used,
-		Daily:      buildDailyBuckets(alloc.StartTime, daily),
+		Daily:      buildDailyBuckets(*cmp.Or(alloc.StartTime, &time.Time{}), daily),
 		ByResource: buildResourceBreakdown(resources),
 	}
 

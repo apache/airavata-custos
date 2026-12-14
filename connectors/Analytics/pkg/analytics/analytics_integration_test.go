@@ -60,11 +60,19 @@ func seedAllocation(t *testing.T, db *sqlx.DB, projectID, clusterID string, init
 	id := uuid.NewString()
 	if _, err := db.Exec(
 		`INSERT INTO compute_allocations
-		     (id, project_id, name, status, compute_cluster_id, initial_su_amount, start_time, end_time)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-		id, projectID, "alloc-"+id[:8], string(models.ComputeAllocationActive), clusterID, initialSU, start, end,
+		     (id, project_id, name, status, compute_cluster_id)
+		 VALUES ($1, $2, $3, $4, $5)`,
+		id, projectID, "alloc-"+id[:8], string(models.ComputeAllocationActive), clusterID,
 	); err != nil {
 		t.Fatalf("seed allocation: %v", err)
+	}
+	// The allocation's SUs and period are its mappings' sum and span.
+	if _, err := db.Exec(
+		`INSERT INTO compute_allocation_resource_mappings (id, compute_allocation_id, compute_cluster_resource_id, su_amount, start_time, end_time)
+		 VALUES ($1, $1, $2, $3, $4, $5)`,
+		id, seedResource(t, db, clusterID, "span-"+id[:8], "slurm"), initialSU, start, end,
+	); err != nil {
+		t.Fatalf("seed allocation mapping: %v", err)
 	}
 	return id
 }
@@ -97,6 +105,16 @@ func seedResource(t *testing.T, db *sqlx.DB, clusterID, name, resourceType strin
 
 func seedUsage(t *testing.T, db *sqlx.DB, allocID, resourceID, userID string, su, raw int64, at time.Time) {
 	t.Helper()
+	// Usage counts only within its resource's active period, so the resource takes the allocation's.
+	if _, err := db.Exec(
+		`INSERT INTO compute_allocation_resource_mappings (id, compute_allocation_id, compute_cluster_resource_id, su_amount, start_time, end_time)
+		 SELECT $3, m.compute_allocation_id, $2, 0, m.start_time, m.end_time FROM compute_allocation_resource_mappings m
+		  WHERE m.compute_allocation_id = $1 LIMIT 1
+		 ON CONFLICT DO NOTHING`,
+		allocID, resourceID, uuid.NewString(),
+	); err != nil {
+		t.Fatalf("seed usage resource period: %v", err)
+	}
 	if _, err := db.Exec(
 		`INSERT INTO compute_allocation_usages
 		     (id, compute_allocation_id, used_raw_amount, used_su_amount, calculated_time, user_id, job_id, compute_cluster_resource_id)

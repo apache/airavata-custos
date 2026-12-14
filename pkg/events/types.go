@@ -85,13 +85,6 @@ const (
 	ComputeAllocationGroupProvisionEvent EventType = "compute_allocation::group_provision"
 )
 
-// ComputeAllocationDiff lifecycle message types.
-const (
-	ComputeAllocationDiffCreateEvent EventType = "compute_allocation_diff::create"
-	ComputeAllocationDiffUpdateEvent EventType = "compute_allocation_diff::update"
-	ComputeAllocationDiffDeleteEvent EventType = "compute_allocation_diff::delete"
-)
-
 // ComputeClusterResource lifecycle message types.
 const (
 	ComputeClusterResourceCreateEvent EventType = "compute_cluster_resource::create"

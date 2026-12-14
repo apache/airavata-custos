@@ -365,15 +365,18 @@ func (h *Handlers) loginName(ctx context.Context, userID string) (username, code
 		if err != nil {
 			return "", "", err
 		}
-		if allocation.ComputeClusterID == h.cfg.ClusterID && activeAt(now, allocation.Status == models.ComputeAllocationActive, allocation.StartTime, allocation.EndTime) {
+		// Its dates span its active mappings, so it has them only while one is active.
+		if allocation.ComputeClusterID == h.cfg.ClusterID && allocation.Status == models.ComputeAllocationActive && allocation.EndTime != nil {
 			return account.LocalUsername, "", nil
 		}
 	}
 	return "", "no_active_allocation", nil
 }
 
+// activeAt counts the end date as inclusive, as allocation usage does, so a renewal starting the next day leaves no gap;
+// a zero end is open.
 func activeAt(now time.Time, active bool, start, end time.Time) bool {
-	return active && !now.Before(start) && now.Before(end)
+	return active && !now.Before(start) && (end.IsZero() || now.Before(end.AddDate(0, 0, 1)))
 }
 
 // A 5xx counts as a failure. A 4xx is the signer working and refusing the request.

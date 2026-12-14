@@ -22,77 +22,24 @@ import (
 	"database/sql"
 	"fmt"
 
-	"github.com/apache/airavata-custos/internal/store"
-	"github.com/apache/airavata-custos/pkg/events"
 	"github.com/apache/airavata-custos/pkg/models"
 )
 
-// CreateComputeAllocationDiff records a new diff against a compute allocation.
-// The referenced allocation must exist. If Timestamp is zero the server's
-// current UTC time is used. Diff records are intended to be append-only and
-// have no update operation.
-func (s *Service) CreateComputeAllocationDiff(ctx context.Context, diff *models.ComputeAllocationDiff) (d *models.ComputeAllocationDiff, err error) {
-	err = s.inTx(ctx, func(tx *sql.Tx) (err error) {
-		d, err = s.CreateComputeAllocationDiffTx(ctx, tx, diff)
-		return
+// recordMappingChange records a diff of mapping's SU change and the dates it left, within tx.
+func (s *Service) recordMappingChange(ctx context.Context, tx *sql.Tx, mapping *models.ComputeAllocationResourceMapping, diffType string, suAmountDelta int64) error {
+	return s.allocDiffs.Create(ctx, tx, &models.ComputeAllocationResourceMappingDiff{
+		ID:                                 newID(),
+		ComputeAllocationResourceMappingID: mapping.ID,
+		DiffType:                           diffType,
+		SUAmountDelta:                      suAmountDelta,
+		StartTime:                          mapping.StartTime,
+		EndTime:                            mapping.EndTime,
 	})
-	return
-}
-
-func (s *Service) CreateComputeAllocationDiffTx(ctx context.Context, tx *sql.Tx, diff *models.ComputeAllocationDiff) (*models.ComputeAllocationDiff, error) {
-	if diff == nil {
-		return nil, fmt.Errorf("%w: compute allocation diff is nil", ErrInvalidInput)
-	}
-	if diff.ComputeAllocationID == "" {
-		return nil, fmt.Errorf("%w: compute_allocation_id is required", ErrInvalidInput)
-	}
-	if diff.DiffType == "" {
-		return nil, fmt.Errorf("%w: diff_type is required", ErrInvalidInput)
-	}
-	if diff.Status == "" {
-		return nil, fmt.Errorf("%w: status is required", ErrInvalidInput)
-	}
-
-	if alloc, err := s.allocs.FindByIDTx(ctx, tx, diff.ComputeAllocationID, store.UpdateLock); err != nil {
-		return nil, fmt.Errorf("lookup compute allocation: %w", err)
-	} else if alloc == nil {
-		return nil, fmt.Errorf("%w: compute allocation %q not found", ErrInvalidInput, diff.ComputeAllocationID)
-	}
-
-	if diff.ID == "" {
-		diff.ID = newID()
-	}
-	if diff.Timestamp.IsZero() {
-		diff.Timestamp = nowUTC()
-	}
-
-	if err := func() error {
-		if err := s.allocDiffs.Create(ctx, tx, diff); err != nil {
-			return err
-		}
-		return s.eventBus.Publish(ctx, tx, events.ComputeAllocationDiffCreateEvent, diff)
-	}(); err != nil {
-		return nil, fmt.Errorf("create compute allocation diff: %w", err)
-	}
-	return diff, nil
-}
-
-// GetComputeAllocationDiff retrieves a diff by its ID. Returns ErrNotFound
-// when no diff matches.
-func (s *Service) GetComputeAllocationDiff(ctx context.Context, id string) (*models.ComputeAllocationDiff, error) {
-	d, err := s.allocDiffs.FindByID(ctx, id)
-	if err != nil {
-		return nil, fmt.Errorf("get compute allocation diff: %w", err)
-	}
-	if d == nil {
-		return nil, ErrNotFound
-	}
-	return d, nil
 }
 
 // ListDiffsForAllocation returns every diff ever recorded against the given
 // compute allocation, ordered chronologically by timestamp.
-func (s *Service) ListDiffsForAllocation(ctx context.Context, allocationID string) ([]models.ComputeAllocationDiff, error) {
+func (s *Service) ListDiffsForAllocation(ctx context.Context, allocationID string) ([]models.ComputeAllocationResourceMappingDiff, error) {
 	if allocationID == "" {
 		return nil, fmt.Errorf("%w: compute_allocation_id is required", ErrInvalidInput)
 	}
@@ -101,45 +48,4 @@ func (s *Service) ListDiffsForAllocation(ctx context.Context, allocationID strin
 		return nil, fmt.Errorf("list diffs for allocation: %w", err)
 	}
 	return diffs, nil
-}
-
-// GetLatestDiffForAllocation returns the most recent diff for the given
-// allocation. Returns ErrNotFound when the allocation has no diffs.
-func (s *Service) GetLatestDiffForAllocation(ctx context.Context, allocationID string) (*models.ComputeAllocationDiff, error) {
-	if allocationID == "" {
-		return nil, fmt.Errorf("%w: compute_allocation_id is required", ErrInvalidInput)
-	}
-	d, err := s.allocDiffs.FindLatestByAllocation(ctx, allocationID)
-	if err != nil {
-		return nil, fmt.Errorf("get latest diff for allocation: %w", err)
-	}
-	if d == nil {
-		return nil, ErrNotFound
-	}
-	return d, nil
-}
-
-// DeleteComputeAllocationDiff removes a diff record by ID. This is intended
-// for administrative cleanup of erroneous entries; the diff log is otherwise
-// append-only.
-func (s *Service) DeleteComputeAllocationDiff(ctx context.Context, id string) error {
-	if id == "" {
-		return fmt.Errorf("%w: compute allocation diff id is required", ErrInvalidInput)
-	}
-	diff, err := s.allocDiffs.FindByID(ctx, id)
-	if err != nil {
-		return fmt.Errorf("lookup compute allocation diff: %w", err)
-	}
-	if diff == nil {
-		return ErrNotFound
-	}
-	if err := s.inTx(ctx, func(tx *sql.Tx) error {
-		if err := s.allocDiffs.Delete(ctx, tx, id); err != nil {
-			return err
-		}
-		return s.eventBus.Publish(ctx, tx, events.ComputeAllocationDiffDeleteEvent, diff)
-	}); err != nil {
-		return fmt.Errorf("delete compute allocation diff: %w", err)
-	}
-	return nil
 }

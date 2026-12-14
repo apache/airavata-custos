@@ -20,14 +20,11 @@ package store
 import (
 	"context"
 	"database/sql"
-	"errors"
 
 	"github.com/jmoiron/sqlx"
 
 	"github.com/apache/airavata-custos/pkg/models"
 )
-
-const computeAllocationDiffColumns = "id, compute_allocation_id, diff_type, new_su_amount, status, timestamp, description"
 
 type pgComputeAllocationDiffStore struct {
 	db *sqlx.DB
@@ -39,59 +36,35 @@ func NewComputeAllocationDiffStore(db *sqlx.DB) ComputeAllocationDiffStore {
 	return &pgComputeAllocationDiffStore{db: db}
 }
 
-func (s *pgComputeAllocationDiffStore) FindByID(ctx context.Context, id string) (*models.ComputeAllocationDiff, error) {
-	var d models.ComputeAllocationDiff
-	err := s.db.GetContext(ctx, &d,
-		`SELECT `+computeAllocationDiffColumns+` FROM compute_allocation_diffs WHERE id = $1`, id)
-	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return nil, nil
-		}
-		return nil, err
-	}
-	return &d, nil
-}
-
-func (s *pgComputeAllocationDiffStore) FindByAllocation(ctx context.Context, allocationID string) ([]models.ComputeAllocationDiff, error) {
-	var diffs []models.ComputeAllocationDiff
+// FindByAllocation lists each diff with the dates it left: 'epoch' plus the sum of its mapping's date deltas so far.
+func (s *pgComputeAllocationDiffStore) FindByAllocation(ctx context.Context, allocationID string) ([]models.ComputeAllocationResourceMappingDiff, error) {
+	var diffs []models.ComputeAllocationResourceMappingDiff
 	err := s.db.SelectContext(ctx, &diffs,
-		`SELECT `+computeAllocationDiffColumns+`
-		 FROM compute_allocation_diffs
-		 WHERE compute_allocation_id = $1
-		 ORDER BY timestamp`, allocationID)
+		`SELECT d.id, d.compute_allocation_resource_mapping_id, m.compute_cluster_resource_id, d.diff_type, d.su_amount_delta,
+		        TIMESTAMPTZ 'epoch' + SUM(d.start_time_delta) OVER w AS start_time,
+		        TIMESTAMPTZ 'epoch' + SUM(d.end_time_delta) OVER w AS end_time, d.created_at
+		 FROM compute_allocation_resource_mapping_diffs d
+		 JOIN compute_allocation_resource_mappings m ON m.id = d.compute_allocation_resource_mapping_id
+		 WHERE m.compute_allocation_id = $1
+		 WINDOW w AS (PARTITION BY d.compute_allocation_resource_mapping_id ORDER BY d.created_at, d.id)
+		 ORDER BY d.created_at, d.id`, allocationID)
 	if err != nil {
 		return nil, err
 	}
 	return diffs, nil
 }
 
-func (s *pgComputeAllocationDiffStore) FindLatestByAllocation(ctx context.Context, allocationID string) (*models.ComputeAllocationDiff, error) {
-	var d models.ComputeAllocationDiff
-	err := s.db.GetContext(ctx, &d,
-		`SELECT `+computeAllocationDiffColumns+`
-		 FROM compute_allocation_diffs
-		 WHERE compute_allocation_id = $1
-		 ORDER BY timestamp DESC
-		 LIMIT 1`, allocationID)
-	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return nil, nil
-		}
-		return nil, err
-	}
-	return &d, nil
-}
-
-func (s *pgComputeAllocationDiffStore) Create(ctx context.Context, tx *sql.Tx, d *models.ComputeAllocationDiff) error {
+// Create records d, storing its dates as microsecond deltas from the dates its mapping's earlier diffs sum to.
+func (s *pgComputeAllocationDiffStore) Create(ctx context.Context, tx *sql.Tx, d *models.ComputeAllocationResourceMappingDiff) error {
 	_, err := tx.ExecContext(ctx,
-		`INSERT INTO compute_allocation_diffs
-		     (id, compute_allocation_id, diff_type, new_su_amount, status, timestamp, description)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-		d.ID, d.ComputeAllocationID, d.DiffType, d.NewSUAmount, string(d.Status), d.Timestamp, d.Description)
-	return err
-}
-
-func (s *pgComputeAllocationDiffStore) Delete(ctx context.Context, tx *sql.Tx, id string) error {
-	_, err := tx.ExecContext(ctx, `DELETE FROM compute_allocation_diffs WHERE id = $1`, id)
+		`INSERT INTO compute_allocation_resource_mapping_diffs
+		     (id, compute_allocation_resource_mapping_id, diff_type, su_amount_delta, start_time_delta, end_time_delta, created_at)
+		 SELECT $1, $2::varchar, $3, $4,
+		        ROUND((EXTRACT(EPOCH FROM $5::timestamptz) - EXTRACT(EPOCH FROM COALESCE(SUM(start_time_delta), '0'))) * 1000000) * INTERVAL '1 microsecond',
+		        ROUND((EXTRACT(EPOCH FROM $6::timestamptz) - EXTRACT(EPOCH FROM COALESCE(SUM(end_time_delta), '0'))) * 1000000) * INTERVAL '1 microsecond',
+		        clock_timestamp()
+		 FROM compute_allocation_resource_mapping_diffs
+		 WHERE compute_allocation_resource_mapping_id = $2`,
+		d.ID, d.ComputeAllocationResourceMappingID, d.DiffType, d.SUAmountDelta, d.StartTime, d.EndTime)
 	return err
 }

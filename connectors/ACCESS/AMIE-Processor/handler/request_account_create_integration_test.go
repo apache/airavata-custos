@@ -67,6 +67,7 @@ func seedProjectForRAC(t *testing.T, database *sqlx.DB) string {
 	audit := newTestAuditService(database)
 	amie := &fakeAmieClient{}
 	h := NewRequestProjectCreateHandler(svc, testClusterID, amie, audit, nil)
+	seedPacketResource(t, svc)
 
 	if err := runHandlerInTx(t, database, func(ctx context.Context, tx *sql.Tx) error {
 		return h.Handle(ctx, tx, map[string]any{"type": rpcPkt.Type, "body": rpcBody}, rpcPkt, "")
@@ -193,7 +194,7 @@ func TestRequestAccountCreate_HappyPath(t *testing.T) {
 	}
 
 	// Membership row links the account user to the project's existing
-	// allocation and carries the allocation's start and end times.
+	// allocation, from now through the allocation's last period.
 	var mem struct {
 		UserID              string    `db:"user_id"`
 		ComputeAllocationID string    `db:"compute_allocation_id"`
@@ -212,15 +213,15 @@ func TestRequestAccountCreate_HappyPath(t *testing.T) {
 		EndTime   time.Time `db:"end_time"`
 	}
 	if err := database.Get(&alloc,
-		"SELECT id, start_time, end_time FROM compute_allocations WHERE project_id = $1 LIMIT 1", projectID,
+		"SELECT id, start_time, end_time FROM compute_allocations_with_period WHERE project_id = $1 LIMIT 1", projectID,
 	); err != nil {
 		t.Fatalf("read allocation: %v", err)
 	}
 	if mem.ComputeAllocationID != alloc.ID {
 		t.Errorf("membership.compute_allocation_id: got %q, want %q", mem.ComputeAllocationID, alloc.ID)
 	}
-	if mem.StartTime.IsZero() || !mem.StartTime.Equal(alloc.StartTime) || !mem.EndTime.Equal(alloc.EndTime) {
-		t.Errorf("membership times: got %s to %s, want the allocation's %s to %s", mem.StartTime, mem.EndTime, alloc.StartTime, alloc.EndTime)
+	if time.Since(mem.StartTime) > time.Minute || !mem.EndTime.Equal(alloc.EndTime) {
+		t.Errorf("membership times: got %s to %s, want now to the allocation's %s", mem.StartTime, mem.EndTime, alloc.EndTime)
 	}
 
 	// Audit trail for this packet: CREATE_PERSON, CREATE_ACCOUNT,

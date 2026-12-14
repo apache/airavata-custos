@@ -25,8 +25,10 @@ import (
 	"github.com/jmoiron/sqlx"
 )
 
-// The end date counts as a whole day.
-const inAllocationPeriod = `u.calculated_time >= ca.start_time AND u.calculated_time < ca.end_time + INTERVAL '1 day'`
+// A usage row counts while its resource's mapping is active, from that mapping's start.
+const inAllocationPeriod = `EXISTS (SELECT 1 FROM active_compute_allocation_resource_mappings m
+	 WHERE m.compute_allocation_id = u.compute_allocation_id AND m.compute_cluster_resource_id = u.compute_cluster_resource_id
+	   AND u.calculated_time >= m.start_time)`
 
 // ProjectRow is a project the caller is involved with plus the
 // caller's governance role on it. Role is null when the caller has only
@@ -40,14 +42,14 @@ type ProjectRow struct {
 // AllocationRow is one allocation with its consumed credits, tagged
 // with its project so callers can group across projects in one query.
 type AllocationRow struct {
-	ProjectID       string    `db:"project_id"`
-	ID              string    `db:"id"`
-	Name            string    `db:"name"`
-	Status          string    `db:"status"`
-	InitialSUAmount float64   `db:"initial_su_amount"`
-	UsedSUAmount    float64   `db:"used_su_amount"`
-	StartTime       time.Time `db:"start_time"`
-	EndTime         time.Time `db:"end_time"`
+	ProjectID    string     `db:"project_id"`
+	ID           string     `db:"id"`
+	Name         string     `db:"name"`
+	Status       string     `db:"status"`
+	SUAmount     int64      `db:"su_amount"`
+	UsedSUAmount float64    `db:"used_su_amount"`
+	StartTime    *time.Time `db:"start_time"`
+	EndTime      *time.Time `db:"end_time"`
 }
 
 // DailyRow is credits consumed on one day against one resource.
@@ -153,9 +155,9 @@ func (s *pgStore) AllProjects(ctx context.Context, userID string) ([]ProjectRow,
 }
 
 const allocationsWithUsage = `SELECT ca.project_id, ca.id, ca.name, ca.status,
-		        ca.initial_su_amount, ca.start_time, ca.end_time,
+		        ca.su_amount, ca.start_time, ca.end_time,
 		        COALESCE(SUM(u.used_su_amount), 0) AS used_su_amount
-		   FROM compute_allocations ca
+		   FROM compute_allocations_with_period ca
 		   LEFT JOIN compute_allocation_usages u
 		     ON u.compute_allocation_id = ca.id AND ` + inAllocationPeriod
 
@@ -165,7 +167,7 @@ func (s *pgStore) AllocationsByID(ctx context.Context, ids []string) ([]Allocati
 	}
 	query, args, err := sqlx.In(allocationsWithUsage+`
 		  WHERE ca.id IN (?)
-		  GROUP BY ca.id
+		  GROUP BY ca.project_id, ca.id, ca.name, ca.status, ca.su_amount, ca.start_time, ca.end_time
 		  ORDER BY ca.start_time`, ids)
 	if err != nil {
 		return nil, err
@@ -180,7 +182,7 @@ func (s *pgStore) AllocationsByID(ctx context.Context, ids []string) ([]Allocati
 func (s *pgStore) AllAllocations(ctx context.Context) ([]AllocationRow, error) {
 	var rows []AllocationRow
 	if err := s.db.SelectContext(ctx, &rows, allocationsWithUsage+`
-		  GROUP BY ca.id
+		  GROUP BY ca.project_id, ca.id, ca.name, ca.status, ca.su_amount, ca.start_time, ca.end_time
 		  ORDER BY ca.start_time`); err != nil {
 		return nil, err
 	}

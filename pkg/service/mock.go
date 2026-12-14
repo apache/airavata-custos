@@ -31,7 +31,7 @@ var _ CoreService = &CoreServiceMock{}
 //			AllocationRoleForUserFunc: func(ctx context.Context, allocationID string, userID string) (models.ProjectRole, error) {
 //				panic("mock out the AllocationRoleForUser method")
 //			},
-//			AttachResourceToAllocationFunc: func(ctx context.Context, allocationID string, resourceID string, suAmount int64) (*models.ComputeAllocationResourceMapping, error) {
+//			AttachResourceToAllocationFunc: func(ctx context.Context, allocationID string, resourceID string, suAmount int64, start time.Time, end time.Time) (*models.ComputeAllocationResourceMapping, error) {
 //				panic("mock out the AttachResourceToAllocation method")
 //			},
 //			BootstrapSuperAdminFunc: func(ctx context.Context, email string, source string) error {
@@ -54,9 +54,6 @@ var _ CoreService = &CoreServiceMock{}
 //			},
 //			CreateComputeAllocationChangeRequestEventFunc: func(ctx context.Context, evt *models.ComputeAllocationChangeRequestEvent) (*models.ComputeAllocationChangeRequestEvent, error) {
 //				panic("mock out the CreateComputeAllocationChangeRequestEvent method")
-//			},
-//			CreateComputeAllocationDiffFunc: func(ctx context.Context, diff *models.ComputeAllocationDiff) (*models.ComputeAllocationDiff, error) {
-//				panic("mock out the CreateComputeAllocationDiff method")
 //			},
 //			CreateComputeAllocationMembershipFunc: func(ctx context.Context, m *models.ComputeAllocationMembership) (*models.ComputeAllocationMembership, error) {
 //				panic("mock out the CreateComputeAllocationMembership method")
@@ -111,9 +108,6 @@ var _ CoreService = &CoreServiceMock{}
 //			},
 //			DeleteComputeAllocationChangeRequestEventFunc: func(ctx context.Context, id string) error {
 //				panic("mock out the DeleteComputeAllocationChangeRequestEvent method")
-//			},
-//			DeleteComputeAllocationDiffFunc: func(ctx context.Context, id string) error {
-//				panic("mock out the DeleteComputeAllocationDiff method")
 //			},
 //			DeleteComputeAllocationMembershipFunc: func(ctx context.Context, id string) error {
 //				panic("mock out the DeleteComputeAllocationMembership method")
@@ -187,9 +181,6 @@ var _ CoreService = &CoreServiceMock{}
 //			GetComputeAllocationChangeRequestEventFunc: func(ctx context.Context, id string) (*models.ComputeAllocationChangeRequestEvent, error) {
 //				panic("mock out the GetComputeAllocationChangeRequestEvent method")
 //			},
-//			GetComputeAllocationDiffFunc: func(ctx context.Context, id string) (*models.ComputeAllocationDiff, error) {
-//				panic("mock out the GetComputeAllocationDiff method")
-//			},
 //			GetComputeAllocationMembershipFunc: func(ctx context.Context, id string) (*models.ComputeAllocationMembership, error) {
 //				panic("mock out the GetComputeAllocationMembership method")
 //			},
@@ -231,9 +222,6 @@ var _ CoreService = &CoreServiceMock{}
 //			},
 //			GetLatestComputeAllocationChangeRequestEventFunc: func(ctx context.Context, changeRequestID string) (*models.ComputeAllocationChangeRequestEvent, error) {
 //				panic("mock out the GetLatestComputeAllocationChangeRequestEvent method")
-//			},
-//			GetLatestDiffForAllocationFunc: func(ctx context.Context, allocationID string) (*models.ComputeAllocationDiff, error) {
-//				panic("mock out the GetLatestDiffForAllocation method")
 //			},
 //			GetOIDCIdentityFunc: func(ctx context.Context, userID string) (*models.UserIdentity, error) {
 //				panic("mock out the GetOIDCIdentity method")
@@ -355,7 +343,7 @@ var _ CoreService = &CoreServiceMock{}
 //			ListComputeClustersFunc: func(ctx context.Context) ([]models.ComputeCluster, error) {
 //				panic("mock out the ListComputeClusters method")
 //			},
-//			ListDiffsForAllocationFunc: func(ctx context.Context, allocationID string) ([]models.ComputeAllocationDiff, error) {
+//			ListDiffsForAllocationFunc: func(ctx context.Context, allocationID string) ([]models.ComputeAllocationResourceMappingDiff, error) {
 //				panic("mock out the ListDiffsForAllocation method")
 //			},
 //			ListMembersForProjectFunc: func(ctx context.Context, projectID string) ([]store.ProjectMember, error) {
@@ -534,7 +522,7 @@ type CoreServiceMock struct {
 	AllocationRoleForUserFunc func(ctx context.Context, allocationID string, userID string) (models.ProjectRole, error)
 
 	// AttachResourceToAllocationFunc mocks the AttachResourceToAllocation method.
-	AttachResourceToAllocationFunc func(ctx context.Context, allocationID string, resourceID string, suAmount int64) (*models.ComputeAllocationResourceMapping, error)
+	AttachResourceToAllocationFunc func(ctx context.Context, allocationID string, resourceID string, suAmount int64, start time.Time, end time.Time) (*models.ComputeAllocationResourceMapping, error)
 
 	// BootstrapSuperAdminFunc mocks the BootstrapSuperAdmin method.
 	BootstrapSuperAdminFunc func(ctx context.Context, email string, source string) error
@@ -556,9 +544,6 @@ type CoreServiceMock struct {
 
 	// CreateComputeAllocationChangeRequestEventFunc mocks the CreateComputeAllocationChangeRequestEvent method.
 	CreateComputeAllocationChangeRequestEventFunc func(ctx context.Context, evt *models.ComputeAllocationChangeRequestEvent) (*models.ComputeAllocationChangeRequestEvent, error)
-
-	// CreateComputeAllocationDiffFunc mocks the CreateComputeAllocationDiff method.
-	CreateComputeAllocationDiffFunc func(ctx context.Context, diff *models.ComputeAllocationDiff) (*models.ComputeAllocationDiff, error)
 
 	// CreateComputeAllocationMembershipFunc mocks the CreateComputeAllocationMembership method.
 	CreateComputeAllocationMembershipFunc func(ctx context.Context, m *models.ComputeAllocationMembership) (*models.ComputeAllocationMembership, error)
@@ -613,9 +598,6 @@ type CoreServiceMock struct {
 
 	// DeleteComputeAllocationChangeRequestEventFunc mocks the DeleteComputeAllocationChangeRequestEvent method.
 	DeleteComputeAllocationChangeRequestEventFunc func(ctx context.Context, id string) error
-
-	// DeleteComputeAllocationDiffFunc mocks the DeleteComputeAllocationDiff method.
-	DeleteComputeAllocationDiffFunc func(ctx context.Context, id string) error
 
 	// DeleteComputeAllocationMembershipFunc mocks the DeleteComputeAllocationMembership method.
 	DeleteComputeAllocationMembershipFunc func(ctx context.Context, id string) error
@@ -689,9 +671,6 @@ type CoreServiceMock struct {
 	// GetComputeAllocationChangeRequestEventFunc mocks the GetComputeAllocationChangeRequestEvent method.
 	GetComputeAllocationChangeRequestEventFunc func(ctx context.Context, id string) (*models.ComputeAllocationChangeRequestEvent, error)
 
-	// GetComputeAllocationDiffFunc mocks the GetComputeAllocationDiff method.
-	GetComputeAllocationDiffFunc func(ctx context.Context, id string) (*models.ComputeAllocationDiff, error)
-
 	// GetComputeAllocationMembershipFunc mocks the GetComputeAllocationMembership method.
 	GetComputeAllocationMembershipFunc func(ctx context.Context, id string) (*models.ComputeAllocationMembership, error)
 
@@ -733,9 +712,6 @@ type CoreServiceMock struct {
 
 	// GetLatestComputeAllocationChangeRequestEventFunc mocks the GetLatestComputeAllocationChangeRequestEvent method.
 	GetLatestComputeAllocationChangeRequestEventFunc func(ctx context.Context, changeRequestID string) (*models.ComputeAllocationChangeRequestEvent, error)
-
-	// GetLatestDiffForAllocationFunc mocks the GetLatestDiffForAllocation method.
-	GetLatestDiffForAllocationFunc func(ctx context.Context, allocationID string) (*models.ComputeAllocationDiff, error)
 
 	// GetOIDCIdentityFunc mocks the GetOIDCIdentity method.
 	GetOIDCIdentityFunc func(ctx context.Context, userID string) (*models.UserIdentity, error)
@@ -858,7 +834,7 @@ type CoreServiceMock struct {
 	ListComputeClustersFunc func(ctx context.Context) ([]models.ComputeCluster, error)
 
 	// ListDiffsForAllocationFunc mocks the ListDiffsForAllocation method.
-	ListDiffsForAllocationFunc func(ctx context.Context, allocationID string) ([]models.ComputeAllocationDiff, error)
+	ListDiffsForAllocationFunc func(ctx context.Context, allocationID string) ([]models.ComputeAllocationResourceMappingDiff, error)
 
 	// ListMembersForProjectFunc mocks the ListMembersForProject method.
 	ListMembersForProjectFunc func(ctx context.Context, projectID string) ([]store.ProjectMember, error)
@@ -1060,6 +1036,10 @@ type CoreServiceMock struct {
 			ResourceID string
 			// SuAmount is the suAmount argument value.
 			SuAmount int64
+			// Start is the start argument value.
+			Start time.Time
+			// End is the end argument value.
+			End time.Time
 		}
 		// BootstrapSuperAdmin holds details about calls to the BootstrapSuperAdmin method.
 		BootstrapSuperAdmin []struct {
@@ -1115,13 +1095,6 @@ type CoreServiceMock struct {
 			Ctx context.Context
 			// Evt is the evt argument value.
 			Evt *models.ComputeAllocationChangeRequestEvent
-		}
-		// CreateComputeAllocationDiff holds details about calls to the CreateComputeAllocationDiff method.
-		CreateComputeAllocationDiff []struct {
-			// Ctx is the ctx argument value.
-			Ctx context.Context
-			// Diff is the diff argument value.
-			Diff *models.ComputeAllocationDiff
 		}
 		// CreateComputeAllocationMembership holds details about calls to the CreateComputeAllocationMembership method.
 		CreateComputeAllocationMembership []struct {
@@ -1258,13 +1231,6 @@ type CoreServiceMock struct {
 		}
 		// DeleteComputeAllocationChangeRequestEvent holds details about calls to the DeleteComputeAllocationChangeRequestEvent method.
 		DeleteComputeAllocationChangeRequestEvent []struct {
-			// Ctx is the ctx argument value.
-			Ctx context.Context
-			// ID is the id argument value.
-			ID string
-		}
-		// DeleteComputeAllocationDiff holds details about calls to the DeleteComputeAllocationDiff method.
-		DeleteComputeAllocationDiff []struct {
 			// Ctx is the ctx argument value.
 			Ctx context.Context
 			// ID is the id argument value.
@@ -1456,13 +1422,6 @@ type CoreServiceMock struct {
 			// ID is the id argument value.
 			ID string
 		}
-		// GetComputeAllocationDiff holds details about calls to the GetComputeAllocationDiff method.
-		GetComputeAllocationDiff []struct {
-			// Ctx is the ctx argument value.
-			Ctx context.Context
-			// ID is the id argument value.
-			ID string
-		}
 		// GetComputeAllocationMembership holds details about calls to the GetComputeAllocationMembership method.
 		GetComputeAllocationMembership []struct {
 			// Ctx is the ctx argument value.
@@ -1572,13 +1531,6 @@ type CoreServiceMock struct {
 			Ctx context.Context
 			// ChangeRequestID is the changeRequestID argument value.
 			ChangeRequestID string
-		}
-		// GetLatestDiffForAllocation holds details about calls to the GetLatestDiffForAllocation method.
-		GetLatestDiffForAllocation []struct {
-			// Ctx is the ctx argument value.
-			Ctx context.Context
-			// AllocationID is the allocationID argument value.
-			AllocationID string
 		}
 		// GetOIDCIdentity holds details about calls to the GetOIDCIdentity method.
 		GetOIDCIdentity []struct {
@@ -2324,7 +2276,6 @@ type CoreServiceMock struct {
 	lockCreateComputeAllocation                                sync.RWMutex
 	lockCreateComputeAllocationChangeRequest                   sync.RWMutex
 	lockCreateComputeAllocationChangeRequestEvent              sync.RWMutex
-	lockCreateComputeAllocationDiff                            sync.RWMutex
 	lockCreateComputeAllocationMembership                      sync.RWMutex
 	lockCreateComputeAllocationMembershipResourceQuota         sync.RWMutex
 	lockCreateComputeAllocationUsage                           sync.RWMutex
@@ -2343,7 +2294,6 @@ type CoreServiceMock struct {
 	lockDeleteComputeAllocation                                sync.RWMutex
 	lockDeleteComputeAllocationChangeRequest                   sync.RWMutex
 	lockDeleteComputeAllocationChangeRequestEvent              sync.RWMutex
-	lockDeleteComputeAllocationDiff                            sync.RWMutex
 	lockDeleteComputeAllocationMembership                      sync.RWMutex
 	lockDeleteComputeAllocationMembershipResourceQuota         sync.RWMutex
 	lockDeleteComputeAllocationUsage                           sync.RWMutex
@@ -2368,7 +2318,6 @@ type CoreServiceMock struct {
 	lockGetComputeAllocation                                   sync.RWMutex
 	lockGetComputeAllocationChangeRequest                      sync.RWMutex
 	lockGetComputeAllocationChangeRequestEvent                 sync.RWMutex
-	lockGetComputeAllocationDiff                               sync.RWMutex
 	lockGetComputeAllocationMembership                         sync.RWMutex
 	lockGetComputeAllocationMembershipResourceQuotaByPair      sync.RWMutex
 	lockGetComputeAllocationUsage                              sync.RWMutex
@@ -2383,7 +2332,6 @@ type CoreServiceMock struct {
 	lockGetComputeClusterUserByPair                            sync.RWMutex
 	lockGetEffectiveRateForResource                            sync.RWMutex
 	lockGetLatestComputeAllocationChangeRequestEvent           sync.RWMutex
-	lockGetLatestDiffForAllocation                             sync.RWMutex
 	lockGetOIDCIdentity                                        sync.RWMutex
 	lockGetOrganization                                        sync.RWMutex
 	lockGetOrganizationByOriginatedID                          sync.RWMutex
@@ -2605,7 +2553,7 @@ func (mock *CoreServiceMock) AllocationRoleForUserCalls() []struct {
 }
 
 // AttachResourceToAllocation calls AttachResourceToAllocationFunc.
-func (mock *CoreServiceMock) AttachResourceToAllocation(ctx context.Context, allocationID string, resourceID string, suAmount int64) (*models.ComputeAllocationResourceMapping, error) {
+func (mock *CoreServiceMock) AttachResourceToAllocation(ctx context.Context, allocationID string, resourceID string, suAmount int64, start time.Time, end time.Time) (*models.ComputeAllocationResourceMapping, error) {
 	if mock.AttachResourceToAllocationFunc == nil {
 		panic("CoreServiceMock.AttachResourceToAllocationFunc: method is nil but CoreService.AttachResourceToAllocation was just called")
 	}
@@ -2614,16 +2562,20 @@ func (mock *CoreServiceMock) AttachResourceToAllocation(ctx context.Context, all
 		AllocationID string
 		ResourceID   string
 		SuAmount     int64
+		Start        time.Time
+		End          time.Time
 	}{
 		Ctx:          ctx,
 		AllocationID: allocationID,
 		ResourceID:   resourceID,
 		SuAmount:     suAmount,
+		Start:        start,
+		End:          end,
 	}
 	mock.lockAttachResourceToAllocation.Lock()
 	mock.calls.AttachResourceToAllocation = append(mock.calls.AttachResourceToAllocation, callInfo)
 	mock.lockAttachResourceToAllocation.Unlock()
-	return mock.AttachResourceToAllocationFunc(ctx, allocationID, resourceID, suAmount)
+	return mock.AttachResourceToAllocationFunc(ctx, allocationID, resourceID, suAmount, start, end)
 }
 
 // AttachResourceToAllocationCalls gets all the calls that were made to AttachResourceToAllocation.
@@ -2635,12 +2587,16 @@ func (mock *CoreServiceMock) AttachResourceToAllocationCalls() []struct {
 	AllocationID string
 	ResourceID   string
 	SuAmount     int64
+	Start        time.Time
+	End          time.Time
 } {
 	var calls []struct {
 		Ctx          context.Context
 		AllocationID string
 		ResourceID   string
 		SuAmount     int64
+		Start        time.Time
+		End          time.Time
 	}
 	mock.lockAttachResourceToAllocation.RLock()
 	calls = mock.calls.AttachResourceToAllocation
@@ -2909,42 +2865,6 @@ func (mock *CoreServiceMock) CreateComputeAllocationChangeRequestEventCalls() []
 	mock.lockCreateComputeAllocationChangeRequestEvent.RLock()
 	calls = mock.calls.CreateComputeAllocationChangeRequestEvent
 	mock.lockCreateComputeAllocationChangeRequestEvent.RUnlock()
-	return calls
-}
-
-// CreateComputeAllocationDiff calls CreateComputeAllocationDiffFunc.
-func (mock *CoreServiceMock) CreateComputeAllocationDiff(ctx context.Context, diff *models.ComputeAllocationDiff) (*models.ComputeAllocationDiff, error) {
-	if mock.CreateComputeAllocationDiffFunc == nil {
-		panic("CoreServiceMock.CreateComputeAllocationDiffFunc: method is nil but CoreService.CreateComputeAllocationDiff was just called")
-	}
-	callInfo := struct {
-		Ctx  context.Context
-		Diff *models.ComputeAllocationDiff
-	}{
-		Ctx:  ctx,
-		Diff: diff,
-	}
-	mock.lockCreateComputeAllocationDiff.Lock()
-	mock.calls.CreateComputeAllocationDiff = append(mock.calls.CreateComputeAllocationDiff, callInfo)
-	mock.lockCreateComputeAllocationDiff.Unlock()
-	return mock.CreateComputeAllocationDiffFunc(ctx, diff)
-}
-
-// CreateComputeAllocationDiffCalls gets all the calls that were made to CreateComputeAllocationDiff.
-// Check the length with:
-//
-//	len(mockedCoreService.CreateComputeAllocationDiffCalls())
-func (mock *CoreServiceMock) CreateComputeAllocationDiffCalls() []struct {
-	Ctx  context.Context
-	Diff *models.ComputeAllocationDiff
-} {
-	var calls []struct {
-		Ctx  context.Context
-		Diff *models.ComputeAllocationDiff
-	}
-	mock.lockCreateComputeAllocationDiff.RLock()
-	calls = mock.calls.CreateComputeAllocationDiff
-	mock.lockCreateComputeAllocationDiff.RUnlock()
 	return calls
 }
 
@@ -3621,42 +3541,6 @@ func (mock *CoreServiceMock) DeleteComputeAllocationChangeRequestEventCalls() []
 	mock.lockDeleteComputeAllocationChangeRequestEvent.RLock()
 	calls = mock.calls.DeleteComputeAllocationChangeRequestEvent
 	mock.lockDeleteComputeAllocationChangeRequestEvent.RUnlock()
-	return calls
-}
-
-// DeleteComputeAllocationDiff calls DeleteComputeAllocationDiffFunc.
-func (mock *CoreServiceMock) DeleteComputeAllocationDiff(ctx context.Context, id string) error {
-	if mock.DeleteComputeAllocationDiffFunc == nil {
-		panic("CoreServiceMock.DeleteComputeAllocationDiffFunc: method is nil but CoreService.DeleteComputeAllocationDiff was just called")
-	}
-	callInfo := struct {
-		Ctx context.Context
-		ID  string
-	}{
-		Ctx: ctx,
-		ID:  id,
-	}
-	mock.lockDeleteComputeAllocationDiff.Lock()
-	mock.calls.DeleteComputeAllocationDiff = append(mock.calls.DeleteComputeAllocationDiff, callInfo)
-	mock.lockDeleteComputeAllocationDiff.Unlock()
-	return mock.DeleteComputeAllocationDiffFunc(ctx, id)
-}
-
-// DeleteComputeAllocationDiffCalls gets all the calls that were made to DeleteComputeAllocationDiff.
-// Check the length with:
-//
-//	len(mockedCoreService.DeleteComputeAllocationDiffCalls())
-func (mock *CoreServiceMock) DeleteComputeAllocationDiffCalls() []struct {
-	Ctx context.Context
-	ID  string
-} {
-	var calls []struct {
-		Ctx context.Context
-		ID  string
-	}
-	mock.lockDeleteComputeAllocationDiff.RLock()
-	calls = mock.calls.DeleteComputeAllocationDiff
-	mock.lockDeleteComputeAllocationDiff.RUnlock()
 	return calls
 }
 
@@ -4560,42 +4444,6 @@ func (mock *CoreServiceMock) GetComputeAllocationChangeRequestEventCalls() []str
 	return calls
 }
 
-// GetComputeAllocationDiff calls GetComputeAllocationDiffFunc.
-func (mock *CoreServiceMock) GetComputeAllocationDiff(ctx context.Context, id string) (*models.ComputeAllocationDiff, error) {
-	if mock.GetComputeAllocationDiffFunc == nil {
-		panic("CoreServiceMock.GetComputeAllocationDiffFunc: method is nil but CoreService.GetComputeAllocationDiff was just called")
-	}
-	callInfo := struct {
-		Ctx context.Context
-		ID  string
-	}{
-		Ctx: ctx,
-		ID:  id,
-	}
-	mock.lockGetComputeAllocationDiff.Lock()
-	mock.calls.GetComputeAllocationDiff = append(mock.calls.GetComputeAllocationDiff, callInfo)
-	mock.lockGetComputeAllocationDiff.Unlock()
-	return mock.GetComputeAllocationDiffFunc(ctx, id)
-}
-
-// GetComputeAllocationDiffCalls gets all the calls that were made to GetComputeAllocationDiff.
-// Check the length with:
-//
-//	len(mockedCoreService.GetComputeAllocationDiffCalls())
-func (mock *CoreServiceMock) GetComputeAllocationDiffCalls() []struct {
-	Ctx context.Context
-	ID  string
-} {
-	var calls []struct {
-		Ctx context.Context
-		ID  string
-	}
-	mock.lockGetComputeAllocationDiff.RLock()
-	calls = mock.calls.GetComputeAllocationDiff
-	mock.lockGetComputeAllocationDiff.RUnlock()
-	return calls
-}
-
 // GetComputeAllocationMembership calls GetComputeAllocationMembershipFunc.
 func (mock *CoreServiceMock) GetComputeAllocationMembership(ctx context.Context, id string) (*models.ComputeAllocationMembership, error) {
 	if mock.GetComputeAllocationMembershipFunc == nil {
@@ -5121,42 +4969,6 @@ func (mock *CoreServiceMock) GetLatestComputeAllocationChangeRequestEventCalls()
 	mock.lockGetLatestComputeAllocationChangeRequestEvent.RLock()
 	calls = mock.calls.GetLatestComputeAllocationChangeRequestEvent
 	mock.lockGetLatestComputeAllocationChangeRequestEvent.RUnlock()
-	return calls
-}
-
-// GetLatestDiffForAllocation calls GetLatestDiffForAllocationFunc.
-func (mock *CoreServiceMock) GetLatestDiffForAllocation(ctx context.Context, allocationID string) (*models.ComputeAllocationDiff, error) {
-	if mock.GetLatestDiffForAllocationFunc == nil {
-		panic("CoreServiceMock.GetLatestDiffForAllocationFunc: method is nil but CoreService.GetLatestDiffForAllocation was just called")
-	}
-	callInfo := struct {
-		Ctx          context.Context
-		AllocationID string
-	}{
-		Ctx:          ctx,
-		AllocationID: allocationID,
-	}
-	mock.lockGetLatestDiffForAllocation.Lock()
-	mock.calls.GetLatestDiffForAllocation = append(mock.calls.GetLatestDiffForAllocation, callInfo)
-	mock.lockGetLatestDiffForAllocation.Unlock()
-	return mock.GetLatestDiffForAllocationFunc(ctx, allocationID)
-}
-
-// GetLatestDiffForAllocationCalls gets all the calls that were made to GetLatestDiffForAllocation.
-// Check the length with:
-//
-//	len(mockedCoreService.GetLatestDiffForAllocationCalls())
-func (mock *CoreServiceMock) GetLatestDiffForAllocationCalls() []struct {
-	Ctx          context.Context
-	AllocationID string
-} {
-	var calls []struct {
-		Ctx          context.Context
-		AllocationID string
-	}
-	mock.lockGetLatestDiffForAllocation.RLock()
-	calls = mock.calls.GetLatestDiffForAllocation
-	mock.lockGetLatestDiffForAllocation.RUnlock()
 	return calls
 }
 
@@ -6637,7 +6449,7 @@ func (mock *CoreServiceMock) ListComputeClustersCalls() []struct {
 }
 
 // ListDiffsForAllocation calls ListDiffsForAllocationFunc.
-func (mock *CoreServiceMock) ListDiffsForAllocation(ctx context.Context, allocationID string) ([]models.ComputeAllocationDiff, error) {
+func (mock *CoreServiceMock) ListDiffsForAllocation(ctx context.Context, allocationID string) ([]models.ComputeAllocationResourceMappingDiff, error) {
 	if mock.ListDiffsForAllocationFunc == nil {
 		panic("CoreServiceMock.ListDiffsForAllocationFunc: method is nil but CoreService.ListDiffsForAllocation was just called")
 	}

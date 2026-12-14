@@ -135,7 +135,7 @@ func TestMarkComputeAllocationGroupProvisioned_OnlyTheFirstTimeCounts(t *testing
 		t.Fatalf("create project: %v", err)
 	}
 	alloc, err := svc.CreateComputeAllocation(ctx(), &models.ComputeAllocation{
-		Name: "Grant", ProjectID: project.ID, ComputeClusterID: cluster.ID, StartTime: time.Now(), EndTime: time.Now().AddDate(1, 0, 0),
+		Name: "Grant", ProjectID: project.ID, ComputeClusterID: cluster.ID,
 	})
 	if err != nil {
 		t.Fatalf("create allocation: %v", err)
@@ -373,7 +373,7 @@ func TestListComputeAllocationMembershipsForAllocation_CarriesTheComputeClusterU
 		t.Fatalf("create project: %v", err)
 	}
 	alloc, err := svc.CreateComputeAllocation(ctx(), &models.ComputeAllocation{
-		Name: "Grant", ProjectID: project.ID, ComputeClusterID: cluster.ID, StartTime: time.Now(), EndTime: time.Now().AddDate(1, 0, 0),
+		Name: "Grant", ProjectID: project.ID, ComputeClusterID: cluster.ID,
 	})
 	if err != nil {
 		t.Fatalf("create allocation: %v", err)
@@ -433,7 +433,7 @@ func TestCreateComputeAllocation_SuffixesACollidingPosixGroup(t *testing.T) {
 			t.Fatalf("create project: %v", err)
 		}
 		alloc, err := svc.CreateComputeAllocation(ctx(), &models.ComputeAllocation{
-			Name: "Grant", ProjectID: project.ID, ComputeClusterID: cluster.ID, StartTime: time.Now(), EndTime: time.Now().AddDate(1, 0, 0),
+			Name: "Grant", ProjectID: project.ID, ComputeClusterID: cluster.ID,
 		})
 		if err != nil {
 			t.Fatalf("create allocation for %q: %v", originated, err)

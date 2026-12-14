@@ -52,11 +52,26 @@ ON CONFLICT DO NOTHING;
 -- At-risk allocation: started 40 days ago, ends 15 days out, ~90% burned.
 -- Healthy allocation: started 40 days ago, ends 120 days out, ~25% burned.
 INSERT INTO compute_allocations
-  (id, project_id, name, status, compute_cluster_id, initial_su_amount, start_time, end_time) VALUES
-  ('smpu-alloc-atrisk',  'smpu-project', 'Aurora GPU', 'ACTIVE', 'smpu-cluster', 500000,
-     CURRENT_DATE - INTERVAL '40 days', CURRENT_DATE + INTERVAL '15 days'),
-  ('smpu-alloc-healthy', 'smpu-project', 'Aurora Mixed', 'ACTIVE', 'smpu-cluster', 2000000,
-     CURRENT_DATE - INTERVAL '40 days', CURRENT_DATE + INTERVAL '120 days')
+  (id, project_id, name, status, compute_cluster_id) VALUES
+  ('smpu-alloc-atrisk',  'smpu-project', 'Aurora GPU', 'ACTIVE', 'smpu-cluster'),
+  ('smpu-alloc-healthy', 'smpu-project', 'Aurora Mixed', 'ACTIVE', 'smpu-cluster')
+ON CONFLICT DO NOTHING;
+
+-- The mappings hold the allocations' SUs and dates.
+INSERT INTO compute_allocation_resource_mappings
+  (id, compute_allocation_id, compute_cluster_resource_id, su_amount, start_time, end_time) VALUES
+  ('smpu-arm-ar-gpu',  'smpu-alloc-atrisk',  'smpu-res-gpu',     400000,  CURRENT_DATE - INTERVAL '40 days', CURRENT_DATE + INTERVAL '15 days'),
+  ('smpu-arm-ar-cpu',  'smpu-alloc-atrisk',  'smpu-res-cpu',     100000,  CURRENT_DATE - INTERVAL '40 days', CURRENT_DATE + INTERVAL '15 days'),
+  ('smpu-arm-he-gpu',  'smpu-alloc-healthy', 'smpu-res-gpu',     1200000, CURRENT_DATE - INTERVAL '40 days', CURRENT_DATE + INTERVAL '120 days'),
+  ('smpu-arm-he-cpu',  'smpu-alloc-healthy', 'smpu-res-cpu',     600000,  CURRENT_DATE - INTERVAL '40 days', CURRENT_DATE + INTERVAL '120 days'),
+  ('smpu-arm-he-sto',  'smpu-alloc-healthy', 'smpu-res-storage', 200000,  CURRENT_DATE - INTERVAL '40 days', CURRENT_DATE + INTERVAL '120 days')
+ON CONFLICT DO NOTHING;
+INSERT INTO compute_allocation_resource_mapping_diffs
+  (id, compute_allocation_resource_mapping_id, diff_type, su_amount_delta, start_time_delta, end_time_delta)
+SELECT 'smpu-carmd-' || SUBSTRING(m.id, 10), m.id, 'NEW', m.su_amount,
+       make_interval(secs => EXTRACT(EPOCH FROM m.start_time)), make_interval(secs => EXTRACT(EPOCH FROM m.end_time))
+  FROM compute_allocation_resource_mappings m
+ WHERE m.id LIKE 'smpu-arm-%'
 ON CONFLICT DO NOTHING;
 
 INSERT INTO compute_allocation_memberships

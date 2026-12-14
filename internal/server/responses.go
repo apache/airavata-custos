@@ -95,7 +95,7 @@ type ComputeAllocationListResponse struct {
 // allocation.
 type AllocationSUTotalResponse struct {
 	ComputeAllocationID string  `json:"compute_allocation_id"`
-	TotalSUAmount       float64 `json:"total_su_amount"`
+	UsedSUAmount        float64 `json:"used_su_amount"`
 }
 
 // UserAllocationSUTotalResponse is the response for SUs consumed by one user
@@ -103,5 +103,5 @@ type AllocationSUTotalResponse struct {
 type UserAllocationSUTotalResponse struct {
 	ComputeAllocationID string  `json:"compute_allocation_id"`
 	UserID              string  `json:"user_id"`
-	TotalSUAmount       float64 `json:"total_su_amount"`
+	UsedSUAmount        float64 `json:"used_su_amount"`
 }

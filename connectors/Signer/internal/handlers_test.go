@@ -101,7 +101,7 @@ func readyCore() *fakeCore {
 	return &fakeCore{
 		account:     &models.ComputeClusterUser{LocalUsername: "jdoe", ApprovalStatus: models.ComputeClusterUserApproved, ProvisionedAt: &provisioned},
 		memberships: []models.ComputeAllocationMembership{{ComputeAllocationID: "a1", MembershipStatus: models.ComputeAllocationMembershipActive, StartTime: start, EndTime: end}},
-		allocation:  models.ComputeAllocation{ComputeClusterID: testClusterID, Status: models.ComputeAllocationActive, StartTime: start, EndTime: end},
+		allocation:  models.ComputeAllocation{ComputeClusterID: testClusterID, Status: models.ComputeAllocationActive, StartTime: &start, EndTime: &end},
 	}
 }
 
@@ -230,7 +230,7 @@ func TestGenerate_SignerRefusalIsNotAudited(t *testing.T) {
 
 // Only with an active account and allocation can generate certificates.
 func TestGenerate_RefusesWithoutAccountOrAllocation(t *testing.T) {
-	expired := func(core *fakeCore) { core.memberships[0].EndTime = time.Now().Add(-time.Minute) }
+	expired := func(core *fakeCore) { core.memberships[0].EndTime = time.Now().AddDate(0, 0, -1).Add(-time.Minute) }
 	cases := []struct {
 		name   string
 		change func(*fakeCore)

@@ -168,6 +168,7 @@ func (a *AssociationSubscriber) reconcileCluster(ctx context.Context, cluster mo
 		}
 	}
 
+	a.syncAccountSUCaps(ctx, cluster, existing)
 	removed := a.pruneStaleAssociations(ctx, cluster, existing, desired)
 	slog.DebugContext(ctx, "Association reconciler pass complete",
 		"cluster", cluster.Name, "written", written, "removed", removed)
@@ -232,15 +233,40 @@ func (a *AssociationSubscriber) pruneStaleAssociations(ctx context.Context, clus
 	return removed
 }
 
-// managedAccounts is the set of Slurm account names Custos owns on a cluster.
-func (a *AssociationSubscriber) managedAccounts(ctx context.Context, clusterID string) (map[string]struct{}, error) {
+// syncAccountSUCaps sets each existing account's SU cap to its allocation's active mappings' SUs, writing only on a
+// change, so the cap switches to a renewal's SUs once it starts and to 0 during a gap.
+func (a *AssociationSubscriber) syncAccountSUCaps(ctx context.Context, cluster models.ComputeCluster, existing map[assocKey]client.Association) {
+	managed, err := a.managedAccounts(ctx, cluster.ID)
+	if err != nil {
+		slog.ErrorContext(ctx, "Association reconciler: could not list allocations, skipping SU caps", "cluster", cluster.Name, "error", err)
+		return
+	}
+	for account, allocation := range managed {
+		got, ok := existing[assocKey{account: account}]
+		if !ok {
+			continue
+		}
+		want := accountWithSUCap(cluster.Name, got.Account, []client.Association{got}, allocation.SUAmount)
+		if sameLimits(want, got) {
+			continue
+		}
+		if err := a.slurmClient.UpsertAssociation(want); err != nil {
+			slog.ErrorContext(ctx, "Association reconciler: failed to set the account SU cap", "account", got.Account, "error", err)
+			continue
+		}
+		slog.InfoContext(ctx, "Set the account SU cap", "account", got.Account, "su_amount", allocation.SUAmount)
+	}
+}
+
+// managedAccounts maps the Slurm account names Custos owns on a cluster to their allocations.
+func (a *AssociationSubscriber) managedAccounts(ctx context.Context, clusterID string) (map[string]models.ComputeAllocation, error) {
 	allocations, err := a.coreService.ListComputeAllocationsByCluster(ctx, clusterID)
 	if err != nil {
 		return nil, err
 	}
-	names := make(map[string]struct{}, len(allocations))
+	names := make(map[string]models.ComputeAllocation, len(allocations))
 	for _, allocation := range allocations {
-		names[slurmAccount(allocation.Name)] = struct{}{}
+		names[slurmAccount(allocation.Name)] = allocation
 	}
 	return names, nil
 }

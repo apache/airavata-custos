@@ -123,26 +123,6 @@ func TestRequestProjectReactivate_HappyPath(t *testing.T) {
 		t.Errorf("non-PI membership status: got %q, want %q", got, models.ComputeAllocationMembershipInactive)
 	}
 
-	// One status-change diff for the allocation.
-	if got := countRows(t, database, "compute_allocation_diffs"); got != 1 {
-		t.Errorf("compute_allocation_diffs: got %d, want 1", got)
-	}
-	var diff struct {
-		DiffType string `db:"diff_type"`
-		Status   string `db:"status"`
-	}
-	if err := database.Get(&diff,
-		"SELECT diff_type, status FROM compute_allocation_diffs LIMIT 1",
-	); err != nil {
-		t.Fatalf("read diff: %v", err)
-	}
-	if diff.DiffType != "ALLOCATION_STATUS_CHANGE" {
-		t.Errorf("diff.diff_type: got %q, want ALLOCATION_STATUS_CHANGE", diff.DiffType)
-	}
-	if diff.Status != string(models.ComputeAllocationActive) {
-		t.Errorf("diff.status: got %q, want %q", diff.Status, models.ComputeAllocationActive)
-	}
-
 	// Audit trail: REACTIVATE_PROJECT, REACTIVATE_MEMBERSHIP (1, PI only),
 	// REPLY_SENT. No INACTIVATE_MEMBERSHIP rows from the non-PI member.
 	if got := countAuditActions(t, database, pkt.ID, model.AuditReactivateProject); got != 1 {
@@ -197,9 +177,6 @@ func TestRequestProjectReactivate_UnknownProject(t *testing.T) {
 	}
 	if got := countRows(t, database, "compute_allocations"); got != 0 {
 		t.Errorf("compute_allocations: got %d, want 0", got)
-	}
-	if got := countRows(t, database, "compute_allocation_diffs"); got != 0 {
-		t.Errorf("compute_allocation_diffs: got %d, want 0", got)
 	}
 
 	if got := countAuditActions(t, database, pkt.ID, model.AuditReactivateProject); got != 0 {

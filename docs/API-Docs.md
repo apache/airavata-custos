@@ -87,10 +87,10 @@ The [architecture doc](architecture.md#identity-and-authentication) lists each `
 | Projects                      | `/projects*`                                                                                                                                      | Includes project members and status                                                                 |
 | Clusters and cluster accounts | `/compute-clusters*`, `/compute-cluster-users*`                                                                                                   | Cluster accounts are approved or denied with `POST /compute-cluster-users/{id}/approve` and `/deny` |
 | Storages                      | `/storages*`                                                                                                                                      | Storages core decides each owner gets on a cluster                                                  |
-| Allocations                   | `/compute-allocations*`                                                                                                                           | Includes the allocation's resources, memberships, diffs, change requests and usage                  |
+| Allocations                   | `/compute-allocations*`                                                                                                                           | Includes the allocation's resources, mapping diffs, memberships, change requests and usage          |
 | Resources and rates           | `/compute-cluster-resources*`, `/compute-cluster-resource-rates*`                                                                           |                                                                                                     |
 | Memberships and quotas        | `/compute-allocation-memberships*`                                                                                                                |                                                                                                     |
-| Diffs, change requests, usage | `/compute-allocation-diffs*`, `/compute-allocation-change-requests*`, `/compute-allocation-change-request-events*`, `/compute-allocation-usages*` |                                                                                                     |
+| Change requests, usage        | `/compute-allocation-change-requests*`, `/compute-allocation-change-request-events*`, `/compute-allocation-usages*`                               |                                                                                                     |
 | Privileges and roles          | `/privileges/*`, `/roles*`, `/users/{id}/privileges*`, `/users/{id}/roles*`                                                                       |                                                                                                     |
 | User agreements               | `/user-agreements*`                                                                                                                                    |                                                                                                     |
 | Audit and events              | `/audit/*`, `/events/*`                                                                                                                           | Traces, audit rows, event deliveries and subscriptions                                              |
@@ -125,10 +125,7 @@ ALLOC_ID=$(curl -s -X POST $BASE/compute-allocations -H "$AUTH" -H "$JSON" \
   -d "{
         \"project_id\":\"$PROJ_ID\",
         \"name\":\"Q2 2026 Climate Run\",
-        \"compute_cluster_id\":\"$CLUSTER_ID\",
-        \"initial_su_amount\":100000,
-        \"start_time\":\"2026-04-01T00:00:00Z\",
-        \"end_time\":\"2026-06-30T23:59:59Z\"
+        \"compute_cluster_id\":\"$CLUSTER_ID\"
       }" | jq -r .id)
 
 # A resource belongs to a cluster, here a partition.
@@ -138,7 +135,7 @@ RES_ID=$(curl -s -X POST $BASE/compute-cluster-resources -H "$AUTH" -H "$JSON" \
 
 # Grant the allocation 24 units.
 curl -s -X POST $BASE/compute-allocations/$ALLOC_ID/resources -H "$AUTH" -H "$JSON" \
-  -d "{\"compute_cluster_resource_id\":\"$RES_ID\",\"su_amount\":24}" | jq
+  -d "{\"compute_cluster_resource_id\":\"$RES_ID\",\"su_amount\":24,\"start_time\":\"2026-04-01T00:00:00Z\",\"end_time\":\"2026-06-30T00:00:00Z\"}" | jq
 
 # Charge 2 SU per unit-hour during 2026.
 curl -s -X POST $BASE/compute-cluster-resources/$RES_ID/rates -H "$AUTH" -H "$JSON" \

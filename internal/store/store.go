@@ -243,10 +243,10 @@ type AllocationListFilter struct {
 // allocation, usage, and rate figures.
 type ComputeClusterResourceSummary struct {
 	models.ComputeClusterResource
-	AllocationCount int64   `json:"allocation_count" db:"allocation_count"`
-	TotalAllocated  int64   `json:"total_allocated"  db:"total_allocated"`
-	TotalUsedSU     float64 `json:"total_used_su"    db:"total_used_su"`
-	RateCount       int64   `json:"rate_count"       db:"rate_count"`
+	AllocationCount   int64   `json:"allocation_count"    db:"allocation_count"`
+	AllocatedSUAmount int64   `json:"allocated_su_amount" db:"allocated_su_amount"`
+	UsedSUAmount      float64 `json:"used_su_amount"      db:"used_su_amount"`
+	RateCount         int64   `json:"rate_count"          db:"rate_count"`
 }
 
 // ComputeClusterResourceStore defines persistence operations for compute
@@ -278,12 +278,12 @@ type ComputeClusterResourceStore interface {
 // ComputeAllocationResourceMappingStore defines persistence operations for
 // the join table linking compute allocations and compute cluster resources.
 type ComputeAllocationResourceMappingStore interface {
-	// FindByPair returns the mapping for a (allocation, resource) pair, or nil if absent.
-	FindByPair(ctx context.Context, allocationID, resourceID string) (*models.ComputeAllocationResourceMapping, error)
-	// FindByPairTx is FindByPair inside the given transaction.
-	FindByPairTx(ctx context.Context, tx *sql.Tx, allocationID, resourceID string) (*models.ComputeAllocationResourceMapping, error)
+	// FindByPairTx returns the mappings of a (allocation, resource) pair by start, locked FOR UPDATE in tx.
+	FindByPairTx(ctx context.Context, tx *sql.Tx, allocationID, resourceID string) ([]models.ComputeAllocationResourceMapping, error)
 	// FindByAllocation returns every mapping of the given allocation.
 	FindByAllocation(ctx context.Context, allocationID string) ([]models.ComputeAllocationResourceMapping, error)
+	// FindByAllocationTx is FindByAllocation locked FOR UPDATE in tx.
+	FindByAllocationTx(ctx context.Context, tx *sql.Tx, allocationID string) ([]models.ComputeAllocationResourceMapping, error)
 	// FindResourcesByAllocation returns every resource attached to the given allocation.
 	FindResourcesByAllocation(ctx context.Context, allocationID string) ([]models.ComputeClusterResource, error)
 	// FindAllocationsByResource returns every allocation that has the given resource attached.
@@ -292,8 +292,8 @@ type ComputeAllocationResourceMappingStore interface {
 	Create(ctx context.Context, tx *sql.Tx, m *models.ComputeAllocationResourceMapping) error
 	// Update replaces mutable fields of an existing mapping within the provided transaction.
 	Update(ctx context.Context, tx *sql.Tx, m *models.ComputeAllocationResourceMapping) error
-	// DeleteByPair removes the mapping for a (allocation, resource) pair within the provided transaction.
-	DeleteByPair(ctx context.Context, tx *sql.Tx, allocationID, resourceID string) error
+	// DeleteByID removes the mapping with id within the provided transaction.
+	DeleteByID(ctx context.Context, tx *sql.Tx, id string) error
 }
 
 // ComputeClusterResourceRateStore defines persistence operations for
@@ -317,21 +317,14 @@ type ComputeClusterResourceRateStore interface {
 }
 
 // ComputeAllocationDiffStore defines persistence operations for the
-// append-only log of changes (SU updates, status changes, etc.) applied to a
-// compute allocation.
+// append-only log of changes (SU and date changes) applied to a compute
+// allocation's resource mappings.
 type ComputeAllocationDiffStore interface {
-	// FindByID returns the diff with the given ID, or nil if it does not exist.
-	FindByID(ctx context.Context, id string) (*models.ComputeAllocationDiff, error)
 	// FindByAllocation returns every diff ever recorded for the given allocation,
-	// ordered by timestamp ascending.
-	FindByAllocation(ctx context.Context, allocationID string) ([]models.ComputeAllocationDiff, error)
-	// FindLatestByAllocation returns the most recent diff for the given
-	// allocation (highest timestamp), or nil if none exist.
-	FindLatestByAllocation(ctx context.Context, allocationID string) (*models.ComputeAllocationDiff, error)
+	// ordered by created_at ascending.
+	FindByAllocation(ctx context.Context, allocationID string) ([]models.ComputeAllocationResourceMappingDiff, error)
 	// Create inserts a new diff within the provided transaction.
-	Create(ctx context.Context, tx *sql.Tx, d *models.ComputeAllocationDiff) error
-	// Delete removes a diff by ID within the provided transaction.
-	Delete(ctx context.Context, tx *sql.Tx, id string) error
+	Create(ctx context.Context, tx *sql.Tx, d *models.ComputeAllocationResourceMappingDiff) error
 }
 
 // ComputeAllocationChangeRequestStore defines persistence operations for

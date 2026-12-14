@@ -533,8 +533,11 @@ func TestReconcilerRewritesAssociationWithDriftedLimits(t *testing.T) {
 // A deletion leaves the deleted mapping out, and the account's other limits are carried over.
 func TestMappingEventsSetTheAccountSUCap(t *testing.T) {
 	core := coreMock(mockOpts{})
-	core.ListResourceMappingsForAllocationFunc = func(ctx context.Context, allocationID string) ([]models.ComputeAllocationResourceMapping, error) {
-		return []models.ComputeAllocationResourceMapping{{ID: "map-1", SUAmount: 4}, {ID: "map-2", SUAmount: 6}}, nil
+	sus := []int64{10, 4} // Before and after map-2 is deleted.
+	core.GetComputeAllocationFunc = func(ctx context.Context, id string) (*models.ComputeAllocation, error) {
+		su := sus[0]
+		sus = sus[1:]
+		return &models.ComputeAllocation{ID: id, Name: "test-alloc", ComputeClusterID: "cluster-1", SUAmount: su}, nil
 	}
 	slurm := &fakeSlurmClient{existing: []client.Association{{
 		Account: "test-alloc", Cluster: "testcluster",

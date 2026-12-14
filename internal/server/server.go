@@ -118,11 +118,7 @@ func (s *Server) routes() {
 	s.router.RequirePrivilege("GET /compute-cluster-resources/{id}/rates", models.ClustersRead, s.listRatesForResource)
 	s.router.RequirePrivilege("GET /compute-cluster-resources/{id}/rates/effective", models.ClustersRead, s.getEffectiveRateForResource)
 
-	s.router.RequirePrivilege("POST /compute-allocations/{id}/diffs", models.AllocationsWrite, s.createComputeAllocationDiff)
-	s.router.RequirePrivilege("GET /compute-allocation-diffs/{id}", models.AllocationsRead, s.getComputeAllocationDiff)
-	s.router.RequirePrivilege("DELETE /compute-allocation-diffs/{id}", models.AllocationsWrite, s.deleteComputeAllocationDiff)
-	s.router.RequirePrivilege("GET /compute-allocations/{id}/diffs", models.AllocationsRead, s.listDiffsForAllocation)
-	s.router.RequirePrivilege("GET /compute-allocations/{id}/diffs/latest", models.AllocationsRead, s.getLatestDiffForAllocation)
+	s.router.RequirePrivilege("GET /compute-allocations/{id}/resource-mapping-diffs", models.AllocationsRead, s.listDiffsForAllocation)
 
 	s.router.RequirePrivilege("GET /compute-allocation-change-requests", models.AllocationsRead, s.listChangeRequests)
 	s.router.RequirePrivilege("POST /compute-allocations/{id}/change-requests", models.AllocationsWrite, s.createComputeAllocationChangeRequest)
@@ -146,12 +142,9 @@ func (s *Server) routes() {
 	s.router.RequireScoped("GET /compute-allocations/{id}/memberships", s.canReadAllocation, s.listComputeAllocationMembershipsForAllocation)
 	s.router.RequirePrivilege("GET /users/{id}/compute-allocation-memberships", models.AllocationsRead, s.listAllocationsForUser)
 	s.router.RequireScoped("GET /compute-allocation-memberships/{id}/resource-quotas", s.canManageResourceQuotas(models.AllocationsRead), s.listQuotasForComputeAllocationMembership)
-	s.router.RequireScoped("POST /compute-allocation-memberships/{id}/resource-quotas",
-		s.canManageResourceQuotas(models.AllocationsWrite), s.createComputeAllocationMembershipResourceQuota)
-	s.router.RequireScoped("PUT /compute-allocation-memberships/{id}/resource-quotas/{resourceId}",
-		s.canManageResourceQuotas(models.AllocationsWrite), s.updateComputeAllocationMembershipResourceQuota)
-	s.router.RequireScoped("DELETE /compute-allocation-memberships/{id}/resource-quotas/{resourceId}",
-		s.canManageResourceQuotas(models.AllocationsWrite), s.deleteComputeAllocationMembershipResourceQuota)
+	s.router.RequireScoped("POST /compute-allocation-memberships/{id}/resource-quotas", s.canManageResourceQuotas(models.AllocationsWrite), s.createComputeAllocationMembershipResourceQuota)
+	s.router.RequireScoped("PUT /compute-allocation-memberships/{id}/resource-quotas/{resourceId}", s.canManageResourceQuotas(models.AllocationsWrite), s.updateComputeAllocationMembershipResourceQuota)
+	s.router.RequireScoped("DELETE /compute-allocation-memberships/{id}/resource-quotas/{resourceId}", s.canManageResourceQuotas(models.AllocationsWrite), s.deleteComputeAllocationMembershipResourceQuota)
 
 	s.router.RequirePrivilege("POST /compute-allocations/{id}/usages", models.AllocationsWrite, s.createComputeAllocationUsage)
 	s.router.RequirePrivilege("GET /compute-allocation-usages/{id}", models.AllocationsRead, s.getComputeAllocationUsage)

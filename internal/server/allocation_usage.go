@@ -135,7 +135,7 @@ func (s *Server) getTotalSUUsageForAllocation(w http.ResponseWriter, r *http.Req
 	}
 	common.WriteJSON(w, http.StatusOK, AllocationSUTotalResponse{
 		ComputeAllocationID: r.PathValue("id"),
-		TotalSUAmount:       total,
+		UsedSUAmount:        total,
 	})
 }
 
@@ -161,6 +161,6 @@ func (s *Server) getTotalSUUsageForComputeAllocationMembership(w http.ResponseWr
 	common.WriteJSON(w, http.StatusOK, UserAllocationSUTotalResponse{
 		ComputeAllocationID: m.ComputeAllocationID,
 		UserID:              m.UserID,
-		TotalSUAmount:       total,
+		UsedSUAmount:        total,
 	})
 }

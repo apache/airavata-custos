@@ -19,17 +19,20 @@ package server
 
 import (
 	"net/http"
+	"time"
 
 	"github.com/apache/airavata-custos/pkg/common"
 )
 
 type attachResourceRequest struct {
-	ComputeClusterResourceID string `json:"compute_cluster_resource_id"`
-	SUAmount                 int64  `json:"su_amount"`
+	ComputeClusterResourceID string    `json:"compute_cluster_resource_id"`
+	SUAmount                 int64     `json:"su_amount"`
+	StartTime                time.Time `json:"start_time"`
+	EndTime                  time.Time `json:"end_time"`
 }
 
 // @Summary	Attach a resource to a compute allocation
-// @Description	Creates a mapping between a compute allocation and a resource (partition) with a specific amount.
+// @Description	Creates a mapping between a compute allocation and a resource (partition) with a specific amount for start_time to end_time.
 // @Tags	Compute Cluster Resources
 // @Security	BearerAuth
 // @Accept	json
@@ -46,7 +49,7 @@ func (s *Server) attachResourceToAllocation(w http.ResponseWriter, r *http.Reque
 		common.WriteError(w, http.StatusBadRequest, err)
 		return
 	}
-	mapping, err := s.svc.AttachResourceToAllocation(r.Context(), r.PathValue("id"), body.ComputeClusterResourceID, body.SUAmount)
+	mapping, err := s.svc.AttachResourceToAllocation(r.Context(), r.PathValue("id"), body.ComputeClusterResourceID, body.SUAmount, body.StartTime, body.EndTime)
 	if err != nil {
 		common.WriteServiceError(w, err)
 		return
@@ -59,6 +62,7 @@ type updateAllocationResourceMappingRequest struct {
 }
 
 // @Summary	Update a compute allocation -> resource mapping
+// @Description	Acts on the resource's current mapping.
 // @Tags	Compute Cluster Resources
 // @Security	BearerAuth
 // @Accept	json
@@ -85,6 +89,7 @@ func (s *Server) updateAllocationResourceMapping(w http.ResponseWriter, r *http.
 }
 
 // @Summary	Detach a resource from a compute allocation
+// @Description	Acts on the resource's current mapping.
 // @Tags	Compute Cluster Resources
 // @Security	BearerAuth
 // @Param	id	path	string	true	"Compute allocation ID"
@@ -120,7 +125,10 @@ func (s *Server) listResourcesForAllocation(w http.ResponseWriter, r *http.Reque
 }
 
 type setAllocationResourcesRequest struct {
-	ResourceIDs []string `json:"resource_ids"`
+	ResourceIDs []string         `json:"resource_ids"`
+	SUAmounts   map[string]int64 `json:"su_amounts"` // SUs per attached resource ID.
+	StartTime   time.Time        `json:"start_time"` // Dates of attached resources.
+	EndTime     time.Time        `json:"end_time"`
 }
 
 // @Summary	Set the resources a compute allocation grants
@@ -140,7 +148,7 @@ func (s *Server) setAllocationResources(w http.ResponseWriter, r *http.Request) 
 		common.WriteError(w, http.StatusBadRequest, err)
 		return
 	}
-	if err := s.svc.SetAllocationResources(r.Context(), r.PathValue("id"), body.ResourceIDs); err != nil {
+	if err := s.svc.SetAllocationResources(r.Context(), r.PathValue("id"), body.ResourceIDs, body.SUAmounts, body.StartTime, body.EndTime); err != nil {
 		common.WriteServiceError(w, err)
 		return
 	}

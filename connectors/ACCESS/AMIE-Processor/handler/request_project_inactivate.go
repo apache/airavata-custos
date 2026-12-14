@@ -81,7 +81,7 @@ func (h *RequestProjectInactivateHandler) Handle(ctx context.Context, tx *sql.Tx
 		return fmt.Errorf("request_project_inactivate: audit INACTIVATE_PROJECT: %w", err)
 	}
 
-	if err := h.deactivateAllocations(ctx, tx, packet, eventID, project.ID, getString(body, "Comment")); err != nil {
+	if err := h.deactivateAllocations(ctx, tx, packet, eventID, project.ID); err != nil {
 		return err
 	}
 
@@ -89,9 +89,8 @@ func (h *RequestProjectInactivateHandler) Handle(ctx context.Context, tx *sql.Tx
 }
 
 // deactivateAllocations flips every ComputeAllocation under the project to
-// INACTIVE, writes a status-change Diff per allocation, and flips every
-// ComputeAllocationMembership under those allocations to INACTIVE.
-func (h *RequestProjectInactivateHandler) deactivateAllocations(ctx context.Context, tx *sql.Tx, packet *model.Packet, eventID, projectID, comment string) error {
+// INACTIVE, and every ComputeAllocationMembership under those allocations.
+func (h *RequestProjectInactivateHandler) deactivateAllocations(ctx context.Context, tx *sql.Tx, packet *model.Packet, eventID, projectID string) error {
 	allocations, err := h.svc.ListComputeAllocationsByProject(ctx, projectID)
 	if err != nil {
 		return fmt.Errorf("list allocations: %w", err)
@@ -100,14 +99,6 @@ func (h *RequestProjectInactivateHandler) deactivateAllocations(ctx context.Cont
 		a.Status = models.ComputeAllocationInactive
 		if err := h.svc.UpdateComputeAllocationTx(ctx, tx, &a); err != nil {
 			return fmt.Errorf("inactivate allocation %s: %w", a.ID, err)
-		}
-		if _, err := h.svc.CreateComputeAllocationDiffTx(ctx, tx, &models.ComputeAllocationDiff{
-			ComputeAllocationID: a.ID,
-			DiffType:            allocationStatusChangeDiff,
-			Status:              models.ComputeAllocationInactive,
-			Description:         describeStatusChange("Inactivated by AMIE request_project_inactivate", comment),
-		}); err != nil {
-			return fmt.Errorf("record inactivate diff for %s: %w", a.ID, err)
 		}
 		members, err := h.svc.ListComputeAllocationMembershipsForAllocation(ctx, a.ID)
 		if err != nil {
@@ -132,11 +123,4 @@ func (h *RequestProjectInactivateHandler) reply(ctx context.Context, tx *sql.Tx,
 		"body": map[string]any{"ProjectID": projectID},
 	}
 	return sendReply(ctx, tx, h.amieClient, h.auditSvc, packet, eventID, "request_project_inactivate", reply)
-}
-
-func describeStatusChange(primary, comment string) string {
-	if comment == "" {
-		return primary
-	}
-	return primary + " (" + comment + ")"
 }

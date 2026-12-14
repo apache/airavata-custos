@@ -263,10 +263,7 @@ func TestHandleComputeAllocationResourceMappingCreated(t *testing.T) {
 			return event, nil
 		},
 		GetComputeAllocationFunc: func(ctx context.Context, id string) (*models.ComputeAllocation, error) {
-			return &models.ComputeAllocation{ID: id, Name: computeAllocationName, ComputeClusterID: clusterID}, nil
-		},
-		ListResourceMappingsForAllocationFunc: func(ctx context.Context, allocationID string) ([]models.ComputeAllocationResourceMapping, error) {
-			return []models.ComputeAllocationResourceMapping{{ID: allocationMappingId, ComputeAllocationID: allocationID, ComputeClusterResourceID: allocationResourceId, SUAmount: 10}}, nil
+			return &models.ComputeAllocation{ID: id, Name: computeAllocationName, ComputeClusterID: clusterID, SUAmount: 10}, nil
 		},
 		ListAllAuditEventsFunc: func(ctx context.Context) ([]*models.AuditEvent, error) {
 			return auditEvents, nil
@@ -333,10 +330,7 @@ func TestHandleComputeAllocationResourceMappingWrongClusterCreated(t *testing.T)
 			return event, nil
 		},
 		GetComputeAllocationFunc: func(ctx context.Context, id string) (*models.ComputeAllocation, error) {
-			return &models.ComputeAllocation{ID: id, Name: computeAllocationName, ComputeClusterID: clusterID}, nil
-		},
-		ListResourceMappingsForAllocationFunc: func(ctx context.Context, allocationID string) ([]models.ComputeAllocationResourceMapping, error) {
-			return []models.ComputeAllocationResourceMapping{{ID: allocationMappingId, ComputeAllocationID: allocationID, ComputeClusterResourceID: allocationResourceId, SUAmount: 10}}, nil
+			return &models.ComputeAllocation{ID: id, Name: computeAllocationName, ComputeClusterID: clusterID, SUAmount: 10}, nil
 		},
 		ListAllAuditEventsFunc: func(ctx context.Context) ([]*models.AuditEvent, error) {
 			return auditEvents, nil

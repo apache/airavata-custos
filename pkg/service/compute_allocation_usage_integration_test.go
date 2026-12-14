@@ -44,9 +44,6 @@ func newClusterAllocation(t *testing.T, svc *Service, piID string) (clusterID, a
 		ProjectID:        project.ID,
 		Name:             "usage-" + uuid.NewString()[:8],
 		ComputeClusterID: cluster.ID,
-		InitialSUAmount:  1000,
-		StartTime:        time.Now().UTC(),
-		EndTime:          time.Now().UTC().Add(24 * time.Hour),
 	})
 	if err != nil {
 		t.Fatalf("create allocation: %v", err)

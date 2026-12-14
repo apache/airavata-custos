@@ -17,7 +17,7 @@
 
 # Baseline scenario expectations. Packets are defined in
 # mock-server.py::gen_baseline_scenario. Portal dev rows that AMIE cannot
-# produce (resources, rates, usage, change requests) come from
+# produce (resources, rates, usage) come from
 # dev_portal_data.sql, applied after this scenario drains.
 #
 # request_account_create packets use ProjectID="__GRANT__<GN>" placeholders.
@@ -104,22 +104,11 @@ expectations:
     compute_allocations:
       total_count: 2
       rows:
-        # The 5000 SU supplement is added to BL-001 and kept as a history row.
+        # The 5000 SU supplement goes to BL-001's mapping as a diff.
         - { name: BL-001, status: ACTIVE, compute_cluster_id: "${AMIE_CLUSTER_ID}",
-            initial_su_amount: 15000,
-            start_time: "2026-01-01 00:00:00", end_time: "2026-12-31 00:00:00",
             project_id: { from: "projects.id where originated_id=BL-001" } }
         - { name: BL-002, status: ACTIVE, compute_cluster_id: "${AMIE_CLUSTER_ID}",
-            initial_su_amount: 20000,
-            start_time: "2026-01-01 00:00:00", end_time: "2026-12-31 00:00:00",
             project_id: { from: "projects.id where originated_id=BL-002" } }
-
-    compute_allocation_diffs:
-      total_count: 1
-      rows:
-        - { compute_allocation_id: { from: "compute_allocations.id where name=BL-001" },
-            diff_type: SUPPLEMENT, new_su_amount: 5000, status: ACTIVE,
-            description: "AMIE SUPPLEMENT of 5000 SUs" }
 
     amie_user_dns:
       # 3 DNs end up on the survivor; the trailing request_user_modify (delete)
@@ -161,8 +150,8 @@ expectations:
       # supplement re-delivery does not duplicate.
       total_count: 2
       rows:
-        - { compute_cluster_resource_id: baseline-resource, su_amount: 0 }
-        - { compute_cluster_resource_id: baseline-resource, su_amount: 0 }
+        - { compute_cluster_resource_id: baseline-resource, su_amount: 15000 }
+        - { compute_cluster_resource_id: baseline-resource, su_amount: 20000 }
 
   audit_log:
     # audit_events (source='amie') and amie_audit_extras carry the same count;
@@ -289,10 +278,8 @@ verification_queries:
   - name: supplement recorded as diff (not new allocation)
     sql: |
       SELECT (SELECT COUNT(*) FROM compute_allocations) AS allocs,
-             (SELECT COUNT(*) FROM compute_allocation_diffs) AS diffs,
-             (SELECT diff_type FROM compute_allocation_diffs) AS diff_type,
-             (SELECT new_su_amount FROM compute_allocation_diffs) AS supp_su;
-    expect: allocs=2, diffs=1, diff_type=SUPPLEMENT, supp_su=5000
+             (SELECT su_amount_delta FROM compute_allocation_resource_mapping_diffs WHERE diff_type = 'SUPPLEMENT') AS supp_su;
+    expect: allocs=2, supp_su=5000
 
   - name: merge consolidated identity-forward state to survivor
     sql: |

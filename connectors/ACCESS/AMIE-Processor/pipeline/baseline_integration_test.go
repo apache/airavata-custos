@@ -47,7 +47,6 @@ func TestPipeline_BaselineDeterminism(t *testing.T) {
 		{"user_identities", 5},
 		{"projects", 2},
 		{"compute_allocations", 2},
-		{"compute_allocation_diffs", 1},
 		{"amie_user_dns", 2},
 		{"amie_audit_extras", 57},
 		{"compute_cluster_users", 4},

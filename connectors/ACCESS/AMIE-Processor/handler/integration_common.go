@@ -93,7 +93,6 @@ func truncateAll(t *testing.T, database *sqlx.DB) {
 		"compute_allocation_memberships",
 		"compute_allocation_change_request_events",
 		"compute_allocation_change_requests",
-		"compute_allocation_diffs",
 		"compute_cluster_resource_rates",
 		"compute_allocation_resource_mappings",
 		"compute_cluster_resources",

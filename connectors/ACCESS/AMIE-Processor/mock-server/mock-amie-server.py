@@ -531,7 +531,7 @@ def gen_baseline_scenario():
             "RecordID": "XRAS-100002-baseline-cluster.example.edu",
             "AllocationType": "new",
         }),
-        # Re-delivery of BL-001 as a supplement; writes a compute_allocation_diffs row.
+        # Re-delivery of BL-001 as a supplement; adds a diff to its mapping.
         make_packet("request_project_create", {
             "GrantNumber": "BL-001",
             "PfosNumber": "PFOS-BL-001",

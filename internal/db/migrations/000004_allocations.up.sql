@@ -22,9 +22,6 @@ CREATE TABLE IF NOT EXISTS compute_allocations
     name               VARCHAR(255) NOT NULL,
     status             VARCHAR(64)  NOT NULL,
     compute_cluster_id VARCHAR(255) NOT NULL,
-    initial_su_amount  DOUBLE PRECISION NOT NULL DEFAULT 0,
-    start_time         TIMESTAMPTZ(6) NOT NULL,
-    end_time           TIMESTAMPTZ(6) NOT NULL,
     posix_group        VARCHAR(32)  NULL,
     group_provisioned_at TIMESTAMPTZ(6) NULL,
     created_at         TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
@@ -59,9 +56,11 @@ CREATE TABLE IF NOT EXISTS compute_allocation_resource_mappings
     compute_allocation_id          VARCHAR(255) NOT NULL,
     compute_cluster_resource_id    VARCHAR(255) NOT NULL,
     su_amount                      BIGINT       NOT NULL DEFAULT 0,
+    start_time                     TIMESTAMPTZ(6) NOT NULL,
+    end_time                       TIMESTAMPTZ(6) NOT NULL,
     created_at                     TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     PRIMARY KEY (id),
-    CONSTRAINT uq_carm_pair UNIQUE (compute_allocation_id, compute_cluster_resource_id),
+    CONSTRAINT uq_carm_period UNIQUE (compute_allocation_id, compute_cluster_resource_id, start_time),
     CONSTRAINT fk_carm_allocation FOREIGN KEY (compute_allocation_id)
         REFERENCES compute_allocations (id) ON DELETE CASCADE,
     CONSTRAINT fk_carm_resource FOREIGN KEY (compute_cluster_resource_id)
@@ -69,6 +68,18 @@ CREATE TABLE IF NOT EXISTS compute_allocation_resource_mappings
 );
 CREATE INDEX IF NOT EXISTS idx_carm_allocation ON compute_allocation_resource_mappings (compute_allocation_id);
 CREATE INDEX IF NOT EXISTS idx_carm_resource ON compute_allocation_resource_mappings (compute_cluster_resource_id);
+
+-- A mapping is active from its start through its (inclusive) end date.
+CREATE OR REPLACE VIEW active_compute_allocation_resource_mappings AS
+SELECT * FROM compute_allocation_resource_mappings WHERE start_time <= now() AND now() < end_time + INTERVAL '1 day';
+
+-- An allocation's SUs are its active mappings' sum, and its period their span: 0 and null while none is active.
+CREATE OR REPLACE VIEW compute_allocations_with_period AS
+SELECT a.*,
+       (SELECT COALESCE(SUM(m.su_amount), 0)::BIGINT FROM active_compute_allocation_resource_mappings m WHERE m.compute_allocation_id = a.id) AS su_amount,
+       (SELECT MIN(m.start_time) FROM active_compute_allocation_resource_mappings m WHERE m.compute_allocation_id = a.id) AS start_time,
+       (SELECT MAX(m.end_time) FROM active_compute_allocation_resource_mappings m WHERE m.compute_allocation_id = a.id) AS end_time
+  FROM compute_allocations a;
 
 CREATE TABLE IF NOT EXISTS compute_cluster_resource_rates
 (
@@ -86,22 +97,22 @@ CREATE TABLE IF NOT EXISTS compute_cluster_resource_rates
 CREATE INDEX IF NOT EXISTS idx_carr_rates_resource ON compute_cluster_resource_rates (compute_cluster_resource_id);
 CREATE INDEX IF NOT EXISTS idx_carr_rates_window ON compute_cluster_resource_rates (compute_cluster_resource_id, start_time, end_time);
 
-CREATE TABLE IF NOT EXISTS compute_allocation_diffs
+-- Each mapping change. Per mapping, SUM(su_amount_delta) is su_amount, and 'epoch' + SUM(start_time_delta) and
+-- 'epoch' + SUM(end_time_delta) are its dates; date deltas hold no day or month parts, so the sums ignore time zones.
+CREATE TABLE IF NOT EXISTS compute_allocation_resource_mapping_diffs
 (
-    id                    VARCHAR(255) NOT NULL,
-    compute_allocation_id VARCHAR(255) NOT NULL,
-    diff_type             VARCHAR(64)  NOT NULL,
-    new_su_amount         DOUBLE PRECISION NOT NULL DEFAULT 0,
-    status                VARCHAR(64)  NOT NULL,
-    timestamp             TIMESTAMPTZ(6) NOT NULL,
-    description           TEXT         NOT NULL,
-    created_at            TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    id                                     VARCHAR(255) NOT NULL,
+    compute_allocation_resource_mapping_id VARCHAR(255) NOT NULL,
+    diff_type                              VARCHAR(64)  NOT NULL,
+    su_amount_delta                        BIGINT       NOT NULL DEFAULT 0,
+    start_time_delta                       INTERVAL     NOT NULL DEFAULT '0',
+    end_time_delta                         INTERVAL     NOT NULL DEFAULT '0',
+    created_at                             TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     PRIMARY KEY (id),
-    CONSTRAINT fk_compute_allocation_diffs_allocation FOREIGN KEY (compute_allocation_id)
-        REFERENCES compute_allocations (id) ON DELETE CASCADE
+    CONSTRAINT fk_carmd_mapping FOREIGN KEY (compute_allocation_resource_mapping_id)
+        REFERENCES compute_allocation_resource_mappings (id) ON DELETE CASCADE
 );
-CREATE INDEX IF NOT EXISTS idx_compute_allocation_diffs_allocation ON compute_allocation_diffs (compute_allocation_id, timestamp);
-CREATE INDEX IF NOT EXISTS idx_compute_allocation_diffs_type ON compute_allocation_diffs (diff_type);
+CREATE INDEX IF NOT EXISTS idx_carmd_mapping ON compute_allocation_resource_mapping_diffs (compute_allocation_resource_mapping_id, created_at);
 
 CREATE TABLE IF NOT EXISTS compute_allocation_change_requests
 (

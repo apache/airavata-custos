@@ -18,7 +18,6 @@
 package server
 
 import (
-	"errors"
 	"net/http"
 
 	"github.com/apache/airavata-custos/pkg/common"
@@ -51,7 +50,7 @@ func (s *Server) canReadAllocation(w http.ResponseWriter, r *http.Request) bool 
 	return true
 }
 
-// canManageResourceQuotas is the RequireScoped policy for resource quotas keyed by the membership {id} path value. It admits the privilege or the allocation's PI.
+// canManageResourceQuotas is the RequireScoped policy for resource quotas keyed by the membership {id} path value. It admits the privilege or the allocation's PI. Everyone else gets the same 404 as a missing id.
 func (s *Server) canManageResourceQuotas(privilege models.PrivilegeKey) func(http.ResponseWriter, *http.Request) bool {
 	return func(w http.ResponseWriter, r *http.Request) bool {
 		caller := common.RequireCaller(w, r)
@@ -71,12 +70,8 @@ func (s *Server) canManageResourceQuotas(privilege models.PrivilegeKey) func(htt
 			common.WriteServiceError(w, err)
 			return false
 		}
-		if role == "" {
-			common.WriteServiceError(w, service.ErrNotFound)
-			return false
-		}
 		if role != models.ProjectRolePI {
-			common.WriteError(w, http.StatusForbidden, errors.New("only the allocation's PI can manage its resource quotas"))
+			common.WriteServiceError(w, service.ErrNotFound)
 			return false
 		}
 		return true

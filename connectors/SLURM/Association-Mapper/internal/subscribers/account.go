@@ -170,7 +170,7 @@ func (a *AssociationSubscriber) handleComputeAllocationResourceMappingDeleted(ct
 	return a.setAccountLimits(ctx, mapping, "slurm.compute_allocation_resource_mapping_delete", "Deletion")
 }
 
-// setAccountLimits sets the mapped resource's limits on the allocation's account, or drops them on a deletion.
+// setAccountLimits sets the allocation's account SU cap to its active mappings' sum.
 func (a *AssociationSubscriber) setAccountLimits(ctx context.Context, mapping models.ComputeAllocationResourceMapping, spanName, event string) error {
 	ctx = audit.WithSource(ctx, "slurm")
 	ctx, span := tracing.Start(ctx, spanName)
@@ -201,59 +201,15 @@ func (a *AssociationSubscriber) setAccountLimits(ctx context.Context, mapping mo
 	}
 	span.SetAttributes(attribute.String("slurm.cluster_id", cluster.ID))
 
-	mappings, err := a.coreService.ListResourceMappingsForAllocation(ctx, allocation.ID)
-	if err != nil {
-		slog.ErrorContext(ctx, "Failed to list resource mappings for resource mapping creation", "error", err)
-		span.RecordError(err)
-		span.SetStatus(codes.Error, err.Error())
-		a.recordAuditEvent(ctx, "ComputeAllocationResourceMapping"+event+"Failed", "compute_allocation_resource_mapping", mapping.ID, "Failed to list resource mappings. Error: "+err.Error())
-		return err
-	}
-
-	// The account covers every partition, so the allocation's mappings add up to one SU cap.
-	var sus int64
-	for _, m := range mappings {
-		if event != "Deletion" || m.ID != mapping.ID {
-			sus += m.SUAmount
-		}
-	}
-
-	grpTres := []client.TRES{}
-	grpTresMins := suCap(sus)
-
-	// Slurm clears a limit left out of the write, so the account's other limits are carried over.
-	// A deletion fails when the account's SU cap is not what the mappings set.
+	// The account covers every partition, so the allocation's active mappings add up to one SU cap, 0 during a gap.
 	current, err := a.slurmClient.ListAssociations(client.AssocFilter{Cluster: cluster.Name, Account: slurmAccount(allocation.Name)})
-	for _, x := range current {
-		if x.User != "" || x.Partition != "" {
-			continue
-		}
-		grpTres = append(grpTres, x.Limits.GrpTRES...)
-		for _, t := range x.Limits.GrpTRESMins {
-			if t.Type != "billing" {
-				grpTresMins = append(grpTresMins, t)
-			} else if event == "Deletion" && t.Count != float64((sus+mapping.SUAmount)*60) {
-				err = fmt.Errorf("%w: account SU cap is not %d", errConflict, sus+mapping.SUAmount)
-			}
-		}
-	}
+	association := accountWithSUCap(cluster.Name, slurmAccount(allocation.Name), current, allocation.SUAmount)
 	if err != nil {
 		slog.ErrorContext(ctx, "Failed to check account limits for resource mapping", "error", err)
 		span.RecordError(err)
 		span.SetStatus(codes.Error, err.Error())
 		a.recordAuditEvent(ctx, "ComputeAllocationResourceMapping"+event+"Failed", "compute_allocation_resource_mapping", mapping.ID, "Failed to check account limits. Error: "+err.Error())
 		return err
-	}
-
-	limits := client.AssocLimits{
-		GrpTRES:     grpTres,
-		GrpTRESMins: grpTresMins,
-	}
-
-	association := client.Association{
-		Account: slurmAccount(allocation.Name),
-		Cluster: cluster.Name,
-		Limits:  limits,
 	}
 
 	err = a.slurmClient.UpsertAssociation(association)
@@ -268,6 +224,24 @@ func (a *AssociationSubscriber) setAccountLimits(ctx context.Context, mapping mo
 		a.recordAuditEvent(ctx, "ComputeAllocationResourceMapping"+event+"Succeeded", "compute_allocation_resource_mapping", mapping.ID, "Successfully upserted association for compute allocation resource mapping")
 	}
 	return nil
+}
+
+// accountWithSUCap returns the account's association with its SU cap set to sus; 0 runs no jobs, unlike a member's
+// quota, where no SUs is no cap. Slurm clears a limit left out of the write, so the account's other limits are carried over.
+func accountWithSUCap(clusterName, account string, assocs []client.Association, sus int64) client.Association {
+	limits := client.AssocLimits{GrpTRES: []client.TRES{}, GrpTRESMins: []client.TRES{{Type: "billing", Count: float64(sus * 60)}}}
+	for _, x := range assocs {
+		if x.User != "" || x.Partition != "" {
+			continue
+		}
+		limits.GrpTRES = append(limits.GrpTRES, x.Limits.GrpTRES...)
+		for _, t := range x.Limits.GrpTRESMins {
+			if t.Type != "billing" {
+				limits.GrpTRESMins = append(limits.GrpTRESMins, t)
+			}
+		}
+	}
+	return client.Association{Account: account, Cluster: clusterName, Limits: limits}
 }
 
 func (a *AssociationSubscriber) handleComputeClusterUserDeleted(ctx context.Context, csu models.ComputeClusterUser) error {

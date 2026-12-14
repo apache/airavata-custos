@@ -18,9 +18,12 @@
 package service
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
+	"time"
 
 	"github.com/apache/airavata-custos/internal/store"
 	"github.com/apache/airavata-custos/pkg/events"
@@ -28,17 +31,21 @@ import (
 )
 
 // AttachResourceToAllocation links a compute cluster resource to a compute
-// allocation, recording the SU amount granted to the allocation. Both entities
-// must already exist. A pair already linked returns ErrAlreadyExists.
-func (s *Service) AttachResourceToAllocation(ctx context.Context, allocationID, resourceID string, suAmount int64) (mapping *models.ComputeAllocationResourceMapping, err error) {
+// allocation, recording the SU amount granted to the allocation for start to
+// end. Both entities must already exist. A period overlapping one of the
+// resource's mappings is ErrInvalidInput.
+func (s *Service) AttachResourceToAllocation(ctx context.Context, allocationID, resourceID string, suAmount int64, start, end time.Time) (mapping *models.ComputeAllocationResourceMapping, err error) {
 	err = s.inTx(ctx, func(tx *sql.Tx) (err error) {
-		mapping, err = s.AttachResourceToAllocationTx(ctx, tx, allocationID, resourceID, suAmount)
+		mapping, err = s.AttachResourceToAllocationTx(ctx, tx, allocationID, resourceID, suAmount, start, end, mappingAdjustment)
 		return
 	})
 	return
 }
 
-func (s *Service) AttachResourceToAllocationTx(ctx context.Context, tx *sql.Tx, allocationID, resourceID string, suAmount int64) (*models.ComputeAllocationResourceMapping, error) {
+// mappingAdjustment is the diff type of a mapping write made through the API.
+const mappingAdjustment = "ADJUSTMENT"
+
+func (s *Service) AttachResourceToAllocationTx(ctx context.Context, tx *sql.Tx, allocationID, resourceID string, suAmount int64, start, end time.Time, diffType string) (*models.ComputeAllocationResourceMapping, error) {
 	if allocationID == "" {
 		return nil, fmt.Errorf("%w: compute_allocation_id is required", ErrInvalidInput)
 	}
@@ -47,6 +54,9 @@ func (s *Service) AttachResourceToAllocationTx(ctx context.Context, tx *sql.Tx, 
 	}
 	if suAmount < 0 {
 		return nil, fmt.Errorf("%w: su_amount must be non-negative", ErrInvalidInput)
+	}
+	if err := checkMappingPeriod(start, end); err != nil {
+		return nil, err
 	}
 
 	if alloc, err := s.allocs.FindByIDTx(ctx, tx, allocationID, store.NoLock); err != nil {
@@ -61,10 +71,15 @@ func (s *Service) AttachResourceToAllocationTx(ctx context.Context, tx *sql.Tx, 
 		return nil, fmt.Errorf("%w: compute cluster resource %q not found", ErrInvalidInput, resourceID)
 	}
 
-	if existing, err := s.resourceMappings.FindByPairTx(ctx, tx, allocationID, resourceID); err != nil {
-		return nil, fmt.Errorf("lookup mapping: %w", err)
-	} else if existing != nil {
-		return nil, fmt.Errorf("%w: resource %q already attached to allocation %q", ErrAlreadyExists, resourceID, allocationID)
+	existing, err := s.resourceMappings.FindByPairTx(ctx, tx, allocationID, resourceID)
+	if err != nil {
+		return nil, fmt.Errorf("lookup mappings: %w", err)
+	}
+	for _, m := range existing {
+		// Each period runs through its end date.
+		if m.StartTime.Before(end.AddDate(0, 0, 1)) && start.Before(m.EndTime.AddDate(0, 0, 1)) {
+			return nil, fmt.Errorf("%w: resource %q on allocation %q already has a period from %s to %s", ErrInvalidInput, resourceID, allocationID, m.StartTime, m.EndTime)
+		}
 	}
 
 	mapping := &models.ComputeAllocationResourceMapping{
@@ -72,9 +87,14 @@ func (s *Service) AttachResourceToAllocationTx(ctx context.Context, tx *sql.Tx, 
 		ComputeAllocationID:      allocationID,
 		ComputeClusterResourceID: resourceID,
 		SUAmount:                 suAmount,
+		StartTime:                start,
+		EndTime:                  end,
 	}
 	if err := func() error {
 		if err := s.resourceMappings.Create(ctx, tx, mapping); err != nil {
+			return err
+		}
+		if err := s.recordMappingChange(ctx, tx, mapping, diffType, suAmount); err != nil {
 			return err
 		}
 		return s.eventBus.Publish(ctx, tx, events.ComputeAllocationResourceMappingCreateEvent, mapping)
@@ -84,54 +104,77 @@ func (s *Service) AttachResourceToAllocationTx(ctx context.Context, tx *sql.Tx, 
 	return mapping, nil
 }
 
+func checkMappingPeriod(start, end time.Time) error {
+	if start.IsZero() || end.IsZero() {
+		return fmt.Errorf("%w: start_time and end_time are required", ErrInvalidInput)
+	}
+	if !end.After(start) {
+		return fmt.Errorf("%w: end_time must be after start_time", ErrInvalidInput)
+	}
+	return nil
+}
+
 // UpdateAllocationResourceMapping updates the su_amount recorded
-// against an existing (allocation, resource) mapping.
-func (s *Service) UpdateAllocationResourceMapping(ctx context.Context, allocationID, resourceID string, suAmount int64) (*models.ComputeAllocationResourceMapping, error) {
+// against the current mapping of an (allocation, resource) pair.
+func (s *Service) UpdateAllocationResourceMapping(ctx context.Context, allocationID, resourceID string, suAmount int64) (mapping *models.ComputeAllocationResourceMapping, err error) {
 	if allocationID == "" || resourceID == "" {
 		return nil, fmt.Errorf("%w: allocation and resource ids are required", ErrInvalidInput)
 	}
-	if suAmount < 0 {
-		return nil, fmt.Errorf("%w: su_amount must be non-negative", ErrInvalidInput)
-	}
-
-	existing, err := s.resourceMappings.FindByPair(ctx, allocationID, resourceID)
-	if err != nil {
-		return nil, fmt.Errorf("lookup mapping: %w", err)
-	}
-	if existing == nil {
-		return nil, ErrNotFound
-	}
-
-	existing.SUAmount = suAmount
-	if err := s.inTx(ctx, func(tx *sql.Tx) error {
-		if err := s.resourceMappings.Update(ctx, tx, existing); err != nil {
+	err = s.inTx(ctx, func(tx *sql.Tx) (err error) {
+		existing, err := s.GetCurrentResourceMappingTx(ctx, tx, allocationID, resourceID)
+		if err != nil {
 			return err
 		}
-		return s.eventBus.Publish(ctx, tx, events.ComputeAllocationResourceMappingUpdateEvent, existing)
-	}); err != nil {
-		return nil, fmt.Errorf("update allocation resource mapping: %w", err)
-	}
-	return existing, nil
+		if existing == nil {
+			return ErrNotFound
+		}
+		next := *existing
+		next.SUAmount = suAmount
+		mapping, err = s.UpdateAllocationResourceMappingTx(ctx, tx, existing, &next, mappingAdjustment)
+		return
+	})
+	return
 }
 
-// DetachResourceFromAllocation removes the link between a compute allocation
-// and a compute cluster resource. Returns ErrNotFound when no such mapping
-// exists.
+// UpdateAllocationResourceMappingTx moves current, read locked in tx, to next's SUs and dates and records the change as a diff.
+func (s *Service) UpdateAllocationResourceMappingTx(ctx context.Context, tx *sql.Tx, current, next *models.ComputeAllocationResourceMapping, diffType string) (*models.ComputeAllocationResourceMapping, error) {
+	if next.SUAmount < 0 {
+		return nil, fmt.Errorf("%w: su_amount must be non-negative", ErrInvalidInput)
+	}
+	if err := checkMappingPeriod(next.StartTime, next.EndTime); err != nil {
+		return nil, err
+	}
+	if err := func() error {
+		if err := s.resourceMappings.Update(ctx, tx, next); err != nil {
+			return err
+		}
+		if err := s.recordMappingChange(ctx, tx, next, diffType, next.SUAmount-current.SUAmount); err != nil {
+			return err
+		}
+		return s.eventBus.Publish(ctx, tx, events.ComputeAllocationResourceMappingUpdateEvent, next)
+	}(); err != nil {
+		return nil, fmt.Errorf("update allocation resource mapping: %w", err)
+	}
+	return next, nil
+}
+
+// DetachResourceFromAllocation removes the current mapping of a compute
+// allocation and a compute cluster resource. Returns ErrNotFound when no such
+// mapping exists.
 func (s *Service) DetachResourceFromAllocation(ctx context.Context, allocationID, resourceID string) error {
 	if allocationID == "" || resourceID == "" {
 		return fmt.Errorf("%w: allocation and resource ids are required", ErrInvalidInput)
 	}
 
-	existing, err := s.resourceMappings.FindByPair(ctx, allocationID, resourceID)
-	if err != nil {
-		return fmt.Errorf("lookup mapping: %w", err)
-	}
-	if existing == nil {
-		return ErrNotFound
-	}
-
 	if err := s.inTx(ctx, func(tx *sql.Tx) error {
-		if err := s.resourceMappings.DeleteByPair(ctx, tx, allocationID, resourceID); err != nil {
+		existing, err := s.GetCurrentResourceMappingTx(ctx, tx, allocationID, resourceID)
+		if err != nil {
+			return err
+		}
+		if existing == nil {
+			return ErrNotFound
+		}
+		if err := s.resourceMappings.DeleteByID(ctx, tx, existing.ID); err != nil {
 			return err
 		}
 		return s.eventBus.Publish(ctx, tx, events.ComputeAllocationResourceMappingDeleteEvent, existing)
@@ -166,10 +209,20 @@ func (s *Service) ListResourceMappingsForAllocation(ctx context.Context, allocat
 	return mappings, nil
 }
 
+// ListResourceMappingsForPairTx returns the mappings of an (allocation, resource) pair by start, locked in tx.
+func (s *Service) ListResourceMappingsForPairTx(ctx context.Context, tx *sql.Tx, allocationID, resourceID string) ([]models.ComputeAllocationResourceMapping, error) {
+	mappings, err := s.resourceMappings.FindByPairTx(ctx, tx, allocationID, resourceID)
+	if err != nil {
+		return nil, fmt.Errorf("list resource mappings for pair: %w", err)
+	}
+	return mappings, nil
+}
+
 // SetAllocationResources makes resourceIDs the allocation's only resources,
-// attaching and detaching the difference. Usage on any of them is charged to
-// the allocation's SUs at the resource's rate.
-func (s *Service) SetAllocationResources(ctx context.Context, allocationID string, resourceIDs []string) error {
+// detaching every mapping of the others and attaching the new ones with their
+// suAmounts for start to end. Usage on any of them is charged to the
+// allocation's SUs at the resource's rate.
+func (s *Service) SetAllocationResources(ctx context.Context, allocationID string, resourceIDs []string, suAmounts map[string]int64, start, end time.Time) error {
 	alloc, err := s.GetComputeAllocation(ctx, allocationID)
 	if err != nil {
 		return err
@@ -189,19 +242,96 @@ func (s *Service) SetAllocationResources(ctx context.Context, allocationID strin
 	if err != nil {
 		return err
 	}
+	dropped := map[string]bool{}
 	for _, res := range current {
 		if want[res.ID] {
 			delete(want, res.ID)
-		} else if err := s.DetachResourceFromAllocation(ctx, allocationID, res.ID); err != nil {
+		} else {
+			dropped[res.ID] = true
+		}
+	}
+	if len(want) > 0 {
+		if err := checkMappingPeriod(start, end); err != nil {
+			return err
+		}
+	}
+	for id := range dropped {
+		// A detach removes one mapping, so it repeats until the resource has none.
+		for err = nil; err == nil; {
+			err = s.DetachResourceFromAllocation(ctx, allocationID, id)
+		}
+		if !errors.Is(err, ErrNotFound) {
 			return err
 		}
 	}
 	for id := range want {
-		if _, err := s.AttachResourceToAllocation(ctx, allocationID, id, 0); err != nil {
+		if _, err := s.AttachResourceToAllocation(ctx, allocationID, id, suAmounts[id], start, end); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// setActiveSUsTx sets the allocation's active mappings to total target SUs, in proportion to their current SUs (evenly
+// when all hold none).
+func (s *Service) setActiveSUsTx(ctx context.Context, tx *sql.Tx, allocationID string, target int64, diffType string) error {
+	if target < 0 {
+		return fmt.Errorf("%w: su_amount must be non-negative", ErrInvalidInput)
+	}
+	mappings, err := s.resourceMappings.FindByAllocationTx(ctx, tx, allocationID)
+	if err != nil {
+		return fmt.Errorf("lookup mappings: %w", err)
+	}
+	now := time.Now()
+	var active []models.ComputeAllocationResourceMapping
+	var sum int64
+	for _, m := range mappings {
+		if !m.StartTime.After(now) && now.Before(m.EndTime.AddDate(0, 0, 1)) {
+			active, sum = append(active, m), sum+m.SUAmount
+		}
+	}
+	if len(active) == 0 {
+		return fmt.Errorf("%w: allocation %q has no active resource mapping to take the SUs", ErrInvalidInput, allocationID)
+	}
+	var cum int64
+	for i := range active {
+		weight, total := active[i].SUAmount, sum
+		if sum == 0 {
+			weight, total = 1, int64(len(active))
+		}
+		next := active[i]
+		next.SUAmount = target*(cum+weight)/total - target*cum/total
+		cum += weight
+		if next.SUAmount == active[i].SUAmount {
+			continue
+		}
+		if _, err := s.UpdateAllocationResourceMappingTx(ctx, tx, &active[i], &next, diffType); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// GetCurrentResourceMappingTx returns the pair's mapping that writes without a period act on, locked in tx: its active
+// one, else its next to start, else its last to end; nil if the pair has none.
+func (s *Service) GetCurrentResourceMappingTx(ctx context.Context, tx *sql.Tx, allocationID, resourceID string) (*models.ComputeAllocationResourceMapping, error) {
+	mappings, err := s.resourceMappings.FindByPairTx(ctx, tx, allocationID, resourceID)
+	if err != nil {
+		return nil, fmt.Errorf("lookup current mapping: %w", err)
+	}
+	now := time.Now()
+	var active, next, ended *models.ComputeAllocationResourceMapping
+	for i, m := range mappings { // By start, and periods do not overlap.
+		switch {
+		case m.StartTime.After(now):
+			next = cmp.Or(next, &mappings[i])
+		case now.Before(m.EndTime.AddDate(0, 0, 1)):
+			active = &mappings[i]
+		default:
+			ended = &mappings[i]
+		}
+	}
+	return cmp.Or(active, next, ended), nil
 }
 
 // ListAllocationsForResource returns every compute allocation that has the

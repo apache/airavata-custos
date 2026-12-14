@@ -117,10 +117,8 @@ func seedActiveProject(t *testing.T, database *sqlx.DB, svc *coreservice.Service
 		ProjectID:        project.ID,
 		Name:             "TG-SEED-001",
 		ComputeClusterID: testClusterID,
-		InitialSUAmount:  1000,
-		StartTime:        time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC),
-		EndTime:          time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC),
 	})
+	start, end := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC), time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC)
 	if err != nil {
 		t.Fatalf("seed allocation: %v", err)
 	}
@@ -128,8 +126,8 @@ func seedActiveProject(t *testing.T, database *sqlx.DB, svc *coreservice.Service
 	piMem, err := svc.CreateComputeAllocationMembership(ctx, &models.ComputeAllocationMembership{
 		ComputeAllocationID: alloc.ID,
 		UserID:              pi.ID,
-		StartTime:           alloc.StartTime,
-		EndTime:             alloc.EndTime,
+		StartTime:           start,
+		EndTime:             end,
 	})
 	if err != nil {
 		t.Fatalf("seed PI membership: %v", err)
@@ -137,8 +135,8 @@ func seedActiveProject(t *testing.T, database *sqlx.DB, svc *coreservice.Service
 	otherMem, err := svc.CreateComputeAllocationMembership(ctx, &models.ComputeAllocationMembership{
 		ComputeAllocationID: alloc.ID,
 		UserID:              other.ID,
-		StartTime:           alloc.StartTime,
-		EndTime:             alloc.EndTime,
+		StartTime:           start,
+		EndTime:             end,
 	})
 	if err != nil {
 		t.Fatalf("seed non-PI membership: %v", err)
@@ -230,26 +228,6 @@ func TestRequestProjectInactivate_HappyPath(t *testing.T) {
 		t.Errorf("non-PI membership status: got %q, want %q", got, models.ComputeAllocationMembershipInactive)
 	}
 
-	// A status-change diff row is recorded for the allocation.
-	if got := countRows(t, database, "compute_allocation_diffs"); got != 1 {
-		t.Errorf("compute_allocation_diffs: got %d, want 1", got)
-	}
-	var diff struct {
-		DiffType string `db:"diff_type"`
-		Status   string `db:"status"`
-	}
-	if err := database.Get(&diff,
-		"SELECT diff_type, status FROM compute_allocation_diffs LIMIT 1",
-	); err != nil {
-		t.Fatalf("read diff: %v", err)
-	}
-	if diff.DiffType != "ALLOCATION_STATUS_CHANGE" {
-		t.Errorf("diff.diff_type: got %q, want ALLOCATION_STATUS_CHANGE", diff.DiffType)
-	}
-	if diff.Status != string(models.ComputeAllocationInactive) {
-		t.Errorf("diff.status: got %q, want %q", diff.Status, models.ComputeAllocationInactive)
-	}
-
 	// Audit trail: INACTIVATE_PROJECT, INACTIVATE_MEMBERSHIP (x2), REPLY_SENT.
 	if got := countAuditActions(t, database, pkt.ID, model.AuditInactivateProject); got != 1 {
 		t.Errorf("audit INACTIVATE_PROJECT: got %d, want 1", got)
@@ -305,9 +283,6 @@ func TestRequestProjectInactivate_UnknownProject(t *testing.T) {
 	}
 	if got := countRows(t, database, "compute_allocations"); got != 0 {
 		t.Errorf("compute_allocations: got %d, want 0", got)
-	}
-	if got := countRows(t, database, "compute_allocation_diffs"); got != 0 {
-		t.Errorf("compute_allocation_diffs: got %d, want 0", got)
 	}
 
 	// No INACTIVATE_PROJECT audit, only REPLY_SENT.

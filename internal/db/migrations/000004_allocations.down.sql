@@ -16,12 +16,14 @@
 -- under the License.
 
 DROP VIEW IF EXISTS project_roles;
+DROP VIEW IF EXISTS compute_allocations_with_period;
+DROP VIEW IF EXISTS active_compute_allocation_resource_mappings;
 DROP TABLE IF EXISTS compute_allocation_membership_resource_quotas;
 DROP TABLE IF EXISTS compute_allocation_usages;
 DROP TABLE IF EXISTS compute_allocation_memberships;
+DROP TABLE IF EXISTS compute_allocation_resource_mapping_diffs;
 DROP TABLE IF EXISTS compute_allocation_change_request_events;
 DROP TABLE IF EXISTS compute_allocation_change_requests;
-DROP TABLE IF EXISTS compute_allocation_diffs;
 DROP TABLE IF EXISTS compute_cluster_resource_rates;
 DROP TABLE IF EXISTS compute_allocation_resource_mappings;
 DROP TABLE IF EXISTS compute_cluster_resources;

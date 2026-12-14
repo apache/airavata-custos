@@ -23,6 +23,7 @@ import (
 	"errors"
 	"fmt"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -47,14 +48,15 @@ func TestSetAllocationResources_ReplacesTheSet(t *testing.T) {
 		return res.ID
 	}
 	a, b, c, foreign := resource(clusterID), resource(clusterID), resource(clusterID), resource(otherCluster)
+	start, end := time.Now(), time.Now().AddDate(1, 0, 0)
 
-	if err := svc.SetAllocationResources(ctx(), allocID, []string{a, b}); err != nil {
+	if err := svc.SetAllocationResources(ctx(), allocID, []string{a, b}, nil, start, end); err != nil {
 		t.Fatalf("first set: %v", err)
 	}
-	if err := svc.SetAllocationResources(ctx(), allocID, []string{b, c}); err != nil {
+	if err := svc.SetAllocationResources(ctx(), allocID, []string{b, c}, nil, start, end); err != nil {
 		t.Fatalf("second set: %v", err)
 	}
-	if err := svc.SetAllocationResources(ctx(), allocID, []string{foreign}); !errors.Is(err, ErrInvalidInput) {
+	if err := svc.SetAllocationResources(ctx(), allocID, []string{foreign}, nil, start, end); !errors.Is(err, ErrInvalidInput) {
 		t.Errorf("another cluster's resource: got %v, want ErrInvalidInput", err)
 	}
 	attached, err := svc.ListResourcesForAllocation(ctx(), allocID)

@@ -73,6 +73,9 @@ func (s *Service) CreateComputeAllocationMembershipTx(ctx context.Context, tx *s
 	if m.MembershipStatus == "" {
 		m.MembershipStatus = models.ComputeAllocationMembershipActive
 	}
+	if err := s.defaultMembershipPeriod(ctx, m); err != nil {
+		return nil, err
+	}
 
 	if err := func() error {
 		if err := s.allocMemberships.Create(ctx, tx, m); err != nil {
@@ -86,6 +89,27 @@ func (s *Service) CreateComputeAllocationMembershipTx(ctx context.Context, tx *s
 		return nil, fmt.Errorf("create compute allocation membership: %w", err)
 	}
 	return m, nil
+}
+
+// defaultMembershipPeriod starts an unstarted membership now and ends an unended one with the allocation's last mapping,
+// upcoming ones included. Without mappings the end stays unset, which never expires.
+func (s *Service) defaultMembershipPeriod(ctx context.Context, m *models.ComputeAllocationMembership) error {
+	if m.StartTime.IsZero() {
+		m.StartTime = nowUTC()
+	}
+	if !m.EndTime.IsZero() {
+		return nil
+	}
+	mappings, err := s.resourceMappings.FindByAllocation(ctx, m.ComputeAllocationID)
+	if err != nil {
+		return fmt.Errorf("lookup mappings: %w", err)
+	}
+	for _, mapping := range mappings {
+		if mapping.EndTime.After(m.EndTime) {
+			m.EndTime = mapping.EndTime
+		}
+	}
+	return nil
 }
 
 // GetComputeAllocationMembership retrieves a membership by its ID. Returns
@@ -143,7 +167,15 @@ func (s *Service) ListAllocationsForUser(ctx context.Context, userID string) ([]
 // UpdateComputeAllocationMembership replaces mutable fields of an existing
 // membership. Fields left blank/zero on the supplied record fall back to the
 // stored value (so callers can perform partial updates).
-func (s *Service) UpdateComputeAllocationMembership(ctx context.Context, m *models.ComputeAllocationMembership) (*models.ComputeAllocationMembership, error) {
+func (s *Service) UpdateComputeAllocationMembership(ctx context.Context, m *models.ComputeAllocationMembership) (updated *models.ComputeAllocationMembership, err error) {
+	err = s.inTx(ctx, func(tx *sql.Tx) (err error) {
+		updated, err = s.UpdateComputeAllocationMembershipTx(ctx, tx, m)
+		return
+	})
+	return
+}
+
+func (s *Service) UpdateComputeAllocationMembershipTx(ctx context.Context, tx *sql.Tx, m *models.ComputeAllocationMembership) (*models.ComputeAllocationMembership, error) {
 	if m == nil || m.ID == "" {
 		return nil, fmt.Errorf("%w: compute allocation membership id is required", ErrInvalidInput)
 	}
@@ -170,7 +202,7 @@ func (s *Service) UpdateComputeAllocationMembership(ctx context.Context, m *mode
 		m.MembershipStatus = existing.MembershipStatus
 	}
 
-	if err := s.inTx(ctx, func(tx *sql.Tx) error {
+	if err := func() error {
 		if err := s.allocMemberships.Update(ctx, tx, m); err != nil {
 			return err
 		}
@@ -178,7 +210,7 @@ func (s *Service) UpdateComputeAllocationMembership(ctx context.Context, m *mode
 			return err
 		}
 		return s.eventBus.Publish(ctx, tx, events.ComputeAllocationMembershipUpdateEvent, m)
-	}); err != nil {
+	}(); err != nil {
 		return nil, fmt.Errorf("update compute allocation membership: %w", err)
 	}
 	return m, nil

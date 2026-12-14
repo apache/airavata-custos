@@ -21,6 +21,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"math"
 
 	"github.com/apache/airavata-custos/internal/store"
 	"github.com/apache/airavata-custos/pkg/models"
@@ -218,20 +219,18 @@ func (s *Service) UpdateComputeAllocationChangeRequest(ctx context.Context, req 
 		if diffStatus == "" {
 			diffStatus = models.ComputeAllocationActive
 		}
-		alloc, err := s.allocs.FindByIDTx(ctx, tx, req.ComputeAllocationID, store.UpdateLock)
+		alloc, err := s.allocs.FindByIDTx(ctx, tx, req.ComputeAllocationID, store.NoKeyUpdateLock)
 		if err != nil {
 			return err
 		}
-		if _, err := s.CreateComputeAllocationDiffTx(ctx, tx, &models.ComputeAllocationDiff{
-			ComputeAllocationID: req.ComputeAllocationID,
-			DiffType:            allocationDiffChangeRequestApproved,
-			NewSUAmount:         req.RequestedSUAmount - alloc.InitialSUAmount,
-			Status:              diffStatus,
-			Description:         fmt.Sprintf("Applied approved change request %s", req.ID),
-		}); err != nil {
-			return fmt.Errorf("record approved change request diff: %w", err)
+		if alloc == nil {
+			return ErrNotFound
 		}
-		alloc.InitialSUAmount, alloc.Status = req.RequestedSUAmount, diffStatus
+		target := int64(math.Round(req.RequestedSUAmount))
+		if err := s.setActiveSUsTx(ctx, tx, alloc.ID, target, allocationDiffChangeRequestApproved); err != nil {
+			return fmt.Errorf("apply approved change request: %w", err)
+		}
+		alloc.SUAmount, alloc.Status = target, diffStatus
 		return s.UpdateComputeAllocationTx(ctx, tx, alloc)
 	}); err != nil {
 		return nil, fmt.Errorf("update compute allocation change request: %w", err)

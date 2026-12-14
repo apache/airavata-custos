@@ -102,17 +102,25 @@ With both names empty, it uses the email local part instead of failing.
 A `request_project_create` carries an `AllocationType` and an amount in service units (SUs). The AMIE specification
 (section `notify_project_create`) defines what each type means for the site.
 
-| Type         | No allocation yet                 | Existing allocation                           |
-|--------------|-----------------------------------|-----------------------------------------------|
-| `new`        | create the allocation             | add the SUs                                   |
-| `transfer`   | create, as a supplement           | add the SUs; a negative amount is deducted    |
-| `supplement` | create                            | add the SUs, dates unchanged                  |
-| `renewal`    | create, with the given dates      | replace the SUs and dates from the start date |
-| `extension`  | not expected                      | change the end date only                      |
-| `adjustment` | not expected                      | add or deduct, like a transfer                |
-| `advance`    | create                            | add the SUs                                   |
+A grant has one allocation: the first packet creates it, and any later one reactivates it.
 
 Negative SUs for a project with no allocation is an invalid packet.
+
+A packet applies to its resources' mappings, its SUs split evenly over the resources found in the catalog. A resource's
+current mapping is its active one, else its next to start, else its last to end, so a supplement during a gap lands
+on the renewal. Only mappings active now count toward the allocation's SUs:
+
+| Type        | Mapping                                                                                                |
+|-------------|--------------------------------------------------------------------------------------------------------|
+| `renewal`   | set the SUs and end date of the mapping starting on `StartDate`, else create it; earlier mappings stay |
+| `extension` | set the end date of the current mapping                                                                |
+| any other   | add the SUs to the current mapping, never below 0, else create it with the packet's dates              |
+
+A renewal also moves the end of the allocation's active memberships out to its end. A created mapping without packet
+dates takes the allocation's current period. A renewal needs `StartDate` and `EndDate`, and an extension `EndDate`. A
+renewal starting within a resource's previous period fails and is retried, as a resource's periods must not overlap.
+Each mapping change leaves a diff, typed by the packet. A packet with no resource in the catalog fails and is
+retried, as its SUs have no mapping to go to.
 
 ## Configuration
 
@@ -175,7 +183,7 @@ The connector records Prometheus metrics in the default registry: `amie_packets_
 | Log shows `AMIE credentials not fully provided, skipping AMIE connector` | A credential is empty | Set all three credentials |
 | Project and account packets fail; log warns that the cluster id is not set | No `cluster.id` | Set `cluster.id` or `AMIE_CLUSTER_ID` |
 | A packet sits in `WAITING_APPROVAL` | Its cluster account awaits approval, or its person merge awaits an administrator | Approve or deny the account, merge the users, or resolve the packet |
-| An allocation has no resource | `ResourceList` names no catalog resource | Add the name under `resource_aliases` |
+| A project packet fails: its resources are not in the cluster catalog | `ResourceList` names no catalog resource | Add the resource, or the name under `resource_aliases` |
 | An event is `PERMANENTLY_FAILED` | Three attempts failed | Fix the cause found in the packet's events and audits. The retry route returns `501` |
 
 ## Development

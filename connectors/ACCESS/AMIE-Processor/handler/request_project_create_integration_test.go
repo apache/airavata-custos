@@ -74,6 +74,7 @@ func TestRequestProjectCreate_HappyPath(t *testing.T) {
 	audit := newTestAuditService(database)
 	amie := &fakeAmieClient{}
 	h := NewRequestProjectCreateHandler(svc, testClusterID, amie, audit, nil)
+	seedPacketResource(t, svc)
 
 	if err := runHandlerInTx(t, database, func(ctx context.Context, tx *sql.Tx) error {
 		return h.Handle(ctx, tx, map[string]any{"type": pkt.Type, "body": body}, pkt, "")
@@ -101,9 +102,8 @@ func TestRequestProjectCreate_HappyPath(t *testing.T) {
 	if got := countRows(t, database, "compute_allocations"); got != 1 {
 		t.Errorf("compute_allocations: got %d, want 1", got)
 	}
-	// Unregistered packet resources create no mapping and do not fail the packet.
-	if got := countRows(t, database, "compute_allocation_resource_mappings"); got != 0 {
-		t.Errorf("compute_allocation_resource_mappings: got %d, want 0 (resource not in catalog)", got)
+	if got := countRows(t, database, "compute_allocation_resource_mappings"); got != 1 {
+		t.Errorf("compute_allocation_resource_mappings: got %d, want 1", got)
 	}
 
 	var org struct {
@@ -179,21 +179,21 @@ func TestRequestProjectCreate_HappyPath(t *testing.T) {
 	}
 
 	var alloc struct {
-		ProjectID        string  `db:"project_id"`
-		Name             string  `db:"name"`
-		InitialSUAmount  float64 `db:"initial_su_amount"`
-		ComputeClusterID string  `db:"compute_cluster_id"`
+		ProjectID        string `db:"project_id"`
+		Name             string `db:"name"`
+		SUAmount         int64  `db:"su_amount"`
+		ComputeClusterID string `db:"compute_cluster_id"`
 	}
 	if err := database.Get(&alloc,
-		"SELECT project_id, name, initial_su_amount, compute_cluster_id FROM compute_allocations LIMIT 1",
+		"SELECT project_id, name, su_amount, compute_cluster_id FROM compute_allocations_with_period LIMIT 1",
 	); err != nil {
 		t.Fatalf("read allocation: %v", err)
 	}
 	if alloc.ProjectID != proj.ID {
 		t.Errorf("allocation.project_id: got %q, want %q", alloc.ProjectID, proj.ID)
 	}
-	if alloc.InitialSUAmount != 1000 {
-		t.Errorf("allocation.initial_su_amount: got %g, want 1000", alloc.InitialSUAmount)
+	if alloc.SUAmount != 1000 {
+		t.Errorf("allocation.su_amount: got %d, want 1000", alloc.SUAmount)
 	}
 	if alloc.ComputeClusterID != testClusterID {
 		t.Errorf("allocation.compute_cluster_id: got %q, want %q", alloc.ComputeClusterID, testClusterID)
@@ -256,6 +256,7 @@ func TestRequestProjectCreate_SupplementIsIdempotent(t *testing.T) {
 	audit := newTestAuditService(database)
 	amie := &fakeAmieClient{}
 	h := NewRequestProjectCreateHandler(svc, testClusterID, amie, audit, nil)
+	seedPacketResource(t, svc)
 
 	if err := runHandlerInTx(t, database, func(ctx context.Context, tx *sql.Tx) error {
 		return h.Handle(ctx, tx, map[string]any{"type": firstPkt.Type, "body": first}, firstPkt, "")
@@ -281,112 +282,30 @@ func TestRequestProjectCreate_SupplementIsIdempotent(t *testing.T) {
 	if got := countRows(t, database, "compute_allocations"); got != 1 {
 		t.Errorf("compute_allocations after supplement: got %d, want 1 (no second base allocation)", got)
 	}
-	if got := countRows(t, database, "compute_allocation_diffs"); got != 1 {
-		t.Errorf("compute_allocation_diffs: got %d, want 1 (supplement records a diff)", got)
-	}
-
-	var diff struct {
-		DiffType    string  `db:"diff_type"`
-		NewSUAmount float64 `db:"new_su_amount"`
-	}
-	if err := database.Get(&diff,
-		"SELECT diff_type, new_su_amount FROM compute_allocation_diffs LIMIT 1",
-	); err != nil {
-		t.Fatalf("read diff: %v", err)
-	}
-	if diff.DiffType != "SUPPLEMENT" {
-		t.Errorf("diff.diff_type: got %q, want SUPPLEMENT", diff.DiffType)
-	}
-	if diff.NewSUAmount != 500 {
-		t.Errorf("diff.new_su_amount: got %g, want 500 (this packet's delta only, not cumulative)", diff.NewSUAmount)
-	}
-	if got := allocationAfter(t, database); got.InitialSUAmount != 1500 {
-		t.Errorf("initial_su_amount: got %g, want 1500", got.InitialSUAmount)
+	if got := allocationAfter(t, database); got.SUAmount != 1500 {
+		t.Errorf("su_amount: got %d, want 1500", got.SUAmount)
 	}
 }
 
-// deliverTwice runs the base project packet, then a second one for the same grant with the given fields changed.
-func deliverTwice(t *testing.T, changes map[string]any) (*sqlx.DB, *coreservice.Service) {
+// seedPacketResource registers the base packet's resource in the cluster catalog.
+func seedPacketResource(t *testing.T, svc *coreservice.Service) {
 	t.Helper()
-	database := setupTestDB(t)
-	svc := newTestCoreService(database)
-	h := NewRequestProjectCreateHandler(svc, testClusterID, &fakeAmieClient{}, newTestAuditService(database), nil)
-
-	second := baseRPCBody()
-	for k, v := range changes {
-		second[k] = v
+	if _, err := svc.CreateComputeClusterResource(context.Background(), &models.ComputeClusterResource{
+		Name: "compute.access-ci.org", ResourceType: "slurm", ComputeClusterID: testClusterID,
+	}); err != nil {
+		t.Fatalf("seed catalog resource: %v", err)
 	}
-	for _, body := range []map[string]any{baseRPCBody(), second} {
-		pkt := insertPacket(t, database, "request_project_create", body)
-		if err := runHandlerInTx(t, database, func(ctx context.Context, tx *sql.Tx) error {
-			return h.Handle(ctx, tx, map[string]any{"type": pkt.Type, "body": body}, pkt, "")
-		}); err != nil {
-			t.Fatalf("Handle: %v", err)
-		}
-	}
-	return database, svc
 }
 
 func allocationAfter(t *testing.T, database *sqlx.DB) models.ComputeAllocation {
 	t.Helper()
 	var a models.ComputeAllocation
 	if err := database.Get(&a,
-		"SELECT id, initial_su_amount, start_time, end_time FROM compute_allocations LIMIT 1",
+		"SELECT id, su_amount, start_time, end_time FROM compute_allocations_with_period LIMIT 1",
 	); err != nil {
 		t.Fatalf("read allocation: %v", err)
 	}
 	return a
-}
-
-// Make sure a renewal replaces the SUs and the dates, so usage from the
-// earlier period stops counting and usage up to the new end date counts exactly.
-func TestRequestProjectCreate_RenewalReplacesGrant(t *testing.T) {
-	database, svc := deliverTwice(t, map[string]any{
-		"AllocationType":        "renewal",
-		"RecordID":              "rec-bl-001-renew",
-		"ServiceUnitsAllocated": "2000",
-		"StartDate":             "2027-01-01",
-		"EndDate":               "2028-01-01",
-	})
-
-	got := allocationAfter(t, database)
-	if got.InitialSUAmount != 2000 {
-		t.Errorf("initial_su_amount: got %g, want 2000", got.InitialSUAmount)
-	}
-	if got.StartTime.UTC().Format("2006-01-02") != "2027-01-01" || got.EndTime.UTC().Format("2006-01-02") != "2028-01-01" {
-		t.Errorf("dates: got %s to %s, want 2027-01-01 to 2028-01-01", got.StartTime, got.EndTime)
-	}
-
-	if _, err := database.Exec(
-		`INSERT INTO compute_allocation_usages (id, compute_allocation_id, used_su_amount, calculated_time)
-		 VALUES ('old-usage', $1, 800, '2026-06-01'), ('new-usage', $1, 0.25, '2028-01-01 23:00:00+00')`, got.ID); err != nil {
-		t.Fatalf("insert usage: %v", err)
-	}
-	used, err := svc.GetTotalSUUsageForAllocation(context.Background(), got.ID)
-	if err != nil {
-		t.Fatalf("usage: %v", err)
-	}
-	if used != 0.25 {
-		t.Errorf("usage after renewal: got %g, want 0.25", used)
-	}
-}
-
-// Make sure an extension moves only the end date and leaves the SUs alone.
-func TestRequestProjectCreate_ExtensionMovesEndDate(t *testing.T) {
-	database, _ := deliverTwice(t, map[string]any{
-		"AllocationType":        "extension",
-		"RecordID":              "rec-bl-001-ext",
-		"ServiceUnitsAllocated": "0",
-		"EndDate":               "2027-06-01",
-	})
-
-	got := allocationAfter(t, database)
-	if got.InitialSUAmount != 1000 {
-		t.Errorf("initial_su_amount: got %g, want 1000", got.InitialSUAmount)
-	}
-	if got.EndTime.UTC().Format("2006-01-02") != "2027-06-01" {
-		t.Errorf("end date: got %s, want 2027-06-01", got.EndTime)
-	}
 }
 
 // Make sure a project packet for an inactivated project sets the project, its
@@ -429,20 +348,6 @@ func TestRequestProjectCreate_ReactivatesInactiveProject(t *testing.T) {
 	}
 }
 
-// Make sure a negative transfer deducts its exact amount, fraction included,
-// from the existing allocation.
-func TestRequestProjectCreate_NegativeTransferDeducts(t *testing.T) {
-	database, _ := deliverTwice(t, map[string]any{
-		"AllocationType":        "transfer",
-		"RecordID":              "rec-bl-001-out",
-		"ServiceUnitsAllocated": "-300.5",
-	})
-
-	if got := allocationAfter(t, database); got.InitialSUAmount != 699.5 {
-		t.Errorf("initial_su_amount: got %g, want 699.5", got.InitialSUAmount)
-	}
-}
-
 // Make sure a project create links a PI who already exists with the same email,
 // taking the ACCESS organization and name rather than failing with the duplicate entry error.
 func TestRequestProjectCreate_LinksExistingPIByEmail(t *testing.T) {
@@ -459,6 +364,7 @@ func TestRequestProjectCreate_LinksExistingPIByEmail(t *testing.T) {
 		t.Fatalf("create user: %v", err)
 	}
 
+	seedPacketResource(t, svc)
 	pkt := insertPacket(t, database, "request_project_create", body)
 	h := NewRequestProjectCreateHandler(svc, testClusterID, &fakeAmieClient{}, newTestAuditService(database), nil)
 	if err := runHandlerInTx(t, database, func(ctx context.Context, tx *sql.Tx) error {
@@ -545,6 +451,7 @@ func TestRequestProjectCreate_ReplyFailurePropagates(t *testing.T) {
 	audit := newTestAuditService(database)
 	amie := &fakeAmieClient{FailWith: errors.New("simulated AMIE outage")}
 	h := NewRequestProjectCreateHandler(svc, testClusterID, amie, audit, nil)
+	seedPacketResource(t, svc)
 
 	err := runHandlerInTx(t, database, func(ctx context.Context, tx *sql.Tx) error {
 		return h.Handle(ctx, tx, map[string]any{"type": pkt.Type, "body": body}, pkt, "")
@@ -562,7 +469,7 @@ func TestRequestProjectCreate_ReplyFailurePropagates(t *testing.T) {
 }
 
 // TestRequestProjectCreate_AttachesRegisteredResources asserts a catalog-registered
-// packet resource is mapped with no caps and not duplicated on re-delivery.
+// packet resource is mapped once and not duplicated on re-delivery.
 func TestRequestProjectCreate_AttachesRegisteredResources(t *testing.T) {
 	database := setupTestDB(t)
 
@@ -599,10 +506,6 @@ func TestRequestProjectCreate_AttachesRegisteredResources(t *testing.T) {
 	}
 	if mapping.ComputeClusterResourceID != resource.ID {
 		t.Errorf("mapping.resource_id: got %q, want %q", mapping.ComputeClusterResourceID, resource.ID)
-	}
-	// The packet carries no native amounts; the SU budget is the limit.
-	if mapping.SUAmount != 0 {
-		t.Errorf("mapping cap: got %d, want 0", mapping.SUAmount)
 	}
 	if got := countAuditActions(t, database, pkt.ID, model.AuditAttachResource); got != 1 {
 		t.Errorf("audit ATTACH_RESOURCE: got %d, want 1", got)
@@ -659,12 +562,14 @@ func TestRequestProjectCreate_AttachesEveryAliasedResource(t *testing.T) {
 	}
 }
 
-// Make sure a repeat packet attaches a missing resource and creates a missing
-// PI membership inside the packet tx, which holds a lock on the allocation row.
+// Make sure a repeat packet creates a missing PI membership inside the packet
+// tx, which holds a lock on the allocation row.
 func TestRequestProjectCreate_RepeatCompletesAllocation(t *testing.T) {
 	database := setupTestDB(t)
 	svc := newTestCoreService(database)
 	h := NewRequestProjectCreateHandler(svc, testClusterID, &fakeAmieClient{}, newTestAuditService(database), nil)
+
+	seedPacketResource(t, svc)
 
 	first := baseRPCBody()
 	firstPkt := insertPacket(t, database, "request_project_create", first)
@@ -672,11 +577,6 @@ func TestRequestProjectCreate_RepeatCompletesAllocation(t *testing.T) {
 		return h.Handle(ctx, tx, map[string]any{"type": firstPkt.Type, "body": first}, firstPkt, "")
 	}); err != nil {
 		t.Fatalf("first Handle: %v", err)
-	}
-	if _, err := svc.CreateComputeClusterResource(context.Background(), &models.ComputeClusterResource{
-		Name: "compute.access-ci.org", ResourceType: "slurm", ComputeClusterID: testClusterID,
-	}); err != nil {
-		t.Fatalf("seed catalog resource: %v", err)
 	}
 	// As left by a first delivery before allocations were created in the packet tx.
 	if _, err := database.Exec("DELETE FROM compute_allocation_memberships"); err != nil {
@@ -702,8 +602,10 @@ func TestRequestProjectCreate_RepeatCompletesAllocation(t *testing.T) {
 // failed after creating the allocation.
 func TestRequestProjectCreate_RetryAfterFailureGrantsOnce(t *testing.T) {
 	database := setupTestDB(t)
+	svc := newTestCoreService(database)
 	amie := &fakeAmieClient{FailWith: errors.New("simulated AMIE outage")}
-	h := NewRequestProjectCreateHandler(newTestCoreService(database), testClusterID, amie, newTestAuditService(database), nil)
+	h := NewRequestProjectCreateHandler(svc, testClusterID, amie, newTestAuditService(database), nil)
+	seedPacketResource(t, svc)
 
 	body := baseRPCBody()
 	pkt := insertPacket(t, database, "request_project_create", body)
@@ -720,8 +622,8 @@ func TestRequestProjectCreate_RetryAfterFailureGrantsOnce(t *testing.T) {
 		t.Fatalf("retry Handle: %v", err)
 	}
 
-	if got := allocationAfter(t, database); got.InitialSUAmount != 1000 {
-		t.Errorf("initial_su_amount: got %g, want 1000", got.InitialSUAmount)
+	if got := allocationAfter(t, database); got.SUAmount != 1000 {
+		t.Errorf("su_amount: got %d, want 1000", got.SUAmount)
 	}
 }
 

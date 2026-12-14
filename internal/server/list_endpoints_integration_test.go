@@ -169,9 +169,9 @@ func TestListResourceSummaries_ReturnsAggregates(t *testing.T) {
 	if found.RateCount != 2 {
 		t.Errorf("rate_count: got %d, want 2", found.RateCount)
 	}
-	if found.AllocationCount != 0 || found.TotalAllocated != 0 || found.TotalUsedSU != 0 {
+	if found.AllocationCount != 0 || found.AllocatedSUAmount != 0 || found.UsedSUAmount != 0 {
 		t.Errorf("expected zero allocation aggregates, got count=%d allocated=%d used=%f",
-			found.AllocationCount, found.TotalAllocated, found.TotalUsedSU)
+			found.AllocationCount, found.AllocatedSUAmount, found.UsedSUAmount)
 	}
 }
 

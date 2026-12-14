@@ -71,7 +71,7 @@ func (s *pgStorageStore) List(ctx context.Context) ([]models.Storage, error) {
 	err := s.db.SelectContext(ctx, &storages, `SELECT s.*, cu.local_username AS username, a.name AS allocation_name, a.start_time, a.end_time
 		FROM storages s
 		LEFT JOIN compute_cluster_users cu ON cu.id = s.compute_cluster_user_id
-		LEFT JOIN compute_allocations a ON a.id = s.allocation_id
+		LEFT JOIN compute_allocations_with_period a ON a.id = s.allocation_id
 		ORDER BY s.status <> 'pending_deletion', s.path`)
 	return storages, err
 }

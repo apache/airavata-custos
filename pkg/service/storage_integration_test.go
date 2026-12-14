@@ -70,7 +70,7 @@ func newStorageAllocation(t *testing.T, svc *Service, database *sqlx.DB, cluster
 		projectID = project.ID
 	}
 	alloc, err := svc.CreateComputeAllocation(ctx(), &models.ComputeAllocation{
-		Name: "Grant", ProjectID: projectID, ComputeClusterID: clusterID, Status: status, StartTime: time.Now(), EndTime: time.Now().AddDate(1, 0, 0),
+		Name: "Grant", ProjectID: projectID, ComputeClusterID: clusterID, Status: status,
 	})
 	if err != nil {
 		t.Fatalf("create allocation: %v", err)

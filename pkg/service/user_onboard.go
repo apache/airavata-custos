@@ -285,14 +285,16 @@ func (s *Service) OnboardUser(ctx context.Context, in OnboardUserInput) (*models
 		}
 
 		if alloc != nil {
-			if err := s.allocMemberships.Create(ctx, tx, &models.ComputeAllocationMembership{
+			membership := &models.ComputeAllocationMembership{
 				ID:                  newID(),
 				ComputeAllocationID: alloc.ID,
 				UserID:              created.ID,
-				StartTime:           alloc.StartTime,
-				EndTime:             alloc.EndTime,
 				MembershipStatus:    models.ComputeAllocationMembershipActive,
-			}); err != nil {
+			}
+			if err := s.defaultMembershipPeriod(ctx, membership); err != nil {
+				return err
+			}
+			if err := s.allocMemberships.Create(ctx, tx, membership); err != nil {
 				return fmt.Errorf("create allocation membership: %w", err)
 			}
 		}

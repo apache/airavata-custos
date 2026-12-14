@@ -92,9 +92,8 @@ func (h *RequestProjectReactivateHandler) Handle(ctx context.Context, tx *sql.Tx
 }
 
 // reactivateAllocationsAndPI flips every ComputeAllocation under the project
-// back to ACTIVE, writes a status-change Diff per allocation, and reactivates
-// only the PI's membership on each allocation. Other members stay INACTIVE
-// until their own request_account_reactivate arrives.
+// back to ACTIVE, and reactivates only the PI's membership on each allocation.
+// Other members stay INACTIVE until their own request_account_reactivate arrives.
 func (h *RequestProjectReactivateHandler) reactivateAllocationsAndPI(ctx context.Context, tx *sql.Tx, packet *model.Packet, eventID string, project *models.Project) error {
 	allocations, err := h.svc.ListComputeAllocationsByProject(ctx, project.ID)
 	if err != nil {
@@ -104,14 +103,6 @@ func (h *RequestProjectReactivateHandler) reactivateAllocationsAndPI(ctx context
 		a.Status = models.ComputeAllocationActive
 		if err := h.svc.UpdateComputeAllocationTx(ctx, tx, &a); err != nil {
 			return fmt.Errorf("reactivate allocation %s: %w", a.ID, err)
-		}
-		if _, err := h.svc.CreateComputeAllocationDiffTx(ctx, tx, &models.ComputeAllocationDiff{
-			ComputeAllocationID: a.ID,
-			DiffType:            allocationStatusChangeDiff,
-			Status:              models.ComputeAllocationActive,
-			Description:         "Reactivated by AMIE request_project_reactivate",
-		}); err != nil {
-			return fmt.Errorf("record reactivate diff for %s: %w", a.ID, err)
 		}
 		if project.ProjectPIID == "" {
 			continue

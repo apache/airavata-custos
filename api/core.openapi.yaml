@@ -27,7 +27,7 @@ definitions:
     properties:
       compute_allocation_id:
         type: string
-      total_su_amount:
+      used_su_amount:
         type: number
     type: object
   AuditEvent:
@@ -130,6 +130,7 @@ definitions:
         description: The ID of the compute cluster where the allocation is provisioned.
         type: string
       end_time:
+        readOnly: true
         type: string
       group_provisioned_at:
         description: When the group gained its first member and so reached the cluster;
@@ -137,9 +138,6 @@ definitions:
         type: string
       id:
         type: string
-      initial_su_amount:
-        description: The allocation's SU budget, exactly as the source granted it.
-        type: number
       name:
         type: string
       posix_group:
@@ -148,11 +146,17 @@ definitions:
       project_id:
         type: string
       start_time:
+        description: Active mappings' date span.
+        readOnly: true
         type: string
       status:
         allOf:
         - $ref: '#/definitions/ComputeAllocationStatus'
         description: ACTIVE, INACTIVE, DELETED, etc.
+      su_amount:
+        description: Active mappings' SU sum.
+        readOnly: true
+        type: integer
     type: object
   ComputeAllocationChangeRequest:
     properties:
@@ -200,31 +204,6 @@ definitions:
         type: string
       timestamp:
         description: The time when the event occurred.
-        type: string
-    type: object
-  ComputeAllocationDiff:
-    properties:
-      compute_allocation_id:
-        type: string
-      description:
-        description: Optional description of the diff, e.g., "SU usage updated based
-          on job completion", "Allocation marked as INACTIVE due to end time reached",
-          etc.
-        type: string
-      diff_type:
-        description: '"USAGE_UPDATE", "ALLOCATION_STATUS_CHANGE", etc.'
-        type: string
-      id:
-        type: string
-      new_su_amount:
-        description: The signed SU change.
-        type: number
-      status:
-        allOf:
-        - $ref: '#/definitions/ComputeAllocationStatus'
-        description: ACTIVE, INACTIVE, DELETED, etc.
-      timestamp:
-        description: The time when the diff was generated.
         type: string
     type: object
   ComputeAllocationListResponse:
@@ -281,10 +260,35 @@ definitions:
         type: string
       compute_cluster_resource_id:
         type: string
+      end_time:
+        type: string
       id:
+        type: string
+      start_time:
         type: string
       su_amount:
         description: Amount of the allocation's SUs assigned to this resource.
+        type: integer
+    type: object
+  ComputeAllocationResourceMappingDiff:
+    properties:
+      compute_allocation_resource_mapping_id:
+        type: string
+      compute_cluster_resource_id:
+        description: The mapping's resource.
+        type: string
+      created_at:
+        type: string
+      diff_type:
+        description: E.g. SUPPLEMENT or ADJUSTMENT.
+        type: string
+      end_time:
+        type: string
+      id:
+        type: string
+      start_time:
+        type: string
+      su_amount_delta:
         type: integer
     type: object
   ComputeAllocationStatus:
@@ -369,6 +373,8 @@ definitions:
     type: object
   ComputeClusterResourceSummary:
     properties:
+      allocated_su_amount:
+        type: integer
       allocation_count:
         type: integer
       compute_cluster_id:
@@ -386,9 +392,7 @@ definitions:
       resource_type:
         description: 'The connector that fulfils the resource: slurm'
         type: string
-      total_allocated:
-        type: integer
-      total_used_su:
+      used_su_amount:
         type: number
     type: object
   ComputeClusterUser:
@@ -1066,7 +1070,7 @@ definitions:
     properties:
       compute_allocation_id:
         type: string
-      total_su_amount:
+      used_su_amount:
         type: number
       user_id:
         type: string
@@ -1231,6 +1235,10 @@ definitions:
   attachResourceRequest:
     properties:
       compute_cluster_resource_id:
+        type: string
+      end_time:
+        type: string
+      start_time:
         type: string
       su_amount:
         type: integer
@@ -1401,10 +1409,21 @@ definitions:
     type: object
   setAllocationResourcesRequest:
     properties:
+      end_time:
+        type: string
       resource_ids:
         items:
           type: string
         type: array
+      start_time:
+        description: Dates of attached resources.
+        type: string
+      su_amounts:
+        additionalProperties:
+          format: int64
+          type: integer
+        description: SUs per attached resource ID.
+        type: object
     type: object
   updateAllocationResourceMappingRequest:
     properties:
@@ -1976,55 +1995,6 @@ paths:
       summary: Get the most recent event for a change request
       tags:
       - Change Request Events
-  /compute-allocation-diffs/{id}:
-    delete:
-      parameters:
-      - description: Diff ID
-        in: path
-        name: id
-        required: true
-        type: string
-      responses:
-        "204":
-          description: No Content
-        "404":
-          description: Not Found
-          schema:
-            properties:
-              error:
-                type: string
-            type: object
-      security:
-      - BearerAuth: []
-      summary: Delete a compute allocation diff
-      tags:
-      - Compute Allocation Diffs
-    get:
-      parameters:
-      - description: Diff ID
-        in: path
-        name: id
-        required: true
-        type: string
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/ComputeAllocationDiff'
-        "404":
-          description: Not Found
-          schema:
-            properties:
-              error:
-                type: string
-            type: object
-      security:
-      - BearerAuth: []
-      summary: Get a compute allocation diff
-      tags:
-      - Compute Allocation Diffs
   /compute-allocation-memberships/{id}:
     delete:
       parameters:
@@ -2168,6 +2138,13 @@ paths:
             $ref: '#/definitions/ComputeAllocationMembershipResourceQuota'
         "400":
           description: Bad Request
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+        "404":
+          description: Not Found
           schema:
             properties:
               error:
@@ -2570,105 +2547,6 @@ paths:
       summary: Create a compute allocation change request
       tags:
       - Compute Allocation Change Requests
-  /compute-allocations/{id}/diffs:
-    get:
-      parameters:
-      - description: Compute allocation ID
-        in: path
-        name: id
-        required: true
-        type: string
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            items:
-              $ref: '#/definitions/ComputeAllocationDiff'
-            type: array
-        "404":
-          description: Not Found
-          schema:
-            properties:
-              error:
-                type: string
-            type: object
-      security:
-      - BearerAuth: []
-      summary: List diffs for a compute allocation
-      tags:
-      - Compute Allocation Diffs
-    post:
-      consumes:
-      - application/json
-      description: Records a discrete change against a compute allocation (e.g. USAGE_UPDATE
-        or ALLOCATION_STATUS_CHANGE).
-      parameters:
-      - description: Compute allocation ID
-        in: path
-        name: id
-        required: true
-        type: string
-      - description: Diff payload
-        in: body
-        name: request
-        required: true
-        schema:
-          $ref: '#/definitions/ComputeAllocationDiff'
-      produces:
-      - application/json
-      responses:
-        "201":
-          description: Created
-          schema:
-            $ref: '#/definitions/ComputeAllocationDiff'
-        "400":
-          description: Bad Request
-          schema:
-            properties:
-              error:
-                type: string
-            type: object
-        "404":
-          description: Not Found
-          schema:
-            properties:
-              error:
-                type: string
-            type: object
-      security:
-      - BearerAuth: []
-      summary: Create a compute allocation diff
-      tags:
-      - Compute Allocation Diffs
-  /compute-allocations/{id}/diffs/latest:
-    get:
-      parameters:
-      - description: Compute allocation ID
-        in: path
-        name: id
-        required: true
-        type: string
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/ComputeAllocationDiff'
-        "404":
-          description: Not Found
-          schema:
-            properties:
-              error:
-                type: string
-            type: object
-      security:
-      - BearerAuth: []
-      summary: Get the most recent diff for a compute allocation
-      tags:
-      - Compute Allocation Diffs
   /compute-allocations/{id}/memberships:
     get:
       description: Callers without the allocations read privilege must hold a membership
@@ -2741,6 +2619,35 @@ paths:
       summary: Create a compute allocation membership
       tags:
       - Compute Allocation Memberships
+  /compute-allocations/{id}/resource-mapping-diffs:
+    get:
+      parameters:
+      - description: Compute allocation ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/ComputeAllocationResourceMappingDiff'
+            type: array
+        "404":
+          description: Not Found
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: List diffs for a compute allocation
+      tags:
+      - Compute Allocation Diffs
   /compute-allocations/{id}/resources:
     get:
       description: Callers without the allocations read privilege must hold a membership
@@ -2783,7 +2690,7 @@ paths:
       consumes:
       - application/json
       description: Creates a mapping between a compute allocation and a resource (partition)
-        with a specific amount.
+        with a specific amount for start_time to end_time.
       parameters:
       - description: Compute allocation ID
         in: path
@@ -2863,6 +2770,7 @@ paths:
       - Compute Cluster Resources
   /compute-allocations/{id}/resources/{resourceId}:
     delete:
+      description: Acts on the resource's current mapping.
       parameters:
       - description: Compute allocation ID
         in: path
@@ -2892,6 +2800,7 @@ paths:
     put:
       consumes:
       - application/json
+      description: Acts on the resource's current mapping.
       parameters:
       - description: Compute allocation ID
         in: path

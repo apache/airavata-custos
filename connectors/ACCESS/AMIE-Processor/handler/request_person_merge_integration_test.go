@@ -138,10 +138,10 @@ func seedMergeUsers(t *testing.T, database *sqlx.DB) mergeTestUsers {
 	startTime := time.Now().UTC()
 	endTime := startTime.Add(365 * 24 * time.Hour)
 	exec(`INSERT INTO compute_allocations
-	          (id, project_id, name, status, compute_cluster_id, initial_su_amount, start_time, end_time)
-	      VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+	          (id, project_id, name, status, compute_cluster_id)
+	      VALUES ($1, $2, $3, $4, $5)`,
 		out.allocationID, out.survivingProject, "TG-SURV-001-alloc",
-		string(models.ComputeAllocationActive), testClusterID, int64(1000), startTime, endTime)
+		string(models.ComputeAllocationActive), testClusterID)
 
 	exec(`INSERT INTO compute_allocation_memberships
 	          (id, compute_allocation_id, user_id, start_time, end_time, membership_status)

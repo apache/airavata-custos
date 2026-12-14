@@ -38,12 +38,12 @@ func NewComputeAllocationStore(db *sqlx.DB) ComputeAllocationStore {
 	return &pgComputeAllocationStore{db: db}
 }
 
-const computeAllocationColumns = `id, project_id, name, status, compute_cluster_id, initial_su_amount, start_time, end_time, posix_group, group_provisioned_at`
+const computeAllocationColumns = `id, project_id, name, status, compute_cluster_id, su_amount, start_time, end_time, posix_group, group_provisioned_at`
 
 func (s *pgComputeAllocationStore) FindByID(ctx context.Context, id string) (*models.ComputeAllocation, error) {
 	var a models.ComputeAllocation
 	err := s.db.GetContext(ctx, &a,
-		`SELECT `+computeAllocationColumns+` FROM compute_allocations WHERE id = $1`, id)
+		`SELECT `+computeAllocationColumns+` FROM compute_allocations_with_period WHERE id = $1`, id)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, nil
@@ -56,7 +56,7 @@ func (s *pgComputeAllocationStore) FindByID(ctx context.Context, id string) (*mo
 func (s *pgComputeAllocationStore) FindByIDTx(ctx context.Context, tx *sql.Tx, id string, lock RowLock) (*models.ComputeAllocation, error) {
 	var r models.ComputeAllocation
 	err := (&sqlx.Tx{Tx: tx, Mapper: s.db.Mapper}).GetContext(ctx, &r,
-		`SELECT `+computeAllocationColumns+` FROM compute_allocations WHERE id = $1 `+string(lock), id)
+		`SELECT `+computeAllocationColumns+` FROM compute_allocations_with_period WHERE id = $1 `+string(lock), id)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -69,7 +69,7 @@ func (s *pgComputeAllocationStore) FindByIDTx(ctx context.Context, tx *sql.Tx, i
 func (s *pgComputeAllocationStore) FindByProject(ctx context.Context, projectID string) ([]models.ComputeAllocation, error) {
 	var allocs []models.ComputeAllocation
 	err := s.db.SelectContext(ctx, &allocs,
-		`SELECT `+computeAllocationColumns+` FROM compute_allocations WHERE project_id = $1`, projectID)
+		`SELECT `+computeAllocationColumns+` FROM compute_allocations_with_period WHERE project_id = $1`, projectID)
 	if err != nil {
 		return nil, err
 	}
@@ -79,7 +79,7 @@ func (s *pgComputeAllocationStore) FindByProject(ctx context.Context, projectID 
 func (s *pgComputeAllocationStore) FindByCluster(ctx context.Context, clusterID string) ([]models.ComputeAllocation, error) {
 	var allocs []models.ComputeAllocation
 	err := s.db.SelectContext(ctx, &allocs,
-		`SELECT `+computeAllocationColumns+` FROM compute_allocations WHERE compute_cluster_id = $1`, clusterID)
+		`SELECT `+computeAllocationColumns+` FROM compute_allocations_with_period WHERE compute_cluster_id = $1`, clusterID)
 	if err != nil {
 		return nil, err
 	}
@@ -89,7 +89,7 @@ func (s *pgComputeAllocationStore) FindByCluster(ctx context.Context, clusterID 
 func (s *pgComputeAllocationStore) FindByClusterTx(ctx context.Context, tx *sql.Tx, clusterID string) ([]models.ComputeAllocation, error) {
 	var allocs []models.ComputeAllocation
 	err := (&sqlx.Tx{Tx: tx, Mapper: s.db.Mapper}).SelectContext(ctx, &allocs,
-		`SELECT `+computeAllocationColumns+` FROM compute_allocations WHERE compute_cluster_id = $1`, clusterID)
+		`SELECT `+computeAllocationColumns+` FROM compute_allocations_with_period WHERE compute_cluster_id = $1`, clusterID)
 	if err != nil {
 		return nil, err
 	}
@@ -98,20 +98,18 @@ func (s *pgComputeAllocationStore) FindByClusterTx(ctx context.Context, tx *sql.
 
 func (s *pgComputeAllocationStore) Create(ctx context.Context, tx *sql.Tx, a *models.ComputeAllocation) error {
 	_, err := tx.ExecContext(ctx,
-		`INSERT INTO compute_allocations (`+computeAllocationColumns+`)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
-		a.ID, a.ProjectID, a.Name, string(a.Status), a.ComputeClusterID, a.InitialSUAmount, a.StartTime, a.EndTime, a.PosixGroup, a.GroupProvisionedAt)
+		`INSERT INTO compute_allocations (id, project_id, name, status, compute_cluster_id, posix_group, group_provisioned_at)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+		a.ID, a.ProjectID, a.Name, string(a.Status), a.ComputeClusterID, a.PosixGroup, a.GroupProvisionedAt)
 	return err
 }
 
 func (s *pgComputeAllocationStore) Update(ctx context.Context, tx *sql.Tx, a *models.ComputeAllocation) error {
 	_, err := tx.ExecContext(ctx,
 		`UPDATE compute_allocations
-		 SET project_id = $1, name = $2, status = $3, compute_cluster_id = $4,
-		     initial_su_amount = $5, start_time = $6, end_time = $7
-		 WHERE id = $8`,
-		a.ProjectID, a.Name, string(a.Status), a.ComputeClusterID,
-		a.InitialSUAmount, a.StartTime, a.EndTime, a.ID)
+		 SET project_id = $1, name = $2, status = $3, compute_cluster_id = $4
+		 WHERE id = $5`,
+		a.ProjectID, a.Name, string(a.Status), a.ComputeClusterID, a.ID)
 	return err
 }
 
@@ -130,11 +128,11 @@ func (s *pgComputeAllocationStore) MarkGroupProvisioned(ctx context.Context, tx 
 func (s *pgComputeAllocationStore) FindByParticipant(ctx context.Context, userID string) ([]models.ComputeAllocation, error) {
 	var rows []models.ComputeAllocation
 	err := s.db.SelectContext(ctx, &rows,
-		`SELECT `+computeAllocationColumns+` FROM compute_allocations a
+		`SELECT `+computeAllocationColumns+` FROM compute_allocations_with_period a
 		  WHERE EXISTS (SELECT 1 FROM project_roles r
 		                 WHERE r.user_id = $1 AND r.project_id = a.project_id
 		                   AND (r.compute_allocation_id IS NULL OR r.compute_allocation_id = a.id))
-		  ORDER BY start_time DESC`, userID)
+		  ORDER BY start_time DESC NULLS LAST`, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -180,8 +178,8 @@ func (s *pgComputeAllocationStore) List(ctx context.Context, f AllocationListFil
 	if err := s.db.GetContext(ctx, &total, s.db.Rebind(`SELECT COUNT(*) FROM compute_allocations`+clause), args...); err != nil {
 		return nil, 0, err
 	}
-	query := `SELECT ` + computeAllocationColumns + ` FROM compute_allocations` + clause +
-		` ORDER BY start_time DESC LIMIT ? OFFSET ?`
+	query := `SELECT ` + computeAllocationColumns + ` FROM compute_allocations_with_period` + clause +
+		` ORDER BY start_time DESC NULLS LAST LIMIT ? OFFSET ?`
 	args = append(args, f.Limit, f.Offset)
 	var rows []models.ComputeAllocation
 	if err := s.db.SelectContext(ctx, &rows, s.db.Rebind(query), args...); err != nil {
