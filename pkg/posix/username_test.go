@@ -156,14 +156,3 @@ func TestValidChosen(t *testing.T) {
 		}
 	}
 }
-
-func TestPrefix(t *testing.T) {
-	t.Setenv("POSIX_USERNAME_PREFIX", "")
-	if got := Prefix(); got != "custos" {
-		t.Errorf("default = %q, want %q", got, "custos")
-	}
-	t.Setenv("POSIX_USERNAME_PREFIX", "alt")
-	if got := Prefix(); got != "alt" {
-		t.Errorf("override = %q, want %q", got, "alt")
-	}
-}

@@ -178,7 +178,7 @@ func TestLoadConfig_AuthRejectsEmptyAudience(t *testing.T) {
 	assert.Contains(t, err.Error(), "core.auth.oidc.audience")
 }
 
-func TestLoadConfig_AuthClampsTTLAboveMax(t *testing.T) {
+func TestLoadConfig_AuthRejectsTTLAboveMax(t *testing.T) {
 	yaml := `core:
   database:
     url: "dsn"
@@ -191,12 +191,12 @@ func TestLoadConfig_AuthClampsTTLAboveMax(t *testing.T) {
       audience: "aud"
     cache_ttl: "5m"
 `
-	cfg, err := LoadConfig(writeTempYAML(t, yaml))
-	require.NoError(t, err)
-	assert.Equal(t, IdentityCacheMaxTTL, cfg.Core.Auth.CacheTTL)
+	_, err := LoadConfig(writeTempYAML(t, yaml))
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "core.auth.cache_ttl")
 }
 
-func TestLoadConfig_AuthDefaultsTTLWhenZero(t *testing.T) {
+func TestLoadConfig_AuthRejectsZeroTTL(t *testing.T) {
 	yaml := `core:
   database:
     url: "dsn"
@@ -208,7 +208,7 @@ func TestLoadConfig_AuthDefaultsTTLWhenZero(t *testing.T) {
       issuer: "https://idp.example"
       audience: "aud"
 `
-	cfg, err := LoadConfig(writeTempYAML(t, yaml))
-	require.NoError(t, err)
-	assert.Equal(t, IdentityCacheDefaultTTL, cfg.Core.Auth.CacheTTL)
+	_, err := LoadConfig(writeTempYAML(t, yaml))
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "core.auth.cache_ttl")
 }

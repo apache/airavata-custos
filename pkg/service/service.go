@@ -42,6 +42,7 @@ type Service struct {
 	db                  *sqlx.DB
 	eventBus            *events.Bus
 	reservedUsernames   map[string]bool
+	loginHosts          map[string]string
 	orgs                store.OrganizationStore
 	users               store.UserStore
 	projs               store.ProjectStore
@@ -224,3 +225,9 @@ func newID() string {
 func nowUTC() time.Time {
 	return time.Now().UTC()
 }
+
+// SetLoginHosts sets each cluster's login host, by cluster id.
+func (s *Service) SetLoginHosts(hosts map[string]string) { s.loginHosts = hosts }
+
+// LoginHost is the host users SSH to on the cluster.
+func (s *Service) LoginHost(clusterID string) string { return s.loginHosts[clusterID] }

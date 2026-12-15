@@ -640,6 +640,7 @@ definitions:
         description: Each enabled connector's settings, by type
         type: object
       login_host:
+        description: The only cluster's login host; unset with several
         type: string
     type: object
   PrivilegeKey:
@@ -5416,8 +5417,8 @@ paths:
     put:
       consumes:
       - application/json
-      description: Sets its temporary quota, which lasts until a date at most 90 days
-        ahead.
+      description: Sets a temporary quota valid for at most core.storage.max_quota_days
+        days.
       parameters:
       - description: Storage ID
         in: path

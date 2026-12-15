@@ -18,16 +18,29 @@
 core:
   database:
     url: "${DATABASE_DSN}"
+    max_open_conns: ${DB_MAX_OPEN_CONNS:-25}
+    max_idle_conns: ${DB_MAX_IDLE_CONNS:-5}
   api:
     port: 8080
+    read_timeout: "30s"
+    write_timeout: "30s"
+  events:
+    handler_timeout: "2m"
+    max_attempts: 10
+    retry_base: "30s"
+    retry_max: "1h"
   log_level: "info"
+  bootstrap_admin_email: "${CUSTOS_BOOTSTRAP_ADMIN_EMAIL}"
   auth:
     oidc:
       issuer:   "${OIDC_ISSUER_URL}"
       audience: "${OIDC_AUDIENCE}"
     cache_ttl: "30s"
+  clusters:
+    - id: "${CUSTOS_CLUSTER_ID}"
+      login_host: "${CLUSTER_LOGIN_HOST}"
   users:
-    login_host: "${CLUSTER_LOGIN_HOST}"
+    username_prefix: "${POSIX_USERNAME_PREFIX:-custos}"
     # Names a user cannot choose as their cluster login.
     reserved_usernames:
       - root
@@ -75,6 +88,7 @@ core:
       - linux
       - pgadmin
   storage:
+    max_quota_days: 90
     clusters:
       - id: "${CUSTOS_CLUSTER_ID}"
         targets:
@@ -235,7 +249,7 @@ connectors:
     support_email: "${EMAIL_SUPPORT}"
     site_name: "${EMAIL_SITE_NAME}"
     portal_url: "${EMAIL_PORTAL_URL}"
-    cluster_host: "${EMAIL_CLUSTER_HOST}"
+    cluster_id: "${CUSTOS_CLUSTER_ID}"
     # A square PNG. Defaults to the portal's /brand/logo/custos-mark.png.
     logo_url: "${EMAIL_LOGO_URL}"
     # Optional. A directory with custom email templates.

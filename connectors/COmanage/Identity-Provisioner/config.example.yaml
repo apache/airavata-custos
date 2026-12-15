@@ -34,4 +34,4 @@
 # COMANAGE_DEFAULT_SHELL=/bin/bash
 # COMANAGE_HOMEDIR_PREFIX=/home/
 # COMANAGE_HTTP_TIMEOUT=30s
-# POSIX_USERNAME_PREFIX=custos # read by pkg/posix; default "custos"
+# POSIX_USERNAME_PREFIX= # read by core.users.username_prefix

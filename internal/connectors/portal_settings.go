@@ -26,8 +26,8 @@ import (
 
 // PortalSettings is the deployment config the portal reads at runtime.
 type PortalSettings struct {
-	LoginHost  string         `json:"login_host,omitempty"`
-	Connectors map[string]any `json:"connectors"` // Each enabled connector's settings, by type
+	LoginHost  string         `json:"login_host,omitempty"` // The only cluster's login host; unset with several
+	Connectors map[string]any `json:"connectors"`           // Each enabled connector's settings, by type
 }
 
 // @Summary	Get the deployment config the portal reads
@@ -49,7 +49,10 @@ func getPortalSettings(cfg *config.Config) http.HandlerFunc {
 		}
 		connectors[c.Type] = settings
 	}
-	settings := PortalSettings{LoginHost: cfg.Core.Users.LoginHost, Connectors: connectors}
+	settings := PortalSettings{Connectors: connectors}
+	if len(cfg.Core.Clusters) == 1 { // with more, the user's cluster is unknown here
+		settings.LoginHost = cfg.Core.Clusters[0].LoginHost
+	}
 	return func(w http.ResponseWriter, _ *http.Request) {
 		common.WriteJSON(w, http.StatusOK, settings)
 	}

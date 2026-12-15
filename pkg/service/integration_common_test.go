@@ -23,6 +23,7 @@ import (
 	"context"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
@@ -31,6 +32,7 @@ import (
 	"github.com/apache/airavata-custos/internal/tracing/tracingtest"
 	"github.com/apache/airavata-custos/pkg/events"
 	"github.com/apache/airavata-custos/pkg/models"
+	"github.com/apache/airavata-custos/pkg/posix"
 )
 
 // setupTestDB opens (once per process) and migrates the test DB pointed to by
@@ -40,6 +42,7 @@ func setupTestDB(t *testing.T) *sqlx.DB {
 	t.Helper()
 	sharedDB := dbtest.Open(t, dbtest.CoreDSN(t))
 	truncateAll(t, sharedDB)
+	MaxQuotaDays, posix.UsernamePrefix = 90, "custos"
 	return sharedDB
 }
 
@@ -68,7 +71,9 @@ func truncateAll(t *testing.T, database *sqlx.DB) {
 }
 
 func newTestService(database *sqlx.DB) *Service {
-	return New(database, newTestBus(database))
+	svc := New(database, newTestBus(database))
+	svc.SetIdentityCacheTTL(30 * time.Second)
+	return svc
 }
 
 // newTestBus creates a bus on the test database and panics if that fails.

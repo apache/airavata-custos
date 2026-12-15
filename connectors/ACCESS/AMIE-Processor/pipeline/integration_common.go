@@ -43,6 +43,7 @@ import (
 	corestore "github.com/apache/airavata-custos/internal/store"
 	"github.com/apache/airavata-custos/internal/tracing"
 	"github.com/apache/airavata-custos/pkg/events"
+	"github.com/apache/airavata-custos/pkg/posix"
 	coreservice "github.com/apache/airavata-custos/pkg/service"
 )
 
@@ -158,6 +159,8 @@ func newTestPipeline(t *testing.T) *testPipeline {
 	}
 
 	amieClient := amieclient.New(cfg)
+	events.HandlerTimeout, events.MaxAttempts, events.RetryBase, events.RetryMax = 2*time.Minute, 10, 30*time.Second, time.Hour
+	posix.UsernamePrefix = "custos"
 	eventBus, err := events.New(context.Background(), database)
 	if err != nil {
 		t.Fatalf("event bus: %v", err)

@@ -53,13 +53,13 @@ func LoadConnector(_ context.Context, _ *sqlx.DB, eventBus *events.Bus, coreServ
 	site := notify.Site{
 		SiteName:     get("site_name"),
 		PortalURL:    get("portal_url"),
-		ClusterHost:  get("cluster_host"),
+		ClusterHost:  coreService.LoginHost(get("cluster_id")),
 		SupportEmail: get("support_email"),
 		LogoURL:      get("logo_url"),
 	}
 	for key, v := range map[string]string{
 		"smtp_host": host, "from": from,
-		"site_name": site.SiteName, "portal_url": site.PortalURL, "cluster_host": site.ClusterHost, "support_email": site.SupportEmail,
+		"site_name": site.SiteName, "portal_url": site.PortalURL, "cluster_id": get("cluster_id"), "core.clusters login_host": site.ClusterHost, "support_email": site.SupportEmail,
 	} {
 		if v == "" {
 			slog.Info("email notifications: required setting not set; skipping", "setting", key)

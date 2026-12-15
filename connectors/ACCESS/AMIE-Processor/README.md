@@ -87,7 +87,7 @@ direction. The connector never merges on its own.
 The connector generates each ACCESS account's local username with `pkg/posix`:
 
 1. `BuildBase` builds `<prefix>-<first initial><last name>`, lowercase ASCII and digits only. With one name empty it
-   uses the other. The prefix is `POSIX_USERNAME_PREFIX`, `custos` by default. A name too long for the 32-character
+   uses the other. The prefix is `core.users.username_prefix`, which the sample reads from `POSIX_USERNAME_PREFIX`. A name too long for the 32-character
    POSIX limit is truncated and `PosixUsernameTruncated` is written. With both names empty it writes
    `PosixUsernameBuildFailed` and fails.
 2. The handler creates the cluster account with the base name. If `(compute_cluster_id, local_username)` is taken, it

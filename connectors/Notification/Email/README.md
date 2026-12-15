@@ -52,7 +52,7 @@ setting's name and reports the gap on `GET /connectors`.
 | `support_email` | `EMAIL_SUPPORT` | yes | Contact address shown in the emails |
 | `site_name` | `EMAIL_SITE_NAME` | yes | Site name shown in the emails |
 | `portal_url` | `EMAIL_PORTAL_URL` | yes | Portal link |
-| `cluster_host` | `EMAIL_CLUSTER_HOST` | yes | Host users SSH to |
+| `cluster_id` | `CUSTOS_CLUSTER_ID` | yes | Cluster whose `core.clusters` `login_host` the emails show |
 | `logo_url` | `EMAIL_LOGO_URL` | no | A square PNG. Defaults to `<portal_url>/brand/logo/custos-mark.png`. |
 | `templates_dir` | `EMAIL_TEMPLATES_DIR` | no | Directory of custom templates |
 

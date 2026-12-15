@@ -23,7 +23,6 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
-	"os"
 	"strconv"
 	"strings"
 	"unicode"
@@ -36,8 +35,8 @@ const MaxCollisionSuffix = 999
 // MaxLoginLen is the POSIX login name cap.
 const MaxLoginLen = 32
 
-// defaultUsernamePrefix is the username prefix when POSIX_USERNAME_PREFIX is unset.
-const defaultUsernamePrefix = "custos"
+// UsernamePrefix is the username prefix; core.users.username_prefix sets it.
+var UsernamePrefix string
 
 var ErrUnbuildableUsername = errors.New("posix: cannot build username from empty first and last name")
 
@@ -114,8 +113,5 @@ func ValidChosen(s string) bool {
 }
 
 func Prefix() string {
-	if v := os.Getenv("POSIX_USERNAME_PREFIX"); v != "" {
-		return v
-	}
-	return defaultUsernamePrefix
+	return UsernamePrefix
 }

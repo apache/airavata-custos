@@ -23,6 +23,7 @@ import (
 	"context"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jmoiron/sqlx"
 
@@ -48,6 +49,7 @@ func setupTestDB(t *testing.T) *sqlx.DB {
 // newBus creates a bus on the test database and fails the test if that fails.
 func newBus(t *testing.T, database *sqlx.DB) *Bus {
 	t.Helper()
+	HandlerTimeout, MaxAttempts, RetryBase, RetryMax = 2*time.Minute, 10, 30*time.Second, time.Hour
 	bus, err := New(context.Background(), database)
 	if err != nil {
 		t.Fatalf("new bus: %v", err)
