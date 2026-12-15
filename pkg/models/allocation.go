@@ -114,7 +114,7 @@ type ComputeAllocationDiff struct { // Diff will occur either through a change r
 	ID                  string                  `json:"id"                    db:"id"`
 	ComputeAllocationID string                  `json:"compute_allocation_id" db:"compute_allocation_id"`
 	DiffType            string                  `json:"diff_type"             db:"diff_type"`     // "USAGE_UPDATE", "ALLOCATION_STATUS_CHANGE", etc.
-	NewSUAmount         float64                 `json:"new_su_amount"         db:"new_su_amount"` // The SU amount of this change, as the source sent it.
+	NewSUAmount         float64                 `json:"new_su_amount"         db:"new_su_amount"` // The signed SU change.
 	Status              ComputeAllocationStatus `json:"status"                db:"status"`        // ACTIVE, INACTIVE, DELETED, etc.
 	Timestamp           time.Time               `json:"timestamp"             db:"timestamp"`     // The time when the diff was generated.
 	Description         string                  `json:"description,omitempty" db:"description"`   // Optional description of the diff, e.g., "SU usage updated based on job completion", "Allocation marked as INACTIVE due to end time reached", etc.

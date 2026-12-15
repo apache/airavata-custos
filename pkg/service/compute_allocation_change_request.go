@@ -143,9 +143,7 @@ func (s *Service) UpdateComputeAllocationChangeRequest(ctx context.Context, req 
 	if req.ChangeStatus != "" && existing.ChangeStatus != "PENDING" {
 		return nil, fmt.Errorf("%w: change request is already %s", ErrInvalidInput, existing.ChangeStatus)
 	}
-	if req.ComputeAllocationID == "" {
-		req.ComputeAllocationID = existing.ComputeAllocationID
-	}
+	req.ComputeAllocationID = existing.ComputeAllocationID
 	if req.RequesterID == "" {
 		req.RequesterID = existing.RequesterID
 	}
@@ -175,9 +173,8 @@ func (s *Service) UpdateComputeAllocationChangeRequest(ctx context.Context, req 
 		eventDescription = fmt.Sprintf("Change request transitioned from %s to %s", existing.ChangeStatus, req.ChangeStatus)
 	}
 
-	// When a change request transitions into APPROVED, materialise the
-	// approved change as a ComputeAllocationDiff so the allocation's audit
-	// log reflects the agreed-upon new SU amount and status.
+	// When a change request transitions into APPROVED, apply the requested SU
+	// amount and status to the allocation and record the SU change as a diff.
 	approved := req.ChangeStatus == "APPROVED" && existing.ChangeStatus != "APPROVED"
 
 	if err := s.inTx(ctx, func(tx *sql.Tx) error {
@@ -210,16 +207,21 @@ func (s *Service) UpdateComputeAllocationChangeRequest(ctx context.Context, req 
 		if diffStatus == "" {
 			diffStatus = models.ComputeAllocationActive
 		}
+		alloc, err := s.allocs.FindByIDTx(ctx, tx, req.ComputeAllocationID, store.UpdateLock)
+		if err != nil {
+			return err
+		}
 		if _, err := s.CreateComputeAllocationDiffTx(ctx, tx, &models.ComputeAllocationDiff{
 			ComputeAllocationID: req.ComputeAllocationID,
 			DiffType:            "CHANGE_REQUEST_APPROVED",
-			NewSUAmount:         req.RequestedSUAmount,
+			NewSUAmount:         req.RequestedSUAmount - alloc.InitialSUAmount,
 			Status:              diffStatus,
 			Description:         fmt.Sprintf("Applied approved change request %s", req.ID),
 		}); err != nil {
 			return fmt.Errorf("record approved change request diff: %w", err)
 		}
-		return nil
+		alloc.InitialSUAmount, alloc.Status = req.RequestedSUAmount, diffStatus
+		return s.UpdateComputeAllocationTx(ctx, tx, alloc)
 	}); err != nil {
 		return nil, fmt.Errorf("update compute allocation change request: %w", err)
 	}
