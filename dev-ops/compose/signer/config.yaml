@@ -45,7 +45,6 @@ signer:
   ca:
     create_if_missing: true
   policy:
-    max_ttl_seconds: 86400
     allowed_key_types:
       - ed25519
       - rsa

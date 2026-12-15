@@ -55,7 +55,7 @@ signer:
   ca:
     create_if_missing: false          # true creates a CA when none is stored.
   policy:
-    max_ttl_seconds: 86400            # 24 hours
+    # Set max_ttl_seconds, or SIGNER_MAX_TTL_SECONDS, to the longest certificate lifetime.
     allowed_key_types:
       - ed25519
       - rsa

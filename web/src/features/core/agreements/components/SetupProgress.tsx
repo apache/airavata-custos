@@ -18,6 +18,7 @@
 "use client";
 
 import { relativeTime } from "@/features/core/events/utils";
+import { usePortalSettings } from "@/features/core/settings/queries";
 import type { SetupStep } from "@/generated/core/zod.gen";
 import { cn } from "@/lib/utils";
 import { Button } from "@/shared/ui/button";
@@ -182,7 +183,7 @@ export function SetupProgress() {
   const groups = groupSteps(steps ?? []);
   const ready = steps !== undefined && groups.every(isDone);
   const clusterless = ready && !groups.some((g) => g.key === "cluster_account");
-  const host = process.env.NEXT_PUBLIC_CLUSTER_LOGIN_HOST;
+  const host = usePortalSettings().data?.login_host;
 
   const chosen = username ? (
     <div className="flex flex-col gap-3 rounded-xl border border-border bg-card px-5 py-4 shadow-xs">

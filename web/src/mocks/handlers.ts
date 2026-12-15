@@ -15,7 +15,7 @@
 // specific language governing permissions and limitations
 // under the License.
 
-import type { RequestHandler } from "msw";
+import { HttpResponse, http, type RequestHandler } from "msw";
 import { agreementsHandlers } from "./handlers/agreements";
 import { allocationsHandlers } from "./handlers/allocations";
 import { amieHandlers } from "./handlers/amie";
@@ -36,6 +36,12 @@ import { usersHandlers } from "./handlers/users";
 
 export const handlers: RequestHandler[] = [
   ...healthzHandlers,
+  http.get("/api/v1/settings", () =>
+    HttpResponse.json({
+      login_host: "login.example.org",
+      connectors: { analytics: {}, "amie-processor": {}, signer: { max_ttl_seconds: 14400 } },
+    }),
+  ),
   ...privilegesHandlers,
   ...rolesHandlers,
   ...signerHandlers,

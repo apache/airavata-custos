@@ -61,6 +61,7 @@ type StorageConfig struct {
 
 type UsersConfig struct {
 	ReservedUsernames []string `yaml:"reserved_usernames"`
+	LoginHost         string   `yaml:"login_host"`
 }
 
 type DatabaseConfig struct {

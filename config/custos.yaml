@@ -27,6 +27,7 @@ core:
       audience: "${OIDC_AUDIENCE}"
     cache_ttl: "30s"
   users:
+    login_host: "${CLUSTER_LOGIN_HOST}"
     # Names a user cannot choose as their cluster login.
     reserved_usernames:
       - root
@@ -246,5 +247,5 @@ connectors:
     base_url: "${SIGNER_BASE_URL}"
     service_token: "${SIGNER_SERVICE_TOKEN}"
     cluster_id: "${CUSTOS_CLUSTER_ID}"
-    certificate_ttl_seconds: 14400
+    certificate_ttl_seconds: ${SIGNER_MAX_TTL_SECONDS:-14400}
     timeout_seconds: 10

@@ -42,6 +42,8 @@ export type NavItem = {
   group: NavGroup;
   children?: Array<{ href: string; label: string; marker: string }>;
   ability?: AbilityCheck;
+  // The connector type that serves the page.
+  connector?: string;
 };
 
 export const NAV_GROUP_LABELS: Record<NavGroup, string> = {
@@ -81,12 +83,14 @@ export const portalNav: NavItem[] = [
     label: "Analytics",
     icon: ChartColumn,
     group: "allocations",
+    connector: "analytics",
   },
   {
     href: "/ssh-access",
     label: "SSH access",
     icon: SquareTerminal,
     group: "access",
+    connector: "signer",
   },
   {
     href: "/admin/users",
@@ -101,6 +105,7 @@ export const portalNav: NavItem[] = [
     icon: KeyRound,
     group: "admin",
     ability: { action: "read", subject: "Signer" },
+    connector: "signer",
   },
   {
     href: "/admin/traces",
@@ -122,6 +127,7 @@ export const portalNav: NavItem[] = [
     icon: ClipboardList,
     group: "admin",
     ability: { action: "read", subject: "AMIE" },
+    connector: "amie-processor",
   },
   {
     href: "/admin/organizations",

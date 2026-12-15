@@ -17,6 +17,7 @@
 
 "use client";
 
+import { usePortalSettings } from "@/features/core/settings/queries";
 import { cn } from "@/lib/utils";
 import { brand } from "@/shared/brand";
 import { useAbility } from "@/shared/casl/AbilityProvider";
@@ -30,8 +31,10 @@ const GROUP_ORDER: NavGroup[] = ["allocations", "access", "admin"];
 export function Sidebar() {
   const pathname = usePathname();
   const ability = useAbility();
+  const connectors = usePortalSettings().data?.connectors ?? {};
 
   const visible = portalNav.filter((item) => {
+    if (item.connector && !(item.connector in connectors)) return false;
     if (!item.ability) return true;
     return ability.can(item.ability.action, item.ability.subject);
   });

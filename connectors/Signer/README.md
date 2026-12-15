@@ -70,5 +70,5 @@ setting is empty the connector skips loading and reports the gap on `GET /connec
 | `base_url`                | `SIGNER_BASE_URL`                | yes      | The signer's URL. Keep it off public networks. |
 | `service_token`           | `SIGNER_SERVICE_TOKEN`           | yes      | The same token set on the signer               |
 | `cluster_id`              | `CUSTOS_CLUSTER_ID`              | yes      | The cluster certificates log in to             |
-| `certificate_ttl_seconds` |                                  | no       | Longest certificate lifetime, default `14400`  |
+| `certificate_ttl_seconds` | `SIGNER_MAX_TTL_SECONDS`         | no       | Longest certificate lifetime, default `14400`  |
 | `timeout_seconds`         |                                  | no       | Request timeout, default `10`                  |

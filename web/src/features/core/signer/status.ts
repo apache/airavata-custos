@@ -79,19 +79,27 @@ export const CERTIFICATE_OPTIONS: Array<{ name: string; label: string }> = [
   { name: "permit-user-rc", label: "Run ~/.ssh/rc at login" },
 ];
 
-// TODO: read the longest lifetime from the server. 4 hours matches the connector's default.
-export const LIFETIME_CHOICES: Array<{ seconds: number; label: string }> = [
-  { seconds: 3600, label: "1 hour" },
-  { seconds: 7200, label: "2 hours" },
-  { seconds: 14400, label: "4 hours" },
-];
+const HOUR = 3600;
+const DAY = 24 * HOUR;
+const LIFETIME_PRESETS = [HOUR, 2 * HOUR, 4 * HOUR, DAY, 7 * DAY, 30 * DAY];
+
+// The preset lifetimes shorter than the longest the site allows, then the longest.
+export function lifetimeChoices(longest: number): Array<{ seconds: number; label: string }> {
+  const seconds = [...LIFETIME_PRESETS.filter((s) => s < longest), longest];
+  return seconds.map((s) => ({ seconds: s, label: formatLifetime(s) }));
+}
 
 export function sshLoginCommand(principal: string, host: string, port: number): string {
   return `ssh ${port === 22 ? "" : `-p ${port} `}${principal}@${host}`;
 }
 
 export function formatCertificateLifetime(cert: Certificate): string {
-  const seconds = Math.max(0, cert.valid_before - cert.valid_after);
+  return formatLifetime(Math.max(0, cert.valid_before - cert.valid_after));
+}
+
+function formatLifetime(seconds: number): string {
+  const days = seconds / DAY;
+  if (Number.isInteger(days) && days > 0) return `${days} day${days === 1 ? "" : "s"}`;
   const hours = Math.floor(seconds / 3600);
   const minutes = Math.floor((seconds % 3600) / 60);
   if (hours > 0 && minutes === 0) return `${hours} hour${hours === 1 ? "" : "s"}`;
