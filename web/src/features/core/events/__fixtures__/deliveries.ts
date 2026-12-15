@@ -47,7 +47,6 @@ const failed: DeliveryDetail = {
   last_error: REGISTRY_ERROR,
   created_at: "2026-10-02T03:18:44Z",
   finished_at: "2026-10-02T09:12:00Z",
-  conflict: [{ property: "quota", custos: "10", endpoint: "20" }],
   event: {
     id: "evt-approve-1",
     event_type: "compute_cluster_user::approve",
@@ -154,7 +153,16 @@ const notRunning: DeliveryDetail = {
   history: [],
 };
 
-export const deliveryFixtures: DeliveryDetail[] = [retrying, notRunning, succeeded, failed];
+const paused: DeliveryDetail = {
+  ...failed,
+  id: "dlv-paused-1",
+  subscriber: "slurm-association-mapper",
+  last_error: "conflict with what was set outside Custos",
+  conflict: [{ property: "quota", custos: "10", endpoint: "20" }],
+  history: [],
+};
+
+export const deliveryFixtures: DeliveryDetail[] = [retrying, notRunning, succeeded, failed, paused];
 
 export const subscriptionFixtures: Subscription[] = [
   {
