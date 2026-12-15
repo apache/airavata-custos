@@ -160,7 +160,7 @@ function RetryBox({
       className="space-y-3 rounded-md border border-border bg-muted/30 p-3"
     >
       <p className="text-sm">
-        Retry this delivery? It starts over with {MAX_ATTEMPTS} new attempts. The attempt history
+        Retry this delivery? It starts over with {MAX_ATTEMPTS ?? "…"} new attempts. The attempt history
         below is kept, and the retry is recorded with your name.
       </p>
       <div className="flex justify-end gap-2">
@@ -207,7 +207,7 @@ export function DeliveryDetailDrawer({
           <div className="flex flex-wrap items-center gap-3">
             <DeliveryStatusBadge state={deliveryState(delivery, runningSubscribers)} />
             <span className="text-sm tabular-nums text-muted-foreground">
-              {delivery.attempts} of {MAX_ATTEMPTS} attempts
+              {delivery.attempts} of {MAX_ATTEMPTS ?? "…"} attempts
             </span>
           </div>
 

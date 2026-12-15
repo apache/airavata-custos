@@ -94,7 +94,7 @@ export function listStatus(t: TraceSummary): ListStatus {
 
 export function listStatusLabel(t: TraceSummary): string {
   const s = listStatus(t);
-  if (s === "retrying") return `Retrying ${t.deliveries.attempts} of ${MAX_ATTEMPTS}`;
+  if (s === "retrying") return `Retrying ${t.deliveries.attempts} of ${MAX_ATTEMPTS ?? "…"}`;
   return STATUS_WORDS[s];
 }
 
@@ -116,7 +116,7 @@ export function deliveryLabel(d: TraceDelivery): string {
     case "failed":
       return `Failed after ${d.attempts} ${d.attempts === 1 ? "try" : "tries"}`;
     case "retrying":
-      return `Retrying, try ${d.attempts} of ${MAX_ATTEMPTS}`;
+      return `Retrying, try ${d.attempts} of ${MAX_ATTEMPTS ?? "…"}`;
     case "waiting":
       return "Waiting";
     default:
@@ -631,7 +631,7 @@ export function flattenFlow(
           ? tries.length === 0
             ? `Waiting for the first try, ${formatUntil(delivery.next_run_at, now)}`
             : "Waiting"
-          : `Next try ${formatUntil(delivery.next_run_at, now)}, ${MAX_ATTEMPTS - delivery.attempts} left`;
+          : `Next try ${formatUntil(delivery.next_run_at, now)}, ${MAX_ATTEMPTS === undefined ? "…" : Math.max(0, MAX_ATTEMPTS - delivery.attempts)} left`;
       rows.push({ kind: "ghost", key: `w:${delivery.id}`, depth: depth + 1, text });
     }
   };

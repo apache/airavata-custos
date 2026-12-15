@@ -19,6 +19,7 @@
 
 "use client";
 
+import { usePortalSettings } from "@/features/core/settings/queries";
 import { cn } from "@/lib/utils";
 import {
   replaceShallowSearchParams,
@@ -52,6 +53,7 @@ const DRAWER_PARAMS = ["trace", "step", "span", "tab"];
 const WINDOW_LABEL = { "24h": "24 hours", "7d": "7 days", "30d": "30 days" } as const;
 
 export function TraceListContainer({ initialTraceId }: TraceListContainerProps = {}) {
+  usePortalSettings(); // re-renders once the configured attempt limit loads
   const params = useShallowSearchParams();
   const router = useRouter();
   const filters = React.useMemo(() => parseFilters(params), [params]);

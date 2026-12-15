@@ -21,7 +21,10 @@ import tracesListFixture from "@/features/core/audit/__fixtures__/traces.list.js
 import { traceListSchema } from "@/features/core/audit/schemas";
 import type { Step } from "@/features/core/audit/types";
 import { errorText, formatUntil, listStatusLabel, parseDetails } from "@/features/core/audit/utils";
+import { setMaxAttempts } from "@/features/core/events/utils";
 import { describe, expect, it } from "vitest";
+
+setMaxAttempts(10); // pins the attempt limit /settings would supply
 
 const list = traceListSchema.parse(tracesListFixture);
 const byStatus = (status: string) => {

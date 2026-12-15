@@ -79,7 +79,7 @@ export function DeliveryTable({
       width: "90px",
       cell: (row) => (
         <span className="text-xs tabular-nums">
-          {row.attempts} / {MAX_ATTEMPTS}
+          {row.attempts} / {MAX_ATTEMPTS ?? "…"}
         </span>
       ),
     },

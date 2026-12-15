@@ -52,6 +52,8 @@ jobs:
       OIDC_ISSUER_URL: https://idp.invalid
       OIDC_CLIENT_ID: ci
       OIDC_CLIENT_SECRET: ci
+      OIDC_SCOPES: openid
+      PORTAL_SESSION_MAX_AGE_SECONDS: 43200
     steps:
       - name: Checkout
         uses: actions/checkout@v7

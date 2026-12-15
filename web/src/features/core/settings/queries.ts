@@ -17,12 +17,17 @@
 
 "use client";
 
+import { setMaxAttempts } from "@/features/core/events/utils";
 import { zGetSettingsResponse } from "@/generated/core/zod.gen";
 import { apiFetch } from "@/shared/api/client";
 import { useQuery } from "@tanstack/react-query";
 
 // The deployment config the portal reads at runtime; it changes only when the server restarts.
 export function usePortalSettings() {
-  const getPortalSettings = async () => zGetSettingsResponse.parse(await apiFetch("/settings"));
+  const getPortalSettings = async () => {
+    const settings = zGetSettingsResponse.parse(await apiFetch("/settings"));
+    if (settings.event_max_attempts) setMaxAttempts(settings.event_max_attempts);
+    return settings;
+  };
   return useQuery({ queryKey: ["portal-settings"], queryFn: getPortalSettings, staleTime: Infinity });
 }

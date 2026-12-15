@@ -18,8 +18,12 @@
 import { z } from "zod";
 import type { Delivery, HistoryEntry } from "./types";
 
-// Matches maxAttempts in pkg/events/worker.go.
-export const MAX_ATTEMPTS = 10;
+// Tries before a delivery fails, from core.events.max_attempts via /settings; unknown until it loads.
+export let MAX_ATTEMPTS: number | undefined;
+
+export function setMaxAttempts(n: number) {
+  MAX_ATTEMPTS = n;
+}
 
 export type DeliveryState = "succeeded" | "failed" | "retrying" | "waiting" | "not-running";
 

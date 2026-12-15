@@ -22,12 +22,16 @@ import (
 
 	"github.com/apache/airavata-custos/internal/config"
 	"github.com/apache/airavata-custos/pkg/common"
+	"github.com/apache/airavata-custos/pkg/events"
+	"github.com/apache/airavata-custos/pkg/service"
 )
 
 // PortalSettings is the deployment config the portal reads at runtime.
 type PortalSettings struct {
-	LoginHost  string         `json:"login_host,omitempty"` // The only cluster's login host; unset with several
-	Connectors map[string]any `json:"connectors"`           // Each enabled connector's settings, by type
+	LoginHost        string         `json:"login_host,omitempty"`         // The only cluster's login host; unset with several
+	EventMaxAttempts int            `json:"event_max_attempts,omitempty"` // Tries before an event delivery fails
+	MaxQuotaDays     int            `json:"max_quota_days,omitempty"`     // How far ahead a storage quota may lapse
+	Connectors       map[string]any `json:"connectors"`                   // Each enabled connector's settings, by type
 }
 
 // @Summary	Get the deployment config the portal reads
@@ -49,7 +53,7 @@ func getPortalSettings(cfg *config.Config) http.HandlerFunc {
 		}
 		connectors[c.Type] = settings
 	}
-	settings := PortalSettings{Connectors: connectors}
+	settings := PortalSettings{EventMaxAttempts: events.MaxAttempts, MaxQuotaDays: service.MaxQuotaDays, Connectors: connectors}
 	if len(cfg.Core.Clusters) == 1 { // with more, the user's cluster is unknown here
 		settings.LoginHost = cfg.Core.Clusters[0].LoginHost
 	}

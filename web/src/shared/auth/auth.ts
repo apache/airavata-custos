@@ -111,8 +111,6 @@ export const sessionCookieName = isProduction
   ? "__Secure-custos.session-token"
   : "custos.session-token";
 
-// Refresh tokens keep the bearer alive; the IdP's refresh-token lifetime ends the session sooner.
-const SESSION_MAX_AGE_SECONDS = 12 * 60 * 60;
 // Twice the session poll interval in Providers.tsx, so a poll persists the refresh.
 const REFRESH_BEFORE_EXPIRY_SECONDS = 120;
 
@@ -132,7 +130,7 @@ export async function refreshIfDue(token: JWT): Promise<JWT> {
 export const authConfig: NextAuthConfig = {
   trustHost: true,
   secret: serverEnv.NEXTAUTH_SECRET,
-  session: { strategy: "jwt", maxAge: SESSION_MAX_AGE_SECONDS },
+  session: { strategy: "jwt", maxAge: serverEnv.PORTAL_SESSION_MAX_AGE_SECONDS },
   pages: { signIn: "/sign-in" },
   cookies: {
     sessionToken: {
@@ -151,7 +149,7 @@ export const authConfig: NextAuthConfig = {
       issuer: serverEnv.OIDC_ISSUER_URL,
       clientId: serverEnv.OIDC_CLIENT_ID,
       clientSecret: serverEnv.OIDC_CLIENT_SECRET,
-      authorization: { params: { scope: "openid email profile" } },
+      authorization: { params: { scope: serverEnv.OIDC_SCOPES } },
     }),
   ],
   callbacks: {
