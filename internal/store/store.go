@@ -406,6 +406,8 @@ type ComputeAllocationMembershipStore interface {
 	FindByIDTx(ctx context.Context, tx *sql.Tx, id string) (*models.ComputeAllocationMembership, error)
 	// FindByPair returns the membership for a (allocation, user) pair, or nil if absent.
 	FindByPair(ctx context.Context, allocationID, userID string) (*models.ComputeAllocationMembership, error)
+	// FindByPairTx is FindByPair inside the given transaction.
+	FindByPairTx(ctx context.Context, tx *sql.Tx, allocationID, userID string) (*models.ComputeAllocationMembership, error)
 	// FindByUser returns every membership held by the given user, ordered by
 	// start_time ascending.
 	FindByUser(ctx context.Context, userID string) ([]models.ComputeAllocationMembership, error)

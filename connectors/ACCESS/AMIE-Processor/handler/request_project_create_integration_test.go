@@ -659,8 +659,8 @@ func TestRequestProjectCreate_AttachesEveryAliasedResource(t *testing.T) {
 	}
 }
 
-// Make sure a repeat packet attaches a missing resource inside the packet tx,
-// which holds a lock on the allocation row.
+// Make sure a repeat packet attaches a missing resource and creates a missing
+// PI membership inside the packet tx, which holds a lock on the allocation row.
 func TestRequestProjectCreate_RepeatCompletesAllocation(t *testing.T) {
 	database := setupTestDB(t)
 	svc := newTestCoreService(database)
@@ -678,6 +678,10 @@ func TestRequestProjectCreate_RepeatCompletesAllocation(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("seed catalog resource: %v", err)
 	}
+	// As left by a first delivery that failed after the allocation was saved.
+	if _, err := database.Exec("DELETE FROM compute_allocation_memberships"); err != nil {
+		t.Fatalf("delete membership: %v", err)
+	}
 
 	second := baseRPCBody()
 	second["AllocationType"] = "supplement"
@@ -687,8 +691,10 @@ func TestRequestProjectCreate_RepeatCompletesAllocation(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("second Handle: %v", err)
 	}
-	if got := countRows(t, database, "compute_allocation_resource_mappings"); got != 1 {
-		t.Errorf("mappings: got %d, want 1", got)
+	for _, table := range []string{"compute_allocation_resource_mappings", "compute_allocation_memberships"} {
+		if got := countRows(t, database, table); got != 1 {
+			t.Errorf("%s: got %d, want 1", table, got)
+		}
 	}
 }
 
