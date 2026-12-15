@@ -78,10 +78,8 @@ func (h *DataProjectCreateHandler) Handle(ctx context.Context, tx *sql.Tx, packe
 		}
 	}
 	if user != nil {
-		if piGlobalID != "" {
-			if err := ensureUserIdentity(ctx, h.svc, user.ID, piGlobalID); err != nil {
-				return fmt.Errorf("data_project_create: ensure user identity: %w", err)
-			}
+		if err := ensureUserIdentity(ctx, h.svc, user.ID, piGlobalID); err != nil {
+			return fmt.Errorf("data_project_create: ensure user identity: %w", err)
 		}
 		dns := getDNList(body)
 		if len(dns) > 0 {
