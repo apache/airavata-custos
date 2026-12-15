@@ -678,7 +678,7 @@ func TestRequestProjectCreate_RepeatCompletesAllocation(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("seed catalog resource: %v", err)
 	}
-	// As left by a first delivery that failed after the allocation was saved.
+	// As left by a first delivery before allocations were created in the packet tx.
 	if _, err := database.Exec("DELETE FROM compute_allocation_memberships"); err != nil {
 		t.Fatalf("delete membership: %v", err)
 	}
@@ -695,6 +695,33 @@ func TestRequestProjectCreate_RepeatCompletesAllocation(t *testing.T) {
 		if got := countRows(t, database, table); got != 1 {
 			t.Errorf("%s: got %d, want 1", table, got)
 		}
+	}
+}
+
+// Make sure a retried first delivery grants its SUs once, when the first try
+// failed after creating the allocation.
+func TestRequestProjectCreate_RetryAfterFailureGrantsOnce(t *testing.T) {
+	database := setupTestDB(t)
+	amie := &fakeAmieClient{FailWith: errors.New("simulated AMIE outage")}
+	h := NewRequestProjectCreateHandler(newTestCoreService(database), testClusterID, amie, newTestAuditService(database), nil)
+
+	body := baseRPCBody()
+	pkt := insertPacket(t, database, "request_project_create", body)
+	handle := func() error {
+		return runHandlerInTx(t, database, func(ctx context.Context, tx *sql.Tx) error {
+			return h.Handle(ctx, tx, map[string]any{"type": pkt.Type, "body": body}, pkt, "")
+		})
+	}
+	if err := handle(); err == nil {
+		t.Fatal("first Handle: expected the reply failure")
+	}
+	amie.FailWith = nil
+	if err := handle(); err != nil {
+		t.Fatalf("retry Handle: %v", err)
+	}
+
+	if got := allocationAfter(t, database); got.InitialSUAmount != 1000 {
+		t.Errorf("initial_su_amount: got %g, want 1000", got.InitialSUAmount)
 	}
 }
 

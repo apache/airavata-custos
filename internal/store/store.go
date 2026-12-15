@@ -77,6 +77,8 @@ type OrganizationStore interface {
 type ComputeClusterStore interface {
 	// FindByID returns the cluster with the given ID, or nil if not found.
 	FindByID(ctx context.Context, id string) (*models.ComputeCluster, error)
+	// FindByIDTx is FindByID inside the given transaction.
+	FindByIDTx(ctx context.Context, tx *sql.Tx, id string) (*models.ComputeCluster, error)
 	// FindByName returns the cluster with the given name, or nil if not found.
 	FindByName(ctx context.Context, name string) (*models.ComputeCluster, error)
 	// List returns all compute clusters.
@@ -151,8 +153,8 @@ type UserIdentityStore interface {
 type ProjectStore interface {
 	// FindByID returns the project with the given ID, or nil if not found.
 	FindByID(ctx context.Context, id string) (*models.Project, error)
-	// FindByIDTx returns the project locked FOR NO KEY UPDATE in tx, or nil if not found.
-	FindByIDTx(ctx context.Context, tx *sql.Tx, id string) (*models.Project, error)
+	// FindByIDTx returns the project read in tx under lock, or nil if not found.
+	FindByIDTx(ctx context.Context, tx *sql.Tx, id string, lock RowLock) (*models.Project, error)
 	// FindByOriginatedID returns the project matching the external originated ID, or nil if not found.
 	FindByOriginatedID(ctx context.Context, originatedID string) (*models.Project, error)
 	// Create inserts a new project within the provided transaction.
@@ -196,6 +198,8 @@ type ComputeAllocationStore interface {
 	FindByProject(ctx context.Context, projectID string) ([]models.ComputeAllocation, error)
 	// FindByCluster returns all allocations attached to the given compute cluster.
 	FindByCluster(ctx context.Context, clusterID string) ([]models.ComputeAllocation, error)
+	// FindByClusterTx is FindByCluster inside the given transaction.
+	FindByClusterTx(ctx context.Context, tx *sql.Tx, clusterID string) ([]models.ComputeAllocation, error)
 	// Create inserts a new allocation within the provided transaction.
 	Create(ctx context.Context, tx *sql.Tx, a *models.ComputeAllocation) error
 	// Update replaces mutable fields of an existing allocation within the provided transaction.

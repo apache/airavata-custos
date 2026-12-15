@@ -228,7 +228,7 @@ func (h *RequestProjectCreateHandler) ensureAllocation(ctx context.Context, tx *
 		return nil, err
 	}
 
-	return h.svc.CreateComputeAllocation(ctx, &models.ComputeAllocation{
+	return h.svc.CreateComputeAllocationTx(ctx, tx, &models.ComputeAllocation{
 		ProjectID:        projectID,
 		Name:             grantNumber,
 		ComputeClusterID: h.clusterID,
