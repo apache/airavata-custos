@@ -104,7 +104,9 @@ func newTestMonitor(core *service.CoreServiceMock, jobs ...client.JobInfo) *Slur
 }
 
 // maxQuerySeconds is the longest time range one job query may cover.
-const maxQuerySeconds = int64((maxPollStep + defaultPollOverlap) / time.Second)
+const maxQuerySeconds = int64((pollChunk + defaultPollOverlap) / time.Second)
+
+func init() { chunkInterval = 0 }
 
 // Make sure the first poll after a start asks only for the last day of jobs.
 func TestPollFirstQueryAfterAStartCoversOneStep(t *testing.T) {
@@ -114,9 +116,9 @@ func TestPollFirstQueryAfterAStartCoversOneStep(t *testing.T) {
 
 	m.poll(context.Background())
 
-	query := lister.filters[0]
-	if seconds := query.EndTime - query.StartTime; seconds > maxQuerySeconds {
-		t.Errorf("first query covers %d seconds, want at most %d", seconds, maxQuerySeconds)
+	first, last := lister.filters[0], lister.filters[len(lister.filters)-1]
+	if seconds, want := last.EndTime-first.StartTime, int64((maxPollStep+defaultPollOverlap)/time.Second); seconds > want {
+		t.Errorf("first poll covers %d seconds, want at most %d", seconds, want)
 	}
 }
 
@@ -178,7 +180,7 @@ func TestPollWalksALongGapInSteps(t *testing.T) {
 			t.Errorf("query %d starts at %d, after query %d ended at %d", i, query.StartTime, i-1, lister.filters[i-1].EndTime)
 		}
 	}
-	if last := lister.filters[2].EndTime; last < before {
+	if last := lister.filters[len(lister.filters)-1].EndTime; last < before {
 		t.Errorf("after three polls the queries reach %d, want now (%d)", last, before)
 	}
 }

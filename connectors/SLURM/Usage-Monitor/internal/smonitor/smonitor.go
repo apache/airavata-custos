@@ -45,6 +45,12 @@ const defaultPollOverlap = 15 * time.Minute
 // maxPollStep is the value of the next poll step keeping the gap not too wide.
 const maxPollStep = 24 * time.Hour
 
+// A poll fetches its step in pollChunk windows, chunkInterval apart. slurmrestd
+// builds a whole response in memory, so a wide window during a backfill can exhaust it.
+const pollChunk = time.Hour
+
+var chunkInterval = time.Second
+
 // startupCatchUp is the value how far back the poller scans for jobs when no
 // usage has been recorded for the cluster yet.
 const startupCatchUp = 24 * time.Hour
@@ -90,8 +96,9 @@ func (m *SlurmMonitor) resumeFromLastUsage(ctx context.Context) {
 
 func (m *SlurmMonitor) StartMonitor(ctx context.Context) {
 	m.resumeFromLastUsage(ctx)
-	ticker := time.NewTicker(monitorInterval)
-	defer ticker.Stop()
+	// Re-armed after each poll, so a slow poll is never followed by an immediate one.
+	timer := time.NewTimer(monitorInterval)
+	defer timer.Stop()
 
 	slog.Info("Starting SLURM usage monitor", "interval", monitorInterval, "first_poll_from", time.Unix(m.lastMonitorTime, 0).UTC())
 	for {
@@ -99,8 +106,9 @@ func (m *SlurmMonitor) StartMonitor(ctx context.Context) {
 		case <-ctx.Done():
 			slog.Info("Stopping SLURM usage monitor", "reason", ctx.Err())
 			return
-		case <-ticker.C:
+		case <-timer.C:
 			m.poll(ctx)
+			timer.Reset(monitorInterval)
 		}
 	}
 }
@@ -109,38 +117,59 @@ func (m *SlurmMonitor) poll(ctx context.Context) {
 	slog.Debug("polling SLURM usage")
 	ctx, span := tracing.Start(ctx, "slurm.usage_poll")
 	defer span.End()
-	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	setupCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	cluster, err := m.coreService.GetComputeCluster(ctx, m.clusterId)
+	cluster, err := m.coreService.GetComputeCluster(setupCtx, m.clusterId)
 	if err != nil {
 		slog.ErrorContext(ctx, "failed to get compute cluster", "error", err)
 		return
 	}
 
-	allocations, err := m.coreService.ListComputeAllocationsByCluster(ctx, cluster.ID)
+	allocations, err := m.coreService.ListComputeAllocationsByCluster(setupCtx, cluster.ID)
 	if err != nil {
 		slog.ErrorContext(ctx, "failed to list compute allocations", "error", err)
 		return
 	}
 
-	jobFilter := client.JobFilter{
-		StartTime: m.lastMonitorTime - int64(m.pollOverlap.Seconds()),
-		EndTime:   min(time.Now().Unix(), m.lastMonitorTime+int64(maxPollStep.Seconds())),
+	pollEnd := min(time.Now().Unix(), m.lastMonitorTime+int64(maxPollStep.Seconds()))
+	startTime := m.lastMonitorTime - int64(m.pollOverlap.Seconds())
+	// A job spanning several chunks is returned by each; record it once per poll, as one query did.
+	recorded := map[int64]struct{}{}
+	for {
+		jobFilter := client.JobFilter{
+			StartTime: startTime,
+			EndTime:   min(pollEnd, m.lastMonitorTime+int64(pollChunk.Seconds())),
+		}
+
+		jobs, err := m.slurmClient.ListJobs(jobFilter)
+		if err != nil {
+			slog.ErrorContext(ctx, "failed to list SLURM jobs", "error", err)
+			return
+		}
+		m.lastMonitorTime = jobFilter.EndTime
+
+		recordCtx, recordCancel := context.WithTimeout(ctx, 10*time.Second)
+		for _, job := range jobs {
+			if _, ok := recorded[job.JobID]; ok {
+				continue
+			}
+			recorded[job.JobID] = struct{}{}
+			m.recordJob(recordCtx, job, cluster, allocations)
+		}
+		recordCancel()
+
+		if m.lastMonitorTime >= pollEnd {
+			break
+		}
+		startTime = m.lastMonitorTime
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(chunkInterval):
+		}
 	}
 
-	jobs, err := m.slurmClient.ListJobs(jobFilter)
-	if err != nil {
-		slog.ErrorContext(ctx, "failed to list SLURM jobs", "error", err)
-		return
-	}
-	m.lastMonitorTime = jobFilter.EndTime
-
-	for _, job := range jobs {
-		m.recordJob(ctx, job, cluster, allocations)
-	}
-
-	slog.InfoContext(ctx, "successfully polled SLURM usage", "num_allocations", len(allocations), "num_jobs", len(jobs))
-
+	slog.InfoContext(ctx, "successfully polled SLURM usage", "num_allocations", len(allocations), "num_jobs", len(recorded))
 }
 
 // recordJob writes one usage row for a matched job; returning skips only this
