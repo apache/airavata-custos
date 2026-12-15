@@ -104,11 +104,9 @@ func newTestMonitor(core *service.CoreServiceMock, jobs ...client.JobInfo) *Slur
 }
 
 // maxQuerySeconds is the longest time range one job query may cover.
-const maxQuerySeconds = int64((pollChunk + defaultPollOverlap) / time.Second)
+const maxQuerySeconds = int64((maxPollStep + defaultPollOverlap) / time.Second)
 
-func init() { chunkInterval = 0 }
-
-// Make sure the first poll after a start asks only for the last day of jobs.
+// Make sure the first poll after a start asks for one step of jobs.
 func TestPollFirstQueryAfterAStartCoversOneStep(t *testing.T) {
 	lister := &fakeJobLister{}
 	m := NewSlurmMonitor(nil, nil, newMockCore(nil, nil), "cl-1", 0)
@@ -116,9 +114,8 @@ func TestPollFirstQueryAfterAStartCoversOneStep(t *testing.T) {
 
 	m.poll(context.Background())
 
-	first, last := lister.filters[0], lister.filters[len(lister.filters)-1]
-	if seconds, want := last.EndTime-first.StartTime, int64((maxPollStep+defaultPollOverlap)/time.Second); seconds > want {
-		t.Errorf("first poll covers %d seconds, want at most %d", seconds, want)
+	if seconds := lister.filters[0].EndTime - lister.filters[0].StartTime; seconds > maxQuerySeconds {
+		t.Errorf("first poll covers %d seconds, want at most %d", seconds, maxQuerySeconds)
 	}
 }
 
@@ -165,7 +162,7 @@ func TestPollWalksALongGapInSteps(t *testing.T) {
 	lister := &fakeJobLister{}
 	m := newTestMonitor(newMockCore(nil, nil))
 	m.slurmClient = lister
-	m.lastMonitorTime = time.Now().Add(-60 * time.Hour).Unix()
+	m.lastMonitorTime = time.Now().Add(-150 * time.Minute).Unix()
 
 	before := time.Now().Unix()
 	for range 3 {
@@ -182,6 +179,21 @@ func TestPollWalksALongGapInSteps(t *testing.T) {
 	}
 	if last := lister.filters[len(lister.filters)-1].EndTime; last < before {
 		t.Errorf("after three polls the queries reach %d, want now (%d)", last, before)
+	}
+}
+
+// Make sure a job ending past the polled range is not recorded yet.
+func TestPollDefersJobEndingPastThePolledRange(t *testing.T) {
+	core := newMockCore(map[string]float64{"res-debug": 8.0}, map[string]bool{"alice": true})
+	job := fixtureJob(42, "alice", "debug")
+	job.Time.End = time.Now().Unix()
+	m := newTestMonitor(core, job)
+	m.lastMonitorTime = time.Now().Add(-2 * time.Hour).Unix()
+
+	m.poll(context.Background())
+
+	if n := len(core.CreateComputeAllocationUsageCalls()); n != 0 {
+		t.Errorf("got %d usage rows, want the job deferred", n)
 	}
 }
 

@@ -57,7 +57,8 @@ func slurmQueryTime(ts int64) string {
 
 func (c *Client) ListJobs(filter JobFilter) ([]JobInfo, error) {
 	var out jobsResponse
-	params := url.Values{}
+	// JobInfo reads no steps; skip them to shrink the response.
+	params := url.Values{"skip_steps": {"true"}}
 	// slurmrestd 24.05 rejects the comma list its spec documents and takes one users parameter per user.
 	for _, u := range filter.Users {
 		params.Add("users", u)

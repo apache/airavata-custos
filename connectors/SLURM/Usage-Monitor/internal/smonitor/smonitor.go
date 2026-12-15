@@ -31,7 +31,7 @@ import (
 	"github.com/apache/airavata-custos/pkg/service"
 )
 
-const monitorInterval = 30 * time.Second
+const monitorInterval = 5 * time.Minute
 
 // coreCallTimeout bounds one call into core.
 const coreCallTimeout = 10 * time.Second
@@ -46,13 +46,9 @@ const coreCallTimeout = 10 * time.Second
 const defaultPollOverlap = 15 * time.Minute
 
 // maxPollStep is the value of the next poll step keeping the gap not too wide.
-const maxPollStep = 24 * time.Hour
-
-// A poll fetches its step in pollChunk windows, chunkInterval apart. slurmrestd
-// builds a whole response in memory, so a wide window during a backfill can exhaust it.
-const pollChunk = time.Hour
-
-var chunkInterval = time.Second
+// slurmrestd keeps each response's memory and frees it at about 1 GB an hour,
+// so a backfill reads small windows, minutes apart.
+const maxPollStep = time.Hour
 
 // startupCatchUp is the value how far back the poller scans for jobs when no
 // usage has been recorded for the cluster yet.
@@ -134,45 +130,28 @@ func (m *SlurmMonitor) poll(ctx context.Context) {
 		return
 	}
 
-	pollEnd := min(time.Now().Unix(), m.lastMonitorTime+int64(maxPollStep.Seconds()))
-	startTime := m.lastMonitorTime - int64(m.pollOverlap.Seconds())
-	// A job spanning several chunks is returned by each; record it once per poll, as one query did.
-	recorded := map[int64]struct{}{}
-	for {
-		jobFilter := client.JobFilter{
-			StartTime: startTime,
-			EndTime:   min(pollEnd, m.lastMonitorTime+int64(pollChunk.Seconds())),
-		}
+	jobFilter := client.JobFilter{
+		StartTime: m.lastMonitorTime - int64(m.pollOverlap.Seconds()),
+		EndTime:   min(time.Now().Unix(), m.lastMonitorTime+int64(maxPollStep.Seconds())),
+	}
+	jobs, err := m.slurmClient.ListJobs(jobFilter)
+	if err != nil {
+		slog.ErrorContext(ctx, "failed to list SLURM jobs", "error", err)
+		return
+	}
+	m.lastMonitorTime = jobFilter.EndTime
 
-		jobs, err := m.slurmClient.ListJobs(jobFilter)
-		if err != nil {
-			slog.ErrorContext(ctx, "failed to list SLURM jobs", "error", err)
-			return
+	recordCtx, recordCancel := context.WithTimeout(ctx, coreCallTimeout)
+	defer recordCancel()
+	for _, job := range jobs {
+		// Recording a job ending past this window would move the restart cursor over unread time.
+		if job.Time.End > jobFilter.EndTime {
+			continue
 		}
-		m.lastMonitorTime = jobFilter.EndTime
-
-		recordCtx, recordCancel := context.WithTimeout(ctx, coreCallTimeout)
-		for _, job := range jobs {
-			if _, ok := recorded[job.JobID]; ok {
-				continue
-			}
-			recorded[job.JobID] = struct{}{}
-			m.recordJob(recordCtx, job, cluster, allocations)
-		}
-		recordCancel()
-
-		if m.lastMonitorTime >= pollEnd {
-			break
-		}
-		startTime = m.lastMonitorTime
-		select {
-		case <-ctx.Done():
-			return
-		case <-time.After(chunkInterval):
-		}
+		m.recordJob(recordCtx, job, cluster, allocations)
 	}
 
-	slog.InfoContext(ctx, "successfully polled SLURM usage", "num_allocations", len(allocations), "num_jobs", len(recorded))
+	slog.InfoContext(ctx, "successfully polled SLURM usage", "num_allocations", len(allocations), "num_jobs", len(jobs))
 }
 
 // recordJob writes one usage row for a matched job; returning skips only this

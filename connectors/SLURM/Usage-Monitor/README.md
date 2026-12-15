@@ -25,7 +25,7 @@ cluster whose allocations Custos manages.
 
 ## How it works
 
-The monitor polls every 30 seconds. At startup it resumes from the latest usage time recorded for the cluster, or from
+The monitor polls every 5 minutes, one hour of jobs at a time. At startup it resumes from the latest usage time recorded for the cluster, or from
 24 hours ago. Each poll re-scans the last `usage_lookback`, so jobs that SLURM records late are still charged.
 
 For each finished job, the monitor:
