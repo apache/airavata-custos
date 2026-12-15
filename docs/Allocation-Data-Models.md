@@ -97,15 +97,16 @@ caps one member on one resource: `SUAmount` replaces the mapping's amount.
 
 ## Recording changes
 
-A **ComputeAllocationDiff** records one change to an allocation: what changed (`DiffType`, the new SU amount, the
+A **ComputeAllocationDiff** records one change to an allocation: what changed (`DiffType`, the SU change, the
 status), when, and a description. Direct allocation edits, such as attaching a resource, write no diff.
 
 Diffs come from three paths:
 
 1. **Change requests.** A user submits a **ComputeAllocationChangeRequest**, for example for more SUs or a status
    change. The request moves through `PENDING` to `APPROVED` or `REJECTED`, and each step is a
-   **ComputeAllocationChangeRequestEvent**. When a request becomes `APPROVED`, core records a diff of type
-   `CHANGE_REQUEST_APPROVED` in the same transaction.
+   **ComputeAllocationChangeRequestEvent**. When a request becomes `APPROVED`, core sets the allocation's SU amount
+   and status to the requested ones, publishes `compute_allocation::update`, and records a diff of type
+   `CHANGE_REQUEST_APPROVED` with the SU change, all in the same transaction.
 2. **Automated workflows.** A connector such as AMIE writes diffs directly, for example when a project is created,
    inactivated or reactivated.
 3. **Direct writes.** A client with `core:allocations:write` can create a diff with `POST /compute-allocations/{id}/diffs`.

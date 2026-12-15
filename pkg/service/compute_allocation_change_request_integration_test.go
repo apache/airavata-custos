@@ -20,6 +20,7 @@
 package service
 
 import (
+	"context"
 	"fmt"
 	"sync"
 	"sync/atomic"
@@ -50,6 +51,38 @@ func TestApproveChangeRequestKeepsRequestedFields(t *testing.T) {
 	}
 	if got.RequestedSUAmount != 1500 || got.RequestedStatus != models.ComputeAllocationActive || got.Reason != "more compute" {
 		t.Fatalf("approved request lost its fields: %+v", got)
+	}
+}
+
+// Make sure approval applies the requested amount and status to the allocation, records the SU change, and publishes the update.
+func TestApproveChangeRequestUpdatesAllocation(t *testing.T) {
+	database := setupTestDB(t)
+	svc := newTestService(database)
+	pi := seedUser(t, database, fmt.Sprintf("cr-%s@example.edu", uuid.NewString()))
+	_, allocID := newClusterAllocation(t, svc, pi)
+	svc.EventBus().SubscribeComputeAllocationUpdated("test-subscriber", func(context.Context, models.ComputeAllocation) error { return nil })
+
+	cr, err := svc.CreateComputeAllocationChangeRequest(ctx(), &models.ComputeAllocationChangeRequest{
+		ComputeAllocationID: allocID, RequesterID: pi, RequestedSUAmount: 1200, RequestedStatus: models.ComputeAllocationInactive, Reason: "more compute",
+	})
+	if err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	if _, err := svc.UpdateComputeAllocationChangeRequest(ctx(), &models.ComputeAllocationChangeRequest{ID: cr.ID, ChangeStatus: "APPROVED", ApproverID: pi}); err != nil {
+		t.Fatalf("approve: %v", err)
+	}
+	alloc, err := svc.GetComputeAllocation(ctx(), allocID)
+	if err != nil {
+		t.Fatalf("get allocation: %v", err)
+	}
+	if alloc.InitialSUAmount != 1200 || alloc.Status != models.ComputeAllocationInactive {
+		t.Fatalf("allocation: got %g %s, want 1200 INACTIVE", alloc.InitialSUAmount, alloc.Status)
+	}
+	if n := countRows(t, database, "SELECT COUNT(*) FROM compute_allocation_diffs WHERE compute_allocation_id = $1 AND new_su_amount = 200", allocID); n != 1 {
+		t.Fatalf("approval diffs of +200 SUs: got %d, want 1", n)
+	}
+	if n := countRows(t, database, "SELECT COUNT(*) FROM events WHERE event_type = 'compute_allocation::update'"); n != 1 {
+		t.Fatalf("allocation update events: got %d, want 1", n)
 	}
 }
 

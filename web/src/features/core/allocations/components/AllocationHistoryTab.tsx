@@ -70,7 +70,7 @@ export function AllocationHistoryTab({ allocation }: AllocationHistoryTabProps) 
     },
     {
       key: "su",
-      header: "New SU amount",
+      header: "SU change",
       width: "10rem",
       align: "right",
       cell: (row) => (
