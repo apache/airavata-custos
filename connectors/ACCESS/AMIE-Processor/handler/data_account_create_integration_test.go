@@ -107,10 +107,12 @@ func newDataAccountCreateHandlerForTest(database *sqlx.DB, amie *fakeAmieClient)
 func TestDataAccountCreate_HappyPath(t *testing.T) {
 	database := setupTestDB(t)
 
+	userID := seedUserWithIdentity(t, database, "bl-user-001")
 	body := baseDataAccountCreateBody()
+	delete(body, "GlobalID") // ACCESS sends PersonID (the Custos user id) only
+	body["PersonID"] = userID
 	pkt := insertPacket(t, database, "data_account_create", body)
 
-	userID := seedUserWithIdentity(t, database, "bl-user-001")
 	seedExistingDN(t, database, userID, dacExistingDN)
 
 	amie := &fakeAmieClient{}
@@ -154,31 +156,6 @@ func TestDataAccountCreate_HappyPath(t *testing.T) {
 	}
 	if _, ok := reply["Message"]; !ok {
 		t.Errorf("reply.Message: missing; required by reply contract")
-	}
-}
-
-// TestDataAccountCreate_ByPersonID asserts that a packet without GlobalID,
-// as ACCESS sends it, resolves the user by PersonID (the Custos user id).
-func TestDataAccountCreate_ByPersonID(t *testing.T) {
-	database := setupTestDB(t)
-
-	userID := seedUserWithIdentity(t, database, "bl-user-001")
-	body := baseDataAccountCreateBody()
-	delete(body, "GlobalID")
-	body["PersonID"] = userID
-	pkt := insertPacket(t, database, "data_account_create", body)
-
-	amie := &fakeAmieClient{}
-	h := newDataAccountCreateHandlerForTest(database, amie)
-
-	if err := runHandlerInTx(t, database, func(ctx context.Context, tx *sql.Tx) error {
-		return h.Handle(ctx, tx, map[string]any{"type": pkt.Type, "body": body}, pkt, "")
-	}); err != nil {
-		t.Fatalf("Handle returned error: %v", err)
-	}
-
-	if got, want := countDNsForUser(t, database, userID), 3; got != want {
-		t.Errorf("amie_user_dns for user: got %d, want %d", got, want)
 	}
 }
 
