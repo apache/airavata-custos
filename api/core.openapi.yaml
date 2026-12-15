@@ -633,6 +633,15 @@ definitions:
       subscriber:
         type: string
     type: object
+  PortalSettings:
+    properties:
+      connectors:
+        additionalProperties: {}
+        description: Each enabled connector's settings, by type
+        type: object
+      login_host:
+        type: string
+    type: object
   PrivilegeKey:
     enum:
     - core:clusters:read
@@ -5349,6 +5358,21 @@ paths:
       summary: List the privileges a service account may hold
       tags:
       - Service accounts
+  /settings:
+    get:
+      description: Any signed-in user.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/PortalSettings'
+      security:
+      - BearerAuth: []
+      summary: Get the deployment config the portal reads
+      tags:
+      - Connectors
   /storages:
     get:
       produces:

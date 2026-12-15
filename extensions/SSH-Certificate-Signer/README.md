@@ -191,6 +191,7 @@ Environment variables take precedence over YAML values.
 | `VAULT_ADDRESS`        | `vault.address`        | Vault API address                   |
 | `VAULT_TOKEN`          | `vault.token`          | Vault authentication token          |
 | `SIGNER_SERVICE_TOKEN` | `signer.service_token` | The caller's token                  |
+| `SIGNER_MAX_TTL_SECONDS` | `signer.policy.max_ttl_seconds` | Longest certificate lifetime |
 | `LOG_LEVEL`            | `logging.level`        | Log level: debug, info, warn, error |
 
 ## Running the service

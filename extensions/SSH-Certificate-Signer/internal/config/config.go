@@ -134,7 +134,6 @@ func DefaultConfig() *Config {
 			ReservedUsernames: []string{"root"},
 			LoginPort:         22,
 			Policy: PolicyConfig{
-				MaxTTLSeconds:    86400,
 				AllowedKeyTypes:  []string{"ed25519", "rsa", "ecdsa"},
 				CertificateLimit: CertificateLimitConfig{MaxPerUser: 5, WindowSeconds: 3600},
 			},
@@ -186,6 +185,9 @@ func (c *Config) Validate() error {
 	if limit := c.Signer.Policy.CertificateLimit; limit.MaxPerUser < 1 || limit.WindowSeconds < 1 {
 		return fmt.Errorf("certificate_limit max_per_user and window_seconds must be at least 1")
 	}
+	if c.Signer.Policy.MaxTTLSeconds < 1 {
+		return fmt.Errorf("max_ttl_seconds or SIGNER_MAX_TTL_SECONDS must be at least 1")
+	}
 	if c.Signer.KRL.Path == "" {
 		return fmt.Errorf("krl path is required")
 	}
@@ -221,6 +223,11 @@ func applyEnvOverrides(cfg *Config) {
 	}
 	if v := os.Getenv("SIGNER_SERVICE_TOKEN"); v != "" {
 		cfg.Signer.ServiceToken = v
+	}
+	if v := os.Getenv("SIGNER_MAX_TTL_SECONDS"); v != "" {
+		if ttl, err := strconv.Atoi(v); err == nil && ttl > 0 {
+			cfg.Signer.Policy.MaxTTLSeconds = ttl
+		}
 	}
 	if v := os.Getenv("LOG_LEVEL"); v != "" {
 		cfg.Logging.Level = v

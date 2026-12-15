@@ -81,6 +81,11 @@ async function installSignerRoutes(context: BrowserContext) {
       return;
     }
 
+    if (request.method() === "GET" && url.pathname === "/api/v1/settings") {
+      await json(route, { connectors: { signer: { max_ttl_seconds: 14400 } } });
+      return;
+    }
+
     if (url.pathname === "/api/v1/connectors/signer/me/certificates") {
       if (request.method() === "GET") {
         await json(route, { certificates, limit: certificates.length });

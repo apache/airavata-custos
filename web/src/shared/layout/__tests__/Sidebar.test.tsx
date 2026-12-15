@@ -27,6 +27,8 @@ vi.mock("@/shared/casl/AbilityProvider", () => ({
   useAbility: () => defineAbilitiesFor(currentPrivileges),
 }));
 
+vi.mock("@/features/core/settings/queries", () => ({ usePortalSettings: () => ({}) }));
+
 vi.mock("next/navigation", () => ({
   usePathname: () => "/",
   useSearchParams: () => new URLSearchParams(),

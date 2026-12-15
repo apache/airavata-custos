@@ -43,6 +43,7 @@ import (
 func LoadConnectorsFromConfig(ctx context.Context, cfg *config.Config, database *sqlx.DB, eventBus *events.Bus, coreService *service.Service, wg *sync.WaitGroup, router *identity.Router) error {
 	slog.Info("loading connectors from config")
 	router.RequirePrivilege("GET /connectors", models.ClustersRead, listStatus(cfg.Connectors, eventBus))
+	router.RequireAuth("GET /settings", getPortalSettings(cfg))
 
 	connectorLoaders := map[string]func(context.Context, *sqlx.DB, *events.Bus, *service.Service, *sync.WaitGroup, *identity.Router, *config.ConnectorConfig) error{
 		smapper.Type:     smapper.LoadConnector,

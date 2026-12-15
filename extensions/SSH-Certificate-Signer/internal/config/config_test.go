@@ -26,6 +26,7 @@ func TestValidate_RefusesWeakServiceToken(t *testing.T) {
 	cfg := DefaultConfig()
 	cfg.Signer.LoginHost = "login.example.edu"
 	cfg.Signer.KRL.Path = "/var/lib/custos-signer/revoked_keys"
+	cfg.Signer.Policy.MaxTTLSeconds = 1
 	if err := cfg.Validate(); err == nil {
 		t.Error("started without a service token")
 	}
