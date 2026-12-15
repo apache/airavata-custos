@@ -62,23 +62,30 @@ func (h *DataAccountCreateHandler) Handle(ctx context.Context, tx *sql.Tx, packe
 	if err := requireText(getString(body, "ProjectID"), "ProjectID"); err != nil {
 		return err
 	}
-	personGlobalID := getString(body, "GlobalID")
-	if err := requireText(personGlobalID, "GlobalID"); err != nil {
+	personID := getString(body, "PersonID")
+	if err := requireText(personID, "PersonID"); err != nil {
 		return err
 	}
+	// PersonID is the Custos user id; GlobalID is an optional fallback.
+	personGlobalID := getString(body, "GlobalID")
 
-	user, err := h.svc.GetUserByUserIdentity(ctx, amieIdentitySource, personGlobalID)
+	user, err := h.svc.GetUser(ctx, personID)
+	if errors.Is(err, service.ErrNotFound) && personGlobalID != "" {
+		user, err = h.svc.GetUserByUserIdentity(ctx, amieIdentitySource, personGlobalID)
+	}
 	if err != nil {
 		if errors.Is(err, service.ErrNotFound) {
 			slog.WarnContext(ctx, "data_account_create: user not found for AMIE PersonID; skipping DN persistence and UserIdentity upsert",
-				"personGlobalID", personGlobalID)
+				"personID", personID, "personGlobalID", personGlobalID)
 		} else {
 			return fmt.Errorf("data_account_create: resolve user: %w", err)
 		}
 	}
 	if user != nil {
-		if err := ensureUserIdentity(ctx, h.svc, user.ID, personGlobalID); err != nil {
-			return fmt.Errorf("data_account_create: ensure user identity: %w", err)
+		if personGlobalID != "" {
+			if err := ensureUserIdentity(ctx, h.svc, user.ID, personGlobalID); err != nil {
+				return fmt.Errorf("data_account_create: ensure user identity: %w", err)
+			}
 		}
 		dns := getDNList(body)
 		if len(dns) > 0 {

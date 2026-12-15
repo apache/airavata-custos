@@ -39,8 +39,8 @@ const (
 )
 
 // baseDataAccountCreateBody returns a fully populated data_account_create
-// body. AMIE ships GlobalID and DnList in this packet, the handler reads
-// GlobalID (not PersonID) to find the local user.
+// body. PersonID is not a Custos user id here, so the handler falls back to
+// GlobalID to find the local user.
 func baseDataAccountCreateBody() map[string]any {
 	return map[string]any{
 		"PersonID":  "site-user-001",
@@ -157,8 +157,39 @@ func TestDataAccountCreate_HappyPath(t *testing.T) {
 	}
 }
 
+// TestDataAccountCreate_ByPersonID asserts that a packet without GlobalID,
+// as ACCESS sends it, resolves the user by PersonID (the Custos user id).
+func TestDataAccountCreate_ByPersonID(t *testing.T) {
+	database := setupTestDB(t)
+
+	userID := seedUserWithIdentity(t, database, "bl-user-001")
+	body := baseDataAccountCreateBody()
+	delete(body, "GlobalID")
+	body["PersonID"] = userID
+	pkt := insertPacket(t, database, "data_account_create", body)
+
+	amie := &fakeAmieClient{}
+	h := newDataAccountCreateHandlerForTest(database, amie)
+
+	if err := runHandlerInTx(t, database, func(ctx context.Context, tx *sql.Tx) error {
+		return h.Handle(ctx, tx, map[string]any{"type": pkt.Type, "body": body}, pkt, "")
+	}); err != nil {
+		t.Fatalf("Handle returned error: %v", err)
+	}
+
+	if got, want := countDNsForUser(t, database, userID), 3; got != want {
+		t.Errorf("amie_user_dns for user: got %d, want %d", got, want)
+	}
+	if got := countAuditActions(t, database, pkt.ID, model.AuditPersistDNs); got != 1 {
+		t.Errorf("audit PERSIST_DNS: got %d, want 1", got)
+	}
+	if got, want := amie.lastReplyType(), "inform_transaction_complete"; got != want {
+		t.Errorf("reply type: got %q, want %q", got, want)
+	}
+}
+
 // TestDataAccountCreate_UnknownUser asserts the handler's soft-skip path
-// when no local user matches the packet's GlobalID.
+// when no local user matches the packet's PersonID or GlobalID.
 func TestDataAccountCreate_UnknownUser(t *testing.T) {
 	database := setupTestDB(t)
 
