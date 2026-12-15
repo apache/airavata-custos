@@ -19,6 +19,8 @@
 
 "use client";
 
+import { pluralize } from "@/lib/format";
+import { COPIED_RESET_MS } from "@/shared/ui/CopyValue";
 import { Button } from "@/shared/ui/button";
 import { Check, Copy } from "lucide-react";
 import * as React from "react";
@@ -88,7 +90,7 @@ export function TraceRawTab({ detail, stepCount }: TraceRawTabProps) {
       }
       setCopied(true);
       if (timerRef.current) clearTimeout(timerRef.current);
-      timerRef.current = setTimeout(() => setCopied(false), 1100);
+      timerRef.current = setTimeout(() => setCopied(false), COPIED_RESET_MS);
     })();
   };
 
@@ -98,8 +100,8 @@ export function TraceRawTab({ detail, stepCount }: TraceRawTabProps) {
         <div className="text-[11.5px] font-bold uppercase tracking-[0.04em] text-muted-foreground">
           TRACE JSON{" "}
           <span className="font-medium normal-case tracking-normal">
-            · {stepCount} {stepCount === 1 ? "row" : "rows"}, {detail.deliveries.length}{" "}
-            {detail.deliveries.length === 1 ? "delivery" : "deliveries"}
+            · {stepCount} {pluralize("row", stepCount)}, {detail.deliveries.length}{" "}
+            {pluralize("delivery", detail.deliveries.length, "deliveries")}
           </span>
         </div>
         <Button

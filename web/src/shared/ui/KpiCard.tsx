@@ -19,12 +19,10 @@
 
 import { cn } from "@/lib/utils";
 import { Sparkline } from "@/shared/charts/Sparkline";
+import { cardChrome } from "@/shared/ui/StatCard";
 import { Skeleton } from "@/shared/ui/skeleton";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import type { ElementType, ReactNode } from "react";
-
-// Card chrome matches StatCard so KPI strip + StatCardRow stay visually aligned.
-const cardChrome = "rounded-lg border border-border bg-card p-5 shadow-sm";
 
 export type KpiDeltaTone = "positive" | "negative" | "neutral";
 
@@ -48,7 +46,7 @@ export type KpiCardProps = {
 
 // "up" isn't always "good" — wait-time-down is positive, cost-up is negative.
 // Tone drives color so the caller stays in charge of semantics.
-const toneStyles: Record<KpiDeltaTone, string> = {
+const TONE_CLASSES: Record<KpiDeltaTone, string> = {
   positive: "bg-[color:var(--custos-green-50)] text-[color:var(--custos-green-700)]",
   negative: "bg-[color:var(--custos-red-50)] text-[color:var(--custos-red-700)]",
   neutral: "bg-muted text-muted-foreground",
@@ -69,7 +67,7 @@ function DeltaPill({ delta, tone }: { delta: KpiDelta; tone: KpiDeltaTone }) {
     <span
       className={cn(
         "inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-xs font-medium",
-        toneStyles[tone],
+        TONE_CLASSES[tone],
       )}
       data-testid="kpi-delta"
     >

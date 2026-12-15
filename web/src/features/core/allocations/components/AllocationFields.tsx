@@ -18,6 +18,7 @@
 "use client";
 
 import { useClusters } from "@/features/core/clusters/queries";
+import { DAY_MS } from "@/lib/time";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
 import * as React from "react";
@@ -32,6 +33,8 @@ export type AllocationDraft = {
   resourceIds: string[];
 };
 
+const DEFAULT_TERM_MS = 365 * DAY_MS;
+
 // Date inputs are local calendar days, so both directions stay in local time.
 const isoDate = (d: Date) => d.toLocaleDateString("en-CA");
 const startOfDay = (day: string) => new Date(`${day}T00:00:00`).toISOString();
@@ -41,7 +44,7 @@ export const emptyAllocationDraft = (): AllocationDraft => ({
   clusterId: "",
   sus: "",
   start: isoDate(new Date()),
-  end: isoDate(new Date(Date.now() + 365 * 24 * 3600 * 1000)),
+  end: isoDate(new Date(Date.now() + DEFAULT_TERM_MS)),
   resourceIds: [],
 });
 

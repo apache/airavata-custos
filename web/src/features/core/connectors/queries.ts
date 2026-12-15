@@ -20,11 +20,13 @@
 import { useQuery } from "@tanstack/react-query";
 import { listConnectors } from "./api";
 
+const CONNECTORS_POLL_INTERVAL = 30_000;
+
 export function useConnectors() {
   return useQuery({
     queryKey: ["connectors"],
     queryFn: listConnectors,
     // The backend serves cached checks; polling just picks up newer ones.
-    refetchInterval: 30_000,
+    refetchInterval: CONNECTORS_POLL_INTERVAL,
   });
 }

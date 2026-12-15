@@ -15,8 +15,7 @@
 // specific language governing permissions and limitations
 // under the License.
 
-// Package email is the email notification connector entry point. Wired from
-// internal/connectors/loader.go.
+// Package email loads the email notification connector.
 package email
 
 import (
@@ -36,8 +35,12 @@ import (
 	"github.com/apache/airavata-custos/pkg/service"
 )
 
-// Type is the connector type in the config file and the subscriber name on the bus.
-const Type = "email-notifier"
+const (
+	// Type is the connector type in the config file and the subscriber name on the bus.
+	Type = "email-notifier"
+	// DefaultSMTPPort applies when smtp_port is unset.
+	DefaultSMTPPort = 587
+)
 
 // LoadConnector registers the email subscribers.
 func LoadConnector(_ context.Context, _ *sqlx.DB, eventBus *events.Bus, coreService *service.Service, _ *sync.WaitGroup, _ *identity.Router, cfg *config.ConnectorConfig) error {
@@ -47,7 +50,7 @@ func LoadConnector(_ context.Context, _ *sqlx.DB, eventBus *events.Bus, coreServ
 	}
 	port, err := cfg.GetIntField("smtp_port")
 	if err != nil {
-		port = 587
+		port = DefaultSMTPPort
 	}
 	host, username, password, from := get("smtp_host"), get("username"), get("password"), get("from")
 	site := notify.Site{

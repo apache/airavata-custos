@@ -39,17 +39,18 @@ import (
 // Type is the connector type in the config file and the subscriber name on the bus.
 const Type = "slurm-association-mapper"
 
+// LoadConnector registers the association subscribers and starts the reconcile sweep.
 func LoadConnector(ctx context.Context, _ *sqlx.DB, eventBus *events.Bus, coreService *service.Service, wg *sync.WaitGroup, _ *identity.Router, connectorConfig *config.ConnectorConfig) error {
 
 	// Read url, username, and password from config or environment variables
-	var apiUrl, user, token, apiVersion string
+	var apiURL, user, token, apiVersion string
 	var reconcileInterval, provisionGrace time.Duration
 
 	if connectorConfig != nil {
 		slurmAPI, err := connectorConfig.GetNestedConfig("slurm_api")
 		if err == nil {
 			if url, ok := slurmAPI["url"].(string); ok {
-				apiUrl = url
+				apiURL = url
 			}
 			if u, ok := slurmAPI["username"].(string); ok {
 				user = u
@@ -78,8 +79,8 @@ func LoadConnector(ctx context.Context, _ *sqlx.DB, eventBus *events.Bus, coreSe
 	}
 
 	// Fall back to environment variables
-	if apiUrl == "" {
-		apiUrl = os.Getenv("SLURM_API")
+	if apiURL == "" {
+		apiURL = os.Getenv("SLURM_API")
 	}
 	if user == "" {
 		user = os.Getenv("SLURM_USER")
@@ -91,14 +92,14 @@ func LoadConnector(ctx context.Context, _ *sqlx.DB, eventBus *events.Bus, coreSe
 		apiVersion = os.Getenv("SLURM_API_VERSION")
 	}
 
-	if apiUrl == "" || user == "" || token == "" || apiVersion == "" {
+	if apiURL == "" || user == "" || token == "" || apiVersion == "" {
 		slog.Info("SLURM API credentials not fully provided, skipping SLURM Association Mapper connector")
-		slog.Info("SLURM API credentials", "apiUrl", apiUrl, "user", user, "token_set", token != "", "apiVersion", apiVersion)
+		slog.Info("SLURM API credentials", "apiUrl", apiURL, "user", user, "token_set", token != "", "apiVersion", apiVersion)
 		health.Record(Type, "config", errors.New("SLURM API credentials not fully provided"))
 		return nil
 	}
 
-	slurmClient := client.New(apiUrl, user, token, apiVersion)
+	slurmClient := client.New(apiURL, user, token, apiVersion)
 	subscriber := subscribers.NewAssociationSubscriber(slurmClient, eventBus, coreService, reconcileInterval, provisionGrace)
 	subscriber.RegisterSubscribers(Type)
 

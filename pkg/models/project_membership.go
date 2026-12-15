@@ -28,6 +28,8 @@ const (
 	ProjectRolePI                ProjectRole = "PI"
 	ProjectRoleCoPI              ProjectRole = "CO_PI"
 	ProjectRoleAllocationManager ProjectRole = "ALLOCATION_MANAGER"
+	// ProjectRoleMember is derived, never persisted.
+	ProjectRoleMember ProjectRole = "MEMBER"
 )
 
 // GovernanceRoles are the project roles that manage allocations.

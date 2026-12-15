@@ -19,6 +19,7 @@
 
 import { useClusters } from "@/features/core/clusters/queries";
 import type { ComputeClusterResourceSummary } from "@/generated/core/zod.gen";
+import { formatNumber } from "@/lib/format";
 import { requires, usePermissions } from "@/shared/casl/permissions";
 import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
 import { DataTable, type DataTableColumn } from "@/shared/ui/DataTable";
@@ -39,7 +40,7 @@ export function EffectiveRateCell({ resource }: { resource: ComputeClusterResour
   if (!rate.data) return <span className="text-sm text-muted-foreground">No rate</span>;
   return (
     <span className="text-sm tabular-nums text-foreground">
-      {rate.data.rate.toLocaleString()} SU/unit·h
+      {formatNumber(rate.data.rate)} SU/unit·h
     </span>
   );
 }

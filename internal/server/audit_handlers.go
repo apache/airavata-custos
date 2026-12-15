@@ -25,17 +25,16 @@ import (
 	"time"
 
 	"github.com/apache/airavata-custos/internal/store"
+	"github.com/apache/airavata-custos/internal/tracing"
 	"github.com/apache/airavata-custos/pkg/common"
 	"github.com/apache/airavata-custos/pkg/models"
 )
 
 const (
-	traceIDHexLen     = 32
-	spanIDHexLen      = 16
-	maxTraceListLimit = 200
-	defaultTraceLimit = 50
-	maxTraceOffset    = 1_000_000
-	maxAuditWindow    = 365 * 24 * time.Hour
+	traceIDHexLen  = 32
+	spanIDHexLen   = 16
+	maxTraceOffset = 1_000_000
+	maxAuditWindow = 365 * 24 * time.Hour
 )
 
 func (s *Server) requireAuditStore(w http.ResponseWriter) (store.AuditTraceStore, bool) {
@@ -227,13 +226,13 @@ func parseTraceFilter(r *http.Request) (store.TraceFilter, error) {
 		if err != nil || n < 0 {
 			return f, errors.New("invalid limit")
 		}
-		if n > maxTraceListLimit {
-			n = maxTraceListLimit
+		if n > store.MaxPageLimit {
+			n = store.MaxPageLimit
 		}
 		f.Limit = n
 	}
 	if f.Limit == 0 {
-		f.Limit = defaultTraceLimit
+		f.Limit = store.DefaultPageLimit
 	}
 	if raw := q.Get("offset"); raw != "" {
 		n, err := strconv.Atoi(raw)
@@ -250,7 +249,7 @@ func parseTraceFilter(r *http.Request) (store.TraceFilter, error) {
 
 func isValidStatus(raw string) bool {
 	switch raw {
-	case "ok", "error", "in_progress":
+	case tracing.StatusOK, tracing.StatusError, tracing.StatusInProgress:
 		return true
 	}
 	return false

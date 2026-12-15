@@ -17,12 +17,14 @@
 
 import { z } from "zod";
 
+const DEFAULT_CORE_API_BASE_URL = "http://localhost:8080";
+
 export const serverSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   NEXTAUTH_SECRET: z.string().min(8),
   NEXTAUTH_URL: z.string().url().optional(),
 
-  CUSTOS_CORE_API_BASE_URL: z.string().url().default("http://localhost:8080"),
+  CUSTOS_CORE_API_BASE_URL: z.string().url().default(DEFAULT_CORE_API_BASE_URL),
 
   OIDC_ISSUER_URL: z.string().url(),
   OIDC_CLIENT_ID: z.string().min(1),

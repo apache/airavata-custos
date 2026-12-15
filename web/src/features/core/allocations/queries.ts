@@ -82,17 +82,10 @@ function invalidateMembers(client: QueryClient, allocationId: string) {
   client.invalidateQueries({ queryKey: ["projects", "members"] });
 }
 
-const DEFAULTS = {
-  staleTime: 30_000,
-  gcTime: 300_000,
-  refetchOnWindowFocus: false,
-} as const;
-
 export function useAllocations(params: AllocationListParams = {}) {
   return useQuery({
     queryKey: allocationKeys.list(params),
     queryFn: () => listAllocations(params),
-    ...DEFAULTS,
   });
 }
 
@@ -103,7 +96,6 @@ export function useAllocationsByProject(projectId: string | undefined) {
       ? allocationKeys.list({ project_id: projectId })
       : [...allocationKeys.all, "list", "none"],
     queryFn: projectId ? () => listAllocations({ project_id: projectId }) : skipToken,
-    ...DEFAULTS,
   });
 }
 
@@ -149,7 +141,6 @@ export function useAllocation(id: string | undefined) {
   return useQuery({
     queryKey: id ? allocationKeys.detail(id) : [...allocationKeys.all, "detail", "none"],
     queryFn: id ? () => getAllocation(id) : skipToken,
-    ...DEFAULTS,
   });
 }
 
@@ -157,7 +148,6 @@ export function useAllocationResources(id: string | undefined) {
   return useQuery({
     queryKey: id ? allocationKeys.resources(id) : [...allocationKeys.all, "resources", "none"],
     queryFn: id ? () => listAllocationResources(id) : skipToken,
-    ...DEFAULTS,
   });
 }
 
@@ -165,7 +155,6 @@ export function useAllocationUsedSU(id: string) {
   return useQuery({
     queryKey: allocationKeys.usedSU(id),
     queryFn: () => getAllocationUsedSU(id),
-    ...DEFAULTS,
   });
 }
 
@@ -173,7 +162,6 @@ export function useAllocationUsage(id: string | undefined) {
   return useQuery({
     queryKey: id ? allocationKeys.usage(id) : [...allocationKeys.all, "usage", "none"],
     queryFn: id ? () => listAllocationUsage(id) : skipToken,
-    ...DEFAULTS,
   });
 }
 
@@ -181,7 +169,6 @@ export function useAllocationDiffs(id: string | undefined) {
   return useQuery({
     queryKey: id ? allocationKeys.diffs(id) : [...allocationKeys.all, "diffs", "none"],
     queryFn: id ? () => listAllocationDiffs(id) : skipToken,
-    ...DEFAULTS,
   });
 }
 
@@ -189,7 +176,6 @@ export function useAllocationMembers(id: string | undefined) {
   return useQuery({
     queryKey: id ? allocationKeys.members(id) : [...allocationKeys.all, "members", "none"],
     queryFn: id ? () => listAllocationMembers(id) : skipToken,
-    ...DEFAULTS,
   });
 }
 
@@ -216,7 +202,6 @@ export function useMembershipsByAllocation(allocationIds: string[]) {
     queries: allocationIds.map((id) => ({
       queryKey: allocationKeys.members(id),
       queryFn: () => listAllocationMembers(id),
-      ...DEFAULTS,
     })),
     combine: (results) => ({
       byAllocation: Object.fromEntries(allocationIds.map((id, i) => [id, results[i]?.data ?? []])),
@@ -257,7 +242,6 @@ export function useChangeRequests(params: ChangeRequestListParams = {}) {
   return useQuery({
     queryKey: allocationKeys.changeRequests(params),
     queryFn: () => listChangeRequests(params),
-    ...DEFAULTS,
   });
 }
 
@@ -267,7 +251,6 @@ export function useChangeRequest(id: string | undefined) {
       ? allocationKeys.changeRequestDetail(id)
       : [...allocationKeys.all, "change-requests", "detail", "none"],
     queryFn: id ? () => getChangeRequest(id) : skipToken,
-    ...DEFAULTS,
   });
 }
 
@@ -277,7 +260,6 @@ export function useChangeRequestEvents(id: string | undefined) {
       ? allocationKeys.changeRequestEvents(id)
       : [...allocationKeys.all, "change-requests", "events", "none"],
     queryFn: id ? () => listChangeRequestEvents(id) : skipToken,
-    ...DEFAULTS,
   });
 }
 
@@ -325,6 +307,5 @@ export function useUserMemberships(userId: string | undefined, enabled: boolean)
   return useQuery({
     queryKey: userId ? allocationKeys.userMemberships(userId) : [...allocationKeys.all, "none"],
     queryFn: userId && enabled ? () => listUserMemberships(userId) : skipToken,
-    ...DEFAULTS,
   });
 }

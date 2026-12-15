@@ -16,6 +16,7 @@
 // under the License.
 
 import type { UsageDailyBucket, UsageResource } from "@/generated/analytics/zod.gen";
+import { DAY_MS } from "@/lib/time";
 
 // Categorical series colors; chart-5 is the neutral used for "Other".
 export const CHART_SERIES_COLORS = [
@@ -49,8 +50,6 @@ export const RED_DAYS = 7;
 export const RED_PCT_LEFT = 5;
 
 export type UrgencyBand = "ok" | "amber" | "red";
-
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 export function pctRemaining(total: number, used: number): number {
   if (total <= 0) return 0;
@@ -86,6 +85,7 @@ export function bucketTotal(bucket: UsageDailyBucket): number {
 
 export const DAY_PERIODS = 30;
 export const WEEK_PERIODS = 12;
+const DAYS_PER_WEEK = 7;
 
 export type UsagePeriod = {
   label: string;
@@ -110,8 +110,8 @@ export function buildPeriods(daily: UsageDailyBucket[], mode: "day" | "week"): U
   }
 
   const weeks: UsageDailyBucket[][] = [];
-  for (let i = daily.length; i > 0; i -= 7) {
-    weeks.unshift(daily.slice(Math.max(0, i - 7), i));
+  for (let i = daily.length; i > 0; i -= DAYS_PER_WEEK) {
+    weeks.unshift(daily.slice(Math.max(0, i - DAYS_PER_WEEK), i));
   }
   const recent = weeks.slice(-WEEK_PERIODS);
   return recent.map((chunk, i) => {
@@ -134,14 +134,9 @@ export function formatCredits(n: number): string {
   }).format(n);
 }
 
-// Full grouped credits for tooltips and sublines. Sub-unit values keep
-// enough digits to stay visibly non-zero.
-export function formatCreditsFull(n: number): string {
-  const fractionDigits = n !== 0 && Math.abs(n) < 1 ? 3 : 0;
-  return new Intl.NumberFormat(undefined, { maximumFractionDigits: fractionDigits }).format(n);
-}
-
-export function formatNative(n: number): string {
+// Full grouped amount (credits or native units) for tooltips and sublines.
+// Sub-unit values keep enough digits to stay visibly non-zero.
+export function formatAmountFull(n: number): string {
   const fractionDigits = n !== 0 && Math.abs(n) < 1 ? 3 : 0;
   return new Intl.NumberFormat(undefined, { maximumFractionDigits: fractionDigits }).format(n);
 }
@@ -151,15 +146,6 @@ export function formatNative(n: number): string {
 export function formatPercent(n: number): string {
   if (n > 0 && n < 1) return "<1%";
   return `${Math.round(n)}%`;
-}
-
-// "Aug 1, 2026"
-export function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString(undefined, {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-  });
 }
 
 // "Jul 14, 09:12"

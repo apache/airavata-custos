@@ -32,6 +32,8 @@ import type { PendingAgreement } from "../schemas";
 import { AgreementBlock } from "./AgreementBlock";
 import { GateActions, GateLayout, useGateSubmit } from "./GateLayout";
 
+const USERNAME_CHECK_DEBOUNCE_MS = 300;
+
 const STEPS = [
   { icon: User, label: "Choose your username" },
   { icon: FileCheck, label: "Accept the agreement" },
@@ -118,7 +120,7 @@ function OnboardingForm({
   const { error, run } = useGateSubmit("/setup");
   const [username, setUsername] = React.useState(initialUsername);
   const [agreed, setAgreed] = React.useState(false);
-  const debounced = useDebounce(username, 300);
+  const debounced = useDebounce(username, USERNAME_CHECK_DEBOUNCE_MS);
   const check = useUsernameCheck(debounced, editable);
   const checking = editable && (username !== debounced || check.isFetching);
   const usernameOk =

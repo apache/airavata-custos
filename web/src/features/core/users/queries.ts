@@ -44,13 +44,16 @@ import {
   removeUserRole,
   updatePendingUserEmail,
 } from "./api";
-import type { CreateUserPayload } from "./schemas";
+import { type CreateUserPayload, firstLastName } from "./schemas";
 import type {
   RoleWithPrivileges,
   UpdateUserRolesInput,
   UserListParams,
   UserManagementRow,
 } from "./types";
+
+const EMAIL_SEARCH_DEBOUNCE_MS = 200;
+const EMAIL_SEARCH_LIMIT = 8;
 
 export const userKeys = {
   all: ["users"] as const,
@@ -62,12 +65,6 @@ export const userKeys = {
   directPrivileges: (userId: string) => [...userKeys.all, "direct-privileges", userId] as const,
   roleDetail: (roleId: string) => [...userKeys.all, "role-detail", roleId] as const,
 };
-
-const DEFAULTS = {
-  staleTime: 30_000,
-  gcTime: 300_000,
-  refetchOnWindowFocus: false,
-} as const;
 
 type RoleUpdateOperations = {
   assign: (userId: string, roleId: string, reason?: string) => Promise<unknown>;
@@ -182,7 +179,6 @@ export function useUsers(params: UserListParams = {}, options: { enabled?: boole
     queryFn: () => listUsers(params),
     placeholderData: keepPreviousData,
     enabled: options.enabled ?? true,
-    ...DEFAULTS,
   });
 }
 
@@ -191,7 +187,6 @@ export function useRolesCatalog(enabled: boolean) {
     queryKey: userKeys.rolesCatalog(),
     queryFn: listRolesCatalog,
     enabled,
-    ...DEFAULTS,
   });
 }
 
@@ -200,7 +195,6 @@ export function useUserRoles(userId: string | undefined, enabled: boolean) {
     queryKey: userId ? userKeys.roles(userId) : [...userKeys.all, "roles", "none"],
     queryFn: userId ? () => listRolesForUser(userId) : skipToken,
     enabled,
-    ...DEFAULTS,
   });
 }
 
@@ -209,7 +203,6 @@ export function useUserIdentities(userId: string | undefined, enabled = true) {
     queryKey: userId ? userKeys.identities(userId) : [...userKeys.all, "identities", "none"],
     queryFn: userId ? () => listUserIdentities(userId) : skipToken,
     enabled,
-    ...DEFAULTS,
   });
 }
 
@@ -220,7 +213,6 @@ export function useDirectPrivileges(userId: string | undefined, enabled: boolean
       : [...userKeys.all, "direct-privileges", "none"],
     queryFn: userId ? () => listDirectPrivileges(userId) : skipToken,
     enabled,
-    ...DEFAULTS,
   });
 }
 
@@ -234,7 +226,6 @@ export function useRoleDetails(
       queryKey: userKeys.roleDetail(roleId),
       queryFn: () => getRoleDetail(roleId),
       enabled,
-      ...DEFAULTS,
     })),
   });
 
@@ -258,7 +249,6 @@ export function useUserPageDetails(
     queries: users.map((user) => ({
       queryKey: userKeys.identities(user.id),
       queryFn: () => listUserIdentities(user.id),
-      ...DEFAULTS,
     })),
   });
   const roleResults = useQueries({
@@ -266,7 +256,6 @@ export function useUserPageDetails(
       queryKey: userKeys.roles(user.id),
       queryFn: () => listRolesForUser(user.id),
       enabled: canManageRoles,
-      ...DEFAULTS,
     })),
   });
   const roleById = new Map(rolesCatalog.map((role) => [role.id, role]));
@@ -325,13 +314,16 @@ export function useUpdateUserRoles() {
 // Debounced server search behind an email field; `match` is the user whose email equals the typed text.
 export function useUserEmailSearch(email: string, enabled: boolean) {
   const typed = email.trim();
-  const query = useDebounce(typed, 200);
-  const users = useUsers({ q: query, limit: 8 }, { enabled: enabled && query.length > 0 });
+  const query = useDebounce(typed, EMAIL_SEARCH_DEBOUNCE_MS);
+  const users = useUsers(
+    { q: query, limit: EMAIL_SEARCH_LIMIT },
+    { enabled: enabled && query.length > 0 },
+  );
   const found = query === typed ? (users.data?.items ?? []) : [];
   return {
     suggestions: found.map((u) => ({
       value: u.email,
-      detail: [u.first_name, u.last_name].filter(Boolean).join(" "),
+      detail: firstLastName(u),
     })),
     match: found.find((u) => u.email.toLowerCase() === typed.toLowerCase()),
     emptyMessage: !typed
@@ -348,7 +340,6 @@ export function useUsersById(ids: string[], enabled: boolean) {
       queryKey: userKeys.detail(id),
       queryFn: () => getUser(id),
       enabled,
-      ...DEFAULTS,
     })),
     combine: (results) => ({
       users: results.flatMap((r) => (r.data ? [r.data] : [])),

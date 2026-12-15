@@ -80,7 +80,7 @@ func (h *DataProjectCreateHandler) Handle(ctx context.Context, tx *sql.Tx, packe
 		if err := ensureUserIdentity(ctx, h.svc, user.ID, piGlobalID); err != nil {
 			return fmt.Errorf("data_project_create: ensure user identity: %w", err)
 		}
-		dns := getDNList(body)
+		dns := getStringList(body, "DnList")
 		if len(dns) > 0 {
 			for _, dn := range dns {
 				if err := h.userDNStore.Add(ctx, tx, &model.UserDN{UserID: user.ID, DN: dn}); err != nil {
@@ -93,5 +93,5 @@ func (h *DataProjectCreateHandler) Handle(ctx context.Context, tx *sql.Tx, packe
 		}
 	}
 
-	return sendReply(ctx, tx, h.amieClient, h.auditSvc, packet, eventID, "data_project_create", transactionSuccessReply("Transaction completed successfully by handler."))
+	return sendReply(ctx, tx, h.amieClient, h.auditSvc, packet, eventID, "data_project_create", transactionSuccessReply(transactionCompletedMessage))
 }

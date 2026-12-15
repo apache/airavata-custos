@@ -35,9 +35,8 @@ import (
 	"github.com/apache/airavata-custos/pkg/models"
 )
 
-// Service is a high-level façade over the underlying stores. It wraps each
-// mutating operation in a transaction so callers do not need to manage
-// *sql.Tx themselves.
+// Service is the façade over the stores. Each mutating operation runs in its
+// own transaction, so callers never manage a *sql.Tx.
 type Service struct {
 	db                  *sqlx.DB
 	eventBus            *events.Bus
@@ -75,8 +74,7 @@ type Service struct {
 	identityCache       *identityCache
 }
 
-// New constructs a Service backed by the supplied database handle.
-// Stores are instantiated internally using the default PostgreSQL implementations.
+// New returns a Service backed by the PostgreSQL stores on database.
 func New(database *sqlx.DB, eventBus *events.Bus) *Service {
 	return &Service{
 		db:                  database,
@@ -114,9 +112,8 @@ func New(database *sqlx.DB, eventBus *events.Bus) *Service {
 	}
 }
 
-// NewWithStores constructs a Service from explicit stores. Useful for tests
-// within this module — stores are an internal type and cannot be supplied by
-// external callers.
+// NewWithStores returns a Service on the given stores, for tests in this module;
+// stores are internal, so external callers cannot supply them.
 func NewWithStores(
 	database *sqlx.DB,
 	eventBus *events.Bus,
@@ -179,19 +176,22 @@ func NewWithStores(
 	}
 }
 
+// AuditTraces returns the audit trace store.
 func (s *Service) AuditTraces() store.AuditTraceStore {
 	return s.auditTraces
 }
 
+// EventBus returns the bus the service publishes events on.
 func (s *Service) EventBus() *events.Bus {
 	return s.eventBus
 }
 
+// SetAuditTraces replaces the audit trace store.
 func (s *Service) SetAuditTraces(ts store.AuditTraceStore) {
 	s.auditTraces = ts
 }
 
-// inTx runs fn inside a database transaction managed by the Service.
+// inTx runs fn in one database transaction.
 func (s *Service) inTx(ctx context.Context, fn func(tx *sql.Tx) error) error {
 	return db.TxFn(ctx, s.db, fn)
 }
@@ -215,12 +215,10 @@ func (s *Service) writeAuditTx(ctx context.Context, tx *sql.Tx, entityType, even
 	})
 }
 
-// newID returns a new identifier for a freshly created entity.
 func newID() string {
 	return uuid.NewString()
 }
 
-// nowUTC returns the current time in UTC.
 func nowUTC() time.Time {
 	return time.Now().UTC()
 }

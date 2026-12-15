@@ -16,7 +16,7 @@
 // under the License.
 
 import { z } from "zod";
-import { apiFetch } from "@/shared/api/client";
+import { apiFetch, withQuery } from "@/shared/api/client";
 import {
   type Certificate,
   type CertificateList,
@@ -46,8 +46,7 @@ async function fetchCertificateList(
   if (params.cursor) search.set("cursor", params.cursor);
   if (params.q) search.set("q", params.q);
   if (params.status) search.set("status", params.status);
-  const qs = search.toString();
-  const raw = await apiFetch(`${path}${qs ? `?${qs}` : ""}`);
+  const raw = await apiFetch(withQuery(path, search));
   return certificateListSchema.parse(raw);
 }
 

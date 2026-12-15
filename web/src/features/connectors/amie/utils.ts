@@ -15,11 +15,16 @@
 // specific language governing permissions and limitations
 // under the License.
 
+import { HOUR_MS } from "@/lib/time";
+
+// A failed packet older than this needs attention.
+export const STALE_FAILURE_HOURS = 24;
+
 export function ageHoursOf(iso: string | undefined): number {
   if (!iso) return 0;
   const t = Date.parse(iso);
   if (Number.isNaN(t)) return 0;
-  return (Date.now() - t) / 3600_000;
+  return (Date.now() - t) / HOUR_MS;
 }
 
 export function formatDate(iso?: string): string {
@@ -27,9 +32,4 @@ export function formatDate(iso?: string): string {
   const t = Date.parse(iso);
   if (Number.isNaN(t)) return "—";
   return new Date(t).toLocaleString();
-}
-
-export function pluralize(noun: string, count: number, pluralForm?: string): string {
-  if (count === 1) return noun;
-  return pluralForm ?? `${noun}s`;
 }

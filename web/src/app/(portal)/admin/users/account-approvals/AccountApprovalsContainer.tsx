@@ -32,6 +32,7 @@ import type {
   ComputeClusterUserApproval,
   ComputeClusterUserResponse,
 } from "@/generated/core/zod.gen";
+import { pluralize } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { ApiError } from "@/shared/api/client";
 import { useAbility } from "@/shared/casl/AbilityProvider";
@@ -40,6 +41,7 @@ import {
   replaceShallowSearchParams,
   useShallowSearchParams,
 } from "@/shared/hooks/useShallowSearchParams";
+import { SEARCH_DEBOUNCE_MS } from "@/shared/hooks/useUrlSearch";
 import { EmptyState } from "@/shared/ui/EmptyState";
 import { ErrorState } from "@/shared/ui/ErrorState";
 import { Button } from "@/shared/ui/button";
@@ -76,23 +78,23 @@ export function AccountApprovalsContainer() {
   const filter = readFilter(params);
   const [page, setPage] = React.useState(1);
   const [search, setSearch] = React.useState(() => params.get("q") ?? "");
-  const q = useDebounce(search.trim(), 300);
+  const settledQuery = useDebounce(search.trim(), SEARCH_DEBOUNCE_MS);
   const [review, setReview] = React.useState<Review | null>(null);
   const [reviewError, setReviewError] = React.useState<string | null>(null);
   const [failures, setFailures] = React.useState<Record<string, string>>({});
 
   React.useEffect(() => {
     const next = new URLSearchParams(window.location.search);
-    if (q) next.set("q", q);
+    if (settledQuery) next.set("q", settledQuery);
     else next.delete("q");
     replaceShallowSearchParams(next);
-  }, [q]);
+  }, [settledQuery]);
 
   const grouped = filter === "PENDING";
   const query = useClusterAccounts(
     {
       ...(filter === "ALL" ? {} : { approval_status: filter }),
-      ...(q ? { q } : {}),
+      ...(settledQuery ? { q: settledQuery } : {}),
       ...(grouped
         ? { limit: PENDING_LIMIT }
         : { limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE }),
@@ -139,7 +141,7 @@ export function AccountApprovalsContainer() {
     if (failedAccounts.length === 0) {
       const n = accounts.length;
       toast.success(
-        `Approved ${n} cluster account${n === 1 ? "" : "s"} on ${accounts[0]?.cluster_name}.`,
+        `Approved ${n} cluster ${pluralize("account", n)} on ${accounts[0]?.cluster_name}.`,
       );
       setReview(null);
       return;
@@ -183,7 +185,7 @@ export function AccountApprovalsContainer() {
     FILTERS.find((f) => f.value === filter)?.empty ?? "Nothing waiting for approval.";
   const rows = query.data?.items ?? [];
   const total = query.data?.total ?? 0;
-  const noMatch = q !== "" && !query.isLoading && !query.error && rows.length === 0;
+  const noMatch = settledQuery !== "" && !query.isLoading && !query.error && rows.length === 0;
 
   return (
     <div className="space-y-4">
@@ -234,7 +236,7 @@ export function AccountApprovalsContainer() {
 
       {noMatch ? (
         <EmptyState
-          heading={`No requests match "${q}".`}
+          heading={`No requests match "${settledQuery}".`}
           cta={
             <Button variant="outline" size="sm" onClick={() => setSearch("")}>
               Clear search

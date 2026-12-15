@@ -19,7 +19,6 @@ import { type MongoAbility, createMongoAbility } from "@casl/ability";
 import type { Privilege } from "@/features/core/identity/types";
 
 export type AppAbility = MongoAbility;
-export type Ability = AppAbility;
 
 export type PrivilegeRule = { action: string; subject: string };
 

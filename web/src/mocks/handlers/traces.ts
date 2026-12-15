@@ -27,6 +27,7 @@ import packetFailed from "@/features/core/audit/__fixtures__/trace.packet.failed
 import tracesListFixture from "@/features/core/audit/__fixtures__/traces.list.json";
 import { traceDetailSchema } from "@/features/core/audit/schemas";
 import type { StepNode } from "@/features/core/audit/types";
+import { MINUTE_MS } from "@/lib/time";
 import { http, HttpResponse } from "msw";
 
 type TraceSummary = (typeof tracesListFixture)["traces"][number];
@@ -34,7 +35,7 @@ type TraceSummary = (typeof tracesListFixture)["traces"][number];
 // The fixtures were captured at one moment. Shift them so they always sit
 // inside the list's default window.
 const captured = Date.parse(tracesListFixture.traces[0]?.started_at ?? new Date().toISOString());
-const shift = Date.now() - 20 * 60_000 - captured;
+const shift = Date.now() - 20 * MINUTE_MS - captured;
 const shifted = (iso: string) => new Date(Date.parse(iso) + shift).toISOString();
 
 const allTraces: TraceSummary[] = tracesListFixture.traces.map((t) => ({

@@ -34,8 +34,16 @@ import (
 	"github.com/apache/airavata-custos/pkg/service"
 )
 
-const Type = internal.Type
+const (
+	// Type is the connector type in the config file.
+	Type = internal.Type
+	// DefaultCertificateTTLSeconds is the certificate lifetime when certificate_ttl_seconds is unset.
+	DefaultCertificateTTLSeconds = 14400
+	// DefaultTimeoutSeconds bounds one signer call when timeout_seconds is unset.
+	DefaultTimeoutSeconds = 10
+)
 
+// LoadConnector registers the signer routes when base_url, service_token and cluster_id are set.
 func LoadConnector(ctx context.Context, _ *sqlx.DB, _ *events.Bus, core *service.Service, _ *sync.WaitGroup, router *identity.Router, cfg *config.ConnectorConfig) error {
 	settings := make(map[string]string, 3)
 	for _, key := range []string{"base_url", "service_token", "cluster_id"} {
@@ -47,20 +55,20 @@ func LoadConnector(ctx context.Context, _ *sqlx.DB, _ *events.Bus, core *service
 		}
 		settings[key] = value
 	}
-	timeout, err := cfg.GetIntField("timeout_seconds")
+	timeoutSeconds, err := cfg.GetIntField("timeout_seconds")
 	if err != nil {
-		timeout = 10
+		timeoutSeconds = DefaultTimeoutSeconds
 	}
 	ttl, err := cfg.GetIntField("certificate_ttl_seconds")
 	if err != nil {
-		ttl = 14400
+		ttl = DefaultCertificateTTLSeconds
 	}
 	handlers := internal.NewHandlers(internal.Config{
 		BaseURL:      settings["base_url"],
 		ServiceToken: settings["service_token"],
 		ClusterID:    settings["cluster_id"],
 		TTLSeconds:   ttl,
-		Timeout:      time.Duration(timeout) * time.Second,
+		Timeout:      time.Duration(timeoutSeconds) * time.Second,
 	}, core)
 	handlers.RegisterRoutes(router)
 	// In the background so a down signer does not hold up startup.

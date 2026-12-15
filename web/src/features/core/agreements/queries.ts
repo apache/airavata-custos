@@ -43,21 +43,14 @@ export const agreementKeys = {
     [...agreementKeys.detail(id), "acceptances", params] as const,
 };
 
-const DEFAULTS = {
-  staleTime: 30_000,
-  gcTime: 300_000,
-  refetchOnWindowFocus: false,
-} as const;
-
 export function useAgreements() {
-  return useQuery({ queryKey: agreementKeys.list(), queryFn: listAgreements, ...DEFAULTS });
+  return useQuery({ queryKey: agreementKeys.list(), queryFn: listAgreements });
 }
 
 export function useAgreement(id: string) {
   return useQuery({
     queryKey: agreementKeys.detail(id),
     queryFn: () => getAgreement(id),
-    ...DEFAULTS,
   });
 }
 
@@ -66,7 +59,6 @@ export function useAgreementAcceptances(id: string, params: AcceptanceParams) {
     queryKey: agreementKeys.acceptances(id, params),
     queryFn: () => listAcceptances(id, params),
     placeholderData: keepPreviousData,
-    ...DEFAULTS,
   });
 }
 
@@ -112,7 +104,7 @@ export function useSetupSteps() {
 }
 
 export function useGateProfile() {
-  return useQuery({ queryKey: [...agreementKeys.all, "me"], queryFn: getGateProfile, ...DEFAULTS });
+  return useQuery({ queryKey: [...agreementKeys.all, "me"], queryFn: getGateProfile });
 }
 
 export function useUsernameCheck(username: string, enabled: boolean) {
@@ -120,7 +112,6 @@ export function useUsernameCheck(username: string, enabled: boolean) {
     queryKey: [...agreementKeys.all, "username", username],
     queryFn: () => checkUsername(username),
     enabled: enabled && username.length > 0,
-    ...DEFAULTS,
   });
 }
 

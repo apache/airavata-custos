@@ -31,29 +31,16 @@ import (
 	"github.com/apache/airavata-custos/pkg/service"
 )
 
-const monitorInterval = 30 * time.Second
-
-// defaultPollOverlap is the look-back used when usage_lookback is not set.
-// The look-back makes each poll re-scan a short way before where the last one
-// stopped. SLURM saves a finished job to its accounting database a little
-// after the job ends, so a late-arriving record can land after the poll
-// window it belongs to has already passed. The look-back re-covers that gap,
-// and a repeat of the same job id replaces its earlier row. Its right value
-// depends on the cluster's slurmdbd commit lag, so it is configurable.
-const defaultPollOverlap = 15 * time.Minute
-
-// maxPollStep is the value of the next poll step keeping the gap not too wide.
-const maxPollStep = 24 * time.Hour
-
-// A poll fetches its step in pollChunk windows, chunkInterval apart. slurmrestd
-// builds a whole response in memory, so a wide window during a backfill can exhaust it.
-const pollChunk = time.Hour
-
-var chunkInterval = time.Second
-
-// startupCatchUp is the value how far back the poller scans for jobs when no
-// usage has been recorded for the cluster yet.
-const startupCatchUp = 24 * time.Hour
+// PollLookback re-scans jobs slurmdbd records late; a repeat job id replaces its row.
+// PollChunk bounds each slurmrestd response, which it builds whole in memory.
+var (
+	PollInterval    = 30 * time.Second
+	PollWindow      = 24 * time.Hour
+	PollLookback    = 15 * time.Minute
+	PollChunk       = time.Hour
+	ChunkInterval   = time.Second
+	InitialBackfill = 24 * time.Hour
+)
 
 type jobLister interface {
 	ListJobs(filter client.JobFilter) ([]client.JobInfo, error)
@@ -63,28 +50,28 @@ type SlurmMonitor struct {
 	slurmClient     jobLister
 	eventBus        *events.Bus
 	coreService     service.CoreService
-	clusterId       string
-	pollOverlap     time.Duration
+	clusterID       string
+	lookback        time.Duration
 	lastMonitorTime int64
 }
 
-func NewSlurmMonitor(slurmClient *client.Client, eventBus *events.Bus, coreService service.CoreService, clusterId string, pollOverlap time.Duration) *SlurmMonitor {
-	if pollOverlap <= 0 {
-		pollOverlap = defaultPollOverlap
+func NewSlurmMonitor(slurmClient *client.Client, eventBus *events.Bus, coreService service.CoreService, clusterID string, lookback time.Duration) *SlurmMonitor {
+	if lookback <= 0 {
+		lookback = PollLookback
 	}
 	return &SlurmMonitor{
 		slurmClient:     slurmClient,
 		eventBus:        eventBus,
 		coreService:     coreService,
-		clusterId:       clusterId,
-		pollOverlap:     pollOverlap,
-		lastMonitorTime: time.Now().Add(-startupCatchUp).Unix(),
+		clusterID:       clusterID,
+		lookback:        lookback,
+		lastMonitorTime: time.Now().Add(-InitialBackfill).Unix(),
 	}
 }
 
 // resumeFromLastUsage starts polling from the end of the last recorded job.
 func (m *SlurmMonitor) resumeFromLastUsage(ctx context.Context) {
-	last, err := m.coreService.LatestUsageTimeForCluster(ctx, m.clusterId)
+	last, err := m.coreService.LatestUsageTimeForCluster(ctx, m.clusterID)
 	if err != nil {
 		slog.Warn("could not read the last recorded usage, starting from the default", "error", err)
 		return
@@ -97,10 +84,10 @@ func (m *SlurmMonitor) resumeFromLastUsage(ctx context.Context) {
 func (m *SlurmMonitor) StartMonitor(ctx context.Context) {
 	m.resumeFromLastUsage(ctx)
 	// Re-armed after each poll, so a slow poll is never followed by an immediate one.
-	timer := time.NewTimer(monitorInterval)
+	timer := time.NewTimer(PollInterval)
 	defer timer.Stop()
 
-	slog.Info("Starting SLURM usage monitor", "interval", monitorInterval, "first_poll_from", time.Unix(m.lastMonitorTime, 0).UTC())
+	slog.Info("Starting SLURM usage monitor", "interval", PollInterval, "first_poll_from", time.Unix(m.lastMonitorTime, 0).UTC())
 	for {
 		select {
 		case <-ctx.Done():
@@ -108,7 +95,7 @@ func (m *SlurmMonitor) StartMonitor(ctx context.Context) {
 			return
 		case <-timer.C:
 			m.poll(ctx)
-			timer.Reset(monitorInterval)
+			timer.Reset(PollInterval)
 		}
 	}
 }
@@ -117,9 +104,9 @@ func (m *SlurmMonitor) poll(ctx context.Context) {
 	slog.Debug("polling SLURM usage")
 	ctx, span := tracing.Start(ctx, "slurm.usage_poll")
 	defer span.End()
-	setupCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	setupCtx, cancel := context.WithTimeout(ctx, service.CallTimeout)
 	defer cancel()
-	cluster, err := m.coreService.GetComputeCluster(setupCtx, m.clusterId)
+	cluster, err := m.coreService.GetComputeCluster(setupCtx, m.clusterID)
 	if err != nil {
 		slog.ErrorContext(ctx, "failed to get compute cluster", "error", err)
 		return
@@ -131,14 +118,14 @@ func (m *SlurmMonitor) poll(ctx context.Context) {
 		return
 	}
 
-	pollEnd := min(time.Now().Unix(), m.lastMonitorTime+int64(maxPollStep.Seconds()))
-	startTime := m.lastMonitorTime - int64(m.pollOverlap.Seconds())
+	pollEnd := min(time.Now().Unix(), m.lastMonitorTime+int64(PollWindow.Seconds()))
+	startTime := m.lastMonitorTime - int64(m.lookback.Seconds())
 	// A job spanning several chunks is returned by each; record it once per poll, as one query did.
 	recorded := map[int64]struct{}{}
 	for {
 		jobFilter := client.JobFilter{
 			StartTime: startTime,
-			EndTime:   min(pollEnd, m.lastMonitorTime+int64(pollChunk.Seconds())),
+			EndTime:   min(pollEnd, m.lastMonitorTime+int64(PollChunk.Seconds())),
 		}
 
 		jobs, err := m.slurmClient.ListJobs(jobFilter)
@@ -148,7 +135,7 @@ func (m *SlurmMonitor) poll(ctx context.Context) {
 		}
 		m.lastMonitorTime = jobFilter.EndTime
 
-		recordCtx, recordCancel := context.WithTimeout(ctx, 10*time.Second)
+		recordCtx, recordCancel := context.WithTimeout(ctx, service.CallTimeout)
 		for _, job := range jobs {
 			if _, ok := recorded[job.JobID]; ok {
 				continue
@@ -165,7 +152,7 @@ func (m *SlurmMonitor) poll(ctx context.Context) {
 		select {
 		case <-ctx.Done():
 			return
-		case <-time.After(chunkInterval):
+		case <-time.After(ChunkInterval):
 		}
 	}
 
@@ -203,8 +190,8 @@ func (m *SlurmMonitor) recordJob(ctx context.Context, job client.JobInfo, cluste
 			return
 		}
 
-		jobId := strconv.FormatInt(job.JobID, 10)
-		existing, err := m.coreService.GetComputeAllocationUsageByComputeAllocationIDAndJobID(ctx, alloc.ID, jobId)
+		jobID := strconv.FormatInt(job.JobID, 10)
+		existing, err := m.coreService.GetComputeAllocationUsageByComputeAllocationIDAndJobID(ctx, alloc.ID, jobID)
 		if err != nil && err != service.ErrNotFound {
 			slog.ErrorContext(ctx, "failed to check for existing compute allocation usage", "error", err)
 			return
@@ -248,7 +235,7 @@ func (m *SlurmMonitor) recordJob(ctx context.Context, job client.JobInfo, cluste
 			UsedSUAmount:             calculatedRawAmount * rate.Rate,
 			CalculatedTime:           time.Unix(job.Time.End, 0),
 			UserID:                   user.UserID,
-			JobID:                    jobId,
+			JobID:                    jobID,
 			ComputeClusterResourceID: resource.ID,
 		}
 

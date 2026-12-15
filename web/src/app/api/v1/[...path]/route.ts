@@ -22,10 +22,10 @@ import { responseBodyForStatus } from "./proxy-response";
 
 export const runtime = "nodejs";
 
-type Context = { params: Promise<{ path: string[] }> };
+type RouteContext = { params: Promise<{ path: string[] }> };
 
-async function proxy(request: NextRequest, ctx: Context) {
-  const { path } = await ctx.params;
+async function proxy(request: NextRequest, context: RouteContext) {
+  const { path } = await context.params;
   const upstreamPath = `/${path.join("/")}`;
   const upstreamUrl = new URL(upstreamPath, serverEnv.CUSTOS_CORE_API_BASE_URL);
   upstreamUrl.search = request.nextUrl.search;

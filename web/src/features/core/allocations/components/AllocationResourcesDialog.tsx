@@ -18,6 +18,7 @@
 "use client";
 
 import type { ComputeAllocation, ComputeClusterResource } from "@/generated/core/zod.gen";
+import { formatNumber } from "@/lib/format";
 import { Button } from "@/shared/ui/button";
 import {
   Dialog,
@@ -51,7 +52,7 @@ export function AllocationResourcesDialog({
           <DialogTitle>Resources</DialogTitle>
           <DialogDescription>
             Usage on these resources is charged to the allocation&apos;s{" "}
-            {allocation.initial_su_amount.toLocaleString()} SUs at each resource&apos;s rate.
+            {formatNumber(allocation.initial_su_amount)} SUs at each resource&apos;s rate.
           </DialogDescription>
         </DialogHeader>
         <form

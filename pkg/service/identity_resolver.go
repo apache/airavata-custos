@@ -25,6 +25,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/apache/airavata-custos/internal/config"
 	"github.com/apache/airavata-custos/pkg/events"
 	"github.com/apache/airavata-custos/pkg/identity"
 	"github.com/apache/airavata-custos/pkg/models"
@@ -36,19 +37,13 @@ const (
 	identitySourceComanage = "comanage"
 )
 
-// identityCacheDefaultTTL is the fallback TTL when SetIdentityCacheTTL is never
-// invoked or receives a non-positive value. The config loader applies the
-// same default and enforces a 60s ceiling before the value reaches the cache.
-const identityCacheDefaultTTL = 30 * time.Second
-
 type identityCacheEntry struct {
 	caller  *identity.Caller
 	privs   []models.PrivilegeKey
 	expires time.Time
 }
 
-// identityCache is the sub-keyed in-process cache the resolver consults before
-// hitting the database. Entries expire on read after TTL.
+// identityCache holds resolved callers by sub in process memory. Entries expire on read after ttl.
 type identityCache struct {
 	mu      sync.Mutex
 	entries map[string]identityCacheEntry
@@ -56,7 +51,7 @@ type identityCache struct {
 }
 
 func newIdentityCache() *identityCache {
-	return &identityCache{entries: map[string]identityCacheEntry{}, ttl: identityCacheDefaultTTL}
+	return &identityCache{entries: map[string]identityCacheEntry{}, ttl: config.IdentityCacheDefaultTTL}
 }
 
 func (c *identityCache) get(sub string, now time.Time) (identityCacheEntry, bool) {
@@ -95,13 +90,12 @@ func (c *identityCache) setTTL(d time.Duration) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if d <= 0 {
-		d = identityCacheDefaultTTL
+		d = config.IdentityCacheDefaultTTL
 	}
 	c.ttl = d
 }
 
-// SetIdentityCacheTTL configures the resolver cache's TTL. The config loader
-// caps the value at the 60s ceiling before it reaches the cache.
+// SetIdentityCacheTTL sets the resolver cache's TTL; the config loader caps it first.
 func (s *Service) SetIdentityCacheTTL(d time.Duration) {
 	s.identityCache.setTTL(d)
 }
@@ -116,7 +110,7 @@ func (s *Service) InvalidateIdentity(sub string) {
 	s.identityCache.invalidate(sub)
 }
 
-// ResolveCaller maps verified OIDC claims to a Caller + effective privilege set
+// ResolveCaller maps verified OIDC claims to a Caller and its effective privileges.
 func (s *Service) ResolveCaller(ctx context.Context, claims *identity.Claims) (*identity.Caller, []models.PrivilegeKey, error) {
 	if claims == nil || claims.Sub == "" {
 		return nil, nil, identity.ErrNotLinked

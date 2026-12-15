@@ -34,6 +34,14 @@ import (
 	"github.com/apache/airavata-custos/pkg/posix"
 )
 
+const (
+	userOnboardingReason = "user onboarding"
+
+	setupStepRegistry       = "registry"
+	setupStepClusterAccount = "cluster_account"
+	setupStepProjectGroup   = "project_group"
+)
+
 // OnboardUserInput is what an admin fills in to create a user. A researcher
 // has both admin flags false. The user type, role, and cluster account come with the flags.
 type OnboardUserInput struct {
@@ -49,66 +57,34 @@ type OnboardUserInput struct {
 	OnboardedBy      string
 }
 
-// generateClusterUsername builds a base name with the same rule ingestion uses.
-func (s *Service) generateClusterUsername(ctx context.Context, clusterID, firstName, lastName, email string) (string, error) {
-	base, err := usernameBase(firstName, lastName, email, posix.Prefix())
-	if err != nil {
-		return "", err
-	}
-	name, err := firstFreeUsername(base, func(candidate string) (bool, error) {
-		existing, err := s.clusterUsers.FindByClusterAndLocalUsername(ctx, clusterID, candidate)
-		if err != nil {
-			return false, fmt.Errorf("check username: %w", err)
-		}
-		return existing == nil, nil
-	})
-	if err != nil {
-		return "", err
-	}
-	if name == "" {
-		return "", fmt.Errorf("username allocator exhausted for base %q", base)
-	}
-	return name, nil
+// OnboardingInput is what a PENDING user submits at first sign-in.
+type OnboardingInput struct {
+	Username    string
+	AcceptedIDs []string
 }
 
-// usernameBase falls back to the email local part when both names are empty after normalizing.
-func usernameBase(firstName, lastName, email, prefix string) (string, error) {
-	u := &models.User{FirstName: firstName, LastName: lastName}
-	if posix.Normalize(firstName) == "" && posix.Normalize(lastName) == "" {
-		u.LastName, _, _ = strings.Cut(email, "@")
-	}
-	base, _, err := posix.BuildBase(u, prefix)
-	if err != nil {
-		return "", fmt.Errorf("%w: %v", ErrInvalidInput, err)
-	}
-	if prefix == "" {
-		base = strings.TrimPrefix(base, "-")
-	}
-	return base, nil
+// UsernameCheck is the verdict on a chosen login, with a free one suggested.
+type UsernameCheck struct {
+	Valid      bool   `json:"valid"`
+	Available  bool   `json:"available"`
+	Suggestion string `json:"suggestion"`
 }
 
-// firstFreeUsername tries base, base2, base3 and so on. It returns "" when every suffix is taken.
-func firstFreeUsername(base string, free func(string) (bool, error)) (string, error) {
-	for n := range posix.MaxCollisionSuffix {
-		name := posix.Candidate(base, n)
-		ok, err := free(name)
-		if err != nil {
-			return "", err
-		}
-		if ok {
-			return name, nil
-		}
-	}
-	return "", nil
+// SetupStep is one provisioning step shown after onboarding. Name is the cluster or
+// allocation the step is for, and DoneAt is nil until it is done.
+type SetupStep struct {
+	Key    string     `json:"key"`
+	Name   string     `json:"name,omitempty"`
+	DoneAt *time.Time `json:"done_at,omitempty"`
 }
 
 // OnboardUser creates the same rows ingestion does, so the existing `cluster user create event` drives provisioning.
 func (s *Service) OnboardUser(ctx context.Context, in OnboardUserInput) (*models.User, error) {
 	// A cluster admin still gets a cluster account, a portal-only admin does not.
-	admin := in.PortalAdmin || in.ClusterAdmin
-	needsCluster := !admin || in.ClusterAdmin
+	isAdmin := in.PortalAdmin || in.ClusterAdmin
+	needsCluster := !isAdmin || in.ClusterAdmin
 
-	if admin && in.AllocationID != "" {
+	if isAdmin && in.AllocationID != "" {
 		return nil, fmt.Errorf("%w: an allocation can only be attached to a researcher", ErrInvalidInput)
 	}
 	if in.OnboardedBy == "" {
@@ -116,7 +92,7 @@ func (s *Service) OnboardUser(ctx context.Context, in OnboardUserInput) (*models
 	}
 
 	// Only the users with `roles:manage` can onboard admin users.
-	if admin {
+	if isAdmin {
 		has, err := s.HasPrivilege(ctx, in.OnboardedBy, models.RolesManage)
 		if err != nil {
 			return nil, err
@@ -244,16 +220,16 @@ func (s *Service) OnboardUser(ctx context.Context, in OnboardUserInput) (*models
 				RoleID:    role.ID,
 				GrantedBy: stringPtrOrNil(in.OnboardedBy),
 				GrantedAt: nowUTC(),
-				Reason:    stringPtrOrNil("user onboarding"),
+				Reason:    stringPtrOrNil(userOnboardingReason),
 			}); err != nil {
 				return fmt.Errorf("grant admin role: %w", err)
 			}
 
-			if err := s.writeAuditTx(ctx, tx, "role", userRoleAuditGranted, created.ID, map[string]any{
+			if err := s.writeAuditTx(ctx, tx, auditEntityRole, userRoleAuditGranted, created.ID, map[string]any{
 				"actor_id":  in.OnboardedBy,
 				"role_id":   role.ID,
 				"role_name": role.Name,
-				"reason":    "user onboarding",
+				"reason":    userOnboardingReason,
 			}); err != nil {
 				return err
 			}
@@ -264,12 +240,12 @@ func (s *Service) OnboardUser(ctx context.Context, in OnboardUserInput) (*models
 				return fmt.Errorf("create cluster user: %w", err)
 			}
 			if in.ClusterAdmin {
-				if err := s.writeAuditTx(ctx, tx, "compute_cluster_user", clusterUserAuditAdminGranted, clusterUser.ID, map[string]any{
+				if err := s.writeAuditTx(ctx, tx, auditEntityComputeClusterUser, clusterUserAuditAdminGranted, clusterUser.ID, map[string]any{
 					"actor_id":       in.OnboardedBy,
 					"user_id":        created.ID,
 					"cluster_id":     clusterUser.ComputeClusterID,
 					"local_username": clusterUser.LocalUsername,
-					"reason":         "user onboarding",
+					"reason":         userOnboardingReason,
 				}); err != nil {
 					return err
 				}
@@ -311,17 +287,6 @@ func (s *Service) OnboardUser(ctx context.Context, in OnboardUserInput) (*models
 	return created, nil
 }
 
-type OnboardingInput struct {
-	Username    string
-	AcceptedIDs []string
-}
-
-type UsernameCheck struct {
-	Valid      bool   `json:"valid"`
-	Available  bool   `json:"available"`
-	Suggestion string `json:"suggestion"`
-}
-
 // CheckOnboardingUsername checks a chosen login against every cluster the user has an account and suggests a free one.
 func (s *Service) CheckOnboardingUsername(ctx context.Context, userID, candidate string) (*UsernameCheck, error) {
 	user, err := s.GetUser(ctx, userID)
@@ -354,20 +319,6 @@ func (s *Service) CheckOnboardingUsername(ctx context.Context, userID, candidate
 	return check, nil
 }
 
-// usernameFree reports whether no other user holds name on any cluster in accounts.
-func (s *Service) usernameFree(ctx context.Context, accounts []models.ComputeClusterUser, userID, name string) (bool, error) {
-	for _, acc := range accounts {
-		taken, err := s.clusterUsers.FindByClusterAndLocalUsername(ctx, acc.ComputeClusterID, name)
-		if err != nil {
-			return false, fmt.Errorf("check username: %w", err)
-		}
-		if taken != nil && taken.UserID != userID {
-			return false, nil
-		}
-	}
-	return true, nil
-}
-
 // SetReservedUsernames sets the names a user cannot choose as a cluster login.
 func (s *Service) SetReservedUsernames(names []string) {
 	s.reservedUsernames = make(map[string]bool, len(names))
@@ -376,7 +327,7 @@ func (s *Service) SetReservedUsernames(names []string) {
 	}
 }
 
-// ValidateUsername checks a username a person supplied. The login format and the configured reserved list.
+// ValidateUsername checks a username a person supplied against the login format and the configured reserved list.
 func (s *Service) ValidateUsername(name string) error {
 	if !posix.ValidChosen(name) {
 		return fmt.Errorf("%w: username %q must be 1 to 32 characters, start with a lowercase letter, then use lowercase letters, digits, - or _", ErrInvalidInput, name)
@@ -425,7 +376,7 @@ func (s *Service) CompleteOnboarding(ctx context.Context, claims *identity.Claim
 			return err
 		}
 		if current != nil {
-			if _, err := s.acceptTx(ctx, tx, user.ID, current); err != nil {
+			if _, err := s.acceptUserAgreementTx(ctx, tx, user.ID, current); err != nil {
 				return err
 			}
 		}
@@ -435,6 +386,97 @@ func (s *Service) CompleteOnboarding(ctx context.Context, claims *identity.Claim
 		return nil, err
 	}
 	return s.GetUser(ctx, matched.ID)
+}
+
+// UsernameEditable is false once the registry knows the user, since the name may already be on the cluster.
+func (s *Service) UsernameEditable(ctx context.Context, user *models.User, accounts []models.ComputeClusterUser) (bool, error) {
+	if !usesRegistry(user, accounts) {
+		return false, nil
+	}
+	registered, err := s.userIdentities.FindByUserAndSource(ctx, user.ID, identitySourceComanage)
+	if err != nil {
+		return false, fmt.Errorf("lookup registry identity: %w", err)
+	}
+	return registered == nil, nil
+}
+
+// SetupSteps returns the provisioning steps that apply to the user and when each was done.
+func (s *Service) SetupSteps(ctx context.Context, userID string) ([]SetupStep, error) {
+	user, err := s.GetUser(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	registered, err := s.userIdentities.FindByUserAndSource(ctx, userID, identitySourceComanage)
+	if err != nil {
+		return nil, fmt.Errorf("lookup registry identity: %w", err)
+	}
+	var registeredAt *time.Time
+	if registered != nil {
+		registeredAt = &registered.CreatedAt
+	}
+	steps := []SetupStep{{Key: setupStepRegistry, DoneAt: registeredAt}}
+
+	accounts, err := s.clusterUsers.FindByUser(ctx, userID)
+	if err != nil {
+		return nil, fmt.Errorf("lookup cluster accounts: %w", err)
+	}
+	if !usesRegistry(user, accounts) {
+		steps = steps[:0]
+	}
+	for _, a := range accounts {
+		cluster, err := s.GetComputeCluster(ctx, a.ComputeClusterID)
+		if err != nil {
+			return nil, err
+		}
+		steps = append(steps, SetupStep{Key: setupStepClusterAccount, Name: cluster.Name, DoneAt: a.ProvisionedAt})
+	}
+
+	allocations, err := s.ListComputeAllocationsForParticipant(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	for _, a := range allocations {
+		if a.PosixGroup != nil {
+			steps = append(steps, SetupStep{Key: setupStepProjectGroup, Name: a.Name, DoneAt: a.GroupProvisionedAt})
+		}
+	}
+	return steps, nil
+}
+
+// generateClusterUsername builds a base name with the same rule ingestion uses.
+func (s *Service) generateClusterUsername(ctx context.Context, clusterID, firstName, lastName, email string) (string, error) {
+	base, err := usernameBase(firstName, lastName, email, posix.Prefix())
+	if err != nil {
+		return "", err
+	}
+	name, err := firstFreeUsername(base, func(candidate string) (bool, error) {
+		existing, err := s.clusterUsers.FindByClusterAndLocalUsername(ctx, clusterID, candidate)
+		if err != nil {
+			return false, fmt.Errorf("check username: %w", err)
+		}
+		return existing == nil, nil
+	})
+	if err != nil {
+		return "", err
+	}
+	if name == "" {
+		return "", fmt.Errorf("username allocator exhausted for base %q", base)
+	}
+	return name, nil
+}
+
+// usernameFree reports whether no other user holds name on any cluster in accounts.
+func (s *Service) usernameFree(ctx context.Context, accounts []models.ComputeClusterUser, userID, name string) (bool, error) {
+	for _, acc := range accounts {
+		taken, err := s.clusterUsers.FindByClusterAndLocalUsername(ctx, acc.ComputeClusterID, name)
+		if err != nil {
+			return false, fmt.Errorf("check username: %w", err)
+		}
+		if taken != nil && taken.UserID != userID {
+			return false, nil
+		}
+	}
+	return true, nil
 }
 
 // lockUnboundPendingTx locks a user that is PENDING with no sign-in identity bound yet.
@@ -454,7 +496,7 @@ func (s *Service) lockUnboundPendingTx(ctx context.Context, tx *sql.Tx, id strin
 	return user, nil
 }
 
-// A locked name is skipped, not refused, so onboarding still finishes.
+// renameComputeClusterUsersTx renames the user's cluster accounts. A locked name is skipped, not refused, so onboarding still finishes.
 func (s *Service) renameComputeClusterUsersTx(ctx context.Context, tx *sql.Tx, user *models.User, name string) error {
 	accounts, err := s.clusterUsers.FindByUserTx(ctx, tx, user.ID)
 	if err != nil {
@@ -487,70 +529,38 @@ func (s *Service) renameComputeClusterUsersTx(ctx context.Context, tx *sql.Tx, u
 	return nil
 }
 
-// UsernameEditable is false once the registry knows the user, since the name may already be on the cluster.
-func (s *Service) UsernameEditable(ctx context.Context, user *models.User, accounts []models.ComputeClusterUser) (bool, error) {
-	if !usesRegistry(user, accounts) {
-		return false, nil
+// usernameBase falls back to the email local part when both names are empty after normalizing.
+func usernameBase(firstName, lastName, email, prefix string) (string, error) {
+	u := &models.User{FirstName: firstName, LastName: lastName}
+	if posix.Normalize(firstName) == "" && posix.Normalize(lastName) == "" {
+		u.LastName, _, _ = strings.Cut(email, "@")
 	}
-	registered, err := s.userIdentities.FindByUserAndSource(ctx, user.ID, identitySourceComanage)
+	base, _, err := posix.BuildBase(u, prefix)
 	if err != nil {
-		return false, fmt.Errorf("lookup registry identity: %w", err)
+		return "", fmt.Errorf("%w: %v", ErrInvalidInput, err)
 	}
-	return registered == nil, nil
+	if prefix == "" {
+		base = strings.TrimPrefix(base, "-")
+	}
+	return base, nil
 }
 
-// SetupStep is one provisioning step shown after onboarding. Name is the cluster or
-// allocation the step is for, and DoneAt is nil until it is done.
-type SetupStep struct {
-	Key    string     `json:"key"`
-	Name   string     `json:"name,omitempty"`
-	DoneAt *time.Time `json:"done_at,omitempty"`
+// firstFreeUsername tries base, base2, base3 and so on. It returns "" when every suffix is taken.
+func firstFreeUsername(base string, free func(string) (bool, error)) (string, error) {
+	for n := range posix.MaxCollisionSuffix {
+		name := posix.Candidate(base, n)
+		ok, err := free(name)
+		if err != nil {
+			return "", err
+		}
+		if ok {
+			return name, nil
+		}
+	}
+	return "", nil
 }
 
 // usesRegistry holds for a cluster-local user with a cluster account; virtual and system users skip the registry.
 func usesRegistry(user *models.User, accounts []models.ComputeClusterUser) bool {
 	return user.Type == models.UserTypeClusterLocal && len(accounts) > 0
-}
-
-// SetupSteps returns the provisioning steps that apply to the user and when each was done.
-func (s *Service) SetupSteps(ctx context.Context, userID string) ([]SetupStep, error) {
-	user, err := s.GetUser(ctx, userID)
-	if err != nil {
-		return nil, err
-	}
-	registered, err := s.userIdentities.FindByUserAndSource(ctx, userID, identitySourceComanage)
-	if err != nil {
-		return nil, fmt.Errorf("lookup registry identity: %w", err)
-	}
-	var registeredAt *time.Time
-	if registered != nil {
-		registeredAt = &registered.CreatedAt
-	}
-	steps := []SetupStep{{Key: "registry", DoneAt: registeredAt}}
-
-	accounts, err := s.clusterUsers.FindByUser(ctx, userID)
-	if err != nil {
-		return nil, fmt.Errorf("lookup cluster accounts: %w", err)
-	}
-	if !usesRegistry(user, accounts) {
-		steps = steps[:0]
-	}
-	for _, a := range accounts {
-		cluster, err := s.GetComputeCluster(ctx, a.ComputeClusterID)
-		if err != nil {
-			return nil, err
-		}
-		steps = append(steps, SetupStep{Key: "cluster_account", Name: cluster.Name, DoneAt: a.ProvisionedAt})
-	}
-
-	allocations, err := s.ListComputeAllocationsForParticipant(ctx, userID)
-	if err != nil {
-		return nil, err
-	}
-	for _, a := range allocations {
-		if a.PosixGroup != nil {
-			steps = append(steps, SetupStep{Key: "project_group", Name: a.Name, DoneAt: a.GroupProvisionedAt})
-		}
-	}
-	return steps, nil
 }

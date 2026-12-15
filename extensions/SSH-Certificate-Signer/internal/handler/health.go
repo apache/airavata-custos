@@ -17,12 +17,16 @@ package handler
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"time"
 
 	"github.com/apache/airavata-custos/signer/internal/store"
 	vaultpkg "github.com/apache/airavata-custos/signer/internal/vault"
+)
+
+const (
+	checkUp   = "up"
+	checkDown = "down"
 )
 
 type HealthResponse struct {
@@ -62,15 +66,15 @@ func (h *HealthHandler) Handle(w http.ResponseWriter, r *http.Request) {
 	checks := make(map[string]*HealthCheckResult)
 	healthy := true
 
-	dbResult := h.checkDatabase(ctx)
+	dbResult := h.checkDatabase()
 	checks["database"] = dbResult
-	if dbResult.Status != "up" {
+	if dbResult.Status != checkUp {
 		healthy = false
 	}
 
 	vaultResult := h.checkVault(ctx)
 	checks["vault"] = vaultResult
-	if vaultResult.Status != "up" {
+	if vaultResult.Status != checkUp {
 		healthy = false
 	}
 
@@ -88,25 +92,23 @@ func (h *HealthHandler) Handle(w http.ResponseWriter, r *http.Request) {
 		KRL:    KRLStatus{Version: s.Version, PublishedAt: s.At.Format(time.RFC3339), Serials: s.Serials},
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(httpStatus)
-	json.NewEncoder(w).Encode(resp)
+	writeJSON(w, httpStatus, resp)
 }
 
-func (h *HealthHandler) checkDatabase(ctx context.Context) *HealthCheckResult {
+func (h *HealthHandler) checkDatabase() *HealthCheckResult {
 	start := time.Now()
 	err := h.db.Ping()
 	latency := time.Since(start).Milliseconds()
 
 	if err != nil {
 		return &HealthCheckResult{
-			Status:    "down",
+			Status:    checkDown,
 			LatencyMs: latency,
 			Error:     "database connection failed",
 		}
 	}
 	return &HealthCheckResult{
-		Status:    "up",
+		Status:    checkUp,
 		LatencyMs: latency,
 	}
 }
@@ -118,13 +120,13 @@ func (h *HealthHandler) checkVault(ctx context.Context) *HealthCheckResult {
 
 	if err != nil {
 		return &HealthCheckResult{
-			Status:    "down",
+			Status:    checkDown,
 			LatencyMs: latency,
 			Error:     "vault connection failed",
 		}
 	}
 	return &HealthCheckResult{
-		Status:    "up",
+		Status:    checkUp,
 		LatencyMs: latency,
 	}
 }

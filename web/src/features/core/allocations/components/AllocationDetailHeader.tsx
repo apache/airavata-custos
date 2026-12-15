@@ -18,6 +18,7 @@
 "use client";
 
 import type { ComputeAllocation } from "@/generated/core/zod.gen";
+import { formatNumber } from "@/lib/format";
 import { CopyValue } from "@/shared/ui/CopyValue";
 import { MetaItem, MetaRow } from "@/shared/ui/MetaRow";
 import { Gauge, Server, UserSquare } from "lucide-react";
@@ -26,10 +27,6 @@ export type AllocationDetailHeaderProps = {
   allocation: ComputeAllocation;
   memberCount: number;
 };
-
-function formatNumber(n: number): string {
-  return new Intl.NumberFormat().format(n);
-}
 
 function isExpired(endTime: string, now = new Date()): boolean {
   const t = new Date(endTime).getTime();

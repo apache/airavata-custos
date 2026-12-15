@@ -33,7 +33,21 @@ import (
 	"go.opentelemetry.io/otel/trace"
 )
 
-const tracerName = "custos"
+const (
+	tracerName         = "custos"
+	defaultServiceName = "custos"
+)
+
+// ErrNoSpan rejects a write made outside a span, since every audit row and event needs a trace.
+var ErrNoSpan = errors.New("tracing: no active span")
+
+type parentSpanIDKeyType struct{}
+type lastBusinessSpanIDKeyType struct{}
+
+var (
+	parentSpanIDKey       parentSpanIDKeyType
+	lastBusinessSpanIDKey lastBusinessSpanIDKeyType
+)
 
 // provider mints the spans whose ids audit rows carry, so it is a real SDK
 // provider from the start rather than the otel global, which is a no-op until set.
@@ -46,15 +60,17 @@ func SetProvider(tp trace.TracerProvider) (prev trace.TracerProvider) {
 	return prev
 }
 
+// InitConfig configures Init; an empty ServiceName means "custos".
 type InitConfig struct {
 	Logger      *slog.Logger
 	ServiceName string
 }
 
+// Init installs the span provider and the W3C trace context propagator, and returns its shutdown func.
 func Init(cfg InitConfig) (func(context.Context) error, error) {
 	serviceName := cfg.ServiceName
 	if serviceName == "" {
-		serviceName = "custos"
+		serviceName = defaultServiceName
 	}
 
 	hostname, _ := os.Hostname()
@@ -82,14 +98,6 @@ func Init(cfg InitConfig) (func(context.Context) error, error) {
 	}, nil
 }
 
-type parentSpanIDKeyType struct{}
-type lastBusinessSpanIDKeyType struct{}
-
-var (
-	parentSpanIDKey       parentSpanIDKeyType
-	lastBusinessSpanIDKey lastBusinessSpanIDKeyType
-)
-
 // Start opens a span and stamps the audit parent in ctx. bus.* spans are
 // skipped so audit parents jump over the bus to the nearest business span.
 func Start(ctx context.Context, name string, opts ...trace.SpanStartOption) (context.Context, trace.Span) {
@@ -109,6 +117,7 @@ func Start(ctx context.Context, name string, opts ...trace.SpanStartOption) (con
 	return newCtx, span
 }
 
+// ParentSpanIDFromContext returns the audit parent span id stamped in ctx, or nil.
 func ParentSpanIDFromContext(ctx context.Context) *string {
 	if p, ok := ctx.Value(parentSpanIDKey).(trace.SpanID); ok && p.IsValid() {
 		s := p.String()
@@ -136,9 +145,7 @@ func ContextWithSpanContext(ctx context.Context, traceID, spanID string) context
 	}))
 }
 
-// ErrNoSpan rejects a write made outside a span, since every audit row and event needs a trace.
-var ErrNoSpan = errors.New("tracing: no active span")
-
+// IDsFromContext returns the trace and span ids of the span in ctx, or ErrNoSpan.
 func IDsFromContext(ctx context.Context) (traceID, spanID string, err error) {
 	sc := trace.SpanContextFromContext(ctx)
 	if !sc.IsValid() {

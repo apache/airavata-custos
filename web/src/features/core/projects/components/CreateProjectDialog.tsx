@@ -28,6 +28,7 @@ import { useCreateAllocation } from "@/features/core/allocations/queries";
 import { ClusterName } from "@/features/core/clusters/components/ClusterName";
 import { useResourceSummaries } from "@/features/core/resources/queries";
 import { useUserEmailSearch } from "@/features/core/users/queries";
+import { formatMediumDate, formatNumber } from "@/lib/format";
 import { SuggestInput } from "@/shared/ui/SuggestInput";
 import { Button } from "@/shared/ui/button";
 import {
@@ -57,8 +58,7 @@ const STEPS = [
   "Review, then confirm. Nothing is created before this.",
 ];
 
-const day = (d: string) =>
-  new Date(`${d}T00:00:00`).toLocaleDateString(undefined, { dateStyle: "medium" });
+const day = (d: string) => formatMediumDate(new Date(`${d}T00:00:00`));
 
 export function CreateProjectDialog({ onOpenChange }: CreateProjectDialogProps) {
   const router = useRouter();
@@ -192,7 +192,7 @@ function DraftLine({ draft }: { draft: AllocationDraft }) {
   const names = resources.filter((r) => draft.resourceIds.includes(r.id)).map((r) => r.name);
   return (
     <span className="text-xs text-muted-foreground">
-      <ClusterName id={draft.clusterId} /> · {Number(draft.sus).toLocaleString()} SUs ·{" "}
+      <ClusterName id={draft.clusterId} /> · {formatNumber(Number(draft.sus))} SUs ·{" "}
       {day(draft.start)} – {day(draft.end)}
       {names.length ? ` · ${names.join(", ")}` : ""}
     </span>

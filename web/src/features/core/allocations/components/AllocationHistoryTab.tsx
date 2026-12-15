@@ -18,6 +18,7 @@
 "use client";
 
 import type { ComputeAllocation, ComputeAllocationDiff } from "@/generated/core/zod.gen";
+import { formatDateTime, formatNumber } from "@/lib/format";
 import { DataTable, type DataTableColumn } from "@/shared/ui/DataTable";
 import { ErrorState } from "@/shared/ui/ErrorState";
 import { TableSkeleton } from "@/shared/ui/Loading";
@@ -27,20 +28,6 @@ import { useAllocationDiffs } from "../queries";
 export type AllocationHistoryTabProps = {
   allocation: ComputeAllocation;
 };
-
-function formatDateTime(iso: string): string {
-  try {
-    return new Date(iso).toLocaleString(undefined, {
-      year: "numeric",
-      month: "short",
-      day: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-  } catch {
-    return iso;
-  }
-}
 
 export function AllocationHistoryTab({ allocation }: AllocationHistoryTabProps) {
   const query = useAllocationDiffs(allocation.id);
@@ -73,9 +60,7 @@ export function AllocationHistoryTab({ allocation }: AllocationHistoryTabProps) 
       header: "SU change",
       width: "10rem",
       align: "right",
-      cell: (row) => (
-        <span className="tabular-nums">{new Intl.NumberFormat().format(row.new_su_amount)}</span>
-      ),
+      cell: (row) => <span className="tabular-nums">{formatNumber(row.new_su_amount)}</span>,
     },
     {
       key: "status",

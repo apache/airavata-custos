@@ -20,7 +20,7 @@
 import { DataTable, type DataTableColumn } from "@/shared/ui/DataTable";
 import { Button } from "@/shared/ui/button";
 import type { Delivery } from "../types";
-import { MAX_ATTEMPTS, absoluteTime, deliveryState, relativeTime } from "../utils";
+import { MAX_DELIVERY_ATTEMPTS, absoluteTime, deliveryState, relativeTime } from "../utils";
 import { DeliveryStatusBadge } from "./DeliveryStatusBadge";
 
 export type DeliveryTableProps = {
@@ -79,7 +79,7 @@ export function DeliveryTable({
       width: "90px",
       cell: (row) => (
         <span className="text-xs tabular-nums">
-          {row.attempts} / {MAX_ATTEMPTS}
+          {row.attempts} / {MAX_DELIVERY_ATTEMPTS}
         </span>
       ),
     },

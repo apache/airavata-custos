@@ -201,6 +201,7 @@ func (s *Service) UpdateProjectStatus(ctx context.Context, id string, status mod
 	return
 }
 
+// UpdateProjectStatusTx is UpdateProjectStatus inside the caller's transaction.
 func (s *Service) UpdateProjectStatusTx(ctx context.Context, tx *sql.Tx, id string, status models.ProjectStatus) (*models.Project, error) {
 	if id == "" {
 		return nil, fmt.Errorf("%w: project id is required", ErrInvalidInput)

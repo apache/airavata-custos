@@ -29,19 +29,12 @@ export const analyticsKeys = {
     [...analyticsKeys.all, "jobs", allocationId, params] as const,
 };
 
-const DEFAULTS = {
-  staleTime: 30_000,
-  gcTime: 300_000,
-  refetchOnWindowFocus: false,
-} as const;
-
 export function useAnalyticsContexts() {
   const { status } = useSession();
   return useQuery({
     queryKey: analyticsKeys.contexts(),
     queryFn: getAnalyticsContexts,
     enabled: status === "authenticated",
-    ...DEFAULTS,
   });
 }
 
@@ -51,7 +44,6 @@ export function useUsageSummary(allocationId: string | undefined) {
       ? analyticsKeys.summary(allocationId)
       : [...analyticsKeys.all, "summary", "none"],
     queryFn: allocationId ? () => getUsageSummary(allocationId) : skipToken,
-    ...DEFAULTS,
   });
 }
 
@@ -61,6 +53,5 @@ export function useAllocationJobs(allocationId: string | undefined, params: Jobs
       ? analyticsKeys.jobs(allocationId, params)
       : [...analyticsKeys.all, "jobs", "none"],
     queryFn: allocationId ? () => getAllocationJobs(allocationId, params) : skipToken,
-    ...DEFAULTS,
   });
 }

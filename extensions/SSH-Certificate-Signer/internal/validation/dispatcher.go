@@ -24,6 +24,12 @@ import (
 	"github.com/apache/airavata-custos/signer/internal/vault"
 )
 
+var (
+	defaultCredentialCacheTTL = 5 * time.Minute
+	// A failed fetch is cached briefly so a Vault outage is not hit on every request.
+	failedCredentialCacheTTL = 30 * time.Second
+)
+
 // CredentialFetcher abstracts Vault credential reads for validating.
 type CredentialFetcher interface {
 	GetValidationCredentials(ctx context.Context) (*vault.ValidationCredentials, error)
@@ -56,14 +62,14 @@ func NewValidatorDispatcher(
 	logger *slog.Logger,
 ) *ValidatorDispatcher {
 	if cacheTTL <= 0 {
-		cacheTTL = 5 * time.Minute
+		cacheTTL = defaultCredentialCacheTTL
 	}
 	return &ValidatorDispatcher{
 		credFetcher:   credFetcher,
 		ldapConnector: ldapConnector,
 		source:        source,
 		cacheTTL:      cacheTTL,
-		negativeTTL:   30 * time.Second,
+		negativeTTL:   failedCredentialCacheTTL,
 		logger:        logger,
 	}
 }
@@ -103,11 +109,11 @@ func (d *ValidatorDispatcher) validateLDAP(ctx context.Context, principal, ident
 		}
 	}
 
-	validator := d.getOrCreateValidator(creds)
-	return validator.Validate(principal, identitySubject)
+	return d.ldapValidator(creds).Validate(principal, identitySubject)
 }
 
-func (d *ValidatorDispatcher) getOrCreateValidator(creds *vault.ValidationCredentials) *LDAPValidator {
+// ldapValidator returns the shared LDAP validator, built from creds on first use.
+func (d *ValidatorDispatcher) ldapValidator(creds *vault.ValidationCredentials) *LDAPValidator {
 	d.mu.RLock()
 	if d.ldap != nil {
 		d.mu.RUnlock()
@@ -121,7 +127,7 @@ func (d *ValidatorDispatcher) getOrCreateValidator(creds *vault.ValidationCreden
 	}
 
 	validator := NewLDAPValidator(LDAPConfig{
-		URL:               creds.LDAPUrl,
+		URL:               creds.LDAPURL,
 		BindDN:            creds.BindDN,
 		BindPassword:      creds.BindPassword,
 		BaseDN:            creds.BaseDN,
@@ -132,7 +138,7 @@ func (d *ValidatorDispatcher) getOrCreateValidator(creds *vault.ValidationCreden
 
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	// Double-check after acquiring write lock
+	// Another request may have built one since the read lock was released.
 	if d.ldap == nil {
 		d.ldap = validator
 	}

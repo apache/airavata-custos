@@ -105,6 +105,7 @@ type LoggingConfig struct {
 	Format string `yaml:"format"`
 }
 
+// DefaultConfig returns the settings a config file and the environment override.
 func DefaultConfig() *Config {
 	return &Config{
 		Server: ServerConfig{
@@ -139,7 +140,7 @@ func DefaultConfig() *Config {
 			},
 			Validation: ValidationConfig{
 				PrincipalValidator: "none",
-				CacheTTLSeconds:    300, // 5 minutes cache
+				CacheTTLSeconds:    300,
 			},
 			KRL: KRLConfig{RefreshSeconds: 300},
 		},

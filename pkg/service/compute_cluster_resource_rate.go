@@ -27,7 +27,7 @@ import (
 )
 
 // CreateComputeClusterResourceRate persists a new rate for a compute
-// allocation resource. The referenced resource must exist, start_time must be
+// cluster resource. The referenced resource must exist, start_time must be
 // strictly before end_time, and rate must be non-negative.
 func (s *Service) CreateComputeClusterResourceRate(ctx context.Context, rate *models.ComputeClusterResourceRate) (*models.ComputeClusterResourceRate, error) {
 	if rate == nil {

@@ -15,20 +15,11 @@
 // specific language governing permissions and limitations
 // under the License.
 
-export function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString(undefined, {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-  });
-}
+// Auth.js session cookie names and the client's session poll interval. Dependency-free so the edge middleware and the
+// client providers can import them.
+export const SECURE_SESSION_COOKIE = "__Secure-custos.session-token";
+export const SESSION_COOKIE = "custos.session-token";
+export const SESSION_COOKIES = [SESSION_COOKIE, SECURE_SESSION_COOKIE];
 
-export function formatDateTime(iso: string): string {
-  return new Date(iso).toLocaleString(undefined, {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-}
+// How often the client polls the session, which persists refreshed tokens to the cookie.
+export const SESSION_POLL_SECONDS = 60;

@@ -18,6 +18,7 @@
 "use client";
 
 import { LastTraceProvider } from "@/features/core/audit/components/LastTraceProvider";
+import { SESSION_POLL_SECONDS } from "@/shared/auth/sessionConstants";
 import { AbilityProvider } from "@/shared/casl/AbilityProvider";
 import { Toaster } from "@/shared/ui/sonner";
 import { TooltipProvider } from "@/shared/ui/tooltip";
@@ -30,7 +31,7 @@ import { QueryProvider } from "./QueryProvider";
 export function Providers({ children }: { children: ReactNode }) {
   return (
     // Only the session request can rewrite the cookie, so it polls to persist refreshed tokens.
-    <SessionProvider refetchInterval={60}>
+    <SessionProvider refetchInterval={SESSION_POLL_SECONDS}>
       <ThemeProvider
         attribute="class"
         defaultTheme="light"

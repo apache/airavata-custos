@@ -17,6 +17,7 @@
 
 "use client";
 
+import { PROJECT_ROLE_LABELS } from "@/features/core/projects/schemas";
 import { Button } from "@/shared/ui/button";
 import {
   Dialog,
@@ -34,11 +35,6 @@ import type { AllocationMembership } from "../schemas";
 // are never granted or revoked here. Status and end date are system-tracked.
 const ROLES = ["ALLOCATION_MANAGER", "MEMBER"] as const;
 type MemberRole = (typeof ROLES)[number];
-
-const ROLE_LABELS: Record<MemberRole, string> = {
-  ALLOCATION_MANAGER: "Allocation Manager",
-  MEMBER: "Member",
-};
 
 export type MemberEditPayload = {
   role: MemberRole;
@@ -84,7 +80,7 @@ export function MemberEditDialog({ member, onClose, onSubmit, isPending }: Membe
             >
               {ROLES.map((r) => (
                 <option key={r} value={r}>
-                  {ROLE_LABELS[r]}
+                  {PROJECT_ROLE_LABELS[r]}
                 </option>
               ))}
             </select>

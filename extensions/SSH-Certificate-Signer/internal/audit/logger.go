@@ -30,13 +30,6 @@ type Logger struct {
 	slogger *slog.Logger
 }
 
-func NewLogger(db *store.DB, baseLogger *slog.Logger) *Logger {
-	return &Logger{
-		db:      db,
-		slogger: baseLogger.With("logger", "audit"),
-	}
-}
-
 type IssuanceEntry struct {
 	SerialNumber         int64
 	KeyID                string
@@ -51,6 +44,13 @@ type IssuanceEntry struct {
 	GrantedExtensions    []string
 	ForceCommand         *string
 	SourceAddress        *string
+}
+
+func NewLogger(db *store.DB, baseLogger *slog.Logger) *Logger {
+	return &Logger{
+		db:      db,
+		slogger: baseLogger.With("logger", "audit"),
+	}
 }
 
 func (l *Logger) LogIssuance(ctx context.Context, entry *IssuanceEntry) error {

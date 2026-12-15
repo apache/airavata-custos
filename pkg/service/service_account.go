@@ -41,7 +41,9 @@ const (
 	serviceAccountAuditSecretIssued = "SERVICE_ACCOUNT_SECRET_ISSUED"
 	serviceAccountAuditDeleted      = "SERVICE_ACCOUNT_DELETED"
 
-	serviceAccountEntity           = "service_account"
+	auditEntityServiceAccount = "service_account"
+
+	serviceAccountKeyMaxLength     = 50
 	serviceAccountNameMaxLength    = 100
 	serviceAccountSecretHintLength = 4
 )
@@ -49,56 +51,7 @@ const (
 // The token splits on ".", so a service account key can't have one.
 var serviceAccountKeyRegex = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 
-func hashServiceAccountSecret(secret string) string {
-	sum := sha256.Sum256([]byte(secret))
-	return hex.EncodeToString(sum[:])
-}
-
-// The returned token is never stored.
-func setNewServiceAccountSecret(a *models.ServiceAccount) string {
-	secret := rand.Text()
-	a.SecretHash, a.SecretHint = hashServiceAccountSecret(secret), secret[:serviceAccountSecretHintLength]
-	return identity.ServiceAccountTokenPrefix + a.Key + "." + secret
-}
-
-func validateServiceAccountKey(key string) error {
-	if len(key) > 50 || !serviceAccountKeyRegex.MatchString(key) {
-		return fmt.Errorf("%w: service account key must be lowercase letters, digits and hyphens, at most 50 characters", ErrInvalidInput)
-	}
-	return nil
-}
-
-func validateServiceAccountName(name string) (string, error) {
-	name = strings.TrimSpace(name)
-	if name == "" || len(name) > serviceAccountNameMaxLength {
-		return "", fmt.Errorf("%w: name is required, at most %d characters", ErrInvalidInput, serviceAccountNameMaxLength)
-	}
-	return name, nil
-}
-
-// A service account with no privileges could not call anything.
-func validateServiceAccountPrivileges(privileges []models.PrivilegeKey) error {
-	if len(privileges) == 0 {
-		return fmt.Errorf("%w: a service account needs at least one privilege", ErrInvalidInput)
-	}
-	for _, privilege := range privileges {
-		if !models.IsServiceAccountPrivilege(privilege) {
-			return fmt.Errorf("%w: service accounts cannot hold %s", ErrInvalidInput, privilege)
-		}
-	}
-	return nil
-}
-
-func serviceAccountWriteErr(op string, err error) error {
-	if strings.Contains(err.Error(), "uq_service_accounts_key") {
-		return fmt.Errorf("%w: this service account key is taken, deleted service accounts keep theirs", ErrAlreadyExists)
-	}
-	if strings.Contains(err.Error(), "uq_service_accounts_name") {
-		return fmt.Errorf("%w: a service account with this name already exists", ErrAlreadyExists)
-	}
-	return fmt.Errorf("%s: %w", op, err)
-}
-
+// ListServiceAccounts returns every service account not deleted.
 func (s *Service) ListServiceAccounts(ctx context.Context) ([]models.ServiceAccount, error) {
 	accounts, err := s.serviceAccounts.List(ctx)
 	if err != nil {
@@ -107,6 +60,7 @@ func (s *Service) ListServiceAccounts(ctx context.Context) ([]models.ServiceAcco
 	return slices.DeleteFunc(accounts, func(a models.ServiceAccount) bool { return a.Status == models.ServiceAccountDeleted }), nil
 }
 
+// GetServiceAccount retrieves a service account by ID. A deleted one is ErrNotFound.
 func (s *Service) GetServiceAccount(ctx context.Context, id string) (*models.ServiceAccount, error) {
 	a, err := s.serviceAccounts.FindByID(ctx, id)
 	if err != nil {
@@ -118,7 +72,7 @@ func (s *Service) GetServiceAccount(ctx context.Context, id string) (*models.Ser
 	return a, nil
 }
 
-// CreateServiceAccount The returned token cannot be read again.
+// CreateServiceAccount creates an active service account. The returned token cannot be read again.
 func (s *Service) CreateServiceAccount(ctx context.Context, key, name, description string, privileges []models.PrivilegeKey, actorID string) (*models.ServiceAccount, string, error) {
 	if err := validateServiceAccountKey(key); err != nil {
 		return nil, "", err
@@ -149,7 +103,7 @@ func (s *Service) CreateServiceAccount(ctx context.Context, key, name, descripti
 		if err := s.serviceAccounts.Create(ctx, tx, a); err != nil {
 			return serviceAccountWriteErr("insert service account", err)
 		}
-		return s.writeAuditTx(ctx, tx, serviceAccountEntity, serviceAccountAuditCreated, a.ID, map[string]any{"actor_id": actorID, "name": a.Name, "privileges": a.Privileges})
+		return s.writeAuditTx(ctx, tx, auditEntityServiceAccount, serviceAccountAuditCreated, a.ID, map[string]any{"actor_id": actorID, "name": a.Name, "privileges": a.Privileges})
 	}); err != nil {
 		return nil, "", err
 	}
@@ -157,6 +111,7 @@ func (s *Service) CreateServiceAccount(ctx context.Context, key, name, descripti
 	return saved, token, err
 }
 
+// changeServiceAccount applies change to a service account that is not deleted, and audits it as auditType.
 func (s *Service) changeServiceAccount(ctx context.Context, id, actorID, auditType string, change func(*models.ServiceAccount)) (*models.ServiceAccount, error) {
 	var a *models.ServiceAccount
 	if err := s.inTx(ctx, func(tx *sql.Tx) (err error) {
@@ -174,13 +129,14 @@ func (s *Service) changeServiceAccount(ctx context.Context, id, actorID, auditTy
 		if err := s.serviceAccounts.Update(ctx, tx, a); err != nil {
 			return serviceAccountWriteErr("update service account", err)
 		}
-		return s.writeAuditTx(ctx, tx, serviceAccountEntity, auditType, id, map[string]any{"actor_id": actorID})
+		return s.writeAuditTx(ctx, tx, auditEntityServiceAccount, auditType, id, map[string]any{"actor_id": actorID})
 	}); err != nil {
 		return nil, err
 	}
 	return a, nil
 }
 
+// UpdateServiceAccount sets the name and description.
 func (s *Service) UpdateServiceAccount(ctx context.Context, id, name, description, actorID string) (*models.ServiceAccount, error) {
 	name, err := validateServiceAccountName(name)
 	if err != nil {
@@ -191,10 +147,12 @@ func (s *Service) UpdateServiceAccount(ctx context.Context, id, name, descriptio
 	})
 }
 
+// DisableServiceAccount stops the account's token from authenticating.
 func (s *Service) DisableServiceAccount(ctx context.Context, id, actorID string) (*models.ServiceAccount, error) {
 	return s.changeServiceAccount(ctx, id, actorID, serviceAccountAuditDisabled, func(a *models.ServiceAccount) { a.Status = models.ServiceAccountDisabled })
 }
 
+// EnableServiceAccount lets a disabled account authenticate again.
 func (s *Service) EnableServiceAccount(ctx context.Context, id, actorID string) (*models.ServiceAccount, error) {
 	return s.changeServiceAccount(ctx, id, actorID, serviceAccountAuditEnabled, func(a *models.ServiceAccount) { a.Status = models.ServiceAccountActive })
 }
@@ -220,16 +178,18 @@ func (s *Service) DeleteServiceAccount(ctx context.Context, id, actorID string) 
 		if err := s.serviceAccounts.Update(ctx, tx, a); err != nil {
 			return fmt.Errorf("delete service account: %w", err)
 		}
-		return s.writeAuditTx(ctx, tx, serviceAccountEntity, serviceAccountAuditDeleted, id, map[string]any{"actor_id": actorID, "key": a.Key, "name": a.Name})
+		return s.writeAuditTx(ctx, tx, auditEntityServiceAccount, serviceAccountAuditDeleted, id, map[string]any{"actor_id": actorID, "key": a.Key, "name": a.Name})
 	})
 }
 
+// IssueServiceAccountSecret replaces the secret and returns the new token, which cannot be read again.
 func (s *Service) IssueServiceAccountSecret(ctx context.Context, id, actorID string) (*models.ServiceAccount, string, error) {
 	var token string
 	a, err := s.changeServiceAccount(ctx, id, actorID, serviceAccountAuditSecretIssued, func(a *models.ServiceAccount) { token = setNewServiceAccountSecret(a) })
 	return a, token, err
 }
 
+// ResolveServiceAccount returns the active service account the token authenticates.
 func (s *Service) ResolveServiceAccount(ctx context.Context, token string) (*models.ServiceAccount, error) {
 	key, secret, ok := strings.Cut(strings.TrimPrefix(token, identity.ServiceAccountTokenPrefix), ".")
 	if !ok || validateServiceAccountKey(key) != nil {
@@ -248,4 +208,56 @@ func (s *Service) ResolveServiceAccount(ctx context.Context, token string) (*mod
 	// A key taken off AllowForServiceAccounts in a later release stops working for accounts that were given it before.
 	a.Privileges = slices.DeleteFunc(a.Privileges, func(p models.PrivilegeKey) bool { return !models.IsServiceAccountPrivilege(p) })
 	return a, nil
+}
+
+// hashServiceAccountSecret returns the hex SHA-256 of the secret.
+func hashServiceAccountSecret(secret string) string {
+	sum := sha256.Sum256([]byte(secret))
+	return hex.EncodeToString(sum[:])
+}
+
+// setNewServiceAccountSecret gives the account a new secret and returns its token, which is never stored.
+func setNewServiceAccountSecret(a *models.ServiceAccount) string {
+	secret := rand.Text()
+	a.SecretHash, a.SecretHint = hashServiceAccountSecret(secret), secret[:serviceAccountSecretHintLength]
+	return identity.ServiceAccountTokenPrefix + a.Key + "." + secret
+}
+
+func validateServiceAccountKey(key string) error {
+	if len(key) > serviceAccountKeyMaxLength || !serviceAccountKeyRegex.MatchString(key) {
+		return fmt.Errorf("%w: service account key must be lowercase letters, digits and hyphens, at most 50 characters", ErrInvalidInput)
+	}
+	return nil
+}
+
+func validateServiceAccountName(name string) (string, error) {
+	name = strings.TrimSpace(name)
+	if name == "" || len(name) > serviceAccountNameMaxLength {
+		return "", fmt.Errorf("%w: name is required, at most %d characters", ErrInvalidInput, serviceAccountNameMaxLength)
+	}
+	return name, nil
+}
+
+// validateServiceAccountPrivileges refuses an empty set, since such an account could not call anything.
+func validateServiceAccountPrivileges(privileges []models.PrivilegeKey) error {
+	if len(privileges) == 0 {
+		return fmt.Errorf("%w: a service account needs at least one privilege", ErrInvalidInput)
+	}
+	for _, privilege := range privileges {
+		if !models.IsServiceAccountPrivilege(privilege) {
+			return fmt.Errorf("%w: service accounts cannot hold %s", ErrInvalidInput, privilege)
+		}
+	}
+	return nil
+}
+
+// serviceAccountWriteErr maps a duplicate key or name to ErrAlreadyExists.
+func serviceAccountWriteErr(op string, err error) error {
+	if strings.Contains(err.Error(), "uq_service_accounts_key") {
+		return fmt.Errorf("%w: this service account key is taken, deleted service accounts keep theirs", ErrAlreadyExists)
+	}
+	if strings.Contains(err.Error(), "uq_service_accounts_name") {
+		return fmt.Errorf("%w: a service account with this name already exists", ErrAlreadyExists)
+	}
+	return fmt.Errorf("%s: %w", op, err)
 }

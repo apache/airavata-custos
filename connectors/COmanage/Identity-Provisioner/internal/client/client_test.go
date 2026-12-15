@@ -114,7 +114,7 @@ func TestCreateCoGroup_EnvelopeShape(t *testing.T) {
 			t.Errorf("envelope: %+v", req)
 		}
 		g := req.CoGroups[0]
-		if g.CoId != 2 || g.Name != "custos-test" || g.GroupType != "CL" || g.Auto {
+		if g.COID != 2 || g.Name != "custos-test" || g.GroupType != "CL" || g.Auto {
 			t.Errorf("group fields: %+v", g)
 		}
 		w.WriteHeader(http.StatusCreated)
@@ -141,8 +141,8 @@ func TestCreateIdentifierOnGroup_UsesNestedPersonShape(t *testing.T) {
 			t.Fatalf("decode: %v", err)
 		}
 		ident := req.Identifiers[0]
-		if ident.Person.Type != "Group" || ident.Person.Id != 25 {
-			t.Errorf("Person field: %+v (need {Type:Group,Id:25})", ident.Person)
+		if ident.Person.Type != "Group" || ident.Person.ID != 25 {
+			t.Errorf("Person field: %+v (need {Type:Group,ID:25})", ident.Person)
 		}
 		w.WriteHeader(http.StatusCreated)
 		_, _ = io.WriteString(w, `{"ResponseType":"NewObject","Version":"1.0","ObjectType":"Identifier","Id":"7"}`)
@@ -171,7 +171,7 @@ func TestCreateUnixClusterGroup_URLAndBody(t *testing.T) {
 			t.Fatalf("decode: %v", err)
 		}
 		one := req.UnixClusterGroups[0]
-		if one.UnixClusterId != 1 || one.CoGroupId != 25 {
+		if one.UnixClusterID != 1 || one.CoGroupID != 25 {
 			t.Errorf("fields: %+v", one)
 		}
 		w.WriteHeader(http.StatusCreated)
@@ -213,7 +213,7 @@ func TestFindUnixClusterGroup_MatchesConfiguredCluster(t *testing.T) {
 		t.Fatalf("FindUnixClusterGroup: %v", err)
 	}
 	if id != 8 {
-		t.Errorf("id: got %d, want 8 (UnixClusterId=1 matches configured cluster)", id)
+		t.Errorf("id: got %d, want 8 (UnixClusterID=1 matches configured cluster)", id)
 	}
 }
 

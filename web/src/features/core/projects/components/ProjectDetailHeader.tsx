@@ -18,6 +18,7 @@
 "use client";
 
 import type { ProjectResponse } from "@/generated/core/zod.gen";
+import { formatDate } from "@/lib/format";
 import { CopyValue } from "@/shared/ui/CopyValue";
 import { MetaItem, MetaRow } from "@/shared/ui/MetaRow";
 import { Building2, Calendar, UserSquare } from "lucide-react";
@@ -25,18 +26,6 @@ import { Building2, Calendar, UserSquare } from "lucide-react";
 export type ProjectDetailHeaderProps = {
   project: ProjectResponse;
 };
-
-function formatDate(iso: string): string {
-  try {
-    return new Date(iso).toLocaleDateString(undefined, {
-      year: "numeric",
-      month: "short",
-      day: "numeric",
-    });
-  } catch {
-    return iso;
-  }
-}
 
 export function ProjectDetailHeader({ project }: ProjectDetailHeaderProps) {
   const tone: "success" | "warning" | "danger" =

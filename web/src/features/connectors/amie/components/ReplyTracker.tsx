@@ -17,6 +17,7 @@
 
 "use client";
 
+import { pluralize } from "@/lib/format";
 import { DataTable, type DataTableColumn } from "@/shared/ui/DataTable";
 import { ErrorState } from "@/shared/ui/ErrorState";
 import { TableSkeleton } from "@/shared/ui/Loading";
@@ -129,7 +130,7 @@ export function ReplyTracker({
           </select>
         </div>
         <p className="ml-auto text-xs text-muted-foreground">
-          {total} reply{total === 1 ? "" : "s"} in scope
+          {total} {pluralize("reply", total)} in scope
         </p>
       </div>
 

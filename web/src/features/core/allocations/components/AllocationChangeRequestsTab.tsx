@@ -18,6 +18,7 @@
 "use client";
 
 import type { ComputeAllocation } from "@/generated/core/zod.gen";
+import { formatDate, formatNumber, pluralize } from "@/lib/format";
 import { requires } from "@/shared/casl/permissions";
 import { DataTable, type DataTableColumn } from "@/shared/ui/DataTable";
 import { ErrorState } from "@/shared/ui/ErrorState";
@@ -36,18 +37,6 @@ export type AllocationChangeRequestsTabProps = {
   canSubmit: boolean;
   requesterId: string;
 };
-
-function formatDate(iso: string): string {
-  try {
-    return new Date(iso).toLocaleDateString(undefined, {
-      year: "numeric",
-      month: "short",
-      day: "numeric",
-    });
-  } catch {
-    return iso;
-  }
-}
 
 export function AllocationChangeRequestsTab({
   allocation,
@@ -82,11 +71,7 @@ export function AllocationChangeRequestsTab({
       header: "Requested SUs",
       width: "10rem",
       align: "right",
-      cell: (row) => (
-        <span className="tabular-nums">
-          {new Intl.NumberFormat().format(row.requested_su_amount)}
-        </span>
-      ),
+      cell: (row) => <span className="tabular-nums">{formatNumber(row.requested_su_amount)}</span>,
     },
     {
       key: "status",
@@ -133,7 +118,7 @@ export function AllocationChangeRequestsTab({
     <div className="space-y-3">
       <div className="flex items-center justify-between">
         <p className="text-xs text-muted-foreground">
-          {rows.length} request{rows.length === 1 ? "" : "s"}
+          {rows.length} {pluralize("request", rows.length)}
         </p>
         {headerCta}
       </div>

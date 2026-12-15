@@ -19,6 +19,7 @@
 
 "use client";
 
+import { pluralize } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { CopyValue } from "@/shared/ui/CopyValue";
 import { ErrorState } from "@/shared/ui/ErrorState";
@@ -38,6 +39,7 @@ import {
 } from "../utils";
 import { SourcePill } from "./primitives/SourcePill";
 import { StatusPill } from "./primitives/StatusPill";
+import { VALID_PAGE_SIZES } from "./traceListUrlState";
 
 export type TraceTableProps = {
   traces: TraceSummary[];
@@ -57,7 +59,6 @@ export type TraceTableProps = {
 
 const GRID_COLS = "150px minmax(220px, 1fr) 130px 96px 110px";
 const HEADERS = ["Status", "Started by", "Deliveries", "When", "Trace"];
-const PAGE_SIZES = [25, 50, 100];
 const SKELETON_KEYS = ["s1", "s2", "s3", "s4", "s5", "s6", "s7", "s8"];
 
 function deliveriesText(t: TraceSummary): { text: string; className: string } {
@@ -257,7 +258,7 @@ export function TraceTable({
         <div className="flex items-center gap-4">
           <span>
             Page <strong className="text-foreground">{page}</strong> of {totalPages},{" "}
-            <strong className="text-foreground">{total}</strong> {total === 1 ? "trace" : "traces"}
+            <strong className="text-foreground">{total}</strong> {pluralize("trace", total)}
           </span>
           <label className="inline-flex items-center gap-2">
             <span className="text-xs">Rows</span>
@@ -267,7 +268,7 @@ export function TraceTable({
               aria-label="Rows per page"
               className="h-8 rounded-md border border-[color:var(--border-strong)] bg-card px-2 text-[13px] text-foreground"
             >
-              {PAGE_SIZES.map((n) => (
+              {VALID_PAGE_SIZES.map((n) => (
                 <option key={n} value={n}>
                   {n}
                 </option>

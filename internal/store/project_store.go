@@ -87,8 +87,8 @@ func (s *pgProjectStore) FindByID(ctx context.Context, id string) (*models.Proje
 }
 
 func (s *pgProjectStore) FindByIDTx(ctx context.Context, tx *sql.Tx, id string, lock RowLock) (*models.Project, error) {
-	var r models.Project
-	err := (&sqlx.Tx{Tx: tx, Mapper: s.db.Mapper}).GetContext(ctx, &r,
+	var p models.Project
+	err := (&sqlx.Tx{Tx: tx, Mapper: s.db.Mapper}).GetContext(ctx, &p,
 		`SELECT `+projectColumns+` FROM projects WHERE id = $1 `+string(lock), id)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
@@ -96,7 +96,7 @@ func (s *pgProjectStore) FindByIDTx(ctx context.Context, tx *sql.Tx, id string, 
 	if err != nil {
 		return nil, err
 	}
-	return &r, nil
+	return &p, nil
 }
 
 func (s *pgProjectStore) FindByOriginatedID(ctx context.Context, originatedID string) (*models.Project, error) {
@@ -160,8 +160,7 @@ func (s *pgProjectStore) ListWithPIForParticipant(ctx context.Context, userID st
 	return rows, nil
 }
 
-// ListWithPI returns a filtered page of projects with the PI user joined. Replaces per-row GetUser calls
-// the handler used to fan out across the result set.
+// ListWithPI returns a filtered page of projects with the PI user joined.
 func (s *pgProjectStore) ListWithPI(ctx context.Context, f ProjectListFilter) ([]ProjectWithPI, int, error) {
 	where := []string{}
 	args := []any{}

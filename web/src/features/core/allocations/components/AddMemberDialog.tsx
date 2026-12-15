@@ -17,6 +17,7 @@
 
 "use client";
 
+import { ASSIGNABLE_PROJECT_ROLES, PROJECT_ROLE_LABELS } from "@/features/core/projects/schemas";
 import { useUserEmailSearch } from "@/features/core/users/queries";
 import { requires } from "@/shared/casl/permissions";
 import { SuggestInput } from "@/shared/ui/SuggestInput";
@@ -33,14 +34,7 @@ import { Label } from "@/shared/ui/label";
 import * as React from "react";
 import type { CreateMembershipPayload } from "../schemas";
 
-const ROLES = ["CO_PI", "ALLOCATION_MANAGER", "MEMBER"] as const;
-export type Role = (typeof ROLES)[number];
-
-const ROLE_LABELS: Record<Role, string> = {
-  CO_PI: "Co-PI",
-  ALLOCATION_MANAGER: "Allocation Manager",
-  MEMBER: "Member",
-};
+export type Role = (typeof ASSIGNABLE_PROJECT_ROLES)[number];
 
 export type AddMemberDialogProps = {
   open: boolean;
@@ -115,14 +109,16 @@ export function AddMemberDialog({
             <select
               id="add-member-role"
               value={role}
-              onChange={(e) => setRole(ROLES.find((r) => r === e.target.value) ?? role)}
+              onChange={(e) =>
+                setRole(ASSIGNABLE_PROJECT_ROLES.find((r) => r === e.target.value) ?? role)
+              }
               disabled={!canSetRole}
               title={canSetRole ? undefined : requires("projectsWrite")}
               className="h-9 w-full rounded-md border bg-background px-3 text-sm disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {ROLES.map((r) => (
+              {ASSIGNABLE_PROJECT_ROLES.map((r) => (
                 <option key={r} value={r}>
-                  {ROLE_LABELS[r]}
+                  {PROJECT_ROLE_LABELS[r]}
                 </option>
               ))}
             </select>

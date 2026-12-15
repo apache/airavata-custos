@@ -20,6 +20,7 @@
 // URL <-> filter mapping for the trace list. Stray values collapse to defaults
 // so a pasted URL never widens the query cache key.
 
+import { DAY_MS } from "@/lib/time";
 import type { ListStatus, TraceStatus } from "../types";
 
 export type WindowPreset = "24h" | "7d" | "30d";
@@ -43,15 +44,13 @@ export const DEFAULT_FILTERS: ListFilters = {
 };
 
 export const STATUS_FILTERS: ReadonlyArray<ListStatus> = ["failed", "retrying", "waiting", "done"];
-const VALID_WINDOWS: ReadonlyArray<WindowPreset> = ["24h", "7d", "30d"];
-const VALID_PAGE_SIZES: ReadonlyArray<number> = [25, 50, 100];
+export const VALID_WINDOWS: ReadonlyArray<WindowPreset> = ["24h", "7d", "30d"];
+export const VALID_PAGE_SIZES: ReadonlyArray<number> = [25, 50, 100];
 
 type SearchParamsLike = {
   getAll: (key: string) => string[];
   get: (key: string) => string | null;
 };
-
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 export function parseFilters(params: SearchParamsLike): ListFilters {
   const status = params

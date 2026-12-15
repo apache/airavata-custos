@@ -16,10 +16,20 @@
 // under the License.
 
 import type { roleDetailResponseSchema } from "@/features/core/identity/schemas";
-import { zPostUsersBody } from "@/generated/core/zod.gen";
+import { type User, zPostUsersBody } from "@/generated/core/zod.gen";
 import type { z } from "zod";
 
 export const createUserPayloadSchema = zPostUsersBody.required({ email: true });
 
 export type RoleDetail = z.infer<typeof roleDetailResponseSchema>;
 export type CreateUserPayload = z.infer<typeof createUserPayloadSchema>;
+
+// The present first and last names joined by a space; empty when neither is set.
+export function firstLastName(user: { first_name?: string | null; last_name?: string | null }) {
+  return [user.first_name, user.last_name].filter(Boolean).join(" ");
+}
+
+// firstLastName, or the email when neither name is set.
+export function firstLastNameOrEmail(user: User): string {
+  return firstLastName(user) || user.email;
+}

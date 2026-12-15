@@ -120,7 +120,7 @@ func (h *RequestAccountCreateHandler) Handle(ctx context.Context, tx *sql.Tx, pa
 		return fmt.Errorf("request_account_create: audit CREATE_ACCOUNT: %w", err)
 	}
 
-	role := normalizeAMIERole(normalizeRole(getString(body, "UserRole")))
+	role := normalizeRole(getString(body, "UserRole"))
 	membership, err := h.ensureMembership(ctx, tx, &allocation, user.ID)
 	if err != nil {
 		return fmt.Errorf("request_account_create: ensure membership: %w", err)
@@ -138,7 +138,7 @@ func (h *RequestAccountCreateHandler) Handle(ctx context.Context, tx *sql.Tx, pa
 		"GrantNumber":         getString(body, "GrantNumber"),
 		"UserPersonID":        user.ID,
 		"UserRemoteSiteLogin": account.LocalUsername,
-		"ResourceList":        getResourceList(body),
+		"ResourceList":        getStringList(body, "ResourceList"),
 	}
 	if v := getString(body, "UserOrgCode"); v != "" {
 		replyBody["UserOrgCode"] = v
@@ -198,18 +198,4 @@ func (h *RequestAccountCreateHandler) ensureMembership(ctx context.Context, tx *
 		StartTime:           allocation.StartTime,
 		EndTime:             allocation.EndTime,
 	})
-}
-
-// normalizeAMIERole maps the AMIE role enum to the persisted project role
-// vocabulary. Unrecognized values collapse to MEMBER (which the project
-// membership service interprets as "derived membership only").
-func normalizeAMIERole(amieRole string) string {
-	switch amieRole {
-	case "PI", "CO_PI", "ALLOCATION_MANAGER", "MEMBER":
-		return amieRole
-	case "USER":
-		return "MEMBER"
-	default:
-		return "MEMBER"
-	}
 }

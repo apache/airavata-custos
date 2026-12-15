@@ -51,7 +51,6 @@ export function useDeliveries(status?: EventDeliveryStatus, subscriber?: string)
   return useQuery({
     queryKey: eventKeys.deliveries(status, subscriber),
     queryFn: () => listDeliveries(status, subscriber),
-    refetchOnWindowFocus: false,
   });
 }
 
@@ -59,7 +58,6 @@ export function useDelivery(id: string | undefined) {
   return useQuery({
     queryKey: eventKeys.delivery(id ?? "none"),
     queryFn: id ? () => getDelivery(id) : skipToken,
-    refetchOnWindowFocus: false,
   });
 }
 
@@ -67,7 +65,6 @@ export function useSubscriptions() {
   return useQuery({
     queryKey: eventKeys.subscriptions(),
     queryFn: listSubscriptions,
-    refetchOnWindowFocus: false,
   });
 }
 

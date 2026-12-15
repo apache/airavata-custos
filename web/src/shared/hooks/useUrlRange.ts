@@ -19,8 +19,7 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import * as React from "react";
-
-const DAY_MS = 24 * 60 * 60 * 1000;
+import { DAY_MS } from "@/lib/time";
 
 export const RANGE_PRESETS = ["24h", "7d", "30d", "90d", "custom"] as const;
 export type RangePreset = (typeof RANGE_PRESETS)[number];
@@ -61,7 +60,6 @@ export function defaultRange(now = Date.now()): AnalyticsRange {
 }
 
 export type UseUrlRangeOptions = {
-  paramPrefix?: string;
   now?: () => number;
 };
 

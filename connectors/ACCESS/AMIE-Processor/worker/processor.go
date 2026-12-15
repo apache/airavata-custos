@@ -37,19 +37,18 @@ import (
 	"github.com/apache/airavata-custos/pkg/events"
 )
 
-const rootEventMaxBytes = 64 * 1024
-
 const (
-	// MaxAttempts is the maximum number of processing attempts before an
-	// event is marked as permanently failed.
+	// rootEventMaxBytes caps the packet JSON attached to the trace span.
+	rootEventMaxBytes = 64 * 1024
+	// maxErrorDetailLen caps the error detail stored with a failure.
+	maxErrorDetailLen = 8000
+)
+
+// MaxAttempts runs an event at most that many times; retries back off from BaseBackoff, doubling up to MaxBackoff.
+var (
 	MaxAttempts = 3
-
-	// BaseBackoffSeconds is the base delay in seconds for exponential
-	// backoff retry scheduling.
-	BaseBackoffSeconds = 30
-
-	// MaxBackoffSeconds is the upper bound on retry delay in seconds.
-	MaxBackoffSeconds = 600
+	BaseBackoff = 30 * time.Second
+	MaxBackoff  = 10 * time.Minute
 )
 
 type processorEventStore interface {
@@ -85,6 +84,7 @@ type processorReplier interface {
 	ReplyToPacket(ctx context.Context, packetRecID int64, reply map[string]any) error
 }
 
+// Processor runs the AMIE processing events due, each in its own transaction.
 type Processor struct {
 	eventStore     processorEventStore
 	packetStore    processorPacketStore
@@ -97,6 +97,7 @@ type Processor struct {
 	workerInterval time.Duration
 }
 
+// NewProcessor returns a processor polling every cfg.WorkerInterval.
 func NewProcessor(eventStore processorEventStore, packetStore processorPacketStore, errorStore processorErrorStore, router processorRouter, metrics processorMetrics, auditSvc processorAuditService, amie processorReplier, db *sqlx.DB, cfg amieclient.Config) *Processor {
 	return &Processor{
 		eventStore:     eventStore,
@@ -111,6 +112,7 @@ func NewProcessor(eventStore processorEventStore, packetStore processorPacketSto
 	}
 }
 
+// Run processes due events at once and then every interval until ctx is done.
 func (p *Processor) Run(ctx context.Context) {
 	slog.Info("AMIE processor started", "interval", p.workerInterval)
 	ticker := time.NewTicker(p.workerInterval)
@@ -129,7 +131,7 @@ func (p *Processor) Run(ctx context.Context) {
 }
 
 func (p *Processor) processPendingEvents(ctx context.Context) {
-	events, err := p.eventStore.FindTop50EventsToProcess(
+	pending, err := p.eventStore.FindTop50EventsToProcess(
 		ctx,
 		[]model.ProcessingStatus{model.ProcessingStatusNew, model.ProcessingStatusRetryScheduled},
 		time.Now(),
@@ -138,13 +140,13 @@ func (p *Processor) processPendingEvents(ctx context.Context) {
 		slog.Error("failed to query pending events", "error", err)
 		return
 	}
-	if len(events) == 0 {
+	if len(pending) == 0 {
 		return
 	}
 
-	slog.Info("processing pending events", "count", len(events))
+	slog.Info("processing pending events", "count", len(pending))
 
-	for _, ewp := range events {
+	for _, ewp := range pending {
 		ctx := tracing.ContextWithSpanContext(ctx, ewp.TraceID, ewp.SpanID)
 		logger := slog.With(
 			"eventId", ewp.ID,
@@ -338,8 +340,8 @@ func (p *Processor) recordFailureInNewTransaction(ctx context.Context, eventID s
 		}
 
 		detail := cause.Error()
-		if len(detail) > 8000 {
-			detail = detail[:8000]
+		if len(detail) > maxErrorDetailLen {
+			detail = detail[:maxErrorDetailLen]
 		}
 		summary := fmt.Sprintf("%s", cause.Error())
 		pErr := &model.ProcessingError{
@@ -353,8 +355,8 @@ func (p *Processor) recordFailureInNewTransaction(ctx context.Context, eventID s
 	})
 }
 
-// ComputeNextRetryAt calculates the next retry time.
+// ComputeNextRetryAt returns when the event fails its attempt-th time should run again.
 func ComputeNextRetryAt(attempt int) time.Time {
-	delay := events.NextRetryDelay(attempt, BaseBackoffSeconds*time.Second, MaxBackoffSeconds*time.Second)
+	delay := events.NextRetryDelay(attempt, BaseBackoff, MaxBackoff)
 	return time.Now().UTC().Add(delay)
 }

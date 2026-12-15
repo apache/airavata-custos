@@ -51,17 +51,23 @@ const font = (key: keyof typeof SIZE): React.CSSProperties => ({
   fontWeight: key === "label" ? 400 : 600,
 });
 
-type View = { k: number; x: number; y: number };
+type View = { scale: number; x: number; y: number };
+
+// A pointer must move this far before a press becomes a pan.
+const DRAG_THRESHOLD_PX = 3;
 
 // Below this scale the in-block titles are too small to read.
 const ZOOMED_OUT = 0.7;
 
+// Largest scale a fit zooms in to.
+const MAX_FIT_SCALE = 1.5;
+
 // Fills the canvas height and starts at the left; the rest pans into view.
 function fitView(layout: Layout, el: SVGSVGElement): View {
-  const { clientWidth: w, clientHeight: h } = el;
-  const k = Math.min(1.5, (h - 8) / layout.height);
-  const x = k * layout.width > w - 8 ? 4 : (w - k * layout.width) / 2;
-  return { k, x, y: (h - k * layout.height) / 2 };
+  const { clientWidth: width, clientHeight: height } = el;
+  const scale = Math.min(MAX_FIT_SCALE, (height - 8) / layout.height);
+  const x = scale * layout.width > width - 8 ? 4 : (width - scale * layout.width) / 2;
+  return { scale, x, y: (height - scale * layout.height) / 2 };
 }
 
 const groupOf = (n: LaidNode) => entityOf(n.kind === "end" ? n.from : n.id);
@@ -90,31 +96,31 @@ export function EventGraphCanvas({
   onPick: (p: Pick) => void;
   onClear: () => void;
 }) {
-  const svg = React.useRef<SVGSVGElement>(null);
-  const [view, setView] = React.useState<View>({ k: 1, x: 0, y: 0 });
-  const drag = React.useRef<{ x: number; y: number; moved: boolean } | null>(null);
+  const svgRef = React.useRef<SVGSVGElement>(null);
+  const [view, setView] = React.useState<View>({ scale: 1, x: 0, y: 0 });
+  const dragRef = React.useRef<{ x: number; y: number; moved: boolean } | null>(null);
 
   // Pans stop where the content's edge meets the canvas margin; content that fits stays centred.
   const pan = React.useCallback(
     (dx: number, dy: number) => {
-      const el = svg.current;
+      const el = svgRef.current;
       if (!el) return;
       const axis = (at: number, content: number, size: number) =>
         content + 8 <= size ? (size - content) / 2 : Math.min(4, Math.max(size - 4 - content, at));
       setView((v) => ({
-        k: v.k,
-        x: axis(v.x + dx, v.k * layout.width, el.clientWidth),
-        y: axis(v.y + dy, v.k * layout.height, el.clientHeight),
+        scale: v.scale,
+        x: axis(v.x + dx, v.scale * layout.width, el.clientWidth),
+        y: axis(v.y + dy, v.scale * layout.height, el.clientHeight),
       }));
     },
     [layout],
   );
   const refit = React.useCallback(() => {
-    if (svg.current) setView(fitView(layout, svg.current));
+    if (svgRef.current) setView(fitView(layout, svgRef.current));
   }, [layout]);
 
   React.useLayoutEffect(() => {
-    const el = svg.current;
+    const el = svgRef.current;
     if (!el) return;
     refit();
     const observer = new ResizeObserver(refit);
@@ -124,7 +130,7 @@ export function EventGraphCanvas({
 
   // React registers wheel listeners as passive, so panning binds natively to stop page scroll.
   React.useEffect(() => {
-    const el = svg.current;
+    const el = svgRef.current;
     if (!el) return;
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
@@ -148,24 +154,25 @@ export function EventGraphCanvas({
 
   return (
     <svg
-      ref={svg}
+      ref={svgRef}
       role="img"
       aria-label="Event state machine"
       className="block h-full w-full cursor-grab touch-none select-none font-mono"
       onPointerDown={(e) => {
-        drag.current = { x: e.clientX, y: e.clientY, moved: false };
+        dragRef.current = { x: e.clientX, y: e.clientY, moved: false };
       }}
       onPointerMove={(e) => {
-        const d = drag.current;
-        if (!d || (!d.moved && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 3)) return;
+        const d = dragRef.current;
+        if (!d || (!d.moved && Math.hypot(e.clientX - d.x, e.clientY - d.y) < DRAG_THRESHOLD_PX))
+          return;
         // Capture only once moving, so a plain click still reaches the box under it.
         if (!d.moved) e.currentTarget.setPointerCapture(e.pointerId);
         pan(e.clientX - d.x, e.clientY - d.y);
-        drag.current = { x: e.clientX, y: e.clientY, moved: true };
+        dragRef.current = { x: e.clientX, y: e.clientY, moved: true };
       }}
       onClickCapture={(e) => {
-        if (drag.current?.moved) e.stopPropagation();
-        drag.current = null;
+        if (dragRef.current?.moved) e.stopPropagation();
+        dragRef.current = null;
       }}
       onClick={onClear}
     >
@@ -186,7 +193,7 @@ export function EventGraphCanvas({
           </marker>
         ))}
       </defs>
-      <g transform={`translate(${view.x},${view.y}) scale(${view.k})`}>
+      <g transform={`translate(${view.x},${view.y}) scale(${view.scale})`}>
         {layout.groups.map((g) => (
           <g key={g.id} className={dim(litGroups, g.label)}>
             <rect
@@ -200,7 +207,7 @@ export function EventGraphCanvas({
             <text
               x={g.x + 12}
               y={g.y + 21}
-              visibility={view.k < ZOOMED_OUT ? "hidden" : undefined}
+              visibility={view.scale < ZOOMED_OUT ? "hidden" : undefined}
               style={{ ...font("group"), fill: tint(hue(g.label), 85) }}
             >
               {g.label}
@@ -232,19 +239,19 @@ export function EventGraphCanvas({
             <EdgeLabel key={`${e.id}:label`} edge={e} className={dim(lit.edges, e.id)} />
           ) : null,
         )}
-        {view.k < ZOOMED_OUT
+        {view.scale < ZOOMED_OUT
           ? // Zoomed out, block names keep a readable on-screen size above their blocks.
             layout.groups.map((g) => (
               <text
                 key={`${g.id}:title`}
                 x={g.x}
-                y={g.y - 4 / view.k}
+                y={g.y - 4 / view.scale}
                 className={cn("pointer-events-none stroke-background", dim(litGroups, g.label))}
                 style={{
                   ...font("group"),
                   fill: tint(hue(g.label), 85),
-                  fontSize: 12 / view.k,
-                  strokeWidth: 4 / view.k,
+                  fontSize: 12 / view.scale,
+                  strokeWidth: 4 / view.scale,
                   paintOrder: "stroke",
                 }}
               >

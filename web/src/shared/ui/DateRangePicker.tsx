@@ -21,10 +21,9 @@ import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
 import { Calendar } from "lucide-react";
 import * as React from "react";
 
+import { DAY_MS } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { Button } from "@/shared/ui/button";
-
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 export type DateRangePreset = "24h" | "7d" | "30d" | "90d" | "custom";
 

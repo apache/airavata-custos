@@ -31,8 +31,8 @@ type UnixClusterGroupCreateRequest struct {
 
 type UnixClusterGroupCreateOne struct {
 	Version       string `json:"Version"`
-	UnixClusterId int    `json:"UnixClusterId"`
-	CoGroupId     int    `json:"CoGroupId"`
+	UnixClusterID int    `json:"UnixClusterId"`
+	CoGroupID     int    `json:"CoGroupId"`
 }
 
 type UnixClusterGroupListResponse struct {
@@ -43,17 +43,17 @@ type UnixClusterGroupListResponse struct {
 
 type UnixClusterGroupReadOne struct {
 	Version       string `json:"Version"`
-	Id            int    `json:"Id"`
-	UnixClusterId int    `json:"UnixClusterId"`
-	CoGroupId     int    `json:"CoGroupId"`
+	ID            int    `json:"Id"`
+	UnixClusterID int    `json:"UnixClusterId"`
+	CoGroupID     int    `json:"CoGroupId"`
 }
 
 // FindUnixClusterGroup returns the existing UnixClusterGroup binding id for the
 // configured UnixCluster + given CoGroup, or 0 if none. Used to make the
 // attached call idempotent: COmanage's UnixCluster plugin returns 500 (not 4xx)
 // on duplicate binding attempts.
-func (c *Client) FindUnixClusterGroup(coGroupId int) (int, error) {
-	u := c.restAPI(fmt.Sprintf("/unix_cluster/unix_cluster_groups.json?cogroupid=%d", coGroupId))
+func (c *Client) FindUnixClusterGroup(coGroupID int) (int, error) {
+	u := c.restAPI(fmt.Sprintf("/unix_cluster/unix_cluster_groups.json?cogroupid=%d", coGroupID))
 	resp, respBody, err := c.Do(http.MethodGet, u, nil)
 	if err != nil {
 		return 0, err
@@ -65,8 +65,8 @@ func (c *Client) FindUnixClusterGroup(coGroupId int) (int, error) {
 			return 0, fmt.Errorf("decode unix_cluster_groups list: %w", err)
 		}
 		for _, g := range out.UnixClusterGroups {
-			if g.UnixClusterId == c.cfg.UnixClusterID && g.CoGroupId == coGroupId {
-				return g.Id, nil
+			if g.UnixClusterID == c.cfg.UnixClusterID && g.CoGroupID == coGroupID {
+				return g.ID, nil
 			}
 		}
 		return 0, nil
@@ -81,14 +81,14 @@ func (c *Client) FindUnixClusterGroup(coGroupId int) (int, error) {
 
 // CreateUnixClusterGroup binds a CoGroup to a UnixCluster. The URL takes no
 // named params for POST.
-func (c *Client) CreateUnixClusterGroup(coGroupId int) (int, error) {
+func (c *Client) CreateUnixClusterGroup(coGroupID int) (int, error) {
 	body, err := json.Marshal(UnixClusterGroupCreateRequest{
 		RequestType: "UnixClusterGroups",
 		Version:     restAPIVersion,
 		UnixClusterGroups: []UnixClusterGroupCreateOne{{
 			Version:       restAPIVersion,
-			UnixClusterId: c.cfg.UnixClusterID,
-			CoGroupId:     coGroupId,
+			UnixClusterID: c.cfg.UnixClusterID,
+			CoGroupID:     coGroupID,
 		}},
 	})
 	if err != nil {
@@ -107,8 +107,8 @@ func (c *Client) CreateUnixClusterGroup(coGroupId int) (int, error) {
 			return 0, fmt.Errorf("decode unix_cluster_group response: %w: %s", err, string(respBody))
 		}
 		var id int
-		if _, err := fmt.Sscanf(out.Id, "%d", &id); err != nil {
-			return 0, fmt.Errorf("parse unix_cluster_group id %q: %w", out.Id, err)
+		if _, err := fmt.Sscanf(out.ID, "%d", &id); err != nil {
+			return 0, fmt.Errorf("parse unix_cluster_group id %q: %w", out.ID, err)
 		}
 		return id, nil
 	case http.StatusUnauthorized:

@@ -15,6 +15,7 @@
 // specific language governing permissions and limitations
 // under the License.
 
+import { projectMemberRoleSchema } from "@/features/core/projects/schemas";
 import {
   zAllocationMembershipResponse,
   zComputeAllocation,
@@ -29,17 +30,9 @@ import { z } from "zod";
 export const changeRequestStatusSchema = z.enum(["PENDING", "APPROVED", "REJECTED"]);
 export type ChangeRequestStatus = z.infer<typeof changeRequestStatusSchema>;
 
-export const allocationMembershipRoleSchema = z.enum([
-  "PI",
-  "CO_PI",
-  "ALLOCATION_MANAGER",
-  "MEMBER",
-]);
-export type AllocationMembershipRole = z.infer<typeof allocationMembershipRoleSchema>;
-
 // The Go role is a string; the portal narrows it to the project roles.
 export const allocationMembershipSchema = zAllocationMembershipResponse.extend({
-  role: allocationMembershipRoleSchema,
+  role: projectMemberRoleSchema,
 });
 export type AllocationMembership = z.infer<typeof allocationMembershipSchema>;
 

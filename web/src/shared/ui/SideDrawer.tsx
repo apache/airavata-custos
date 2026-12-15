@@ -26,7 +26,7 @@ import { Button } from "@/shared/ui/button";
 
 export type SideDrawerWidth = "sm" | "md" | "lg";
 
-const widthClass: Record<SideDrawerWidth, string> = {
+const WIDTH_CLASSES: Record<SideDrawerWidth, string> = {
   sm: "max-w-sm",
   md: "max-w-[480px]",
   lg: "max-w-2xl",
@@ -76,7 +76,7 @@ export function SideDrawer({
           className={cn(
             "fixed inset-y-0 right-0 z-50 flex w-full flex-col bg-popover text-popover-foreground shadow-xl outline-none",
             "data-open:animate-in data-open:slide-in-from-right-12 data-closed:animate-out data-closed:slide-out-to-right-12",
-            widthClass[width],
+            WIDTH_CLASSES[width],
           )}
         >
           <header className="flex items-start justify-between border-b border-border px-6 py-4">

@@ -30,6 +30,8 @@ import (
 )
 
 const (
+	auditEntityUserAgreement = "user_agreement"
+
 	userAgreementAuditCreated   = "USER_AGREEMENT_CREATED"
 	userAgreementAuditUpdated   = "USER_AGREEMENT_UPDATED"
 	userAgreementAuditDeleted   = "USER_AGREEMENT_DELETED"
@@ -53,22 +55,12 @@ func (in UserAgreementInput) validate() error {
 	return nil
 }
 
-func bodyHash(md string) string {
-	sum := sha256.Sum256([]byte(md))
-	return hex.EncodeToString(sum[:])
-}
-
-func agreementWriteErr(op string, err error) error {
-	if strings.Contains(err.Error(), "uq_user_agreements_version") {
-		return fmt.Errorf("%w: this version already exists", ErrAlreadyExists)
-	}
-	return fmt.Errorf("%s: %w", op, err)
-}
-
+// ListUserAgreements returns every agreement version.
 func (s *Service) ListUserAgreements(ctx context.Context) ([]models.UserAgreement, error) {
 	return s.agreements.List(ctx)
 }
 
+// GetUserAgreement retrieves an agreement by ID. Returns ErrNotFound when none matches.
 func (s *Service) GetUserAgreement(ctx context.Context, id string) (*models.UserAgreement, error) {
 	a, err := s.agreements.FindByID(ctx, id)
 	if err != nil {
@@ -91,7 +83,7 @@ func (s *Service) CreateUserAgreementDraft(ctx context.Context, in UserAgreement
 		VersionLabel: in.VersionLabel,
 		Summary:      in.Summary,
 		BodyMD:       in.BodyMD,
-		BodyHash:     bodyHash(in.BodyMD),
+		BodyHash:     hashUserAgreementBody(in.BodyMD),
 		Status:       models.UserAgreementDraft,
 		ChangeNote:   in.ChangeNote,
 		CreatedBy:    actorID,
@@ -101,9 +93,9 @@ func (s *Service) CreateUserAgreementDraft(ctx context.Context, in UserAgreement
 			return err
 		}
 		if err := s.agreements.Create(ctx, tx, a); err != nil {
-			return agreementWriteErr("insert user agreement", err)
+			return userAgreementWriteErr("insert user agreement", err)
 		}
-		return s.writeAuditTx(ctx, tx, "user_agreement", userAgreementAuditCreated, a.ID, map[string]any{
+		return s.writeAuditTx(ctx, tx, auditEntityUserAgreement, userAgreementAuditCreated, a.ID, map[string]any{
 			"actor_id":      actorID,
 			"version_label": a.VersionLabel,
 		})
@@ -120,18 +112,18 @@ func (s *Service) UpdateUserAgreementDraft(ctx context.Context, id string, in Us
 		if err := s.assertHasPrivilegeTx(ctx, tx, actorID, models.AgreementsManage); err != nil {
 			return err
 		}
-		if a, err = s.draftTx(ctx, tx, id); err != nil {
+		if a, err = s.findUserAgreementDraftTx(ctx, tx, id); err != nil {
 			return err
 		}
 		if err := in.validate(); err != nil {
 			return err
 		}
 		a.Title, a.VersionLabel = in.Title, in.VersionLabel
-		a.Summary, a.BodyMD, a.BodyHash, a.ChangeNote = in.Summary, in.BodyMD, bodyHash(in.BodyMD), in.ChangeNote
+		a.Summary, a.BodyMD, a.BodyHash, a.ChangeNote = in.Summary, in.BodyMD, hashUserAgreementBody(in.BodyMD), in.ChangeNote
 		if err := s.agreements.Update(ctx, tx, a); err != nil {
-			return agreementWriteErr("update user agreement", err)
+			return userAgreementWriteErr("update user agreement", err)
 		}
-		return s.writeAuditTx(ctx, tx, "user_agreement", userAgreementAuditUpdated, id, map[string]any{"actor_id": actorID})
+		return s.writeAuditTx(ctx, tx, auditEntityUserAgreement, userAgreementAuditUpdated, id, map[string]any{"actor_id": actorID})
 	}); err != nil {
 		return nil, err
 	}
@@ -144,14 +136,14 @@ func (s *Service) DeleteUserAgreementDraft(ctx context.Context, id, actorID stri
 		if err := s.assertHasPrivilegeTx(ctx, tx, actorID, models.AgreementsManage); err != nil {
 			return err
 		}
-		a, err := s.draftTx(ctx, tx, id)
+		a, err := s.findUserAgreementDraftTx(ctx, tx, id)
 		if err != nil {
 			return err
 		}
 		if err := s.agreements.Delete(ctx, tx, id); err != nil {
 			return fmt.Errorf("delete user agreement: %w", err)
 		}
-		return s.writeAuditTx(ctx, tx, "user_agreement", userAgreementAuditDeleted, id, map[string]any{
+		return s.writeAuditTx(ctx, tx, auditEntityUserAgreement, userAgreementAuditDeleted, id, map[string]any{
 			"actor_id":      actorID,
 			"version_label": a.VersionLabel,
 		})
@@ -165,7 +157,7 @@ func (s *Service) PublishUserAgreement(ctx context.Context, id, actorID string) 
 		if err := s.assertHasPrivilegeTx(ctx, tx, actorID, models.AgreementsManage); err != nil {
 			return err
 		}
-		if a, err = s.draftTx(ctx, tx, id); err != nil {
+		if a, err = s.findUserAgreementDraftTx(ctx, tx, id); err != nil {
 			return err
 		}
 		now := nowUTC()
@@ -173,7 +165,7 @@ func (s *Service) PublishUserAgreement(ctx context.Context, id, actorID string) 
 		if err := s.agreements.Update(ctx, tx, a); err != nil {
 			return fmt.Errorf("publish user agreement: %w", err)
 		}
-		if err := s.writeAuditTx(ctx, tx, "user_agreement", userAgreementAuditPublished, id, map[string]any{
+		if err := s.writeAuditTx(ctx, tx, auditEntityUserAgreement, userAgreementAuditPublished, id, map[string]any{
 			"actor_id":      actorID,
 			"version_label": a.VersionLabel,
 		}); err != nil {
@@ -186,7 +178,7 @@ func (s *Service) PublishUserAgreement(ctx context.Context, id, actorID string) 
 	return a, nil
 }
 
-// RemoveUserAgreement marks a published version REMOVED, the row is kept.
+// RemoveUserAgreement marks a published version REMOVED; the row is kept.
 func (s *Service) RemoveUserAgreement(ctx context.Context, id, actorID string) (*models.UserAgreement, error) {
 	var a *models.UserAgreement
 	if err := s.inTx(ctx, func(tx *sql.Tx) (err error) {
@@ -207,7 +199,7 @@ func (s *Service) RemoveUserAgreement(ctx context.Context, id, actorID string) (
 		if err := s.agreements.Update(ctx, tx, a); err != nil {
 			return fmt.Errorf("remove user agreement: %w", err)
 		}
-		if err := s.writeAuditTx(ctx, tx, "user_agreement", userAgreementAuditRemoved, id, map[string]any{"actor_id": actorID}); err != nil {
+		if err := s.writeAuditTx(ctx, tx, auditEntityUserAgreement, userAgreementAuditRemoved, id, map[string]any{"actor_id": actorID}); err != nil {
 			return err
 		}
 		return s.eventBus.Publish(ctx, tx, events.UserAgreementRemoveEvent, a)
@@ -217,7 +209,7 @@ func (s *Service) RemoveUserAgreement(ctx context.Context, id, actorID string) (
 	return a, nil
 }
 
-// Users are pending only on the current version.
+// isCurrentUserAgreement reports whether id is the current version; users are pending only on it.
 func (s *Service) isCurrentUserAgreement(ctx context.Context, id string) (bool, error) {
 	current, err := s.agreements.FindCurrent(ctx)
 	if err != nil {
@@ -226,6 +218,7 @@ func (s *Service) isCurrentUserAgreement(ctx context.Context, id string) (bool, 
 	return current != nil && current.ID == id, nil
 }
 
+// UserAgreementCounts returns the acceptances of the agreement and, for the current version, the pending users.
 func (s *Service) UserAgreementCounts(ctx context.Context, id string) (accepted, pending int, err error) {
 	if accepted, err = s.agreements.CountAcceptances(ctx, id); err != nil {
 		return 0, 0, fmt.Errorf("count acceptances: %w", err)
@@ -240,10 +233,12 @@ func (s *Service) UserAgreementCounts(ctx context.Context, id string) (accepted,
 	return accepted, pending, nil
 }
 
+// ListUserAgreementAcceptances returns a page of the agreement's acceptances.
 func (s *Service) ListUserAgreementAcceptances(ctx context.Context, id string, limit, offset int) ([]models.UserAgreementAcceptance, error) {
 	return s.acceptances.ListByAgreement(ctx, id, limit, offset)
 }
 
+// ListUserAgreementPendingUsers returns a page of the users yet to accept the current version.
 func (s *Service) ListUserAgreementPendingUsers(ctx context.Context, id string, limit, offset int) ([]models.User, error) {
 	isCurrent, err := s.isCurrentUserAgreement(ctx, id)
 	if err != nil || !isCurrent {
@@ -252,7 +247,8 @@ func (s *Service) ListUserAgreementPendingUsers(ctx context.Context, id string, 
 	return s.acceptances.ListPendingUsers(ctx, id, limit, offset)
 }
 
-func (s *Service) draftTx(ctx context.Context, tx *sql.Tx, id string) (*models.UserAgreement, error) {
+// findUserAgreementDraftTx returns the agreement, refusing one that is not a draft.
+func (s *Service) findUserAgreementDraftTx(ctx context.Context, tx *sql.Tx, id string) (*models.UserAgreement, error) {
 	a, err := s.agreements.FindByIDTx(ctx, tx, id)
 	if err != nil {
 		return nil, fmt.Errorf("lookup user agreement: %w", err)
@@ -264,4 +260,18 @@ func (s *Service) draftTx(ctx context.Context, tx *sql.Tx, id string) (*models.U
 		return nil, fmt.Errorf("%w: user agreement %q is not a draft", ErrInvalidInput, id)
 	}
 	return a, nil
+}
+
+// hashUserAgreementBody returns the hex SHA-256 of the agreement body.
+func hashUserAgreementBody(md string) string {
+	sum := sha256.Sum256([]byte(md))
+	return hex.EncodeToString(sum[:])
+}
+
+// userAgreementWriteErr maps a duplicate version to ErrAlreadyExists.
+func userAgreementWriteErr(op string, err error) error {
+	if strings.Contains(err.Error(), "uq_user_agreements_version") {
+		return fmt.Errorf("%w: this version already exists", ErrAlreadyExists)
+	}
+	return fmt.Errorf("%s: %w", op, err)
 }

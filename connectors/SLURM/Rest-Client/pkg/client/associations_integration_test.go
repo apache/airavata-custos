@@ -27,12 +27,12 @@ func TestCreateInvalidAssocation_Integration(t *testing.T) {
 		t.Skip("Skipping integration test for association creation because local SLURM config is not available")
 	}
 
-	apiUrl := os.Getenv("TEST_SLURM_API")
+	apiURL := os.Getenv("TEST_SLURM_API")
 	user := os.Getenv("TEST_SLURM_USER")
 	token := os.Getenv("TEST_SLURM_TOKEN")
 	apiVersion := os.Getenv("TEST_SLURM_API_VERSION")
 
-	client := New(apiUrl, user, token, apiVersion)
+	client := New(apiURL, user, token, apiVersion)
 
 	association := Association{
 		Account:   "test_account",
@@ -57,14 +57,14 @@ func TestCreateValidAssociation_Integration(t *testing.T) {
 		t.Skip("Skipping integration test for association creation because local SLURM config is not available")
 	}
 
-	apiUrl := os.Getenv("TEST_SLURM_API")
+	apiURL := os.Getenv("TEST_SLURM_API")
 	user := os.Getenv("TEST_SLURM_USER")
 	token := os.Getenv("TEST_SLURM_TOKEN")
 	apiVersion := os.Getenv("TEST_SLURM_API_VERSION")
 
-	client := New(apiUrl, user, token, apiVersion)
+	client := New(apiURL, user, token, apiVersion)
 
-	CrearteAndValidateAccount(t, client)
+	CreateAndValidateAccount(t, client)
 
 	association := Association{
 		Account:   "test_account",
@@ -103,14 +103,14 @@ func TestDeleteAssociation_Integration(t *testing.T) {
 		t.Skip("Skipping integration test for association deletion because local SLURM config is not available")
 	}
 
-	apiUrl := os.Getenv("TEST_SLURM_API")
+	apiURL := os.Getenv("TEST_SLURM_API")
 	user := os.Getenv("TEST_SLURM_USER")
 	token := os.Getenv("TEST_SLURM_TOKEN")
 	apiVersion := os.Getenv("TEST_SLURM_API_VERSION")
 
-	client := New(apiUrl, user, token, apiVersion)
+	client := New(apiURL, user, token, apiVersion)
 
-	CrearteAndValidateAccount(t, client)
+	CreateAndValidateAccount(t, client)
 	defer client.DeleteAccount("test_account") // clean up after test
 
 	association := Association{

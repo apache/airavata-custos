@@ -27,12 +27,6 @@ export const organizationKeys = {
   list: (params: OrganizationListParams = {}) => [...organizationKeys.all, "list", params] as const,
 };
 
-const DEFAULTS = {
-  staleTime: 30_000,
-  gcTime: 300_000,
-  refetchOnWindowFocus: false,
-} as const;
-
 export function useOrganizations(
   params: OrganizationListParams = {},
   options: { enabled?: boolean } = {},
@@ -41,7 +35,6 @@ export function useOrganizations(
     queryKey: organizationKeys.list(params),
     queryFn: () => listOrganizations(params),
     enabled: options.enabled ?? true,
-    ...DEFAULTS,
   });
 }
 

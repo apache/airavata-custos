@@ -24,12 +24,8 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-// ---------------------------------------------------------------------------
-// ComputeNextRetryAt tests
-// ---------------------------------------------------------------------------
-
 // TestComputeNextRetryAt_Attempt1Is30s verifies that after the first failure
-// the backoff delay is exactly 30 seconds (BaseBackoffSeconds * 2^0).
+// the backoff delay is exactly 30 seconds (BaseBackoff * 2^0).
 func TestComputeNextRetryAt_Attempt1Is30s(t *testing.T) {
 	before := time.Now().UTC()
 	next := ComputeNextRetryAt(1)
@@ -43,7 +39,7 @@ func TestComputeNextRetryAt_Attempt1Is30s(t *testing.T) {
 }
 
 // TestComputeNextRetryAt_Attempt2Is60s verifies that after the second failure
-// the delay doubles to 60 seconds (BaseBackoffSeconds * 2^1).
+// the delay doubles to 60 seconds (BaseBackoff * 2^1).
 func TestComputeNextRetryAt_Attempt2Is60s(t *testing.T) {
 	before := time.Now().UTC()
 	next := ComputeNextRetryAt(2)
@@ -69,25 +65,21 @@ func TestComputeNextRetryAt_Attempt3Is120s(t *testing.T) {
 	assert.True(t, !next.After(upperBound), "retry time %v should be <= %v", next, upperBound)
 }
 
-// TestComputeNextRetryAt_Attempt6IsCapped verifies that attempt 6 (and above
-// where the bit shift does not overflow) is capped at MaxBackoffSeconds (600s).
-// Note: attempt=6 gives 30*2^5=960 which gets capped to 600.
+// TestComputeNextRetryAt_Attempt6IsCapped verifies that attempt 6, 30*2^5=960s, is capped at MaxBackoff (600s).
 func TestComputeNextRetryAt_Attempt6IsCapped(t *testing.T) {
 	before := time.Now().UTC()
 	next := ComputeNextRetryAt(6)
 	after := time.Now().UTC()
 
-	// Must be capped at MaxBackoffSeconds (600s), NOT larger.
-	lowerBound := before.Add(MaxBackoffSeconds * time.Second)
-	upperBound := after.Add(MaxBackoffSeconds * time.Second)
+	lowerBound := before.Add(MaxBackoff)
+	upperBound := after.Add(MaxBackoff)
 
 	assert.True(t, !next.Before(lowerBound), "retry time %v should be >= %v", next, lowerBound)
 	assert.True(t, !next.After(upperBound), "retry time %v should be <= %v", next, upperBound)
 }
 
 // TestComputeNextRetryAt_BackoffFormulaProducesCorrectDurations validates the
-// full formula for a range of attempt values without relying on clock drift.
-// Note: Go's integer bit-shift for attempt=100 overflows to 0, so delay is 0s.
+// full formula for a range of attempt values.
 func TestComputeNextRetryAt_BackoffFormulaProducesCorrectDurations(t *testing.T) {
 	tests := []struct {
 		attempt      int
@@ -103,12 +95,11 @@ func TestComputeNextRetryAt_BackoffFormulaProducesCorrectDurations(t *testing.T)
 	}
 
 	for _, tc := range tests {
-		tc := tc
 		t.Run("", func(t *testing.T) {
 			before := time.Now().UTC()
 			next := ComputeNextRetryAt(tc.attempt)
 
-			// Allow 200ms tolerance for test execution time.
+			// Tolerance for test execution time.
 			elapsed := next.Sub(before)
 			expected := time.Duration(tc.expectedSecs) * time.Second
 

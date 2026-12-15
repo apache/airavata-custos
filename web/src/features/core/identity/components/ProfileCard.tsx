@@ -18,6 +18,7 @@
 "use client";
 
 import type { User } from "@/generated/core/zod.gen";
+import { formatOptionalDate } from "@/lib/format";
 import { StatusBadge } from "@/shared/ui/StatusBadge";
 import { Avatar, AvatarFallback } from "@/shared/ui/avatar";
 import { Button } from "@/shared/ui/button";
@@ -40,13 +41,6 @@ function initials(user: User): string {
   const last = parts.at(-1) ?? "";
   const chars = parts.length >= 2 ? `${first.charAt(0)}${last.charAt(0)}` : source.slice(0, 2);
   return chars.toUpperCase();
-}
-
-function formatDate(iso?: string): string | null {
-  if (!iso) return null;
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return null;
-  return date.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
 }
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
@@ -81,7 +75,7 @@ export function ProfileCard({ user }: { user: User }) {
     );
   }
 
-  const memberSince = formatDate(undefined);
+  const memberSince = formatOptionalDate(undefined);
 
   return (
     <Card className="gap-0 divide-y divide-border py-0">

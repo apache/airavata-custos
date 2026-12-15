@@ -31,7 +31,8 @@ import {
   useRetryPacket,
 } from "@/features/connectors/amie/queries";
 import type { Packet } from "@/features/connectors/amie/types";
-import { pluralize } from "@/features/connectors/amie/utils";
+import { MIN_REASON_LENGTH } from "@/features/connectors/amie/schemas";
+import { pluralize } from "@/lib/format";
 import { Button } from "@/shared/ui/button";
 import {
   Dialog,
@@ -56,7 +57,7 @@ const PacketsTrendChart = dynamic(
   { ssr: false, loading: () => <div className="h-40 rounded-md border bg-card" /> },
 );
 
-const DEFAULT_PAGE_SIZE = 20;
+const PAGE_SIZE = 20;
 
 const DEFAULT_FILTERS: PacketFilters = {
   status: "all",
@@ -84,8 +85,8 @@ export function PacketInboxContainer({ initialPacketId }: { initialPacketId?: st
     status: filters.status !== "all" ? filters.status : undefined,
     type: filters.type !== "all" ? filters.type : undefined,
     q: filters.q || undefined,
-    limit: DEFAULT_PAGE_SIZE,
-    offset: (page - 1) * DEFAULT_PAGE_SIZE,
+    limit: PAGE_SIZE,
+    offset: (page - 1) * PAGE_SIZE,
   });
 
   const statsQuery = usePacketStats({ window: "30d" });
@@ -137,7 +138,7 @@ export function PacketInboxContainer({ initialPacketId }: { initialPacketId?: st
 
   async function handleBulkMarkProcessedConfirm() {
     const reason = markProcessedReason.trim();
-    if (reason.length < 3) return;
+    if (reason.length < MIN_REASON_LENGTH) return;
     const ids = Array.from(selected);
     if (ids.length === 0) return;
     let resolved = 0;
@@ -162,10 +163,10 @@ export function PacketInboxContainer({ initialPacketId }: { initialPacketId?: st
     const exported = rows.filter((r) => selected.has(r.id));
     const blob = new Blob([JSON.stringify(exported, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `amie-packets-${Date.now()}.json`;
-    a.click();
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `amie-packets-${Date.now()}.json`;
+    link.click();
     URL.revokeObjectURL(url);
   }
 
@@ -198,7 +199,7 @@ export function PacketInboxContainer({ initialPacketId }: { initialPacketId?: st
         isLoading={packetsQuery.isLoading}
         error={packetsQuery.error}
         page={page}
-        pageSize={DEFAULT_PAGE_SIZE}
+        pageSize={PAGE_SIZE}
         filters={filters}
         selected={selected}
         onSelectChange={setSelected}
@@ -240,7 +241,7 @@ export function PacketInboxContainer({ initialPacketId }: { initialPacketId?: st
             </Button>
             <Button
               onClick={handleBulkMarkProcessedConfirm}
-              disabled={markProcessedReason.trim().length < 3}
+              disabled={markProcessedReason.trim().length < MIN_REASON_LENGTH}
             >
               Mark processed
             </Button>

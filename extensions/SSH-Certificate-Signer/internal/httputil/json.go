@@ -13,7 +13,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// Package httputil provides shared helpers for writing JSON error responses.
+// Package httputil provides shared helpers for writing JSON responses.
 package httputil
 
 import (
@@ -21,18 +21,20 @@ import (
 	"net/http"
 )
 
-func WriteJSONError(w http.ResponseWriter, status int, code, message string) {
+func WriteJSON(w http.ResponseWriter, status int, body any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
-	json.NewEncoder(w).Encode(map[string]string{
+	_ = json.NewEncoder(w).Encode(body)
+}
+
+func WriteJSONError(w http.ResponseWriter, status int, code, message string) {
+	WriteJSON(w, status, map[string]string{
 		"error":   code,
 		"message": message,
 	})
 }
 
 func WriteJSONErrorWithExtra(w http.ResponseWriter, status int, code, message string, extra map[string]string) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
 	resp := map[string]string{
 		"error":   code,
 		"message": message,
@@ -40,5 +42,5 @@ func WriteJSONErrorWithExtra(w http.ResponseWriter, status int, code, message st
 	for k, v := range extra {
 		resp[k] = v
 	}
-	json.NewEncoder(w).Encode(resp)
+	WriteJSON(w, status, resp)
 }

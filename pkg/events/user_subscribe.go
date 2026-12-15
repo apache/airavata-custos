@@ -51,8 +51,11 @@ func (b *Bus) SubscribeUserOnboarded(subscriber string, handler UserHandler) {
 	subscribeTyped(b, subscriber, UserOnboardedEvent, handler)
 }
 
+// UserMergeHandler handles user merge events with a typed payload.
 type UserMergeHandler func(ctx context.Context, merge models.UserMerge) error
 
+// SubscribeUserMerged registers a typed handler invoked whenever a
+// user::merge event is published.
 func (b *Bus) SubscribeUserMerged(subscriber string, handler UserMergeHandler) {
 	subscribeTyped(b, subscriber, UserMergeEvent, handler)
 }

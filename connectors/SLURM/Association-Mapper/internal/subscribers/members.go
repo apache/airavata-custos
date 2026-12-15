@@ -21,20 +21,14 @@ import (
 	"context"
 	"errors"
 	"log/slog"
-	"time"
+
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
 
 	"github.com/apache/airavata-custos/internal/audit"
 	"github.com/apache/airavata-custos/internal/tracing"
 	"github.com/apache/airavata-custos/pkg/models"
-	"go.opentelemetry.io/otel/attribute"
-	"go.opentelemetry.io/otel/codes"
-)
-
-const (
-	coreCallTimeout = 10 * time.Second
-	// A sweep touches every provisioned member, so it gets a longer budget
-	// than a single event handler.
-	reconcileSweepTimeout = 5 * time.Minute
+	"github.com/apache/airavata-custos/pkg/service"
 )
 
 func (a *AssociationSubscriber) handleComputeAllocationMembershipCreated(ctx context.Context, membership models.ComputeAllocationMembership) error {
@@ -50,7 +44,7 @@ func (a *AssociationSubscriber) handleComputeAllocationMembershipCreated(ctx con
 
 	// The short timeout bounds the core fetches only; the provisioning
 	// wait below runs on its own deadline.
-	fetchCtx, cancel := context.WithTimeout(ctx, coreCallTimeout)
+	fetchCtx, cancel := context.WithTimeout(ctx, service.CallTimeout)
 	defer cancel()
 
 	allocation, err := a.coreService.GetComputeAllocation(fetchCtx, membership.ComputeAllocationID)
@@ -115,7 +109,7 @@ func (a *AssociationSubscriber) writeAssociationForQuota(ctx context.Context, qu
 
 	slog.InfoContext(ctx, "Received compute allocation membership resource quota creation event", "quota", quota)
 
-	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, service.CallTimeout)
 	defer cancel()
 	membership, err := a.coreService.GetComputeAllocationMembership(ctx, quota.ComputeAllocationMembershipID)
 	if err != nil {
@@ -165,7 +159,7 @@ func (a *AssociationSubscriber) handleComputeAllocationMembershipUpdated(ctx con
 		attribute.String("slurm.user_id", membership.UserID),
 	)
 
-	fetchCtx, cancel := context.WithTimeout(ctx, coreCallTimeout)
+	fetchCtx, cancel := context.WithTimeout(ctx, service.CallTimeout)
 	defer cancel()
 
 	if membership.MembershipStatus == models.ComputeAllocationMembershipActive {
@@ -207,7 +201,7 @@ func (a *AssociationSubscriber) handleComputeAllocationMembershipDeleted(ctx con
 		attribute.String("slurm.user_id", membership.UserID),
 	)
 
-	fetchCtx, cancel := context.WithTimeout(ctx, coreCallTimeout)
+	fetchCtx, cancel := context.WithTimeout(ctx, service.CallTimeout)
 	defer cancel()
 
 	if err := a.removeAssociationsForMembership(fetchCtx, membership); err != nil {

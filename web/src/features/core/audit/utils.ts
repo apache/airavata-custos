@@ -18,13 +18,22 @@
  */
 
 import { z } from "zod";
+import { MAX_DELIVERY_ATTEMPTS } from "@/features/core/events/utils";
+import { pluralize } from "@/lib/format";
+import { DAY_MS, HOUR_MS, MINUTE_MS } from "@/lib/time";
 import type { ListStatus, Step, StepNode, TraceDelivery, TraceDetail, TraceSummary } from "./types";
-
-// Must match the backend's retry limit.
-export const MAX_DELIVERY_TRIES = 10;
 
 // Rows the event worker writes for a delivery try carry this entity type.
 export const DELIVERY_ENTITY = "event_delivery";
+
+// A delivery with more tries than this shows the first and last with a fold between.
+const MAX_UNFOLDED_TRIES = 3;
+// A trace with fewer steps opens every group; a longer one opens only the path.
+const SHORT_TRACE_STEPS = 40;
+
+const ORIGIN_KEY_PREFIX = "o:";
+const DELIVERY_KEY_PREFIX = "d:";
+const FOLD_KEY_PREFIX = "f:";
 
 // ---------- formatting ----------
 
@@ -36,9 +45,9 @@ export function shortHex(value: string | undefined | null, length = 8): string {
 // Offset of a step from the trace start, short enough for a row.
 export function formatOffset(ms: number): string {
   if (!Number.isFinite(ms) || ms < 0) return "";
-  if (ms < 60_000) return `+${(ms / 1000).toFixed(3)}s`;
-  if (ms < 3_600_000) return `+${Math.floor(ms / 60_000)}m`;
-  return `+${Math.floor(ms / 3_600_000)}h`;
+  if (ms < MINUTE_MS) return `+${(ms / 1000).toFixed(3)}s`;
+  if (ms < HOUR_MS) return `+${Math.floor(ms / MINUTE_MS)}m`;
+  return `+${Math.floor(ms / HOUR_MS)}h`;
 }
 
 export function formatAbsoluteUtc(iso: string): string {
@@ -47,16 +56,12 @@ export function formatAbsoluteUtc(iso: string): string {
   return `${d.toISOString().replace("T", " ").replace("Z", "")} UTC`;
 }
 
-const MIN_MS = 60 * 1000;
-const HOUR_MS = 60 * MIN_MS;
-const DAY_MS = 24 * HOUR_MS;
-
 export function formatRelative(iso: string, now: number = Date.now()): string {
   const t = Date.parse(iso);
   if (Number.isNaN(t)) return iso;
   const ageMs = Math.max(0, now - t);
-  if (ageMs < MIN_MS) return "just now";
-  if (ageMs < HOUR_MS) return `${Math.floor(ageMs / MIN_MS)} min ago`;
+  if (ageMs < MINUTE_MS) return "just now";
+  if (ageMs < HOUR_MS) return `${Math.floor(ageMs / MINUTE_MS)} min ago`;
   if (ageMs < DAY_MS) return `${Math.floor(ageMs / HOUR_MS)}h ago`;
   return `${Math.floor(ageMs / DAY_MS)}d ago`;
 }
@@ -67,8 +72,8 @@ export function formatUntil(iso: string, now: number = Date.now()): string {
   if (Number.isNaN(t)) return iso;
   const ms = t - now;
   if (ms <= 0) return "now";
-  if (ms < MIN_MS) return `in ${Math.ceil(ms / 1000)}s`;
-  if (ms < HOUR_MS) return `in ${Math.ceil(ms / MIN_MS)}m`;
+  if (ms < MINUTE_MS) return `in ${Math.ceil(ms / 1000)}s`;
+  if (ms < HOUR_MS) return `in ${Math.ceil(ms / MINUTE_MS)}m`;
   return `in ${Math.ceil(ms / HOUR_MS)}h`;
 }
 
@@ -89,7 +94,7 @@ export function listStatus(t: TraceSummary): ListStatus {
 
 export function listStatusLabel(t: TraceSummary): string {
   const s = listStatus(t);
-  if (s === "retrying") return `Retrying ${t.deliveries.attempts} of ${MAX_DELIVERY_TRIES}`;
+  if (s === "retrying") return `Retrying ${t.deliveries.attempts} of ${MAX_DELIVERY_ATTEMPTS}`;
   return STATUS_WORDS[s];
 }
 
@@ -109,9 +114,9 @@ export function deliveryListStatus(d: TraceDelivery): ListStatus {
 export function deliveryLabel(d: TraceDelivery): string {
   switch (deliveryListStatus(d)) {
     case "failed":
-      return `Failed after ${d.attempts} ${d.attempts === 1 ? "try" : "tries"}`;
+      return `Failed after ${d.attempts} ${pluralize("try", d.attempts, "tries")}`;
     case "retrying":
-      return `Retrying, try ${d.attempts} of ${MAX_DELIVERY_TRIES}`;
+      return `Retrying, try ${d.attempts} of ${MAX_DELIVERY_ATTEMPTS}`;
     case "waiting":
       return "Waiting";
     default:
@@ -167,9 +172,9 @@ export function parseDetails(description: string | undefined): ParsedDetails {
   if (!text) return null;
   if (text.startsWith("{")) {
     try {
-      const obj = jsonObjectSchema.safeParse(JSON.parse(text));
-      if (obj.success) {
-        const entries = Object.entries(obj.data).map(([k, v]): [string, string] => [
+      const json = jsonObjectSchema.safeParse(JSON.parse(text));
+      if (json.success) {
+        const entries = Object.entries(json.data).map(([k, v]): [string, string] => [
           k,
           typeof v === "string" ? v : JSON.stringify(v),
         ]);
@@ -198,11 +203,11 @@ export function parseDetails(description: string | undefined): ParsedDetails {
       m = re.exec(text);
     }
     for (let i = 0; i < keys.length; i++) {
-      const cur = keys[i];
+      const current = keys[i];
       const next = keys[i + 1];
-      if (!cur) continue;
-      const value = text.slice(cur.end, next ? next.start : undefined).trim();
-      entries.push([cur.key, value]);
+      if (!current) continue;
+      const value = text.slice(current.end, next ? next.start : undefined).trim();
+      entries.push([current.key, value]);
     }
     if (entries.length > 0) return { entries };
   }
@@ -315,17 +320,17 @@ function hopKey(spanId: string, eventType: string): string {
 }
 
 export function deliveryKey(id: string): string {
-  return `d:${id}`;
+  return `${DELIVERY_KEY_PREFIX}${id}`;
 }
 
 export function originKey(rootStepId: string): string {
-  return `o:${rootStepId}`;
+  return `${ORIGIN_KEY_PREFIX}${rootStepId}`;
 }
 
 export const ORPHANS_KEY = "orphans";
 
 function foldKey(deliveryId: string): string {
-  return `f:${deliveryId}`;
+  return `${FOLD_KEY_PREFIX}${deliveryId}`;
 }
 
 function tryNumber(step: Step, index: number): number {
@@ -463,22 +468,22 @@ export function buildFlow(detail: TraceDetail): FlowModel {
     }
     return undefined;
   };
-  const everything = new Set<string>();
-  for (const g of groups) everything.add(g.key);
-  for (const d of detail.deliveries) everything.add(deliveryKey(d.id));
-  for (const d of detail.deliveries) everything.add(foldKey(d.id));
-  const display = flattenFlow(model, everything);
+  const allExpanded = new Set<string>();
+  for (const g of groups) allExpanded.add(g.key);
+  for (const d of detail.deliveries) allExpanded.add(deliveryKey(d.id));
+  for (const d of detail.deliveries) allExpanded.add(foldKey(d.id));
+  const display = flattenFlow(model, allExpanded);
   const candidates = display.flatMap((row) => {
     if (row.kind !== "step" || row.step.status !== "error") return [];
     const deliveryId = deliveryOf(row.node);
     if (deliveryId && deliveriesById.get(deliveryId)?.status === "SUCCEEDED") return [];
     return [row];
   });
-  const nonTry = new Set(
+  const deliveriesWithNonTryErrors = new Set(
     candidates.filter((r) => !tryOf.has(r.step.id)).map((r) => deliveryOf(r.node)),
   );
   model.errorStepIds = candidates
-    .filter((r) => !tryOf.has(r.step.id) || !nonTry.has(deliveryOf(r.node)))
+    .filter((r) => !tryOf.has(r.step.id) || !deliveriesWithNonTryErrors.has(deliveryOf(r.node)))
     .map((r) => r.step.id);
   model.failingStepId = model.errorStepIds[0] ?? null;
 
@@ -509,11 +514,11 @@ export function buildFlow(detail: TraceDetail): FlowModel {
 // Every group open for a short trace. For a long one, only the groups on the
 // rail, so the failing step is in view when the drawer opens.
 export function defaultExpanded(model: FlowModel): Set<string> {
-  const short = model.stepCount < 40;
+  const isShort = model.stepCount < SHORT_TRACE_STEPS;
   const open = new Set<string>();
   for (const key of expandableKeys(model)) {
-    if (key.startsWith("f:")) continue;
-    if (short || key.startsWith("o:") || model.pathKeys.has(key)) open.add(key);
+    if (key.startsWith(FOLD_KEY_PREFIX)) continue;
+    if (isShort || key.startsWith(ORIGIN_KEY_PREFIX) || model.pathKeys.has(key)) open.add(key);
   }
   open.delete(ORPHANS_KEY);
   return open;
@@ -582,7 +587,7 @@ export function flattenFlow(
     if (!isOpen) return;
     const foldOpen = expanded.has(foldKey(delivery.id));
     const shown: Array<{ node: FlowStep; index: number } | { fold: number }> = [];
-    if (tries.length > 3 && !foldOpen) {
+    if (tries.length > MAX_UNFOLDED_TRIES && !foldOpen) {
       const first = tries[0];
       const last = tries[tries.length - 1];
       if (first) shown.push({ node: first, index: 0 });
@@ -626,7 +631,7 @@ export function flattenFlow(
           ? tries.length === 0
             ? `Waiting for the first try, ${formatUntil(delivery.next_run_at, now)}`
             : "Waiting"
-          : `Next try ${formatUntil(delivery.next_run_at, now)}, ${MAX_DELIVERY_TRIES - delivery.attempts} left`;
+          : `Next try ${formatUntil(delivery.next_run_at, now)}, ${MAX_DELIVERY_ATTEMPTS - delivery.attempts} left`;
       rows.push({ kind: "ghost", key: `w:${delivery.id}`, depth: depth + 1, text });
     }
   };
@@ -667,7 +672,7 @@ export function flattenFlow(
         kind: "group",
         key: g.key,
         depth: 0,
-        title: `${n} ${n === 1 ? "step" : "steps"} without a parent`,
+        title: `${n} ${pluralize("step", n)} without a parent`,
         source: "",
         status: "muted",
         expanded: isOpen,
@@ -694,15 +699,15 @@ export function flattenFlow(
   return rows;
 }
 
-// Which rail segments carry the failing path. For each row, one flag per
-// level 1..depth: true when the header owning that rail is on the path and
-// the path continues at or below this row inside that header's rows.
 function onPathOf(row: FlowRow): boolean {
   return "onPath" in row && row.onPath;
 }
 
+// Which rail segments carry the failing path. For each row, one flag per
+// level 1..depth: true when the header owning that rail is on the path and
+// the path continues at or below this row inside that header's rows.
 export function pathRails(rows: FlowRow[]): boolean[][] {
-  // ponytail: O(rows * depth) scan, rows are capped at 500 by the backend.
+  // O(rows * depth) scan; the backend caps rows at 500.
   const lastOnPath = rows.map((row, i) => {
     let last = -1;
     for (let j = i + 1; j < rows.length; j++) {
@@ -735,7 +740,7 @@ export function expandableKeys(model: FlowModel): string[] {
     for (const hop of hops) {
       for (const dg of hop.deliveries) {
         keys.push(dg.key);
-        if (dg.tries.length > 3) keys.push(foldKey(dg.delivery.id));
+        if (dg.tries.length > MAX_UNFOLDED_TRIES) keys.push(foldKey(dg.delivery.id));
       }
     }
   };
@@ -749,7 +754,7 @@ export function expandableKeys(model: FlowModel): string[] {
 
 // The groups and folds that must be open for the row with this key to show.
 export function containersOf(model: FlowModel, key: string): string[] {
-  const groups = expandableKeys(model).filter((k) => !k.startsWith("f:"));
+  const groups = expandableKeys(model).filter((k) => !k.startsWith(FOLD_KEY_PREFIX));
   const find = (expanded: Set<string>) => {
     const stack: string[] = [];
     for (const row of flattenFlow(model, expanded)) {
@@ -764,8 +769,8 @@ export function containersOf(model: FlowModel, key: string): string[] {
   // Hidden by a fold, so that fold opens too. A try sits right under its delivery.
   const withFolds = find(new Set(expandableKeys(model)));
   if (!withFolds) return [];
-  const delivery = withFolds.findLast((k) => k.startsWith("d:"));
-  return delivery ? [...withFolds, foldKey(delivery.slice(2))] : withFolds;
+  const delivery = withFolds.findLast((k) => k.startsWith(DELIVERY_KEY_PREFIX));
+  return delivery ? [...withFolds, foldKey(delivery.slice(DELIVERY_KEY_PREFIX.length))] : withFolds;
 }
 
 // Steps under a node, not counting rows that belong to a delivery.
@@ -818,10 +823,14 @@ export function entityLinks(detail: TraceDetail): EntityLink[] {
   const out: EntityLink[] = [];
   const seen = new Set<string>();
   const walk = (n: StepNode) => {
-    const cfg = n.entity_type ? ENTITY_KINDS[n.entity_type] : undefined;
-    if (cfg && n.entity_id && !seen.has(`${n.entity_type}:${n.entity_id}`)) {
+    const entityKind = n.entity_type ? ENTITY_KINDS[n.entity_type] : undefined;
+    if (entityKind && n.entity_id && !seen.has(`${n.entity_type}:${n.entity_id}`)) {
       seen.add(`${n.entity_type}:${n.entity_id}`);
-      out.push({ kind: cfg.kind, id: n.entity_id, href: cfg.href ? cfg.href(n.entity_id) : null });
+      out.push({
+        kind: entityKind.kind,
+        id: n.entity_id,
+        href: entityKind.href ? entityKind.href(n.entity_id) : null,
+      });
     }
     for (const c of n.children) walk(c);
   };

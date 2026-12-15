@@ -45,15 +45,15 @@ export const verbOf = (id: string) => id.split("::")[1] ?? id;
 export const triggerId = (kind: string) => `in:${kind}`;
 const endId = (event: string) => `end:${event}`;
 
-export function selectGraph(graph: EventGraph, o: GraphOptions): Selected {
+export function selectGraph(graph: EventGraph, options: GraphOptions): Selected {
   const byId = new Map(graph.events.map((e) => [e.id, e]));
-  const terms = o.ends ? graph.terms : [];
-  let edges = o.connector ? graph.edges : [];
+  const terms = options.ends ? graph.terms : [];
+  let edges = options.connector ? graph.edges : [];
   // Drop transitions into events nobody handles and that lead nowhere, until none remain.
   for (let n = -1; n !== edges.length; ) {
     n = edges.length;
-    const out = new Set([...edges.map((e) => e.from), ...terms.map((t) => t.from)]);
-    edges = edges.filter((e) => byId.get(e.to)?.subs || out.has(e.to));
+    const sources = new Set([...edges.map((e) => e.from), ...terms.map((t) => t.from)]);
+    edges = edges.filter((e) => byId.get(e.to)?.subs || sources.has(e.to));
   }
   const merged = new Map<string, Transition>();
   for (const e of edges) {
@@ -74,7 +74,7 @@ export function selectGraph(graph: EventGraph, o: GraphOptions): Selected {
   return {
     events: graph.events
       .filter((e) => used.has(e.id))
-      .map((e) => (o.entries ? e : { ...e, entry: [] })),
+      .map((e) => (options.entries ? e : { ...e, entry: [] })),
     edges: transitions,
     terms,
   };
@@ -83,17 +83,17 @@ export function selectGraph(graph: EventGraph, o: GraphOptions): Selected {
 export type Trace = { from?: string | undefined; to?: string | undefined };
 
 // Keeps what lies on some path from `from` and on some path to `to`; either end may be open.
-export function traceGraph(sel: Selected, { from, to }: Trace): Selected {
-  if (!from && !to) return sel;
+export function traceGraph(selected: Selected, { from, to }: Trace): Selected {
+  if (!from && !to) return selected;
   const next = new Map<string, string[]>();
   const prev = new Map<string, string[]>();
   const link = (a: string, b: string) => {
     next.set(a, [...(next.get(a) ?? []), b]);
     prev.set(b, [...(prev.get(b) ?? []), a]);
   };
-  for (const e of sel.events) for (const x of e.entry) link(triggerId(x.kind), e.id);
-  for (const t of sel.edges) link(t.from, t.to);
-  for (const t of sel.terms) link(t.from, endId(t.from));
+  for (const e of selected.events) for (const x of e.entry) link(triggerId(x.kind), e.id);
+  for (const t of selected.edges) link(t.from, t.to);
+  for (const t of selected.terms) link(t.from, endId(t.from));
   const reach = (start: string | undefined, adj: Map<string, string[]>) => {
     if (!start) return null;
     const seen = new Set([start]);
@@ -111,11 +111,11 @@ export function traceGraph(sel: Selected, { from, to }: Trace): Selected {
   const up = reach(to, prev);
   const keep = (id: string) => (!down || down.has(id)) && (!up || up.has(id));
   return {
-    events: sel.events
+    events: selected.events
       .filter((e) => keep(e.id))
       .map((e) => ({ ...e, entry: e.entry.filter((x) => keep(triggerId(x.kind))) })),
-    edges: sel.edges.filter((t) => keep(t.from) && keep(t.to)),
-    terms: sel.terms.filter((t) => keep(t.from) && keep(endId(t.from))),
+    edges: selected.edges.filter((t) => keep(t.from) && keep(t.to)),
+    terms: selected.terms.filter((t) => keep(t.from) && keep(endId(t.from))),
   };
 }
 
@@ -137,13 +137,17 @@ export function wrap(name: string, max = 16): string[] {
 }
 
 export const SIZE = { event: 12.5, entry: 12, group: 13, label: 11 } as const;
+// Width of one monospace character, as a share of the font size.
+const CHAR_WIDTH_EM = 0.61;
 const textWidth = (lines: string[], size: number) =>
-  Math.max(0, ...lines.map((l) => l.length)) * size * 0.61;
+  Math.max(0, ...lines.map((l) => l.length)) * size * CHAR_WIDTH_EM;
 
 export const LINE = 14;
 // Gap between handlers on an end card.
 export const END_GAP = 4;
 const PAD = 8;
+const NODE_HEIGHT = 28;
+const GROUP_ID_PREFIX = "grp:";
 
 type Point = { x: number; y: number };
 type Box = { x: number; y: number; width: number; height: number };
@@ -186,7 +190,7 @@ type Spec = (LaidEdge extends infer E
 const elk = new ELK();
 
 // Left to right, so each step of a chain is a column.
-export async function layoutGraph(sel: Selected): Promise<Layout> {
+export async function layoutGraph(selected: Selected): Promise<Layout> {
   const base = {
     "elk.algorithm": "layered",
     "elk.direction": "RIGHT",
@@ -232,11 +236,11 @@ export async function layoutGraph(sel: Selected): Promise<Layout> {
       root.children?.push(elkNode);
       return;
     }
-    const gid = `grp:${entity}`;
-    let g = groups.get(gid);
-    if (!g) {
-      g = {
-        id: gid,
+    const groupId = `${GROUP_ID_PREFIX}${entity}`;
+    let group = groups.get(groupId);
+    if (!group) {
+      group = {
+        id: groupId,
         layoutOptions: {
           ...base,
           "elk.padding": "[top=32,left=10,bottom=10,right=10]",
@@ -247,22 +251,25 @@ export async function layoutGraph(sel: Selected): Promise<Layout> {
         children: [],
         edges: [],
       };
-      groups.set(gid, g);
-      containers.set(gid, g);
-      root.children?.push(g);
+      groups.set(groupId, group);
+      containers.set(groupId, group);
+      root.children?.push(group);
     }
-    g.children?.push(elkNode);
-    parent.set(node.id, gid);
+    group.children?.push(elkNode);
+    parent.set(node.id, groupId);
   };
 
   const box = { x: 0, y: 0 };
-  for (const event of sel.events) {
+  for (const event of selected.events) {
     const width = textWidth([verbOf(event.id)], SIZE.event) + 2 * PAD + 6;
-    place({ ...box, kind: "event", id: event.id, event, width, height: 28 }, entityOf(event.id));
+    place(
+      { ...box, kind: "event", id: event.id, event, width, height: NODE_HEIGHT },
+      entityOf(event.id),
+    );
   }
 
   const specs: Spec[] = [];
-  for (const event of sel.events) {
+  for (const event of selected.events) {
     const byKind = new Map<string, string[]>();
     for (const x of event.entry) byKind.set(x.kind, [...(byKind.get(x.kind) ?? []), x.label]);
     for (const [kind, routes] of byKind) {
@@ -274,7 +281,7 @@ export async function layoutGraph(sel: Selected): Promise<Layout> {
           id,
           label: kind,
           width: textWidth([kind], SIZE.entry) + 2 * PAD + 8,
-          height: 28,
+          height: NODE_HEIGHT,
         });
       }
       // A connector loop's root is a function, the same for every event it starts; only routes are worth a label.
@@ -286,7 +293,7 @@ export async function layoutGraph(sel: Selected): Promise<Layout> {
       specs.push({ id: `${id}→${event.id}`, kind: "entry", from: id, to: event.id, routes, lines });
     }
   }
-  for (const t of sel.edges) {
+  for (const t of selected.edges) {
     specs.push({
       id: `${t.from}→${t.to}|${t.actor}`,
       kind: t.kind,
@@ -297,7 +304,8 @@ export async function layoutGraph(sel: Selected): Promise<Layout> {
     });
   }
   const termsByEvent = new Map<string, GraphTerm[]>();
-  for (const t of sel.terms) termsByEvent.set(t.from, [...(termsByEvent.get(t.from) ?? []), t]);
+  for (const t of selected.terms)
+    termsByEvent.set(t.from, [...(termsByEvent.get(t.from) ?? []), t]);
   for (const [from, terms] of termsByEvent) {
     if (!meta.has(from)) continue;
     const id = endId(from);
@@ -314,7 +322,7 @@ export async function layoutGraph(sel: Selected): Promise<Layout> {
     height: lines.length * LINE + 2,
   });
   specs.forEach((s, i) => {
-    const a = unit(s.from);
+    const sourceUnit = unit(s.from);
     const edge: ElkExtendedEdge = {
       id: `e${i}`,
       sources: [`${s.from}:out`],
@@ -324,42 +332,47 @@ export async function layoutGraph(sel: Selected): Promise<Layout> {
         ? [{ id: `l${i}`, text: s.lines.join("\n"), ...labelBox(s.lines) }]
         : [],
     };
-    containers.get(a === unit(s.to) ? a : "root")?.edges?.push(edge);
+    containers.get(sourceUnit === unit(s.to) ? sourceUnit : "root")?.edges?.push(edge);
   });
 
-  const out = await elk.layout(root);
+  const laidOut = await elk.layout(root);
   const absolute = new Map<string, Box>();
   const routed = new Map<string, ElkExtendedEdge>();
-  const walk = (n: ElkNode, ox: number, oy: number) => {
+  const walk = (n: ElkNode, offsetX: number, offsetY: number) => {
     for (const e of n.edges ?? []) {
       for (const s of e.sections ?? []) {
-        s.startPoint = { x: s.startPoint.x + ox, y: s.startPoint.y + oy };
-        s.endPoint = { x: s.endPoint.x + ox, y: s.endPoint.y + oy };
-        s.bendPoints = (s.bendPoints ?? []).map((p) => ({ x: p.x + ox, y: p.y + oy }));
+        s.startPoint = { x: s.startPoint.x + offsetX, y: s.startPoint.y + offsetY };
+        s.endPoint = { x: s.endPoint.x + offsetX, y: s.endPoint.y + offsetY };
+        s.bendPoints = (s.bendPoints ?? []).map((p) => ({ x: p.x + offsetX, y: p.y + offsetY }));
       }
       for (const l of e.labels ?? []) {
-        l.x = (l.x ?? 0) + ox;
-        l.y = (l.y ?? 0) + oy;
+        l.x = (l.x ?? 0) + offsetX;
+        l.y = (l.y ?? 0) + offsetY;
       }
       routed.set(e.id, e);
     }
     for (const c of n.children ?? []) {
-      const x = (c.x ?? 0) + ox;
-      const y = (c.y ?? 0) + oy;
+      const x = (c.x ?? 0) + offsetX;
+      const y = (c.y ?? 0) + offsetY;
       absolute.set(c.id, { x, y, width: c.width ?? 0, height: c.height ?? 0 });
       walk(c, x, y);
     }
   };
-  walk(out, 0, 0);
+  walk(laidOut, 0, 0);
 
   const nodes = [...meta.values()].map((n) => ({ ...n, ...absolute.get(n.id) }) as LaidNode);
   const edges = specs.map((s, i) => {
     const { lines, ...rest } = s;
     const e = routed.get(`e${i}`);
-    const sec = e?.sections?.[0];
-    const points = sec ? [sec.startPoint, ...(sec.bendPoints ?? []), sec.endPoint] : [];
-    const l = e?.labels?.[0];
-    const at = { x: (l?.x ?? 0) + (l?.width ?? 0) / 2, y: (l?.y ?? 0) + (l?.height ?? 0) / 2 };
+    const section = e?.sections?.[0];
+    const points = section
+      ? [section.startPoint, ...(section.bendPoints ?? []), section.endPoint]
+      : [];
+    const elkLabel = e?.labels?.[0];
+    const at = {
+      x: (elkLabel?.x ?? 0) + (elkLabel?.width ?? 0) / 2,
+      y: (elkLabel?.y ?? 0) + (elkLabel?.height ?? 0) / 2,
+    };
     return {
       ...rest,
       points,
@@ -368,11 +381,11 @@ export async function layoutGraph(sel: Selected): Promise<Layout> {
   });
 
   return {
-    width: out.width ?? 0,
-    height: out.height ?? 0,
+    width: laidOut.width ?? 0,
+    height: laidOut.height ?? 0,
     groups: [...groups.keys()].map((id) => ({
       id,
-      label: id.slice(4),
+      label: id.slice(GROUP_ID_PREFIX.length),
       ...(absolute.get(id) as Box),
     })),
     nodes,

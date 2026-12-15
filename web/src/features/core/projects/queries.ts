@@ -49,18 +49,11 @@ export const projectKeys = {
   members: (projectId: string) => [...projectKeys.all, "members", projectId] as const,
 };
 
-const DEFAULTS = {
-  staleTime: 30_000,
-  gcTime: 300_000,
-  refetchOnWindowFocus: false,
-} as const;
-
 export function useProjects(params: ProjectListParams = {}) {
   return useQuery({
     queryKey: projectKeys.list(params),
     queryFn: () => listProjects(params),
     placeholderData: keepPreviousData,
-    ...DEFAULTS,
   });
 }
 
@@ -68,7 +61,6 @@ export function useProject(id: string | undefined) {
   return useQuery({
     queryKey: id ? projectKeys.detail(id) : [...projectKeys.all, "detail", "none"],
     queryFn: id ? () => getProject(id) : skipToken,
-    ...DEFAULTS,
   });
 }
 
@@ -76,7 +68,6 @@ export function useProjectMembers(projectId: string | undefined) {
   return useQuery({
     queryKey: projectId ? projectKeys.members(projectId) : [...projectKeys.all, "members", "none"],
     queryFn: projectId ? () => listProjectMembers(projectId) : skipToken,
-    ...DEFAULTS,
   });
 }
 

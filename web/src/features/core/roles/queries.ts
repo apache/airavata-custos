@@ -38,17 +38,10 @@ export const roleKeys = {
   privileges: () => [...roleKeys.all, "privileges"] as const,
 };
 
-const DEFAULTS = {
-  staleTime: 30_000,
-  gcTime: 300_000,
-  refetchOnWindowFocus: false,
-} as const;
-
 export function useRoleRows() {
   return useQuery({
     queryKey: roleKeys.rows(),
     queryFn: listRoleRows,
-    ...DEFAULTS,
   });
 }
 
@@ -56,7 +49,6 @@ export function usePrivilegeCatalog() {
   return useQuery({
     queryKey: roleKeys.privileges(),
     queryFn: listPrivilegeCatalog,
-    ...DEFAULTS,
   });
 }
 

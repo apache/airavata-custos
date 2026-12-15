@@ -25,30 +25,32 @@ import (
 	"net/url"
 	"reflect"
 	"strconv"
-	"strings"
 
 	"github.com/jackc/pgx/v5/pgconn"
 
+	"github.com/apache/airavata-custos/internal/db"
+	"github.com/apache/airavata-custos/internal/store"
 	"github.com/apache/airavata-custos/pkg/identity"
 	"github.com/apache/airavata-custos/pkg/service"
 )
 
-func AtoiOr(s string, def int) int {
+// AtoiOr parses s as an int, or returns fallback when s is not one.
+func AtoiOr(s string, fallback int) int {
 	n, err := strconv.Atoi(s)
 	if err != nil {
-		return def
+		return fallback
 	}
 	return n
 }
 
-// Paged reads a page from q: a limit of 1..200 (50 when unset or invalid) and a non-negative offset.
+// Paged reads a page from q: a limit of 1..store.MaxPageLimit (store.DefaultPageLimit when unset or invalid) and a non-negative offset.
 func Paged(q url.Values) (limit, offset int) {
 	limit, _ = strconv.Atoi(q.Get("limit"))
 	offset, _ = strconv.Atoi(q.Get("offset"))
 	if limit <= 0 {
-		limit = 50
+		limit = store.DefaultPageLimit
 	}
-	return min(limit, 200), max(offset, 0)
+	return min(limit, store.MaxPageLimit), max(offset, 0)
 }
 
 // RequireCaller pulls the verified caller off the request context. Returns
@@ -62,12 +64,14 @@ func RequireCaller(w http.ResponseWriter, r *http.Request) *identity.Caller {
 	return c
 }
 
+// DecodeJSON decodes the request body into dst and rejects unknown fields.
 func DecodeJSON(r *http.Request, dst any) error {
 	dec := json.NewDecoder(r.Body)
 	dec.DisallowUnknownFields()
 	return dec.Decode(dst)
 }
 
+// WriteJSON writes body as JSON with status.
 func WriteJSON(w http.ResponseWriter, status int, body any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
@@ -81,10 +85,12 @@ func WriteJSON(w http.ResponseWriter, status int, body any) {
 	_ = json.NewEncoder(w).Encode(body)
 }
 
+// WriteError writes err as a JSON {"error": ...} body with status.
 func WriteError(w http.ResponseWriter, status int, err error) {
 	WriteJSON(w, status, map[string]string{"error": err.Error()})
 }
 
+// WriteServiceError maps a service or database error to its HTTP status.
 func WriteServiceError(w http.ResponseWriter, err error) {
 	var pgErr *pgconn.PgError
 	switch {
@@ -94,13 +100,13 @@ func WriteServiceError(w http.ResponseWriter, err error) {
 		WriteError(w, http.StatusConflict, err)
 	case errors.Is(err, service.ErrInvalidInput):
 		WriteError(w, http.StatusBadRequest, err)
-	case errors.As(err, &pgErr) && pgErr.Code == "23505":
+	case errors.As(err, &pgErr) && pgErr.Code == db.PgUniqueViolation:
 		WriteError(w, http.StatusConflict, service.ErrAlreadyExists)
-	case errors.As(err, &pgErr) && (pgErr.Code == "23503" || pgErr.Code == "22001"):
+	case errors.As(err, &pgErr) && (pgErr.Code == db.PgForeignKeyViolation || pgErr.Code == db.PgStringDataRightTruncation):
 		WriteError(w, http.StatusBadRequest, service.ErrInvalidInput)
 	default:
 		// Avoid leaking driver messages to clients; log the full error.
 		slog.Error("internal server error", "error", err.Error())
-		WriteError(w, http.StatusInternalServerError, errors.New(strings.TrimSpace("internal server error")))
+		WriteError(w, http.StatusInternalServerError, errors.New("internal server error"))
 	}
 }

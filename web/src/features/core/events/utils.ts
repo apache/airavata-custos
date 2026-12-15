@@ -16,10 +16,11 @@
 // under the License.
 
 import { z } from "zod";
+import { DAY_MS, HOUR_MS, MINUTE_MS } from "@/lib/time";
 import type { Delivery, HistoryEntry } from "./types";
 
-// Matches maxAttempts in pkg/events/worker.go.
-export const MAX_ATTEMPTS = 10;
+// Matches MaxAttempts in pkg/events/worker.go.
+export const MAX_DELIVERY_ATTEMPTS = 10;
 
 export type DeliveryState = "succeeded" | "failed" | "retrying" | "waiting" | "not-running";
 
@@ -56,23 +57,23 @@ function parseDetails(details: string): z.infer<typeof detailsSchema> {
 }
 
 export function historyStep(entry: HistoryEntry): HistoryStep {
-  const d = parseDetails(entry.details);
+  const details = parseDetails(entry.details);
   switch (entry.event_type) {
     case "EVENT_DELIVERY_SUCCEEDED":
     case "EVENT_DELIVERY_FAILED":
       return {
         kind: "attempt",
         at: entry.event_time,
-        attempt: Number(d.attempt) || 0,
+        attempt: Number(details.attempt) || 0,
         ok: entry.event_type === "EVENT_DELIVERY_SUCCEEDED",
-        error: typeof d.error === "string" ? d.error : undefined,
+        error: typeof details.error === "string" ? details.error : undefined,
       };
     case "EVENT_DELIVERY_RETRIED":
       return {
         kind: "retry",
         at: entry.event_time,
-        actorId: typeof d.actor_id === "string" ? d.actor_id : "",
-        previousAttempts: Number(d.previous_attempts) || 0,
+        actorId: typeof details.actor_id === "string" ? details.actor_id : "",
+        previousAttempts: Number(details.previous_attempts) || 0,
       };
     default:
       return { kind: "other", at: entry.event_time, label: entry.event_type };
@@ -91,23 +92,19 @@ export function historyRuns(history: HistoryEntry[]): HistoryStep[][] {
   return runs.filter((run) => run.length > 0);
 }
 
-const MINUTE = 60_000;
-const HOUR = 60 * MINUTE;
-const DAY = 24 * HOUR;
-
 // "3 min ago" for the past and "in 3 min" for the future.
 export function relativeTime(iso: string, now: number = Date.now()): string {
   const t = Date.parse(iso);
   if (Number.isNaN(t)) return iso;
   const diff = t - now;
   const ms = Math.abs(diff);
-  if (ms < MINUTE) return diff > 0 ? "in less than a minute" : "just now";
+  if (ms < MINUTE_MS) return diff > 0 ? "in less than a minute" : "just now";
   const text =
-    ms < HOUR
-      ? `${Math.floor(ms / MINUTE)} min`
-      : ms < DAY
-        ? `${Math.floor(ms / HOUR)}h`
-        : `${Math.floor(ms / DAY)}d`;
+    ms < HOUR_MS
+      ? `${Math.floor(ms / MINUTE_MS)} min`
+      : ms < DAY_MS
+        ? `${Math.floor(ms / HOUR_MS)}h`
+        : `${Math.floor(ms / DAY_MS)}d`;
   return diff > 0 ? `in ${text}` : `${text} ago`;
 }
 

@@ -26,6 +26,8 @@ import (
 )
 
 const (
+	auditEntityRole = "role"
+
 	roleAuditCreated          = "ROLE_CREATED"
 	roleAuditUpdated          = "ROLE_UPDATED"
 	roleAuditDeleted          = "ROLE_DELETED"
@@ -59,7 +61,7 @@ func (s *Service) CreateRole(ctx context.Context, name, description, actorID str
 		if err := s.roles.Create(ctx, tx, role); err != nil {
 			return fmt.Errorf("insert role: %w", err)
 		}
-		return s.writeAuditTx(ctx, tx, "role", roleAuditCreated, role.ID, map[string]any{
+		return s.writeAuditTx(ctx, tx, auditEntityRole, roleAuditCreated, role.ID, map[string]any{
 			"name":     role.Name,
 			"actor_id": actorID,
 		})
@@ -103,7 +105,7 @@ func (s *Service) UpdateRole(ctx context.Context, roleID, name, description, act
 			return fmt.Errorf("update role: %w", err)
 		}
 		updated = existing
-		return s.writeAuditTx(ctx, tx, "role", roleAuditUpdated, existing.ID, map[string]any{
+		return s.writeAuditTx(ctx, tx, auditEntityRole, roleAuditUpdated, existing.ID, map[string]any{
 			"actor_id": actorID,
 			"name":     existing.Name,
 		})
@@ -139,13 +141,14 @@ func (s *Service) DeleteRole(ctx context.Context, roleID, actorID string) error 
 		if err := s.roles.Delete(ctx, tx, roleID); err != nil {
 			return fmt.Errorf("delete role: %w", err)
 		}
-		return s.writeAuditTx(ctx, tx, "role", roleAuditDeleted, roleID, map[string]any{
+		return s.writeAuditTx(ctx, tx, auditEntityRole, roleAuditDeleted, roleID, map[string]any{
 			"actor_id": actorID,
 			"name":     existing.Name,
 		})
 	})
 }
 
+// GetRole retrieves a role by ID. Returns ErrNotFound when no role matches.
 func (s *Service) GetRole(ctx context.Context, roleID string) (*models.Role, error) {
 	r, err := s.roles.FindByID(ctx, roleID)
 	if err != nil {
@@ -157,10 +160,12 @@ func (s *Service) GetRole(ctx context.Context, roleID string) (*models.Role, err
 	return r, nil
 }
 
+// ListRoles returns every role.
 func (s *Service) ListRoles(ctx context.Context) ([]models.Role, error) {
 	return s.roles.List(ctx)
 }
 
+// ListRolePrivileges returns the privileges the role carries.
 func (s *Service) ListRolePrivileges(ctx context.Context, roleID string) ([]models.PrivilegeKey, error) {
 	if roleID == "" {
 		return nil, fmt.Errorf("%w: role_id is required", ErrInvalidInput)
@@ -201,7 +206,7 @@ func (s *Service) AddPrivilegeToRole(ctx context.Context, roleID string, privile
 		if err := s.roles.AddPrivilege(ctx, tx, roleID, privilege); err != nil {
 			return fmt.Errorf("add role privilege: %w", err)
 		}
-		return s.writeAuditTx(ctx, tx, "role", roleAuditPrivilegeAdded, roleID, map[string]any{
+		return s.writeAuditTx(ctx, tx, auditEntityRole, roleAuditPrivilegeAdded, roleID, map[string]any{
 			"actor_id":  actorID,
 			"privilege": privilege,
 			"role_name": existing.Name,
@@ -252,7 +257,7 @@ func (s *Service) RemovePrivilegeFromRole(ctx context.Context, roleID string, pr
 		if err := s.roles.RemovePrivilege(ctx, tx, roleID, privilege); err != nil {
 			return fmt.Errorf("remove role privilege: %w", err)
 		}
-		return s.writeAuditTx(ctx, tx, "role", roleAuditPrivilegeRemoved, roleID, map[string]any{
+		return s.writeAuditTx(ctx, tx, auditEntityRole, roleAuditPrivilegeRemoved, roleID, map[string]any{
 			"actor_id":  actorID,
 			"privilege": privilege,
 			"role_name": existing.Name,

@@ -17,6 +17,8 @@
 
 "use client";
 
+import { formatDate } from "@/lib/format";
+import { DAY_MS } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { BurnDownBar } from "@/shared/charts/BurnDownBar";
 
@@ -38,13 +40,9 @@ function toDate(input: Date | string | null | undefined): Date | null {
   return Number.isNaN(ms) ? null : new Date(ms);
 }
 
-function formatDate(d: Date): string {
-  return d.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
-}
-
 function daysBetween(a: Date, b: Date): number {
   // Math.abs + round so "0.99 days" reads as "1 day" not "0 days".
-  return Math.round(Math.abs(b.getTime() - a.getTime()) / (24 * 60 * 60 * 1000));
+  return Math.round(Math.abs(b.getTime() - a.getTime()) / DAY_MS);
 }
 
 export function ForecastBar({

@@ -31,7 +31,7 @@ export type CopyValueProps = {
   wrap?: boolean;
 };
 
-const COPIED_RESET_MS = 1100;
+export const COPIED_RESET_MS = 1100;
 
 export function CopyValue({
   value,

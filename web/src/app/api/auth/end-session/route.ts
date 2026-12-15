@@ -18,11 +18,10 @@
 import { serverEnv } from "@/lib/env";
 import { readSessionCookie } from "@/shared/auth/session";
 import { discoverOidcEndpoints } from "@/shared/auth/oidc";
+import { SESSION_COOKIES } from "@/shared/auth/sessionConstants";
 import { type NextRequest, NextResponse } from "next/server";
 
 export const runtime = "nodejs";
-
-const SESSION_COOKIES = ["custos.session-token", "__Secure-custos.session-token"];
 
 // Cookies are deleted on the redirect response itself; sign-out must not
 // depend on an IdP logout hop, which some issuers do not have.

@@ -19,6 +19,7 @@
 
 "use client";
 
+import { pluralize } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import {
   AlertTriangleIcon,
@@ -169,7 +170,7 @@ export function FlowRow(props: FlowRowProps) {
           <ChevronRightIcon className="size-3.5 text-muted-foreground" />
         </Marker>
         <span className="text-[12.5px] font-medium text-muted-foreground">
-          {row.count} more {row.count === 1 ? "try" : "tries"}
+          {row.count} more {pluralize("try", row.count, "tries")}
         </span>
       </div>
     );
@@ -279,7 +280,7 @@ export function FlowRow(props: FlowRowProps) {
         </Marker>
         <span className="min-w-0 truncate text-[13px] text-foreground">
           Published <span className="font-mono text-[12.5px]">{row.eventType}</span> to{" "}
-          {row.deliveries.length} {row.deliveries.length === 1 ? "connector" : "connectors"}
+          {row.deliveries.length} {pluralize("connector", row.deliveries.length)}
         </span>
         <span className="ml-auto shrink-0 text-[12px] tabular-nums text-muted-foreground">
           {parts.join(", ")}

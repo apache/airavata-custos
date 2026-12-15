@@ -27,12 +27,15 @@ import {
   IDENTITY_SOURCE_LABELS,
   identitySourceLabel,
 } from "@/features/core/users/components/identities";
+import { firstLastNameOrEmail } from "@/features/core/users/schemas";
 import type {
   ClusterAccountsView,
   UserAccountRow,
   UserManagementRow,
 } from "@/features/core/users/types";
 import type { ComputeClusterUserApproval, Role } from "@/generated/core/zod.gen";
+import { formatMediumDate } from "@/lib/format";
+import { DAY_MS, HOUR_MS, MINUTE_MS } from "@/lib/time";
 import {
   replaceShallowSearchParams,
   useShallowSearchParams,
@@ -64,20 +67,16 @@ type ClusterAccountActions = ClusterAccountsView & {
   onStatusChange: (status: AccountStatusFilter) => void;
 };
 
-const AGO = new Intl.RelativeTimeFormat("en");
+const RELATIVE_TIME = new Intl.RelativeTimeFormat("en");
 
 function createdAgo(iso: string): string {
-  const minutes = Math.floor((Date.now() - Date.parse(iso)) / 60_000);
+  const elapsedMs = Date.now() - Date.parse(iso);
+  const minutes = Math.floor(elapsedMs / MINUTE_MS);
   if (minutes < 1) return "a few seconds ago";
-  if (minutes < 60) return AGO.format(-minutes, "minute");
-  if (minutes < 1440) return AGO.format(-Math.floor(minutes / 60), "hour");
-  if (minutes < 10080) return AGO.format(-Math.floor(minutes / 1440), "day");
-  return new Date(iso).toLocaleDateString(undefined, { dateStyle: "medium" });
-}
-
-function fullNameFor(user: UserManagementRow): string {
-  const name = [user.first_name, user.last_name].filter(Boolean).join(" ");
-  return name || user.email;
+  if (elapsedMs < HOUR_MS) return RELATIVE_TIME.format(-minutes, "minute");
+  if (elapsedMs < DAY_MS) return RELATIVE_TIME.format(-Math.floor(elapsedMs / HOUR_MS), "hour");
+  if (elapsedMs < 7 * DAY_MS) return RELATIVE_TIME.format(-Math.floor(elapsedMs / DAY_MS), "day");
+  return formatMediumDate(iso);
 }
 
 function useExpandableRow() {
@@ -178,7 +177,7 @@ export function UsersTable({
           />
           <span>
             <span className="block font-medium text-foreground">
-              {fullNameFor(row)}
+              {firstLastNameOrEmail(row)}
               {isCurrentUser(row) ? (
                 <span className="ml-1.5 font-normal text-muted-foreground">(You)</span>
               ) : null}

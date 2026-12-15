@@ -37,17 +37,10 @@ export const resourceKeys = {
   effective: (id: string) => [...resourceKeys.all, "effective", id] as const,
 };
 
-const DEFAULTS = {
-  staleTime: 30_000,
-  gcTime: 300_000,
-  refetchOnWindowFocus: false,
-} as const;
-
 export function useResourceSummaries() {
   return useQuery({
     queryKey: resourceKeys.list(),
     queryFn: listResourceSummaries,
-    ...DEFAULTS,
   });
 }
 
@@ -55,7 +48,6 @@ export function useResourceRates(id: string | undefined) {
   return useQuery({
     queryKey: id ? resourceKeys.rates(id) : [...resourceKeys.all, "rates", "none"],
     queryFn: id ? () => listResourceRates(id) : skipToken,
-    ...DEFAULTS,
   });
 }
 
@@ -64,7 +56,6 @@ export function useEffectiveRate(id: string | undefined) {
     queryKey: id ? resourceKeys.effective(id) : [...resourceKeys.all, "effective", "none"],
     queryFn: id ? () => getEffectiveRate(id) : skipToken,
     retry: false,
-    ...DEFAULTS,
   });
 }
 

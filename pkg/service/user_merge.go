@@ -29,6 +29,27 @@ import (
 	"github.com/apache/airavata-custos/pkg/models"
 )
 
+const userAuditMerged = "USER_MERGED"
+
+// userMergePlan is the two users of a merge, locked, with the items they hold and the choices those form.
+type userMergePlan struct {
+	survivor, retiring *models.User
+	held               userMergeHeld
+	choices            [][]models.UserMergeOption
+}
+
+// userMergeHeld is everything the two users of a merge hold, the survivor's rows first.
+type userMergeHeld struct {
+	identities   []models.UserIdentity
+	accounts     []models.ComputeClusterUser
+	memberships  []models.ComputeAllocationMembership
+	projectRoles []models.ProjectMembership
+	privileges   []models.UserPrivilege
+	roles        []models.UserRole
+	acceptances  []models.UserAgreementAcceptance
+	usages       []store.UserAllocationUsage
+}
+
 // MergeUsers merges the retiring user into the surviving user, as confirmed by
 // the admin mergedBy: the survivor ends with the kept options of
 // UserMergeChoices, the dropped ones are deleted. Picks that break the rules of
@@ -51,58 +72,7 @@ func (s *Service) MergeUsers(ctx context.Context, survivingID, retiringID string
 	return
 }
 
-// userMergePlan is the two users of a merge, locked, with the items they hold and the choices those form.
-type userMergePlan struct {
-	survivor, retiring *models.User
-	held               userMergeHeld
-	choices            [][]models.UserMergeOption
-}
-
-func (s *Service) planUserMergeTx(ctx context.Context, tx *sql.Tx, survivingID, retiringID string) (*userMergePlan, error) {
-	if survivingID == "" || retiringID == "" {
-		return nil, fmt.Errorf("%w: surviving and retiring user IDs are required", ErrInvalidInput)
-	}
-	if survivingID == retiringID {
-		return nil, fmt.Errorf("%w: cannot merge a user with itself", ErrInvalidInput)
-	}
-
-	survivor, err := s.users.FindByIDTx(ctx, tx, survivingID, store.NoKeyUpdateLock)
-	if err != nil {
-		return nil, fmt.Errorf("lookup surviving user: %w", err)
-	}
-	if survivor == nil {
-		return nil, fmt.Errorf("%w: surviving user %q does not exist", ErrInvalidInput, survivingID)
-	}
-	if !canBeMerged(survivor.Status) {
-		return nil, fmt.Errorf("%w: surviving user %q must be ACTIVE or PENDING (got %s)",
-			ErrInvalidInput, survivingID, survivor.Status)
-	}
-	retiring, err := s.users.FindByIDTx(ctx, tx, retiringID, store.NoKeyUpdateLock)
-	if err != nil {
-		return nil, fmt.Errorf("lookup retiring user: %w", err)
-	}
-	if retiring == nil {
-		return nil, fmt.Errorf("%w: retiring user %q does not exist", ErrInvalidInput, retiringID)
-	}
-	if retiring.Status == models.UserMerged {
-		return nil, fmt.Errorf("%w: retiring user %q is already merged", ErrAlreadyExists, retiringID)
-	}
-	if !canBeMerged(retiring.Status) {
-		return nil, fmt.Errorf("%w: retiring user %q must be ACTIVE or PENDING (got %s)",
-			ErrInvalidInput, retiringID, retiring.Status)
-	}
-
-	held, err := s.listHeldByEither(ctx, tx, survivingID, retiringID)
-	if err != nil {
-		return nil, err
-	}
-	choices, err := s.userMergeChoices(ctx, held, survivingID, retiringID)
-	if err != nil {
-		return nil, err
-	}
-	return &userMergePlan{survivor, retiring, held, choices}, nil
-}
-
+// MergeUsersTx is MergeUsers inside the caller's transaction.
 func (s *Service) MergeUsersTx(ctx context.Context, tx *sql.Tx, survivingID, retiringID string, kept, dropped []string, mergedBy string) (*models.User, error) {
 	plan, err := s.planUserMergeTx(ctx, tx, survivingID, retiringID)
 	if err != nil {
@@ -261,7 +231,7 @@ func (s *Service) MergeUsersTx(ctx context.Context, tx *sql.Tx, survivingID, ret
 		if err := s.publishUserTx(ctx, tx, events.UserUpdateEvent, survivor); err != nil {
 			return err
 		}
-		if err := s.writeAuditTx(ctx, tx, "user", userAuditMerged, survivingID, map[string]any{
+		if err := s.writeAuditTx(ctx, tx, auditEntityUser, userAuditMerged, survivingID, map[string]any{
 			"actor_id":         mergedBy,
 			"retiring_user_id": retiringID,
 			"kept":             kept,
@@ -277,15 +247,6 @@ func (s *Service) MergeUsersTx(ctx context.Context, tx *sql.Tx, survivingID, ret
 	return survivor, nil
 }
 
-// canBeMerged returns true for the user statuses eligible for merging:
-// ACTIVE (already linked) or PENDING (provisioned upstream, not yet linked).
-// INACTIVE, SUSPENDED, and MERGED are intentionally excluded.
-func canBeMerged(s models.UserStatus) bool {
-	return s == models.UserActive || s == models.UserPending
-}
-
-const userAuditMerged = "USER_MERGED"
-
 // UserMergeChoices returns every item the two users hold as the choices of
 // models.UserMergeOption. An item both users hold alike is one option, the survivor's.
 func (s *Service) UserMergeChoices(ctx context.Context, survivingID, retiringID string) (choices [][]models.UserMergeOption, err error) {
@@ -299,19 +260,54 @@ func (s *Service) UserMergeChoices(ctx context.Context, survivingID, retiringID 
 	return
 }
 
-// userMergeHeld is everything the two users of a merge hold, the survivor's rows first.
-type userMergeHeld struct {
-	identities   []models.UserIdentity
-	accounts     []models.ComputeClusterUser
-	memberships  []models.ComputeAllocationMembership
-	projectRoles []models.ProjectMembership
-	privileges   []models.UserPrivilege
-	roles        []models.UserRole
-	acceptances  []models.UserAgreementAcceptance
-	usages       []store.UserAllocationUsage
+// planUserMergeTx locks both users, checks they can merge, and lists what they hold.
+func (s *Service) planUserMergeTx(ctx context.Context, tx *sql.Tx, survivingID, retiringID string) (*userMergePlan, error) {
+	if survivingID == "" || retiringID == "" {
+		return nil, fmt.Errorf("%w: surviving and retiring user IDs are required", ErrInvalidInput)
+	}
+	if survivingID == retiringID {
+		return nil, fmt.Errorf("%w: cannot merge a user with itself", ErrInvalidInput)
+	}
+
+	survivor, err := s.users.FindByIDTx(ctx, tx, survivingID, store.NoKeyUpdateLock)
+	if err != nil {
+		return nil, fmt.Errorf("lookup surviving user: %w", err)
+	}
+	if survivor == nil {
+		return nil, fmt.Errorf("%w: surviving user %q does not exist", ErrInvalidInput, survivingID)
+	}
+	if !canBeMerged(survivor.Status) {
+		return nil, fmt.Errorf("%w: surviving user %q must be ACTIVE or PENDING (got %s)",
+			ErrInvalidInput, survivingID, survivor.Status)
+	}
+	retiring, err := s.users.FindByIDTx(ctx, tx, retiringID, store.NoKeyUpdateLock)
+	if err != nil {
+		return nil, fmt.Errorf("lookup retiring user: %w", err)
+	}
+	if retiring == nil {
+		return nil, fmt.Errorf("%w: retiring user %q does not exist", ErrInvalidInput, retiringID)
+	}
+	if retiring.Status == models.UserMerged {
+		return nil, fmt.Errorf("%w: retiring user %q is already merged", ErrAlreadyExists, retiringID)
+	}
+	if !canBeMerged(retiring.Status) {
+		return nil, fmt.Errorf("%w: retiring user %q must be ACTIVE or PENDING (got %s)",
+			ErrInvalidInput, retiringID, retiring.Status)
+	}
+
+	held, err := s.listHeldByEitherTx(ctx, tx, survivingID, retiringID)
+	if err != nil {
+		return nil, err
+	}
+	choices, err := s.userMergeChoices(ctx, held, survivingID, retiringID)
+	if err != nil {
+		return nil, err
+	}
+	return &userMergePlan{survivor, retiring, held, choices}, nil
 }
 
-func (s *Service) listHeldByEither(ctx context.Context, tx *sql.Tx, survivingID, retiringID string) (held userMergeHeld, err error) {
+// listHeldByEitherTx lists the rows each user holds, the survivor's first.
+func (s *Service) listHeldByEitherTx(ctx context.Context, tx *sql.Tx, survivingID, retiringID string) (held userMergeHeld, err error) {
 	for _, userID := range []string{survivingID, retiringID} {
 		identities, err := s.userIdentities.FindByUser(ctx, userID)
 		if err != nil {
@@ -355,11 +351,6 @@ func (s *Service) listHeldByEither(ctx context.Context, tx *sql.Tx, survivingID,
 		held.usages = append(held.usages, usages...)
 	}
 	return held, nil
-}
-
-// userMergeOptionID names a held row in the picks of a merge.
-func userMergeOptionID(kind models.UserMergeItemKind, idParts ...string) string {
-	return string(kind) + ":" + strings.Join(idParts, ":")
 }
 
 // userMergeChoices groups the held rows by what the merged user can hold once:
@@ -439,6 +430,18 @@ func (s *Service) userMergeChoices(ctx context.Context, held userMergeHeld, surv
 		add(models.UserMergeComputeAllocationUsage, u.UserID, allocation.Name, detail, u.ComputeAllocationID+"/"+u.UserID, u.ComputeAllocationID, u.UserID)
 	}
 	return choices, nil
+}
+
+// canBeMerged returns true for the user statuses eligible for merging:
+// ACTIVE (already linked) or PENDING (provisioned upstream, not yet linked).
+// INACTIVE, SUSPENDED, and MERGED are intentionally excluded.
+func canBeMerged(status models.UserStatus) bool {
+	return status == models.UserActive || status == models.UserPending
+}
+
+// userMergeOptionID names a held row in the picks of a merge.
+func userMergeOptionID(kind models.UserMergeItemKind, idParts ...string) string {
+	return string(kind) + ":" + strings.Join(idParts, ":")
 }
 
 // checkUserMergePicks refuses picks that break the rules of models.UserMergeOption.

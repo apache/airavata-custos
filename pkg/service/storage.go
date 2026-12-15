@@ -35,6 +35,12 @@ import (
 
 const storageAuditQuotaChanged = "STORAGE_QUOTA_CHANGED"
 
+// MaxQuotaDays caps how far ahead an administrator's quota may lapse.
+var MaxQuotaDays = 90
+
+// storagePlaceholders are the holders a target's path can name: an account, an allocation, and a connector's user.
+var storagePlaceholders = []string{"{user}", "{allocation}", "{name}"}
+
 // StorageUsage reads the bytes used under each storage path on a cluster, keyed by path.
 type StorageUsage func(ctx context.Context) (map[string]int64, error)
 
@@ -62,9 +68,6 @@ func (s *Service) ListStorages(ctx context.Context) ([]models.Storage, error) {
 	}
 	return items, nil
 }
-
-// storagePlaceholders are the holders a target's path can name: an account, an allocation, and a connector's user.
-var storagePlaceholders = []string{"{user}", "{allocation}", "{name}"}
 
 // SetStorageTargets sets how each cluster's storages of each type are made, keyed by cluster id. A path names {user},
 // {allocation}, both, or {name} alone, and owner and group name no placeholder the path lacks.
@@ -121,8 +124,8 @@ func (s *Service) EnsureStorages(ctx context.Context, clusterID string) ([]model
 
 // UpdateStorage puts an administrator's quota in place of the target's until it lapses.
 func (s *Service) UpdateStorage(ctx context.Context, id string, bytes int64, until *time.Time, reason, actorID string) error {
-	if bytes <= 0 || until == nil || !until.After(time.Now()) || until.After(time.Now().AddDate(0, 0, 90)) {
-		return fmt.Errorf("%w: quota must be positive and until within the next 90 days", ErrInvalidInput)
+	if bytes <= 0 || until == nil || !until.After(time.Now()) || until.After(time.Now().AddDate(0, 0, MaxQuotaDays)) {
+		return fmt.Errorf("%w: quota must be positive and until within the next %d days", ErrInvalidInput, MaxQuotaDays)
 	}
 	return s.inTx(ctx, func(tx *sql.Tx) error {
 		st, previousBytes, err := s.storages.SetQuota(ctx, tx, id, bytes, *until)
@@ -140,6 +143,7 @@ func (s *Service) UpdateStorage(ctx context.Context, id string, bytes int64, unt
 	})
 }
 
+// DeleteStorage deletes a pending storage with nothing active under it.
 func (s *Service) DeleteStorage(ctx context.Context, id string) error {
 	return s.inTx(ctx, func(tx *sql.Tx) error {
 		if err := s.storages.Lock(ctx, tx); err != nil {

@@ -32,7 +32,7 @@ import { useAgreement, useAgreements, useCreateAgreement, useUpdateAgreement } f
 import type { AgreementDraft } from "../schemas";
 import { AgreementBody } from "./AgreementBody";
 
-const TEXTAREA =
+const TEXTAREA_CLASS =
   "w-full rounded-lg border border-input bg-transparent px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
 
 const EMPTY: AgreementDraft = {
@@ -131,7 +131,7 @@ function EditorForm({ id, initial }: { id?: string; initial: AgreementDraft }) {
           <textarea
             id="agr-summary"
             rows={3}
-            className={TEXTAREA}
+            className={TEXTAREA_CLASS}
             value={form.summary}
             onChange={set("summary")}
           />
@@ -144,7 +144,7 @@ function EditorForm({ id, initial }: { id?: string; initial: AgreementDraft }) {
           <textarea
             id="agr-change-note"
             rows={3}
-            className={TEXTAREA}
+            className={TEXTAREA_CLASS}
             value={form.change_note}
             onChange={set("change_note")}
           />
@@ -156,7 +156,7 @@ function EditorForm({ id, initial }: { id?: string; initial: AgreementDraft }) {
           <textarea
             id="agr-body"
             rows={24}
-            className={`${TEXTAREA} font-mono`}
+            className={`${TEXTAREA_CLASS} font-mono`}
             value={form.body_md}
             onChange={set("body_md")}
           />

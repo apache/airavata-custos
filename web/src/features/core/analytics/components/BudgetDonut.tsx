@@ -18,7 +18,8 @@
 "use client";
 
 import * as React from "react";
-import { CHART_OTHER_COLOR, formatCredits, formatCreditsFull, formatPercent } from "../lib";
+import { pluralize } from "@/lib/format";
+import { CHART_OTHER_COLOR, formatAmountFull, formatCredits, formatPercent } from "../lib";
 
 // folded items are listed individually in the legend but share one ring arc,
 // so fifty hair-thin sectors never happen.
@@ -34,6 +35,8 @@ export type BudgetSlice = {
 // distinct from the darker chart-5 that marks the folded-tail arc.
 const REMAINDER_COLOR = "var(--brand-tint)";
 const OTHERS_KEY = "__others";
+// Longer labels are cut to fit inside the ring.
+const MAX_CENTER_LABEL_LENGTH = 24;
 
 // A donut against the allocation's full credit budget: colored sectors are
 // consumed credits, the track that shows through is what remains. Hovering
@@ -63,7 +66,7 @@ export function BudgetDonut({
   if (folded.length > 0) {
     arcs.push({
       key: OTHERS_KEY,
-      label: `+${folded.length} ${folded.length === 1 ? "other" : "others"}`,
+      label: `+${folded.length} ${pluralize("other", folded.length)}`,
       value: folded.reduce((a, s) => a + s.value, 0),
       color: CHART_OTHER_COLOR,
     });
@@ -81,7 +84,7 @@ export function BudgetDonut({
         viewBox="0 0 42 42"
         className="h-[220px] w-[220px] shrink-0 md:h-[260px] md:w-[260px]"
         role="img"
-        aria-label={`${ariaContext}: ${formatCreditsFull(used)} of ${formatCreditsFull(total)} credits used`}
+        aria-label={`${ariaContext}: ${formatAmountFull(used)} of ${formatAmountFull(total)} credits used`}
       >
         <circle cx="21" cy="21" r="15.915" fill="none" stroke={REMAINDER_COLOR} strokeWidth="7" />
         {(() => {
@@ -109,7 +112,7 @@ export function BudgetDonut({
                 onMouseEnter={() => setActive(s.key)}
                 onMouseLeave={() => setActive(null)}
               >
-                <title>{`${s.label}: ${formatCreditsFull(s.value)} credits, ${formatPercent(pct)}`}</title>
+                <title>{`${s.label}: ${formatAmountFull(s.value)} credits, ${formatPercent(pct)}`}</title>
               </circle>
             );
             cumulative += pct;
@@ -127,7 +130,7 @@ export function BudgetDonut({
       </svg>
       <div aria-live="polite" className="sr-only">
         {activeItem
-          ? `${activeItem.label}: ${formatCreditsFull(activeItem.value)} credits, ${formatPercent(pctOf(activeItem.value))}`
+          ? `${activeItem.label}: ${formatAmountFull(activeItem.value)} credits, ${formatPercent(pctOf(activeItem.value))}`
           : null}
       </div>
       <div className="w-full min-w-0 max-w-[420px] flex-1">
@@ -184,7 +187,9 @@ function CenterText({
     return (
       <>
         <text x="21" y="17.5" textAnchor="middle" className="fill-muted-foreground text-[2.4px]">
-          {activeItem.label.length > 24 ? `${activeItem.label.slice(0, 23)}…` : activeItem.label}
+          {activeItem.label.length > MAX_CENTER_LABEL_LENGTH
+            ? `${activeItem.label.slice(0, MAX_CENTER_LABEL_LENGTH - 1)}…`
+            : activeItem.label}
         </text>
         <text
           x="21"

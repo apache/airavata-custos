@@ -26,13 +26,18 @@ import (
 	"github.com/apache/airavata-custos/signer/internal/config"
 )
 
+// SSLMode is the sslmode every database connection uses.
+const SSLMode = "disable"
+
+// DB is the signer's PostgreSQL database.
 type DB struct {
 	*sql.DB
 }
 
+// NewDB opens the database with cfg's pool settings and pings it.
 func NewDB(cfg config.DatabaseConfig) (*DB, error) {
-	dsn := fmt.Sprintf("host=%s port=%d user=%s password=%s dbname=%s sslmode=disable",
-		cfg.Host, cfg.Port, cfg.Username, cfg.Password, cfg.Name)
+	dsn := fmt.Sprintf("host=%s port=%d user=%s password=%s dbname=%s sslmode=%s",
+		cfg.Host, cfg.Port, cfg.Username, cfg.Password, cfg.Name, SSLMode)
 
 	db, err := sql.Open("pgx", dsn)
 	if err != nil {
@@ -51,6 +56,7 @@ func NewDB(cfg config.DatabaseConfig) (*DB, error) {
 	return &DB{db}, nil
 }
 
+// Ping runs SELECT 1.
 func (d *DB) Ping() error {
 	var n int
 	return d.QueryRow("SELECT 1").Scan(&n)

@@ -97,16 +97,16 @@ func newTestMonitor(core *service.CoreServiceMock, jobs ...client.JobInfo) *Slur
 	return &SlurmMonitor{
 		slurmClient:     &fakeJobLister{jobs: jobs},
 		coreService:     core,
-		clusterId:       "cl-1",
-		pollOverlap:     defaultPollOverlap,
+		clusterID:       "cl-1",
+		lookback:        PollLookback,
 		lastMonitorTime: time.Now().Unix(),
 	}
 }
 
 // maxQuerySeconds is the longest time range one job query may cover.
-const maxQuerySeconds = int64((pollChunk + defaultPollOverlap) / time.Second)
+var maxQuerySeconds = int64((PollChunk + PollLookback) / time.Second)
 
-func init() { chunkInterval = 0 }
+func init() { ChunkInterval = 0 }
 
 // Make sure the first poll after a start asks only for the last day of jobs.
 func TestPollFirstQueryAfterAStartCoversOneStep(t *testing.T) {
@@ -117,7 +117,7 @@ func TestPollFirstQueryAfterAStartCoversOneStep(t *testing.T) {
 	m.poll(context.Background())
 
 	first, last := lister.filters[0], lister.filters[len(lister.filters)-1]
-	if seconds, want := last.EndTime-first.StartTime, int64((maxPollStep+defaultPollOverlap)/time.Second); seconds > want {
+	if seconds, want := last.EndTime-first.StartTime, int64((PollWindow+PollLookback)/time.Second); seconds > want {
 		t.Errorf("first poll covers %d seconds, want at most %d", seconds, want)
 	}
 }
@@ -136,7 +136,7 @@ func TestPollResumesFromTheLastRecordedUsage(t *testing.T) {
 	m.resumeFromLastUsage(context.Background())
 	m.poll(context.Background())
 
-	if got, want := lister.filters[0].StartTime, lastUsage.Add(-defaultPollOverlap).Unix(); got != want {
+	if got, want := lister.filters[0].StartTime, lastUsage.Add(-PollLookback).Unix(); got != want {
 		t.Errorf("first query starts at %d, want %d", got, want)
 	}
 }
@@ -148,7 +148,7 @@ func TestPollStartsOneDayBackWithoutRecordedUsage(t *testing.T) {
 		return nil, nil
 	}
 	lister := &fakeJobLister{}
-	before := time.Now().Add(-startupCatchUp - defaultPollOverlap).Unix()
+	before := time.Now().Add(-InitialBackfill - PollLookback).Unix()
 	m := NewSlurmMonitor(nil, nil, core, "cl-1", 0)
 	m.slurmClient = lister
 

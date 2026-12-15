@@ -180,7 +180,7 @@ func (h *RequestUserModifyHandler) updateUserIdentity(ctx context.Context, body 
 }
 
 func (h *RequestUserModifyHandler) deleteDNs(ctx context.Context, tx *sql.Tx, packet *model.Packet, eventID string, body map[string]any, userID string) error {
-	dns := getDNList(body)
+	dns := getStringList(body, "DnList")
 	if len(dns) == 0 {
 		return nil
 	}
@@ -228,7 +228,7 @@ func unhandledModifyTags(body map[string]any) []string {
 // DNs are added, DNs missing from the packet are removed. AMIE's
 // request_user_modify with ActionType=replace is the authoritative source.
 func (h *RequestUserModifyHandler) syncDNs(ctx context.Context, tx *sql.Tx, packet *model.Packet, eventID string, body map[string]any, userID string) error {
-	incoming := getDNList(body)
+	incoming := getStringList(body, "DnList")
 	if incoming == nil {
 		return nil
 	}

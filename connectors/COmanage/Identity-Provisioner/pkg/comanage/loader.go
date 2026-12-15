@@ -15,8 +15,7 @@
 // specific language governing permissions and limitations
 // under the License.
 
-// Package comanage is the COmanage Identity-Provisioner entry point. Wired
-// from internal/connectors/loader.go.
+// Package comanage loads the COmanage Identity-Provisioner connector.
 package comanage
 
 import (
@@ -39,8 +38,13 @@ import (
 	"github.com/apache/airavata-custos/pkg/service"
 )
 
-// Type is the connector type in the config file and the subscriber name on the bus.
-const Type = "comanage-identity-provisioner"
+const (
+	// Type is the connector type in the config file and the subscriber name on the bus.
+	Type = "comanage-identity-provisioner"
+	// DefaultShell and DefaultHomedirPrefix apply when the config leaves them unset.
+	DefaultShell         = "/bin/bash"
+	DefaultHomedirPrefix = "/home/"
+)
 
 // LoadConnector wires the subscriber to the event bus. Reads YAML config first
 // and falls back to environment variables. If neither yields a complete
@@ -66,6 +70,7 @@ func LoadConnector(_ context.Context, _ *sqlx.DB, eventBus *events.Bus, coreServ
 	return nil
 }
 
+// loadConfigFromConnectorConfig reads the YAML config; ok is false when a required key is missing.
 func loadConfigFromConnectorConfig(connectorConfig *config.ConnectorConfig) (client.Config, bool) {
 	if connectorConfig == nil {
 		return client.Config{}, false
@@ -74,9 +79,8 @@ func loadConfigFromConnectorConfig(connectorConfig *config.ConnectorConfig) (cli
 	var registryURL, apiUser, apiKey, personIDType, custosCluster, defaultShell, homedirPrefix string
 	var adminGroup string
 	var coID, unixClusterID int
-	timeout := 30 * time.Second
+	timeout := client.DefaultHTTPTimeout
 
-	// Load registry config
 	if registry, err := connectorConfig.GetNestedConfig("registry"); err == nil {
 		if url, ok := registry["url"].(string); ok {
 			registryURL = url
@@ -90,7 +94,6 @@ func loadConfigFromConnectorConfig(connectorConfig *config.ConnectorConfig) (cli
 		coID = asInt(registry["co_id"])
 	}
 
-	// Load unix_cluster config
 	if unixCluster, err := connectorConfig.GetNestedConfig("unix_cluster"); err == nil {
 		unixClusterID = asInt(unixCluster["id"])
 		if pType, ok := unixCluster["person_id_type"].(string); ok {
@@ -101,7 +104,6 @@ func loadConfigFromConnectorConfig(connectorConfig *config.ConnectorConfig) (cli
 		}
 	}
 
-	// Load provisioning config
 	if provisioning, err := connectorConfig.GetNestedConfig("provisioning"); err == nil {
 		if id, ok := provisioning["custos_cluster_id"].(string); ok {
 			custosCluster = id
@@ -124,10 +126,10 @@ func loadConfigFromConnectorConfig(connectorConfig *config.ConnectorConfig) (cli
 	}
 
 	if defaultShell == "" {
-		defaultShell = "/bin/bash"
+		defaultShell = DefaultShell
 	}
 	if homedirPrefix == "" {
-		homedirPrefix = "/home/"
+		homedirPrefix = DefaultHomedirPrefix
 	}
 
 	return client.Config{
@@ -158,6 +160,7 @@ func asInt(v interface{}) int {
 	return 0
 }
 
+// loadConfigFromEnv reads the COMANAGE_* environment; ok is false when a required variable is missing.
 func loadConfigFromEnv() (client.Config, bool) {
 	registryURL := os.Getenv("COMANAGE_REGISTRY_URL")
 	coIDStr := os.Getenv("COMANAGE_CO_ID")
@@ -182,7 +185,7 @@ func loadConfigFromEnv() (client.Config, bool) {
 		return client.Config{}, false
 	}
 
-	timeout := 30 * time.Second
+	timeout := client.DefaultHTTPTimeout
 	if v := os.Getenv("COMANAGE_HTTP_TIMEOUT"); v != "" {
 		if d, err := time.ParseDuration(v); err == nil {
 			timeout = d
@@ -191,11 +194,11 @@ func loadConfigFromEnv() (client.Config, bool) {
 
 	defaultShell := os.Getenv("COMANAGE_DEFAULT_SHELL")
 	if defaultShell == "" {
-		defaultShell = "/bin/bash"
+		defaultShell = DefaultShell
 	}
 	homedirPrefix := os.Getenv("COMANAGE_HOMEDIR_PREFIX")
 	if homedirPrefix == "" {
-		homedirPrefix = "/home/"
+		homedirPrefix = DefaultHomedirPrefix
 	}
 
 	return client.Config{

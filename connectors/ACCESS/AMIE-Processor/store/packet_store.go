@@ -25,9 +25,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/apache/airavata-custos/connectors/ACCESS/AMIE-Processor/model"
 	"github.com/jmoiron/sqlx"
+
+	"github.com/apache/airavata-custos/connectors/ACCESS/AMIE-Processor/model"
 )
+
+// DefaultStatsWindow is the GetStats look-back when the caller gives none.
+const DefaultStatsWindow = 30 * 24 * time.Hour
 
 // PacketListFilter narrows the packet listing returned by ListPackets.
 type PacketListFilter struct {
@@ -56,7 +60,7 @@ type PacketStore interface {
 	FindByID(ctx context.Context, id string) (*model.Packet, error)
 	Save(ctx context.Context, tx *sql.Tx, p *model.Packet) error
 	Update(ctx context.Context, tx *sql.Tx, p *model.Packet) error
-	ListWaitingFor(ctx context.Context, clusterUserID string) ([]model.Packet, error)
+	ListWaitingFor(ctx context.Context, heldFor string) ([]model.Packet, error)
 
 	ListPackets(ctx context.Context, f PacketListFilter) ([]model.Packet, int, error)
 	ListPacketEvents(ctx context.Context, packetID string) ([]model.ProcessingEvent, error)
@@ -119,11 +123,11 @@ func (s *pgPacketStore) Update(ctx context.Context, tx *sql.Tx, p *model.Packet)
 	return err
 }
 
-func (s *pgPacketStore) ListWaitingFor(ctx context.Context, clusterUserID string) ([]model.Packet, error) {
+func (s *pgPacketStore) ListWaitingFor(ctx context.Context, heldFor string) ([]model.Packet, error) {
 	var packets []model.Packet
 	err := s.db.SelectContext(ctx, &packets,
 		`SELECT `+packetColumns+` FROM amie_packets WHERE held_for = $1 AND status = $2 ORDER BY received_at`,
-		clusterUserID, model.PacketStatusWaitingApproval)
+		heldFor, model.PacketStatusWaitingApproval)
 	return packets, err
 }
 
@@ -188,7 +192,7 @@ func (s *pgPacketStore) ListPacketEvents(ctx context.Context, packetID string) (
 
 func (s *pgPacketStore) GetStats(ctx context.Context, window time.Duration) ([]StatBucket, error) {
 	if window <= 0 {
-		window = 30 * 24 * time.Hour
+		window = DefaultStatsWindow
 	}
 	since := time.Now().UTC().Add(-window)
 	var rows []StatBucket

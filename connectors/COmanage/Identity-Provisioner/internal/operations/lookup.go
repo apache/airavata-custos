@@ -27,10 +27,7 @@ import (
 	"github.com/apache/airavata-custos/connectors/COmanage/Identity-Provisioner/internal/client"
 	"github.com/apache/airavata-custos/internal/tracing"
 	"github.com/apache/airavata-custos/pkg/models"
-	_ "github.com/apache/airavata-custos/pkg/service"
 )
-
-var ErrNotFoundShim = client.ErrNotFound
 
 const comanageIdentitySource = "comanage"
 
@@ -55,19 +52,19 @@ func (o *Orchestrator) findStoredPersonID(ctx context.Context, userID string) (s
 func (o *Orchestrator) storePersonID(ctx context.Context, userID, personID string) error {
 	ctx, span := tracing.Start(ctx, "comanage.store_person_id")
 	defer span.End()
-	if idents, err := o.core.ListUserIdentitiesForUser(ctx, userID); err != nil {
+	idents, err := o.core.ListUserIdentitiesForUser(ctx, userID)
+	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, err.Error())
 		return err
-	} else {
-		for _, id := range idents {
-			if id.Source == comanageIdentitySource && id.ExternalID != "" {
-				id.ExternalID = personID
-				return o.core.UpdateUserIdentity(ctx, &id)
-			}
+	}
+	for _, id := range idents {
+		if id.Source == comanageIdentitySource && id.ExternalID != "" {
+			id.ExternalID = personID
+			return o.core.UpdateUserIdentity(ctx, &id)
 		}
 	}
-	_, err := o.core.CreateUserIdentity(ctx, &models.UserIdentity{
+	_, err = o.core.CreateUserIdentity(ctx, &models.UserIdentity{
 		UserID:     userID,
 		Source:     comanageIdentitySource,
 		ExternalID: personID,
@@ -89,7 +86,7 @@ func (o *Orchestrator) findByEmailExact(email string) (int, error) {
 	}
 	candidates, err := o.c.FindCoPersonByEmail(email)
 	if err != nil {
-		if errors.Is(err, ErrNotFoundShim) {
+		if errors.Is(err, client.ErrNotFound) {
 			return 0, nil
 		}
 		return 0, err
@@ -97,8 +94,8 @@ func (o *Orchestrator) findByEmailExact(email string) (int, error) {
 	for _, p := range candidates {
 		// Soft-deleted people stay searchable; reusing one provisions into a
 		// dead record, so only Active matches count.
-		if p.CoId == o.c.Config().COID && p.Status == "Active" {
-			return p.Id, nil
+		if p.COID == o.c.Config().COID && p.Status == "Active" {
+			return p.ID, nil
 		}
 	}
 	return 0, nil

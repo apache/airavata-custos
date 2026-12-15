@@ -23,6 +23,13 @@ import (
 	"time"
 )
 
+// Certificate list page limits.
+const (
+	DefaultListLimit = 20
+	MaxListLimit     = 100
+)
+
+// CertificateWithStatus is an issued certificate with its revocation, if any.
 type CertificateWithStatus struct {
 	ID                   int64
 	SerialNumber         int64
@@ -67,11 +74,13 @@ func IsCertificateStatus(status string) bool {
 	return ok
 }
 
+// CertificateCursor marks where the next page starts in issued_at, id order.
 type CertificateCursor struct {
 	IssuedAt time.Time
 	ID       int64
 }
 
+// CertificatePageResult is one page and the cursor to the next, nil on the last.
 type CertificatePageResult struct {
 	Certificates []CertificateWithStatus
 	NextCursor   *CertificateCursor
@@ -93,12 +102,13 @@ const certificateSelect = `SELECT
 			ORDER BY r2.revoked_at DESC, r2.id DESC LIMIT 1
 		 )`
 
+// ListCertificates lists the certificates filter selects, newest first, limit per page.
 func (d *DB) ListCertificates(ctx context.Context, limit int, cursor *CertificateCursor, filter CertificateFilter) (*CertificatePageResult, error) {
 	if limit <= 0 {
-		limit = 20
+		limit = DefaultListLimit
 	}
-	if limit > 100 {
-		limit = 100
+	if limit > MaxListLimit {
+		limit = MaxListLimit
 	}
 
 	var conditions []string
@@ -186,6 +196,7 @@ func scanCertificates(rows certificateRows) ([]CertificateWithStatus, error) {
 	return certs, nil
 }
 
+// GetCertificateBySerial returns the certificate with serial, or ErrCertificateNotFound.
 func (d *DB) GetCertificateBySerial(ctx context.Context, serial int64) (*CertificateWithStatus, error) {
 	rows, err := d.QueryContext(ctx, certificateSelect+" WHERE c.serial_number = $1", serial)
 	if err != nil {

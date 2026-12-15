@@ -21,6 +21,14 @@ import (
 	"github.com/apache/airavata-custos/signer/internal/httputil"
 )
 
+// The user_email, user_sub, requested_by, reason and revoked_by columns are VARCHAR(255).
+// The key ID joins two of these with ":", so it always fits its VARCHAR(512) column.
+const maxVarcharLength = 255
+
 func writeError(w http.ResponseWriter, status int, code, message string) {
 	httputil.WriteJSONError(w, status, code, message)
+}
+
+func writeJSON(w http.ResponseWriter, status int, body any) {
+	httputil.WriteJSON(w, status, body)
 }

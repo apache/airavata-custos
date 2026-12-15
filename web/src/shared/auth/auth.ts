@@ -17,11 +17,19 @@
 
 import { zUser } from "@/generated/core/zod.gen";
 import { serverEnv } from "@/lib/env";
+import { HOUR_SECONDS } from "@/lib/time";
 import NextAuth, { type NextAuthConfig } from "next-auth";
 import type { JWT } from "next-auth/jwt";
 import Keycloak from "next-auth/providers/keycloak";
 import { z } from "zod";
 import { discoverOidcEndpoints } from "./oidc";
+import { SECURE_SESSION_COOKIE, SESSION_COOKIE, SESSION_POLL_SECONDS } from "./sessionConstants";
+
+const OIDC_SCOPE = "openid email profile";
+// Refresh tokens keep the bearer alive; the IdP's refresh-token lifetime ends the session sooner.
+const SESSION_MAX_AGE_SECONDS = 12 * HOUR_SECONDS;
+// Twice the session poll interval, so a poll persists the refresh.
+const REFRESH_BEFORE_EXPIRY_SECONDS = 2 * SESSION_POLL_SECONDS;
 
 // Only what the token keeps from GET /me.
 const meTokenSchema = z.object({
@@ -107,14 +115,7 @@ async function loadProfile(token: JWT, bearer: string | undefined) {
 }
 
 const isProduction = serverEnv.NODE_ENV === "production";
-export const sessionCookieName = isProduction
-  ? "__Secure-custos.session-token"
-  : "custos.session-token";
-
-// Refresh tokens keep the bearer alive; the IdP's refresh-token lifetime ends the session sooner.
-const SESSION_MAX_AGE_SECONDS = 12 * 60 * 60;
-// Twice the session poll interval in Providers.tsx, so a poll persists the refresh.
-const REFRESH_BEFORE_EXPIRY_SECONDS = 120;
+export const sessionCookieName = isProduction ? SECURE_SESSION_COOKIE : SESSION_COOKIE;
 
 // The bearer the backend accepts: the JWT access token when the IdP issues one, else the id_token.
 export function backendBearerOf(token: JWT): string | undefined {
@@ -151,7 +152,7 @@ export const authConfig: NextAuthConfig = {
       issuer: serverEnv.OIDC_ISSUER_URL,
       clientId: serverEnv.OIDC_CLIENT_ID,
       clientSecret: serverEnv.OIDC_CLIENT_SECRET,
-      authorization: { params: { scope: "openid email profile" } },
+      authorization: { params: { scope: OIDC_SCOPE } },
     }),
   ],
   callbacks: {

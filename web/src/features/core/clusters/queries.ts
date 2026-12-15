@@ -26,18 +26,11 @@ export const clusterKeys = {
   detail: (id: string) => [...clusterKeys.all, "detail", id] as const,
 };
 
-const DEFAULTS = {
-  staleTime: 30_000,
-  gcTime: 300_000,
-  refetchOnWindowFocus: false,
-} as const;
-
 export function useClusters(enabled = true) {
   return useQuery({
     queryKey: clusterKeys.list(),
     queryFn: listClusters,
     enabled,
-    ...DEFAULTS,
   });
 }
 
@@ -45,6 +38,5 @@ export function useCluster(id: string | undefined) {
   return useQuery({
     queryKey: id ? clusterKeys.detail(id) : [...clusterKeys.all, "detail", "none"],
     queryFn: id ? () => getCluster(id) : skipToken,
-    ...DEFAULTS,
   });
 }

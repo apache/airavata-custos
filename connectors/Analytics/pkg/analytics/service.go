@@ -27,16 +27,13 @@ import (
 	coreservice "github.com/apache/airavata-custos/pkg/service"
 )
 
-// maxDailyBuckets caps the daily series so a stray far-past start_time cannot
-// balloon the response.
-const maxDailyBuckets = 400
-
-const defaultJobsLimit = 20
-const maxJobsLimit = 100
-
-// roleMember is the derived (never persisted) role for a caller who reaches a
-// project only through an allocation membership.
-const roleMember = "MEMBER"
+var (
+	// maxDailyBuckets caps the daily series so a stray far-past start_time
+	// cannot balloon the response.
+	maxDailyBuckets  = 400
+	defaultJobsLimit = 20
+	maxJobsLimit     = 100
+)
 
 // Allocation is one allocation with its consumed credits.
 type Allocation struct {
@@ -210,7 +207,7 @@ func (s *Service) AnalyticsContexts(ctx context.Context, userID string, readAll 
 		if p.Role.Valid && p.Role.String != "" {
 			role = &p.Role.String
 		} else if !readAll {
-			member := roleMember
+			member := string(models.ProjectRoleMember)
 			role = &member
 		}
 		allocs := byProject[p.ProjectID]
@@ -310,10 +307,9 @@ func buildResourceBreakdown(rows []ResourceRow) []UsageResource {
 // buildDailyBuckets returns a continuous per-day series from the allocation
 // start to today. The range is capped against a stray start_time.
 func buildDailyBuckets(start time.Time, rows []DailyRow) []UsageDailyBucket {
-	const layout = "2006-01-02"
 	byDay := make(map[string]map[string]float64, len(rows))
 	for _, r := range rows {
-		day := r.Day.Format(layout)
+		day := r.Day.Format(time.DateOnly)
 		if byDay[day] == nil {
 			byDay[day] = map[string]float64{}
 		}
@@ -327,13 +323,13 @@ func buildDailyBuckets(start time.Time, rows []DailyRow) []UsageDailyBucket {
 	if first.After(end) {
 		first = end
 	}
-	if end.Sub(first) > maxDailyBuckets*24*time.Hour {
+	if end.Sub(first) > time.Duration(maxDailyBuckets)*24*time.Hour {
 		first = end.AddDate(0, 0, -(maxDailyBuckets - 1))
 	}
 
 	buckets := make([]UsageDailyBucket, 0)
 	for d := first; !d.After(end); d = d.AddDate(0, 0, 1) {
-		key := d.Format(layout)
+		key := d.Format(time.DateOnly)
 		m := byDay[key]
 		if m == nil {
 			m = map[string]float64{}

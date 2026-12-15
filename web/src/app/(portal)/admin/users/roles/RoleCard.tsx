@@ -18,6 +18,7 @@
 "use client";
 
 import type { RoleRow } from "@/features/core/roles/schemas";
+import { pluralize } from "@/lib/format";
 import { Badge } from "@/shared/ui/badge";
 import { Card, CardContent, CardHeader } from "@/shared/ui/card";
 import { Pencil, ShieldCheck } from "lucide-react";
@@ -39,7 +40,7 @@ export function RoleCard({ role }: { role: RoleRow }) {
             <p className="mt-1 text-sm text-muted-foreground">{role.description}</p>
           </div>
           <Badge variant="secondary" className="shrink-0">
-            {role.memberCount} {role.memberCount === 1 ? "member" : "members"}
+            {role.memberCount} {pluralize("member", role.memberCount)}
           </Badge>
         </div>
       </CardHeader>

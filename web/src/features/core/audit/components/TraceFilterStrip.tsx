@@ -21,12 +21,18 @@
 
 import { cn } from "@/lib/utils";
 import { useDebounce } from "@/shared/hooks/useDebounce";
+import { SEARCH_DEBOUNCE_MS } from "@/shared/hooks/useUrlSearch";
 import { Card } from "@/shared/ui/card";
 import { Search } from "lucide-react";
 import * as React from "react";
 import type { ListStatus } from "../types";
 import { STATUS_WORDS } from "../utils";
-import { type ListFilters, STATUS_FILTERS, type WindowPreset } from "./traceListUrlState";
+import {
+  type ListFilters,
+  STATUS_FILTERS,
+  VALID_WINDOWS,
+  type WindowPreset,
+} from "./traceListUrlState";
 
 export type TraceFilterStripProps = {
   value: ListFilters;
@@ -35,7 +41,6 @@ export type TraceFilterStripProps = {
 };
 
 const DEFAULT_SOURCE_OPTIONS = ["amie", "comanage", "core", "slurm"] as const;
-const WINDOW_OPTIONS: WindowPreset[] = ["24h", "7d", "30d"];
 
 const STATUS_DOT: Record<ListStatus, string> = {
   failed: "bg-[color:var(--tone-error-fg)]",
@@ -106,7 +111,7 @@ export function TraceFilterStrip({ value, onChange, sourceOptions }: TraceFilter
       setSearch(value.q);
     }
   }, [value.q]);
-  const debounced = useDebounce(search, 300);
+  const debounced = useDebounce(search, SEARCH_DEBOUNCE_MS);
   React.useEffect(() => {
     if (debounced === valueRef.current.q) return;
     lastRemote.current = debounced;
@@ -172,7 +177,7 @@ export function TraceFilterStrip({ value, onChange, sourceOptions }: TraceFilter
         <fieldset className="flex items-center gap-2">
           <GroupLegend>WINDOW</GroupLegend>
           <div className="flex flex-wrap gap-1.5">
-            {WINDOW_OPTIONS.map((w) => (
+            {VALID_WINDOWS.map((w) => (
               <FilterPill key={w} active={value.window === w} onClick={() => pickWindow(w)} radio>
                 {w}
               </FilterPill>

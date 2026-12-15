@@ -33,7 +33,7 @@ export type ComplianceMatrixProps<R, C> = {
   colLabel: (c: C) => string;
   cell: (r: R, c: C) => ComplianceCell | null;
   onCellClick?: (r: R, c: C) => void;
-  /** Render a value into the cell. Defaults to `value.toFixed(0) + "%"` for ratios. */
+  /** Render a value into the cell. Defaults to the ratio as a whole percent, "—" when empty. */
   formatValue?: (cell: ComplianceCell, r: R, c: C) => string;
   className?: string;
   caption?: string;
@@ -42,7 +42,7 @@ export type ComplianceMatrixProps<R, C> = {
 };
 
 // Semantic colors don't cover a 4-band heatmap, so cells go straight to design tokens.
-const bandStyles: Record<ComplianceBand, string> = {
+const BAND_CLASSES: Record<ComplianceBand, string> = {
   ok: "bg-[color:var(--custos-green-100)] text-[color:var(--custos-green-700)]",
   // amber-800 on amber-100 hits WCAG AA at 12px; amber-700 doesn't.
   warn: "bg-[color:var(--custos-amber-100)] text-[color:var(--custos-amber-800)] font-semibold",
@@ -120,7 +120,7 @@ export function ComplianceMatrix<R, C>({
                         title={title}
                         className={cn(
                           "block w-full rounded-md px-2 py-2 text-right text-xs tabular-nums transition-colors hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                          bandStyles[band],
+                          BAND_CLASSES[band],
                         )}
                         data-band={band}
                       >
@@ -132,7 +132,7 @@ export function ComplianceMatrix<R, C>({
                         title={title}
                         className={cn(
                           "rounded-md px-2 py-2 text-right text-xs tabular-nums",
-                          bandStyles[band],
+                          BAND_CLASSES[band],
                         )}
                         data-band={band}
                       >

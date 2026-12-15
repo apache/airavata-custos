@@ -17,6 +17,7 @@
 
 "use client";
 
+import { GOVERNANCE_PROJECT_ROLES, type ProjectMemberRole } from "@/features/core/projects/schemas";
 import type { Allocation, UsageSummary } from "@/generated/analytics/zod.gen";
 import { usePermissions } from "@/shared/casl/permissions";
 import { EmptyState } from "@/shared/ui/EmptyState";
@@ -26,7 +27,7 @@ import { ChartColumn } from "lucide-react";
 import * as React from "react";
 import { buildResourceSeries } from "../lib";
 import { useAnalyticsContexts, useUsageSummary } from "../queries";
-import type { AnalyticsContext, AnalyticsRole } from "../schemas";
+import type { AnalyticsContext } from "../schemas";
 import { useAnalyticsSelection } from "../useAnalyticsSelection";
 import { ContextSwitcher } from "./ContextSwitcher";
 import { HERO_TILE_COUNT, HeroTiles } from "./HeroTiles";
@@ -35,9 +36,9 @@ import { MemberBreakdown } from "./MemberBreakdown";
 import { ResourceBreakdown } from "./ResourceBreakdown";
 import { UsageOverTimeBars } from "./UsageOverTimeBars";
 
-const MANAGER_ROLES = new Set(["PI", "CO_PI", "ALLOCATION_MANAGER"]);
+const MANAGER_ROLES = new Set<ProjectMemberRole>(GOVERNANCE_PROJECT_ROLES);
 
-const ROLE_LABEL: Record<AnalyticsRole, string> = {
+const ROLE_LABEL: Record<ProjectMemberRole, string> = {
   PI: "PI on this project",
   CO_PI: "Co-PI on this project",
   ALLOCATION_MANAGER: "Allocation manager",

@@ -39,6 +39,7 @@ func (s *Service) CreateComputeAllocationMembership(ctx context.Context, m *mode
 	return
 }
 
+// CreateComputeAllocationMembershipTx is CreateComputeAllocationMembership inside the caller's transaction.
 func (s *Service) CreateComputeAllocationMembershipTx(ctx context.Context, tx *sql.Tx, m *models.ComputeAllocationMembership) (*models.ComputeAllocationMembership, error) {
 	if m == nil {
 		return nil, fmt.Errorf("%w: compute allocation membership is nil", ErrInvalidInput)
@@ -194,6 +195,7 @@ func (s *Service) UpdateComputeAllocationMembershipStatus(ctx context.Context, i
 	return
 }
 
+// UpdateComputeAllocationMembershipStatusTx is UpdateComputeAllocationMembershipStatus inside the caller's transaction.
 func (s *Service) UpdateComputeAllocationMembershipStatusTx(ctx context.Context, tx *sql.Tx, id string, status models.ComputeAllocationMembershipStatus) (*models.ComputeAllocationMembership, error) {
 	if id == "" {
 		return nil, fmt.Errorf("%w: compute allocation membership id is required", ErrInvalidInput)

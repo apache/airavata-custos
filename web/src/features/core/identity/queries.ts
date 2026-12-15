@@ -41,12 +41,6 @@ export const identityKeys = {
   access: (userId: string) => [...identityKeys.all, "access", userId] as const,
 };
 
-const DEFAULTS = {
-  staleTime: 30_000,
-  gcTime: 300_000,
-  refetchOnWindowFocus: false,
-} as const;
-
 export function useCurrentUser() {
   const { data: session, status } = useSession();
   const user: CurrentUser | null = session?.user
@@ -68,7 +62,6 @@ export function usePrivileges() {
       return privilegesResponseSchema.parse(raw);
     },
     enabled: status === "authenticated",
-    ...DEFAULTS,
   });
 }
 
@@ -78,7 +71,6 @@ export function useMe() {
     queryKey: identityKeys.me(),
     queryFn: getMe,
     enabled: status === "authenticated",
-    ...DEFAULTS,
   });
 }
 
@@ -88,7 +80,6 @@ export function useMyIdentities(userId: string | undefined) {
       ? identityKeys.identities(userId)
       : [...identityKeys.all, "identities", "none"],
     queryFn: userId ? () => getMyIdentities(userId) : skipToken,
-    ...DEFAULTS,
   });
 }
 
@@ -138,7 +129,6 @@ export function useMyAccess(
           return { roles, direct, privileges: effective, provenance };
         }
       : skipToken,
-    ...DEFAULTS,
   });
 }
 

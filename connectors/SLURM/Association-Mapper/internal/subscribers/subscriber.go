@@ -28,7 +28,7 @@ import (
 	"github.com/apache/airavata-custos/pkg/service"
 )
 
-// The Slurm account for an allocation. Slurm wants lowercase names in its accounting database.
+// slurmAccount names an allocation's Slurm account; Slurm stores lowercase names.
 func slurmAccount(allocationName string) string {
 	return strings.ToLower(allocationName)
 }
@@ -43,6 +43,7 @@ type SlurmClient interface {
 	DeleteUser(name string) error
 }
 
+// AssociationSubscriber keeps Slurm accounts and associations in line with Custos allocations.
 type AssociationSubscriber struct {
 	slurmClient       SlurmClient
 	eventBus          *events.Bus
@@ -81,10 +82,10 @@ func (a *AssociationSubscriber) RegisterSubscribers(subscriber string) {
 	a.eventBus.SubscribeComputeClusterUserDeleted(subscriber, a.handleComputeClusterUserDeleted)
 }
 
-func (a *AssociationSubscriber) recordAuditEvent(ctx context.Context, eventType, entityType, entityId, message string) {
+func (a *AssociationSubscriber) recordAuditEvent(ctx context.Context, eventType, entityType, entityID, message string) {
 	auditEvent := &models.AuditEvent{
 		EventType:  eventType,
-		EntityID:   entityId,
+		EntityID:   entityID,
 		EntityType: entityType,
 		Details:    message,
 		EventTime:  time.Now(),

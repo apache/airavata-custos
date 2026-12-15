@@ -30,6 +30,9 @@ import (
 	"github.com/apache/airavata-custos/internal/httputil"
 )
 
+// TraceIDHeader is the response header that carries the request's trace id.
+const TraceIDHeader = "X-Trace-Id"
+
 // Middleware opens a root span per request and writes X-Trace-Id. A client's
 // traceparent is only linked, so callers cannot write into another trace.
 func Middleware(next http.Handler) http.Handler {
@@ -47,7 +50,7 @@ func Middleware(next http.Handler) http.Handler {
 			attribute.String("source", "http"),
 		)
 
-		w.Header().Set("X-Trace-Id", span.SpanContext().TraceID().String())
+		w.Header().Set(TraceIDHeader, span.SpanContext().TraceID().String())
 
 		sw := &httputil.StatusRecorder{ResponseWriter: w, Status: http.StatusOK}
 
@@ -63,7 +66,7 @@ func Middleware(next http.Handler) http.Handler {
 		next.ServeHTTP(sw, r.WithContext(ctx))
 
 		span.SetAttributes(attribute.Int("http.status_code", sw.Status))
-		if sw.Status >= 500 {
+		if sw.Status >= http.StatusInternalServerError {
 			span.SetStatus(codes.Error, http.StatusText(sw.Status))
 		}
 	})

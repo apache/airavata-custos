@@ -49,10 +49,20 @@ import (
 	coreservice "github.com/apache/airavata-custos/pkg/service"
 )
 
-const connectorName = "amie"
+const (
+	// Type is the connector type in the config file.
+	Type = "amie-processor"
+	// connectorName names the connector's migrations.
+	connectorName = "amie"
+)
 
-// Type is the connector type in the config file.
-const Type = "amie-processor"
+// Defaults when neither the config nor the AMIE_* environment sets them.
+var (
+	PollInterval   = 30 * time.Second
+	WorkerInterval = 5 * time.Second
+	ConnectTimeout = 5 * time.Second
+	ReadTimeout    = 60 * time.Second
+)
 
 // LoadConnector skips silently when AMIE_BASE_URL / AMIE_SITE_CODE /
 // AMIE_API_KEY are not all set. When enabled, it attaches /connectors/amie/*
@@ -75,8 +85,7 @@ func LoadConnector(ctx context.Context, database *sqlx.DB, eventBus *events.Bus,
 		return nil
 	}
 
-	migFS := amiedb.MigrationFS()
-	if err := db.MigrateConnectorFS(database, migFS, "migrations", connectorName); err != nil {
+	if err := db.MigrateConnectorFS(database, amiedb.MigrationFS(), "migrations", connectorName); err != nil {
 		return err
 	}
 
@@ -156,6 +165,7 @@ func reportHealth(ctx context.Context, amie *amieclient.Client, cfg amieclient.C
 	}
 }
 
+// loadConfig reads the connector config, then the AMIE_* environment, then the defaults.
 func loadConfig(connectorConfig *custosconfig.ConnectorConfig) amieclient.Config {
 	cfg := amieclient.Config{}
 	pollerEnabledSet := false
@@ -214,16 +224,16 @@ func loadConfig(connectorConfig *custosconfig.ConnectorConfig) amieclient.Config
 		cfg.APIKey = os.Getenv("AMIE_API_KEY")
 	}
 	if cfg.PollInterval == 0 {
-		cfg.PollInterval = durationEnv("AMIE_POLL_INTERVAL", 30*time.Second)
+		cfg.PollInterval = durationEnv("AMIE_POLL_INTERVAL", PollInterval)
 	}
 	if cfg.WorkerInterval == 0 {
-		cfg.WorkerInterval = durationEnv("AMIE_WORKER_INTERVAL", 5*time.Second)
+		cfg.WorkerInterval = durationEnv("AMIE_WORKER_INTERVAL", WorkerInterval)
 	}
 	if cfg.ConnectTimeout == 0 {
-		cfg.ConnectTimeout = durationEnv("AMIE_CONNECT_TIMEOUT", 5*time.Second)
+		cfg.ConnectTimeout = durationEnv("AMIE_CONNECT_TIMEOUT", ConnectTimeout)
 	}
 	if cfg.ReadTimeout == 0 {
-		cfg.ReadTimeout = durationEnv("AMIE_READ_TIMEOUT", 60*time.Second)
+		cfg.ReadTimeout = durationEnv("AMIE_READ_TIMEOUT", ReadTimeout)
 	}
 	if !pollerEnabledSet {
 		cfg.PollerEnabled = boolEnv("AMIE_POLLER_ENABLED", true)
@@ -232,6 +242,7 @@ func loadConfig(connectorConfig *custosconfig.ConnectorConfig) amieclient.Config
 	return cfg
 }
 
+// loadClusterID reads cluster.id, else AMIE_CLUSTER_ID.
 func loadClusterID(connectorConfig *custosconfig.ConnectorConfig) string {
 	if connectorConfig != nil {
 		if cluster, err := connectorConfig.GetNestedConfig("cluster"); err == nil {

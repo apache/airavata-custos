@@ -89,14 +89,14 @@ func (o *Orchestrator) EnsureAllocationGroup(ctx context.Context, a *models.Comp
 		return err
 	}
 	for _, row := range rows {
-		if row.Member && want[row.Person.Id] {
-			delete(want, row.Person.Id)
+		if row.Member && want[row.Person.ID] {
+			delete(want, row.Person.ID)
 			continue
 		}
-		if err := ignoreNotFound(o.c.DeleteCoGroupMember(row.Id)); err != nil {
+		if err := ignoreNotFound(o.c.DeleteCoGroupMember(row.ID)); err != nil {
 			return err
 		}
-		o.auditAllocation(ctx, a, "ComanageAllocationGroupMemberRemoved", fmt.Sprintf("group=%s co_person_id=%d", *a.PosixGroup, row.Person.Id))
+		o.auditAllocation(ctx, a, "ComanageAllocationGroupMemberRemoved", fmt.Sprintf("group=%s co_person_id=%d", *a.PosixGroup, row.Person.ID))
 	}
 	for id := range want {
 		if _, err := o.c.CreateCoGroupMember(id, groupID); err != nil {
@@ -112,5 +112,5 @@ func (o *Orchestrator) EnsureAllocationGroup(ctx context.Context, a *models.Comp
 }
 
 func (o *Orchestrator) auditAllocation(ctx context.Context, a *models.ComputeAllocation, eventType, details string) {
-	_, _ = o.core.CreateAuditEvent(ctx, &models.AuditEvent{EventType: eventType, EntityID: a.ID, EntityType: "compute_allocation", Details: details})
+	_, _ = o.core.CreateAuditEvent(ctx, &models.AuditEvent{EventType: eventType, EntityID: a.ID, EntityType: allocationEntityType, Details: details})
 }

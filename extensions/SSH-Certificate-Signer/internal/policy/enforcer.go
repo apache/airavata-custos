@@ -22,15 +22,6 @@ import (
 	"github.com/apache/airavata-custos/signer/internal/cert"
 )
 
-type Enforcer struct {
-	maxTTL       int
-	allowedTypes []string
-}
-
-func NewEnforcer(maxTTL int, allowedTypes []string) *Enforcer {
-	return &Enforcer{maxTTL: maxTTL, allowedTypes: allowedTypes}
-}
-
 type PolicyError struct {
 	Code    string
 	Message string
@@ -38,6 +29,15 @@ type PolicyError struct {
 
 func (e *PolicyError) Error() string {
 	return e.Message
+}
+
+type Enforcer struct {
+	maxTTL       int
+	allowedTypes []string
+}
+
+func NewEnforcer(maxTTL int, allowedTypes []string) *Enforcer {
+	return &Enforcer{maxTTL: maxTTL, allowedTypes: allowedTypes}
 }
 
 func (e *Enforcer) Enforce(ttlSeconds int, sshKeyType string) error {

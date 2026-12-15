@@ -25,12 +25,14 @@ import (
 	"golang.org/x/crypto/ssh"
 )
 
-// These go in to the extensions of a certificate
+// Custom certificate extensions that carry the requester's identity.
 const (
 	ExtensionUserSub     = "user-sub@custos.apache.org"
 	ExtensionUserEmail   = "user-email@custos.apache.org"
 	ExtensionRequestedBy = "requested-by@custos.apache.org"
 )
+
+const nonceLength = 32
 
 type SignRequest struct {
 	PublicKey       ssh.PublicKey
@@ -61,7 +63,7 @@ func SignCertificate(req *SignRequest) (*SignResult, error) {
 		return nil, fmt.Errorf("parsing CA key: %w", err)
 	}
 
-	nonce := make([]byte, 32)
+	nonce := make([]byte, nonceLength)
 	if _, err := rand.Read(nonce); err != nil {
 		return nil, fmt.Errorf("generating nonce: %w", err)
 	}
@@ -70,7 +72,7 @@ func SignCertificate(req *SignRequest) (*SignResult, error) {
 	validAfter := uint64(now.Unix())
 	validBefore := uint64(now.Unix()) + req.TTLSeconds
 
-	// sshd writes the key ID to the login log
+	// sshd writes the key ID to the login log.
 	keyID := req.UserEmail + ":" + req.RequestedBy
 
 	extensions := make(map[string]string, len(req.Extensions)+3)

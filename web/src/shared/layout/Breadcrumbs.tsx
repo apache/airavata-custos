@@ -21,16 +21,17 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useBreadcrumbLabels } from "./BreadcrumbLabelsProvider";
 
+const MAX_VISIBLE_SEGMENTS = 3;
+
 type Segment = { label: string; href?: string | undefined };
 
 function titleCase(slug: string): string {
   return slug.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
-// Max 3 visible segments; collapse the middle when longer so the breadcrumb
-// stays single-line at 1440 width.
+// Collapses the middle of a longer path so the breadcrumb stays single-line at 1440 width.
 function collapseSegments(segments: Segment[]): Array<Segment | { ellipsis: true }> {
-  if (segments.length <= 3) return segments;
+  if (segments.length <= MAX_VISIBLE_SEGMENTS) return segments;
   const first = segments[0];
   const last = segments.at(-1);
   if (!first || !last) return segments;

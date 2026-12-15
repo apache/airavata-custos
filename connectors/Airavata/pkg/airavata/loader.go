@@ -42,8 +42,16 @@ import (
 	"github.com/apache/airavata-custos/pkg/service"
 )
 
-// Type is the connector type in the config file and the subscriber name on the bus.
-const Type = "airavata"
+const (
+	// Type is the connector type in the config file and the subscriber name on the bus.
+	Type = "airavata"
+	// httpTimeout bounds one Airavata call.
+	httpTimeout = 30 * time.Second
+	// maxErrorBody caps the bytes of a refusal's body quoted in its error.
+	maxErrorBody = 1024
+)
+
+var httpClient = &http.Client{Timeout: httpTimeout}
 
 // LoadConnector registers the identity subscriber.
 func LoadConnector(_ context.Context, _ *sqlx.DB, eventBus *events.Bus, coreService *service.Service, _ *sync.WaitGroup, _ *identity.Router, cfg *config.ConnectorConfig) error {
@@ -62,13 +70,13 @@ func LoadConnector(_ context.Context, _ *sqlx.DB, eventBus *events.Bus, coreServ
 	return nil
 }
 
-var httpClient = &http.Client{Timeout: 30 * time.Second}
-
+// registrar registers Custos users in Airavata.
 type registrar struct {
 	core                                *service.Service
 	baseURL, token, virtualUsersGroupID string
 }
 
+// register registers the user of a CILogon identity, and adds a VIRTUAL user to the group.
 func (r *registrar) register(ctx context.Context, created models.UserIdentity) error {
 	// Only CILogon registers, since registering overwrites the user and would undo a suspension.
 	// ".../users/12345" becomes "cilogon:12345".
@@ -115,6 +123,6 @@ func (r *registrar) post(ctx context.Context, path string, body map[string]strin
 	if resp.StatusCode < 300 || resp.StatusCode == http.StatusConflict {
 		return nil
 	}
-	msg, _ := io.ReadAll(io.LimitReader(resp.Body, 1024))
+	msg, _ := io.ReadAll(io.LimitReader(resp.Body, maxErrorBody))
 	return fmt.Errorf("airavata POST %s: %s: %s", path, resp.Status, msg)
 }

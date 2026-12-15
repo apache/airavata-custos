@@ -34,6 +34,9 @@ import (
 	"github.com/apache/airavata-custos/signer/internal/store"
 )
 
+// maxRevokeBodyBytes caps a revoke request body.
+const maxRevokeBodyBytes = 4096
+
 type CertificateResponse struct {
 	SerialNumber         int64    `json:"serial_number"`
 	KeyID                string   `json:"key_id"`
@@ -107,10 +110,10 @@ func NewCertificatesHandler(db CertificateStore, revoker CertificateRevoker, krl
 func (h *CertificatesHandler) HandleList(w http.ResponseWriter, r *http.Request) {
 	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
 	if limit <= 0 {
-		limit = 20
+		limit = store.DefaultListLimit
 	}
-	if limit > 100 {
-		limit = 100
+	if limit > store.MaxListLimit {
+		limit = store.MaxListLimit
 	}
 	cursor, err := decodeCertificateCursor(r.URL.Query().Get("cursor"))
 	if err != nil {
@@ -171,7 +174,7 @@ func (h *CertificatesHandler) HandleRevoke(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	var request CertificateRevokeRequest
-	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096))
+	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxRevokeBodyBytes))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&request); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid_request", "Invalid request body")
@@ -183,12 +186,12 @@ func (h *CertificatesHandler) HandleRevoke(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	reason := strings.TrimSpace(request.Reason)
-	if utf8.RuneCountInString(reason) > 255 {
+	if utf8.RuneCountInString(reason) > maxVarcharLength {
 		writeError(w, http.StatusBadRequest, "invalid_reason", "Reason is limited to 255 characters")
 		return
 	}
 	revokedBy := strings.TrimSpace(request.RevokedBy)
-	if revokedBy == "" || utf8.RuneCountInString(revokedBy) > 255 {
+	if revokedBy == "" || utf8.RuneCountInString(revokedBy) > maxVarcharLength {
 		writeError(w, http.StatusBadRequest, "invalid_request", "revoked_by must be between 1 and 255 characters")
 		return
 	}
@@ -255,12 +258,6 @@ func certificateSerial(w http.ResponseWriter, r *http.Request) (int64, bool) {
 		return 0, false
 	}
 	return serial, true
-}
-
-func writeJSON(w http.ResponseWriter, status int, body any) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(body)
 }
 
 func toCertificateResponse(c *store.CertificateWithStatus) CertificateResponse {

@@ -202,7 +202,7 @@ func TestAnalyticsContexts_MemberViaAllocationOnly(t *testing.T) {
 	if len(got) != 1 {
 		t.Fatalf("contexts: got %d, want 1", len(got))
 	}
-	if roleOf(got[0]) != roleMember {
+	if roleOf(got[0]) != string(models.ProjectRoleMember) {
 		t.Errorf("role: got %q, want MEMBER (derived from allocation membership)", roleOf(got[0]))
 	}
 }

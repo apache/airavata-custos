@@ -54,8 +54,8 @@ func (s *pgComputeAllocationStore) FindByID(ctx context.Context, id string) (*mo
 }
 
 func (s *pgComputeAllocationStore) FindByIDTx(ctx context.Context, tx *sql.Tx, id string, lock RowLock) (*models.ComputeAllocation, error) {
-	var r models.ComputeAllocation
-	err := (&sqlx.Tx{Tx: tx, Mapper: s.db.Mapper}).GetContext(ctx, &r,
+	var a models.ComputeAllocation
+	err := (&sqlx.Tx{Tx: tx, Mapper: s.db.Mapper}).GetContext(ctx, &a,
 		`SELECT `+computeAllocationColumns+` FROM compute_allocations WHERE id = $1 `+string(lock), id)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
@@ -63,7 +63,7 @@ func (s *pgComputeAllocationStore) FindByIDTx(ctx context.Context, tx *sql.Tx, i
 	if err != nil {
 		return nil, err
 	}
-	return &r, nil
+	return &a, nil
 }
 
 func (s *pgComputeAllocationStore) FindByProject(ctx context.Context, projectID string) ([]models.ComputeAllocation, error) {

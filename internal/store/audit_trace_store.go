@@ -34,6 +34,9 @@ import (
 // TreeRowLimit caps tree size; the handler marks oversize trees truncated.
 const TreeRowLimit = 500
 
+// deliveryEntityType is the row entity type the event worker writes for each event delivery try.
+const deliveryEntityType = "event_delivery"
+
 type TraceFilter struct {
 	Sources  []string
 	Statuses []string
@@ -61,6 +64,7 @@ type pgAuditTraceStore struct {
 	db *sqlx.DB
 }
 
+// NewAuditTraceStore returns a PostgreSQL-backed AuditTraceStore.
 func NewAuditTraceStore(db *sqlx.DB) AuditTraceStore {
 	return &pgAuditTraceStore{db: db}
 }
@@ -117,7 +121,7 @@ func (s *pgAuditTraceStore) ListTraces(ctx context.Context, f TraceFilter) ([]mo
 
 	limit := f.Limit
 	if limit <= 0 {
-		limit = 50
+		limit = DefaultPageLimit
 	}
 
 	countQuery := `SELECT COUNT(DISTINCT trace_id) FROM audit_events ` + whereSQL
@@ -163,7 +167,7 @@ func (s *pgAuditTraceStore) ListTraces(ctx context.Context, f TraceFilter) ([]mo
 	}
 	out := make([]models.TraceSummary, 0, len(raw))
 	for _, r := range raw {
-		rootOp, src := summarise(byTrace[r.TraceID])
+		rootOp, src := summarize(byTrace[r.TraceID])
 		out = append(out, models.TraceSummary{
 			TraceID:       r.TraceID,
 			RootOperation: rootOp,
@@ -198,9 +202,6 @@ func (s *pgAuditTraceStore) traceDeliveries(ctx context.Context, traceIDs []stri
 	return byTrace, nil
 }
 
-// deliveryEntityType is the row entity type the event worker writes for each event delivery try.
-const deliveryEntityType = "event_delivery"
-
 // traceStatus is error when a delivery ran out of tries or a step failed
 // outside any delivery, in_progress while a delivery is pending, else ok.
 // Failed steps inside a delivery try are ignored, the delivery's status covers them.
@@ -228,7 +229,7 @@ func traceStatus(rows []rowEvent, deliveries []models.TraceDelivery) string {
 	if pending {
 		return tracing.StatusInProgress
 	}
-	return tracing.StatusOk
+	return tracing.StatusOK
 }
 
 // insideDelivery reports whether the row was written during a delivery try, by walking up the parent spans to a delivery row.
@@ -279,8 +280,8 @@ func (s *pgAuditTraceStore) traceRows(ctx context.Context, where string, args ..
 	return byTrace, nil
 }
 
-// summarise names a trace by its root row, the first whose parent span wrote no row.
-func summarise(rows []rowEvent) (rootOp, source string) {
+// summarize names a trace by its root row, the first whose parent span wrote no row.
+func summarize(rows []rowEvent) (rootOp, source string) {
 	spans := make(map[string]bool, len(rows))
 	for _, r := range rows {
 		spans[r.SpanID] = true

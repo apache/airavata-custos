@@ -16,6 +16,7 @@
 // under the License.
 
 import type { Allocation } from "@/generated/analytics/zod.gen";
+import { formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import {
   type UrgencyBand,
@@ -23,7 +24,6 @@ import {
   daysBand,
   daysUntil,
   formatCredits,
-  formatDate,
   pctRemaining,
 } from "../lib";
 import { BAND_METER_CLASS, BAND_PILL_CLASS, BAND_PILL_LABEL, BAND_RULE_CLASS } from "./bands";

@@ -17,6 +17,7 @@
 
 "use client";
 
+import { formatDate, formatNumber } from "@/lib/format";
 import { requires } from "@/shared/casl/permissions";
 import { DataTable, type DataTableColumn } from "@/shared/ui/DataTable";
 import { ErrorState } from "@/shared/ui/ErrorState";
@@ -36,18 +37,6 @@ export type ChangeRequestApproverQueueProps = {
   canApprove: boolean;
   approverId: string;
 };
-
-function formatDate(iso: string): string {
-  try {
-    return new Date(iso).toLocaleDateString(undefined, {
-      year: "numeric",
-      month: "short",
-      day: "numeric",
-    });
-  } catch {
-    return iso;
-  }
-}
 
 const STATUS_OPTIONS: Array<{ value: "all" | ChangeRequestStatus; label: string }> = [
   { value: "all", label: "All" },
@@ -147,11 +136,7 @@ export function ChangeRequestApproverQueue({
       align: "right",
       sortable: true,
       sortValue: (row) => row.requested_su_amount,
-      cell: (row) => (
-        <span className="tabular-nums">
-          {new Intl.NumberFormat().format(row.requested_su_amount)}
-        </span>
-      ),
+      cell: (row) => <span className="tabular-nums">{formatNumber(row.requested_su_amount)}</span>,
     },
     {
       key: "status",

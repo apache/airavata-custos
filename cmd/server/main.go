@@ -46,6 +46,20 @@ import (
 	"github.com/apache/airavata-custos/pkg/service"
 )
 
+var (
+	defaultConfigPath   = "config/custos.yaml"
+	defaultPort         = 8080
+	defaultMaxOpenConns = 25
+	defaultMaxIdleConns = 5
+	readHeaderTimeout   = 10 * time.Second
+	readTimeout         = 30 * time.Second
+	writeTimeout        = 30 * time.Second
+	idleTimeout         = 120 * time.Second
+	shutdownTimeout     = 15 * time.Second
+	drainTimeout        = 30 * time.Second
+	tracingFlushTimeout = 10 * time.Second
+)
+
 // @title	Apache Custos Core API
 // @version	0.2.0
 // @description	REST API for Apache Custos: organizations, users, projects, compute clusters, allocations, audit traces, and the privilege/role authorization layer. OIDC bearer auth required. Connector endpoints live under /connectors/<name>/.
@@ -65,7 +79,7 @@ func main() {
 }
 
 func run() error {
-	configPath := envDefault("CONFIG_PATH", "config/custos.yaml")
+	configPath := envDefault("CONFIG_PATH", defaultConfigPath)
 	cfg, err := config.LoadConfig(configPath)
 	if err != nil {
 		return errors.New("failed to load config: " + err.Error())
@@ -81,12 +95,12 @@ func run() error {
 
 	port := cfg.Core.API.Port
 	if port == 0 {
-		port = 8080
+		port = defaultPort
 	}
 	addr := ":" + strconv.Itoa(port)
 
-	maxOpen := envInt("DB_MAX_OPEN_CONNS", 25)
-	maxIdle := envInt("DB_MAX_IDLE_CONNS", 5)
+	maxOpen := envInt("DB_MAX_OPEN_CONNS", defaultMaxOpenConns)
+	maxIdle := envInt("DB_MAX_IDLE_CONNS", defaultMaxIdleConns)
 
 	database, err := db.Open(db.Config{
 		DSN:          dsn,
@@ -112,7 +126,7 @@ func run() error {
 		return err
 	}
 	defer func() {
-		shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), tracingFlushTimeout)
 		defer cancel()
 		if err := tracingShutdown(shutdownCtx); err != nil {
 			slog.Warn("tracing shutdown returned error", "error", err)
@@ -142,8 +156,7 @@ func run() error {
 	router := identity.NewRouter(http.NewServeMux())
 	srv := server.New(svc, router)
 
-	// Tracks every background goroutine spawned by connectors so we can wait
-	// for them to drain on shutdown instead of killing them mid-flight.
+	// Tracks connector goroutines so shutdown drains them instead of cutting them off.
 	var connectorsWG sync.WaitGroup
 	if err := connectors.LoadConnectorsFromConfig(ctx, cfg, database, eventBus, svc, &connectorsWG, router); err != nil {
 		return err
@@ -163,8 +176,7 @@ func run() error {
 	svc.SetIdentityCacheTTL(cfg.Core.Auth.CacheTTL)
 	svc.SetReservedUsernames(cfg.Core.Users.ReservedUsernames)
 
-	// identity.Middleware sits in front of the router-backed server, so every
-	// gated route sees a verified caller + privilege set on ctx.
+	// Every gated route sees a verified caller and privilege set on ctx.
 	authed := identity.Middleware(verifier, svc, router.PublicRoutes(), router.WithoutUserConsentRoutes(), srv)
 	routed := identity.ServiceAccountMiddleware(svc, srv, authed)
 	handler := server.LoggingMiddleware(tracing.Middleware(routed))
@@ -172,10 +184,10 @@ func run() error {
 	httpServer := &http.Server{
 		Addr:              addr,
 		Handler:           handler,
-		ReadHeaderTimeout: 10 * time.Second,
-		ReadTimeout:       30 * time.Second,
-		WriteTimeout:      30 * time.Second,
-		IdleTimeout:       120 * time.Second,
+		ReadHeaderTimeout: readHeaderTimeout,
+		ReadTimeout:       readTimeout,
+		WriteTimeout:      writeTimeout,
+		IdleTimeout:       idleTimeout,
 	}
 
 	serverErr := make(chan error, 1)
@@ -196,7 +208,7 @@ func run() error {
 		}
 	}
 
-	shutdownCtx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
 	defer cancel()
 	if err := httpServer.Shutdown(shutdownCtx); err != nil {
 		return err
@@ -211,7 +223,7 @@ func run() error {
 	select {
 	case <-connectorsDone:
 		slog.Info("connectors drained cleanly")
-	case <-time.After(30 * time.Second):
+	case <-time.After(drainTimeout):
 		slog.Warn("connector drain timed out; some workers may have leaked")
 	}
 

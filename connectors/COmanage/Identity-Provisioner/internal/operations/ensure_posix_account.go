@@ -35,6 +35,10 @@ import (
 	"github.com/apache/airavata-custos/pkg/models"
 )
 
+// createdPersonPollDelays space the re-reads that wait for the registry to
+// assign identifiers to a newly created person.
+var createdPersonPollDelays = []time.Duration{300 * time.Millisecond, 700 * time.Millisecond, 1500 * time.Millisecond, 3 * time.Second}
+
 func (o *Orchestrator) ensureClusterAccountImpl(ctx context.Context, cu *models.ComputeClusterUser) error {
 	log := slog.With("correlation_id", cu.ID, "custos_user_id", cu.UserID, "unix_cluster_id", o.c.Config().UnixClusterID)
 
@@ -122,15 +126,15 @@ func (o *Orchestrator) ensureClusterAccountImpl(ctx context.Context, cu *models.
 		return err
 	}
 	block := UnixClusterAccountBlock{
-		UnixClusterId:    o.c.Config().UnixClusterID,
+		UnixClusterID:    o.c.Config().UnixClusterID,
 		SyncMode:         "M",
 		Status:           unixAccountStatus(user.Status),
 		Username:         cu.LocalUsername,
-		Uid:              uidInt,
+		UID:              uidInt,
 		Gecos:            "",
 		LoginShell:       o.c.Config().DefaultShell,
 		HomeDirectory:    o.c.Config().HomedirPrefix + cu.LocalUsername,
-		PrimaryCoGroupId: coGroupID,
+		PrimaryCoGroupID: coGroupID,
 	}
 	putBody, err := mergeUnixClusterAccount(fresh, block)
 	if err != nil {
@@ -449,8 +453,7 @@ func (o *Orchestrator) lookupOrCreateCoPerson(ctx context.Context, user *models.
 // few times, since COmanage's identifier-assignment plugin runs asynchronously
 // after POST /people. Returns the assigned person_id once present.
 func (o *Orchestrator) waitForCreatedPersonID(email, personIDType string) (string, json.RawMessage, bool) {
-	delays := []time.Duration{300 * time.Millisecond, 700 * time.Millisecond, 1500 * time.Millisecond, 3 * time.Second}
-	for _, d := range delays {
+	for _, d := range createdPersonPollDelays {
 		time.Sleep(d)
 		coPersonID, err := o.findByEmailExact(email)
 		if err != nil || coPersonID == 0 {
@@ -507,7 +510,7 @@ func (o *Orchestrator) audit(ctx context.Context, cu *models.ComputeClusterUser,
 	_, _ = o.core.CreateAuditEvent(ctx, &models.AuditEvent{
 		EventType:  eventType,
 		EntityID:   cu.ID,
-		EntityType: "compute_cluster_user",
+		EntityType: clusterUserEntityType,
 		Details:    details,
 	})
 }
@@ -523,7 +526,7 @@ func (o *Orchestrator) dlq(ctx context.Context, cu *models.ComputeClusterUser, s
 	_, _ = o.core.CreateAuditEvent(ctx, &models.AuditEvent{
 		EventType:  "ComanageProvisioningFailed",
 		EntityID:   cu.ID,
-		EntityType: "compute_cluster_user",
+		EntityType: clusterUserEntityType,
 		Details:    details,
 	})
 	// TODO: admin endpoint + CLI to re-fire ComputeClusterUserCreateEvent for a

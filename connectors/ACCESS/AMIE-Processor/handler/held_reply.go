@@ -146,13 +146,13 @@ func (h *HeldReplies) denied(ctx context.Context, cu models.ComputeClusterUser) 
 	return h.answer(ctx, cu.ID, model.PacketStatusRefused, model.TransactionFailureReply(reason))
 }
 
-// answer sends each packet its held reply, or the failure when one is given.
+// answer sends each packet held for heldFor its held reply, or the failure when one is given.
 // Each packet gets its own transaction, so a failed send leaves only that
 // packet waiting for the bus to retry.
-func (h *HeldReplies) answer(ctx context.Context, clusterUserID string, status model.PacketStatus, failure map[string]any) error {
+func (h *HeldReplies) answer(ctx context.Context, heldFor string, status model.PacketStatus, failure map[string]any) error {
 	ctx, span := tracing.Start(ctx, "amie.held_reply")
 	defer span.End()
-	packets, err := h.packets.ListWaitingFor(ctx, clusterUserID)
+	packets, err := h.packets.ListWaitingFor(ctx, heldFor)
 	if err != nil {
 		return fmt.Errorf("list held packets: %w", err)
 	}

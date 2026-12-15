@@ -18,6 +18,7 @@
 "use client";
 
 import { ViewTraceLink } from "@/features/core/audit/components/ViewTraceLink";
+import { pluralize } from "@/lib/format";
 import { ErrorState } from "@/shared/ui/ErrorState";
 import { CenteredSpinner } from "@/shared/ui/Loading";
 import { SideDrawer } from "@/shared/ui/SideDrawer";
@@ -28,7 +29,7 @@ import { useUserName } from "../queries";
 import type { DeliveryDetail } from "../types";
 import {
   type HistoryStep,
-  MAX_ATTEMPTS,
+  MAX_DELIVERY_ATTEMPTS,
   absoluteTime,
   deliveryState,
   historyRuns,
@@ -64,7 +65,7 @@ function StepRow({ step }: { step: HistoryStep }) {
         <div>
           <p>
             Retried by <RetriedBy actorId={step.actorId} /> after {step.previousAttempts}{" "}
-            {step.previousAttempts === 1 ? "attempt" : "attempts"}
+            {pluralize("attempt", step.previousAttempts)}
           </p>
           <time className="text-xs text-muted-foreground" dateTime={step.at}>
             {absoluteTime(step.at)}
@@ -160,8 +161,8 @@ function RetryBox({
       className="space-y-3 rounded-md border border-border bg-muted/30 p-3"
     >
       <p className="text-sm">
-        Retry this delivery? It starts over with {MAX_ATTEMPTS} new attempts. The attempt history
-        below is kept, and the retry is recorded with your name.
+        Retry this delivery? It starts over with {MAX_DELIVERY_ATTEMPTS} new attempts. The attempt
+        history below is kept, and the retry is recorded with your name.
       </p>
       <div className="flex justify-end gap-2">
         <Button variant="ghost" onClick={() => setConfirming(false)} disabled={isRetrying}>
@@ -207,7 +208,7 @@ export function DeliveryDetailDrawer({
           <div className="flex flex-wrap items-center gap-3">
             <DeliveryStatusBadge state={deliveryState(delivery, runningSubscribers)} />
             <span className="text-sm tabular-nums text-muted-foreground">
-              {delivery.attempts} of {MAX_ATTEMPTS} attempts
+              {delivery.attempts} of {MAX_DELIVERY_ATTEMPTS} attempts
             </span>
           </div>
 

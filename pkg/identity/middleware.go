@@ -27,6 +27,14 @@ import (
 	"github.com/apache/airavata-custos/pkg/models"
 )
 
+// ServiceAccountTokenPrefix marks a Custos-issued service account token (csa: Custos service account).
+const ServiceAccountTokenPrefix = "csa_"
+
+const (
+	authorizationHeader = "Authorization"
+	bearerPrefix        = "Bearer "
+)
+
 // Middleware verifies the bearer token once, resolves the caller, and
 // attaches Caller + privilege set to the request context. Routes public
 // matches bypass verification entirely. Callers who need onboarding or consent
@@ -37,7 +45,7 @@ func Middleware(verifier TokenVerifier, resolver UserResolver, public, withoutUs
 			next.ServeHTTP(w, req)
 			return
 		}
-		rawToken, ok := bearer(req.Header.Get("Authorization"))
+		rawToken, ok := bearer(req.Header.Get(authorizationHeader))
 		if !ok {
 			writeJSONError(w, http.StatusUnauthorized, "missing_bearer", "Missing bearer token")
 			return
@@ -62,7 +70,6 @@ func Middleware(verifier TokenVerifier, resolver UserResolver, public, withoutUs
 			return
 		}
 
-		// Determine that this endpoint requires no user consent
 		allowedWithoutUserConsent := withoutUserConsent != nil && withoutUserConsent(req)
 		if caller.NeedsOnboarding && !allowedWithoutUserConsent {
 			writeJSONError(w, http.StatusForbidden, "onboarding_required", "Accept the user agreement to continue")
@@ -79,14 +86,11 @@ func Middleware(verifier TokenVerifier, resolver UserResolver, public, withoutUs
 	})
 }
 
-// ServiceAccountTokenPrefix marks a Custos issued service account token (csa_ - custos service account).
-const ServiceAccountTokenPrefix = "csa_"
-
 // ServiceAccountMiddleware handles calls made with a service account token. Other calls go to nonServiceAccountCalls.
 // A service account always calls as itself, with its own privileges, never as a user.
 func ServiceAccountMiddleware(accounts ServiceAccountResolver, next, nonServiceAccountCalls http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
-		rawToken, ok := bearer(req.Header.Get("Authorization"))
+		rawToken, ok := bearer(req.Header.Get(authorizationHeader))
 		if !ok || !strings.HasPrefix(rawToken, ServiceAccountTokenPrefix) {
 			nonServiceAccountCalls.ServeHTTP(w, req)
 			return
@@ -122,17 +126,6 @@ type Router struct {
 // NewRouter wraps mux.
 func NewRouter(mux *http.ServeMux) *Router {
 	return &Router{mux: mux, publicMux: http.NewServeMux(), withoutUserConsentMux: http.NewServeMux()}
-}
-
-// Routes without a privilege work on the caller's own data, so a service account can't use them.
-func refuseServiceAccounts(handler http.HandlerFunc) http.HandlerFunc {
-	return func(w http.ResponseWriter, req *http.Request) {
-		if caller := CallerFromContext(req.Context()); caller != nil && caller.IsServiceAccount() {
-			writeJSONError(w, http.StatusForbidden, "service_account_not_allowed", "Service accounts cannot use this route")
-			return
-		}
-		handler(w, req)
-	}
 }
 
 // RequirePrivilege registers an authenticated handler. The wrapper checks privilege
@@ -189,6 +182,22 @@ func (r *Router) WithoutUserConsentRoutes() func(*http.Request) bool {
 	return routesIn(r.withoutUserConsentMux)
 }
 
+// ServeHTTP dispatches req to the registered routes.
+func (r *Router) ServeHTTP(w http.ResponseWriter, req *http.Request) {
+	r.mux.ServeHTTP(w, req)
+}
+
+// refuseServiceAccounts guards routes without a privilege: they work on the caller's own data.
+func refuseServiceAccounts(handler http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, req *http.Request) {
+		if caller := CallerFromContext(req.Context()); caller != nil && caller.IsServiceAccount() {
+			writeJSONError(w, http.StatusForbidden, "service_account_not_allowed", "Service accounts cannot use this route")
+			return
+		}
+		handler(w, req)
+	}
+}
+
 // routesIn looks the request up in mux with the same pattern rules as the real
 // mux. The handlers in mux are empty and never run.
 func routesIn(mux *http.ServeMux) func(*http.Request) bool {
@@ -198,16 +207,12 @@ func routesIn(mux *http.ServeMux) func(*http.Request) bool {
 	}
 }
 
-func (r *Router) ServeHTTP(w http.ResponseWriter, req *http.Request) {
-	r.mux.ServeHTTP(w, req)
-}
-
+// bearer returns the token of a "Bearer <token>" header.
 func bearer(header string) (string, bool) {
-	const prefix = "Bearer "
-	if !strings.HasPrefix(header, prefix) {
+	if !strings.HasPrefix(header, bearerPrefix) {
 		return "", false
 	}
-	return strings.TrimSpace(header[len(prefix):]), true
+	return strings.TrimSpace(header[len(bearerPrefix):]), true
 }
 
 // TODO: use pkg/common.WriteJSON once its import cycle is broken.

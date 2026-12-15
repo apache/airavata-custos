@@ -16,7 +16,6 @@
 package handler
 
 import (
-	"encoding/json"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -61,7 +60,6 @@ func (h *CAPublicKeyHandler) Handle(w http.ResponseWriter, r *http.Request) {
 	}
 	opensshKey := strings.TrimSpace(string(ssh.MarshalAuthorizedKey(caPublicKey)))
 
-	// If the client accepts JSON, return structured response
 	accept := r.Header.Get("Accept")
 	if strings.Contains(accept, "application/json") {
 		resp := CAPublicKeyJSONResponse{
@@ -70,13 +68,11 @@ func (h *CAPublicKeyHandler) Handle(w http.ResponseWriter, r *http.Request) {
 			Algorithm:   cert.NormalizeKeyType(caPublicKey.Type()),
 		}
 
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusOK)
-		json.NewEncoder(w).Encode(resp)
+		writeJSON(w, http.StatusOK, resp)
 		return
 	}
 
-	// Default: plain text for direct piping to trusted-user-ca-keys
+	// Plain text pipes straight into the TrustedUserCAKeys file.
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	w.WriteHeader(http.StatusOK)
 	w.Write([]byte(opensshKey + "\n"))

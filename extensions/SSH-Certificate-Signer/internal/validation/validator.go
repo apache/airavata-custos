@@ -18,7 +18,6 @@ package validation
 type ValidationResult struct {
 	Allowed            bool
 	ValidatedPrincipal string
-	ReasonCode         string
 }
 
 type ValidationError struct {

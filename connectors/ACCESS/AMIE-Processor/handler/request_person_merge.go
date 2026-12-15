@@ -97,11 +97,11 @@ func (h *RequestPersonMergeHandler) Handle(ctx context.Context, tx *sql.Tx, pack
 
 	// Custos merges users only on an admin's confirmation, so the reply is held until then.
 	if survivor.ID != retiring.ID {
-		return holdReply(ctx, tx, h.auditSvc, packet, eventID, transactionSuccessReply("Person merge completed."), "user", personMergeHold(survivor.ID, retiring.ID), "")
+		return holdReply(ctx, tx, h.auditSvc, packet, eventID, transactionSuccessReply(personMergeCompletedMessage), "user", personMergeHold(survivor.ID, retiring.ID), "")
 	}
 	return h.replyAndAudit(ctx, tx, packet, eventID)
 }
 
 func (h *RequestPersonMergeHandler) replyAndAudit(ctx context.Context, tx *sql.Tx, packet *model.Packet, eventID string) error {
-	return sendReply(ctx, tx, h.amieClient, h.auditSvc, packet, eventID, "request_person_merge", transactionSuccessReply("Person merge completed."))
+	return sendReply(ctx, tx, h.amieClient, h.auditSvc, packet, eventID, "request_person_merge", transactionSuccessReply(personMergeCompletedMessage))
 }

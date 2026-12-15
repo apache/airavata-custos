@@ -64,14 +64,6 @@ export function permissionRowsFor(
   }));
 }
 
-export function rwStateFor(permissions: PermissionKey[], catalog?: readonly PermissionKey[]) {
-  return permissionRowsFor(permissions, catalog).map((row) => ({
-    section: row.section,
-    read: row.actions.some((a) => a.action === "read" && a.active),
-    write: row.actions.some((a) => a.action === "write" && a.active),
-  }));
-}
-
 // Write implies read (you can't write what you can't read), so granting
 // write also grants read, and revoking read also revokes write.
 export function togglePermission(
@@ -92,12 +84,4 @@ export function togglePermission(
     if (isWrite) held.add(pairedKey);
   }
   return Array.from(held);
-}
-
-// A user's effective permissions are the union of everything granted by
-// each role they hold.
-export function permissionsFromRoles(
-  roles: Array<{ permissions: PermissionKey[] }>,
-): PermissionKey[] {
-  return Array.from(new Set(roles.flatMap((r) => r.permissions)));
 }

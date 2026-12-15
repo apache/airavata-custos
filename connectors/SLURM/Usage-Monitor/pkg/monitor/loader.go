@@ -25,6 +25,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/jmoiron/sqlx"
+
 	"github.com/apache/airavata-custos/connectors/SLURM/Rest-Client/pkg/client"
 	"github.com/apache/airavata-custos/connectors/SLURM/Usage-Monitor/internal/smonitor"
 	"github.com/apache/airavata-custos/internal/config"
@@ -32,23 +34,23 @@ import (
 	"github.com/apache/airavata-custos/pkg/events"
 	"github.com/apache/airavata-custos/pkg/identity"
 	"github.com/apache/airavata-custos/pkg/service"
-	"github.com/jmoiron/sqlx"
 )
 
 // Type is the connector type in the config file.
 const Type = "slurm-usage-monitor"
 
+// LoadConnector starts the usage monitor for one cluster.
 func LoadConnector(ctx context.Context, _ *sqlx.DB, eventBus *events.Bus, coreService *service.Service, wg *sync.WaitGroup, _ *identity.Router, connectorConfig *config.ConnectorConfig) error {
 
 	// Read url, username, and password from config or environment variables
-	var apiUrl, user, token, apiVersion, clusterID string
-	var pollOverlap time.Duration
+	var apiURL, user, token, apiVersion, clusterID string
+	var lookback time.Duration
 
 	if connectorConfig != nil {
 		slurmAPI, err := connectorConfig.GetNestedConfig("slurm_api")
 		if err == nil {
 			if url, ok := slurmAPI["url"].(string); ok {
-				apiUrl = url
+				apiURL = url
 			}
 			if u, ok := slurmAPI["username"].(string); ok {
 				user = u
@@ -65,7 +67,7 @@ func LoadConnector(ctx context.Context, _ *sqlx.DB, eventBus *events.Bus, coreSe
 		}
 		if lb, ok := connectorConfig.Config["usage_lookback"].(string); ok && lb != "" {
 			if d, err := time.ParseDuration(lb); err == nil {
-				pollOverlap = d
+				lookback = d
 			} else {
 				slog.Warn("invalid usage_lookback, using default", "value", lb, "error", err)
 			}
@@ -73,8 +75,8 @@ func LoadConnector(ctx context.Context, _ *sqlx.DB, eventBus *events.Bus, coreSe
 	}
 
 	// Fall back to environment variables
-	if apiUrl == "" {
-		apiUrl = os.Getenv("SLURM_API")
+	if apiURL == "" {
+		apiURL = os.Getenv("SLURM_API")
 	}
 	if user == "" {
 		user = os.Getenv("SLURM_USER")
@@ -93,15 +95,15 @@ func LoadConnector(ctx context.Context, _ *sqlx.DB, eventBus *events.Bus, coreSe
 		}
 	}
 
-	if apiUrl == "" || user == "" || token == "" || apiVersion == "" {
+	if apiURL == "" || user == "" || token == "" || apiVersion == "" {
 		slog.Warn("SLURM API credentials not fully provided, skipping SLURM Usage Monitor connector")
-		slog.Warn("SLURM API credentials", "apiUrl", apiUrl, "user", user, "token_set", token != "", "apiVersion", apiVersion)
+		slog.Warn("SLURM API credentials", "apiUrl", apiURL, "user", user, "token_set", token != "", "apiVersion", apiVersion)
 		health.Record(Type, "config", errors.New("SLURM API credentials not fully provided"))
 		return nil
 	}
 
-	slurmClient := client.New(apiUrl, user, token, apiVersion)
-	monitor := smonitor.NewSlurmMonitor(slurmClient, eventBus, coreService, clusterID, pollOverlap)
+	slurmClient := client.New(apiURL, user, token, apiVersion)
+	monitor := smonitor.NewSlurmMonitor(slurmClient, eventBus, coreService, clusterID, lookback)
 	wg.Add(1)
 	go func() {
 		defer wg.Done()

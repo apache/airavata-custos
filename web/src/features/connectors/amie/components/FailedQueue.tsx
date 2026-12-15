@@ -17,6 +17,7 @@
 
 "use client";
 
+import { pluralize } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { DataTable, type DataTableColumn } from "@/shared/ui/DataTable";
 import { ErrorState } from "@/shared/ui/ErrorState";
@@ -24,7 +25,7 @@ import { TableSkeleton } from "@/shared/ui/Loading";
 import { Button } from "@/shared/ui/button";
 import { TriangleAlertIcon } from "lucide-react";
 import type { Packet } from "../types";
-import { ageHoursOf, formatDate } from "../utils";
+import { STALE_FAILURE_HOURS, ageHoursOf, formatDate } from "../utils";
 import { PacketStatusBadge } from "./PacketStatusBadge";
 
 export type FailedQueueProps = {
@@ -103,7 +104,7 @@ export function FailedQueue({
       header: "Age",
       cell: (row) => {
         const age = ageHoursOf(row.received_at);
-        const loud = age > 24;
+        const loud = age > STALE_FAILURE_HOURS;
         return (
           <span
             className={cn(
@@ -198,8 +199,8 @@ export function FailedQueue({
         >
           <TriangleAlertIcon className="size-4" aria-hidden />
           <span>
-            <strong>{failedOver24h}</strong> failed packet{failedOver24h === 1 ? "" : "s"} older
-            than 24 hours need attention.
+            <strong>{failedOver24h}</strong> failed {pluralize("packet", failedOver24h)} older than
+            24 hours need attention.
           </span>
         </div>
       ) : null}
@@ -226,7 +227,7 @@ export function FailedQueue({
           rows={rows}
           rowKey={(row) => row.id}
           empty="Nothing failed."
-          caption={`${total} failed packet${total === 1 ? "" : "s"}`}
+          caption={`${total} failed ${pluralize("packet", total)}`}
         />
       )}
     </div>

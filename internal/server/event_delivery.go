@@ -24,14 +24,10 @@ import (
 	"fmt"
 	"net/http"
 
+	"github.com/apache/airavata-custos/internal/store"
 	"github.com/apache/airavata-custos/pkg/common"
 	"github.com/apache/airavata-custos/pkg/events"
 	"github.com/apache/airavata-custos/pkg/models"
-)
-
-const (
-	defaultDeliveryLimit = 50
-	maxDeliveryLimit     = 200
 )
 
 // @Summary	List event deliveries
@@ -53,9 +49,9 @@ func (s *Server) listEventDeliveries(w http.ResponseWriter, r *http.Request) {
 		common.WriteError(w, http.StatusBadRequest, fmt.Errorf("unknown status %q", status))
 		return
 	}
-	limit := common.AtoiOr(r.URL.Query().Get("limit"), defaultDeliveryLimit)
-	if limit < 1 || limit > maxDeliveryLimit {
-		common.WriteError(w, http.StatusBadRequest, fmt.Errorf("limit must be between 1 and %d", maxDeliveryLimit))
+	limit := common.AtoiOr(r.URL.Query().Get("limit"), store.DefaultPageLimit)
+	if limit < 1 || limit > store.MaxPageLimit {
+		common.WriteError(w, http.StatusBadRequest, fmt.Errorf("limit must be between 1 and %d", store.MaxPageLimit))
 		return
 	}
 	rows, err := s.svc.EventBus().ListDeliveries(r.Context(), status, r.URL.Query().Get("subscriber"), limit)

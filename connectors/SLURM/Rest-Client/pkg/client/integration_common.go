@@ -17,9 +17,12 @@
 
 package client
 
-import "os"
-import "testing"
+import (
+	"os"
+	"testing"
+)
 
+// IsLocalSlurmConfigAvailable reports whether the TEST_SLURM_* variables name a slurmrestd to test against.
 func IsLocalSlurmConfigAvailable() bool {
 	if os.Getenv("TEST_SLURM_API") == "" || os.Getenv("TEST_SLURM_USER") == "" || os.Getenv("TEST_SLURM_TOKEN") == "" || os.Getenv("TEST_SLURM_API_VERSION") == "" {
 		return false
@@ -27,8 +30,8 @@ func IsLocalSlurmConfigAvailable() bool {
 	return true
 }
 
-func CrearteAndValidateAccount(t *testing.T, client *Client) {
-
+// CreateAndValidateAccount creates test_account and fails t when it cannot be listed.
+func CreateAndValidateAccount(t *testing.T, client *Client) {
 	err := client.CreateAccount(Account{
 		Name:         "test_account",
 		Description:  "Test account for integration testing",

@@ -31,10 +31,15 @@ import (
 	"github.com/apache/airavata-custos/pkg/models"
 )
 
-const MaxCollisionSuffix = 999
+const (
+	// MaxLoginLen is the POSIX login name cap.
+	MaxLoginLen = 32
+	// MaxCollisionSuffix bounds the numeric suffix tried on a taken username.
+	MaxCollisionSuffix = 999
+)
 
-// MaxLoginLen is the POSIX login name cap.
-const MaxLoginLen = 32
+// UsernamePrefix is the username prefix when POSIX_USERNAME_PREFIX is unset.
+var UsernamePrefix = "custos"
 
 var ErrUnbuildableUsername = errors.New("posix: cannot build username from empty first and last name")
 
@@ -44,7 +49,7 @@ func ProjectRef(p models.Project) string {
 }
 
 // BuildBase returns the unsuffixed username. 'truncated' is set when the name
-// portion was shortened to fit the 32-char POSIX login cap.
+// portion was shortened to fit MaxLoginLen.
 func BuildBase(u *models.User, prefix string) (string, bool, error) {
 	first := Normalize(u.FirstName)
 	last := Normalize(u.LastName)
@@ -71,6 +76,7 @@ func BuildBase(u *models.User, prefix string) (string, bool, error) {
 	return prefix + "-" + local, truncated, nil
 }
 
+// Candidate returns the n-th username to try: base itself, then base2, base3 and so on.
 func Candidate(base string, n int) string {
 	if n == 0 {
 		return base
@@ -78,6 +84,7 @@ func Candidate(base string, n int) string {
 	return base + strconv.Itoa(n+1)
 }
 
+// Normalize lowercases s and keeps only ASCII letters and digits.
 func Normalize(s string) string {
 	s = strings.ToLower(s)
 	var b strings.Builder
@@ -95,7 +102,7 @@ func Normalize(s string) string {
 // ValidChosen reports whether s is acceptable as a user-picked login, 1 to 32
 // lowercase letters, digits, hyphen or underscore, starting with a letter.
 func ValidChosen(s string) bool {
-	if s == "" || len(s) > 32 {
+	if s == "" || len(s) > MaxLoginLen {
 		return false
 	}
 	for i, r := range s {
@@ -109,9 +116,10 @@ func ValidChosen(s string) bool {
 	return true
 }
 
+// Prefix returns POSIX_USERNAME_PREFIX, else UsernamePrefix.
 func Prefix() string {
 	if v := os.Getenv("POSIX_USERNAME_PREFIX"); v != "" {
 		return v
 	}
-	return "custos"
+	return UsernamePrefix
 }

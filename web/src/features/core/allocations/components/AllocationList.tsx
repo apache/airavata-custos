@@ -18,6 +18,7 @@
 "use client";
 
 import type { ComputeAllocation, ProjectResponse } from "@/generated/core/zod.gen";
+import { formatMediumDate, formatNumber } from "@/lib/format";
 import { StatusIcon } from "@/shared/ui/StatusIcon";
 import { Server } from "lucide-react";
 import Link from "next/link";
@@ -27,8 +28,8 @@ import { AddAllocationButton } from "./AddAllocationButton";
 function RemainingSU({ allocation }: { allocation: ComputeAllocation }) {
   const used = useAllocationUsedSU(allocation.id).data;
   return (
-    <span className="tabular-nums" title={`of ${allocation.initial_su_amount.toLocaleString()}`}>
-      {used === undefined ? "…" : (allocation.initial_su_amount - used).toLocaleString()}
+    <span className="tabular-nums" title={`of ${formatNumber(allocation.initial_su_amount)}`}>
+      {used === undefined ? "…" : formatNumber(allocation.initial_su_amount - used)}
     </span>
   );
 }
@@ -57,8 +58,7 @@ export function AllocationList({
             {row.name}
           </Link>
           <span className="text-xs text-muted-foreground">
-            <RemainingSU allocation={row} /> SUs left · ends{" "}
-            {new Date(row.end_time).toLocaleDateString(undefined, { dateStyle: "medium" })}
+            <RemainingSU allocation={row} /> SUs left · ends {formatMediumDate(row.end_time)}
           </span>
         </li>
       ))}

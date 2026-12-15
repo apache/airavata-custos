@@ -20,7 +20,9 @@
 import { useCreateRole, usePrivilegeCatalog, useUpdateRole } from "@/features/core/roles/queries";
 import type { RoleRow } from "@/features/core/roles/schemas";
 import { useUsers } from "@/features/core/users/queries";
+import { firstLastName } from "@/features/core/users/schemas";
 import type { User } from "@/generated/core/zod.gen";
+import { pluralize } from "@/lib/format";
 import { Button } from "@/shared/ui/button";
 import {
   Dialog,
@@ -40,7 +42,7 @@ import { toast } from "sonner";
 import { PermissionMatrixEditor } from "./PermissionMatrixEditor";
 
 function fullNameFor(user: User): string {
-  const name = [user.first_name, user.last_name].filter(Boolean).join(" ");
+  const name = firstLastName(user);
   return name || user.email || "Unknown user";
 }
 
@@ -170,28 +172,25 @@ export function RoleFormDialog({
               {matchingUsers.length === 0 ? (
                 <li className="px-1 py-1 text-sm text-muted-foreground">No users match.</li>
               ) : (
-                matchingUsers.map((u) => {
-                  const id = u.id;
-                  return (
-                    <li key={id}>
-                      <label className="flex cursor-pointer items-center gap-2 rounded-sm px-1 py-1 text-sm hover:bg-muted">
-                        <input
-                          type="checkbox"
-                          checked={selectedUserIds.has(id)}
-                          onChange={() => toggleUserSelected(id)}
-                          className="size-4 rounded border-input"
-                        />
-                        <span className="font-medium text-foreground">{fullNameFor(u)}</span>
-                        <span className="text-xs text-muted-foreground">{u.email}</span>
-                      </label>
-                    </li>
-                  );
-                })
+                matchingUsers.map((user) => (
+                  <li key={user.id}>
+                    <label className="flex cursor-pointer items-center gap-2 rounded-sm px-1 py-1 text-sm hover:bg-muted">
+                      <input
+                        type="checkbox"
+                        checked={selectedUserIds.has(user.id)}
+                        onChange={() => toggleUserSelected(user.id)}
+                        className="size-4 rounded border-input"
+                      />
+                      <span className="font-medium text-foreground">{fullNameFor(user)}</span>
+                      <span className="text-xs text-muted-foreground">{user.email}</span>
+                    </label>
+                  </li>
+                ))
               )}
             </ul>
             {selectedUserIds.size > 0 ? (
               <p className="text-xs text-muted-foreground">
-                {selectedUserIds.size} user{selectedUserIds.size === 1 ? "" : "s"} selected
+                {selectedUserIds.size} {pluralize("user", selectedUserIds.size)} selected
               </p>
             ) : null}
           </div>

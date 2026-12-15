@@ -80,7 +80,7 @@ func (h *DataAccountCreateHandler) Handle(ctx context.Context, tx *sql.Tx, packe
 		if err := ensureUserIdentity(ctx, h.svc, user.ID, personGlobalID); err != nil {
 			return fmt.Errorf("data_account_create: ensure user identity: %w", err)
 		}
-		dns := getDNList(body)
+		dns := getStringList(body, "DnList")
 		if len(dns) > 0 {
 			for _, dn := range dns {
 				if err := h.userDNStore.Add(ctx, tx, &model.UserDN{UserID: user.ID, DN: dn}); err != nil {
@@ -93,5 +93,5 @@ func (h *DataAccountCreateHandler) Handle(ctx context.Context, tx *sql.Tx, packe
 		}
 	}
 
-	return sendReply(ctx, tx, h.amieClient, h.auditSvc, packet, eventID, "data_account_create", transactionSuccessReply("Transaction completed successfully by handler."))
+	return sendReply(ctx, tx, h.amieClient, h.auditSvc, packet, eventID, "data_account_create", transactionSuccessReply(transactionCompletedMessage))
 }

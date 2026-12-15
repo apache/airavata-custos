@@ -19,6 +19,7 @@
 
 import { Download, Info } from "lucide-react";
 import * as React from "react";
+import { HOUR_SECONDS, MINUTE_SECONDS } from "@/lib/time";
 import { ApiError } from "@/shared/api/client";
 import { Button } from "@/shared/ui/button";
 import { CopyValue } from "@/shared/ui/CopyValue";
@@ -36,21 +37,30 @@ import { Label } from "@/shared/ui/label";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/shared/ui/tooltip";
 import { useGenerateCertificate } from "../queries";
 import type { GeneratedCertificate } from "../schemas";
-import { CERTIFICATE_OPTIONS, formatUnixSeconds, lifetimeChoices } from "../status";
+import {
+  CERTIFICATE_OPTIONS,
+  DEFAULT_SSH_PORT,
+  formatUnixSeconds,
+  lifetimeChoices,
+} from "../status";
 
 const REFUSAL_MESSAGES: Record<string, string> = {
-    user_not_active: "Your account is not active. Contact your site admin.",
-    no_cluster_account: "You do not have an account on this cluster yet.",
-    cluster_account_not_ready: "Your cluster account is not ready yet. Try again once it is set up.",
-    no_active_allocation: "You need an active allocation to get a certificate.",
-    reserved_username: "Certificates cannot be issued for this username. Contact your site admin.",
-    invalid_public_key: "This does not look like an SSH public key. Paste the one line from your .pub file.",
-    key_type_not_allowed: "This site does not accept that key type.",
-    too_many_certificates: "You have generated as many certificates as allowed for now. Use one you already have, or try again later.",
-    signer_unavailable: "Certificate service is not reachable. No certificate was issued. Try again in a minute.",
-    invalid_ttl: "That lifetime is longer than this site allows.",
-    invalid_request: "Check the addresses. Use addresses like 192.0.2.10 or ranges like 192.0.2.0/24.",
-    principal_denied: "Your cluster account cannot log in yet. Contact your site admin.",
+  user_not_active: "Your account is not active. Contact your site admin.",
+  no_cluster_account: "You do not have an account on this cluster yet.",
+  cluster_account_not_ready: "Your cluster account is not ready yet. Try again once it is set up.",
+  no_active_allocation: "You need an active allocation to get a certificate.",
+  reserved_username: "Certificates cannot be issued for this username. Contact your site admin.",
+  invalid_public_key:
+    "This does not look like an SSH public key. Paste the one line from your .pub file.",
+  key_type_not_allowed: "This site does not accept that key type.",
+  too_many_certificates:
+    "You have generated as many certificates as allowed for now. Use one you already have, or try again later.",
+  signer_unavailable:
+    "Certificate service is not reachable. No certificate was issued. Try again in a minute.",
+  invalid_ttl: "That lifetime is longer than this site allows.",
+  invalid_request:
+    "Check the addresses. Use addresses like 192.0.2.10 or ranges like 192.0.2.0/24.",
+  principal_denied: "Your cluster account cannot log in yet. Contact your site admin.",
 };
 
 // The signer takes a comma-separated list with no spaces.
@@ -96,7 +106,8 @@ function OptionField({
 }
 
 function refusalMessage(error: unknown): string {
-  const code = error instanceof ApiError ? (error.body as { error?: string } | null)?.error : undefined;
+  const code =
+    error instanceof ApiError ? (error.body as { error?: string } | null)?.error : undefined;
   return (code && REFUSAL_MESSAGES[code]) || "Could not generate a certificate. Please try again.";
 }
 
@@ -107,7 +118,7 @@ function keyFile(certificate: string): string {
 }
 
 function sshCommand(result: GeneratedCertificate): string {
-  const port = result.login_port === 22 ? "" : `-p ${result.login_port} `;
+  const port = result.login_port === DEFAULT_SSH_PORT ? "" : `-p ${result.login_port} `;
   return `ssh -i ${keyFile(result.certificate)} ${port}${result.principal}@${result.login_host}`;
 }
 
@@ -159,8 +170,9 @@ export function GenerateCertificateDialog({ open, onOpenChange }: GenerateCertif
   }, [open, reset]);
 
   // Checked here so a pasted private key is never sent anywhere.
-  const isPrivateKey = publicKey.includes("PRIVATE KEY") || publicKey.includes("PuTTY-User-Key-File");
-  const custom = Number(hours) * 3600 + Number(minutes) * 60;
+  const isPrivateKey =
+    publicKey.includes("PRIVATE KEY") || publicKey.includes("PuTTY-User-Key-File");
+  const custom = Number(hours) * HOUR_SECONDS + Number(minutes) * MINUTE_SECONDS;
   const lifetime = lifetimeChoice === "custom" ? custom : lifetimeChoice;
   let lifetimeError = "";
   if (lifetimeChoice === "custom") {
@@ -168,7 +180,10 @@ export function GenerateCertificateDialog({ open, onOpenChange }: GenerateCertif
     else if (longest && custom > longest) lifetimeError = `The longest allowed is ${longestLabel}.`;
   }
   const missingValue =
-    !lifetime || (onlyAddresses && !addressList(addresses)) || (onlyCommand && !command.trim()) || !!lifetimeError;
+    !lifetime ||
+    (onlyAddresses && !addressList(addresses)) ||
+    (onlyCommand && !command.trim()) ||
+    !!lifetimeError;
   const result = generate.data;
   // What the member narrowed, shown back with the certificate.
   const restrictions: Array<{ label: string; value: string; mono: boolean }> = [];
@@ -353,7 +368,7 @@ export function GenerateCertificateDialog({ open, onOpenChange }: GenerateCertif
                           id="lifetime-hours"
                           type="number"
                           min={0}
-                          max={longest ? Math.floor(longest / 3600) : undefined}
+                          max={longest ? Math.floor(longest / HOUR_SECONDS) : undefined}
                           value={hours}
                           onChange={(e) => setHours(e.target.value)}
                           aria-invalid={!!lifetimeError}
@@ -380,7 +395,9 @@ export function GenerateCertificateDialog({ open, onOpenChange }: GenerateCertif
                       id="lifetime-help"
                       className={`text-xs ${lifetimeError && (hours || minutes) ? "text-destructive" : "text-muted-foreground"}`}
                     >
-                      {(hours || minutes) && lifetimeError ? lifetimeError : `Up to ${longestLabel}.`}
+                      {(hours || minutes) && lifetimeError
+                        ? lifetimeError
+                        : `Up to ${longestLabel}.`}
                     </p>
                   </>
                 ) : null}

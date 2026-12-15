@@ -21,6 +21,9 @@ import { useAuthErrorHandler } from "@/shared/auth/useAuthErrorHandler";
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { type ReactNode, useRef, useState } from "react";
 
+const QUERY_STALE_MS = 30_000;
+const QUERY_GC_MS = 5 * 60_000;
+
 export function QueryProvider({ children }: { children: ReactNode }) {
   // The client is built once, so read the handler through a ref. The first
   // render's handler holds a session update that does nothing yet.
@@ -34,8 +37,8 @@ export function QueryProvider({ children }: { children: ReactNode }) {
         mutationCache: new MutationCache({ onError: (e) => onError.current(e) }),
         defaultOptions: {
           queries: {
-            staleTime: 30_000,
-            gcTime: 5 * 60_000,
+            staleTime: QUERY_STALE_MS,
+            gcTime: QUERY_GC_MS,
             refetchOnWindowFocus: false,
             retry: 1,
           },

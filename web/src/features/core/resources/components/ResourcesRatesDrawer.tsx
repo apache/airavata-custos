@@ -17,6 +17,7 @@
 
 "use client";
 
+import { formatDate } from "@/lib/format";
 import { useAbility } from "@/shared/casl/AbilityProvider";
 import { ErrorState } from "@/shared/ui/ErrorState";
 import { CardSkeleton } from "@/shared/ui/Loading";
@@ -38,18 +39,6 @@ const STATUS_VARIANT: Record<RateStatus, StatusBadgeVariant> = {
   SUPERSEDED: "inactive",
   EXPIRED: "expired",
 };
-
-function formatDate(iso: string): string {
-  try {
-    return new Date(iso).toLocaleDateString(undefined, {
-      year: "numeric",
-      month: "short",
-      day: "numeric",
-    });
-  } catch {
-    return iso;
-  }
-}
 
 function todayUtc(): string {
   return new Date().toISOString().slice(0, 10);

@@ -19,6 +19,7 @@
 
 "use client";
 
+import { pluralize } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import {
   replaceShallowSearchParams,
@@ -163,7 +164,7 @@ export function TraceListContainer({ initialTraceId }: TraceListContainerProps =
             aria-hidden="true"
           />
           <span className="text-[13.5px]">
-            <strong>{failingCount}</strong> {failingCount === 1 ? "trace needs" : "traces need"}{" "}
+            <strong>{failingCount}</strong> {pluralize("trace needs", failingCount, "traces need")}{" "}
             attention
           </span>
           <button

@@ -20,11 +20,12 @@ package subscribers
 import (
 	"context"
 	"fmt"
+	"os"
+	"testing"
+
 	operations "github.com/apache/airavata-custos/connectors/SLURM/Rest-Client/pkg/client"
 	"github.com/apache/airavata-custos/pkg/models"
 	"github.com/apache/airavata-custos/pkg/service"
-	"os"
-	"testing"
 )
 
 func TestHandleComputeAllocationCreated(t *testing.T) {
@@ -32,12 +33,12 @@ func TestHandleComputeAllocationCreated(t *testing.T) {
 		t.Skip("Skipping integration test for compute allocation creation subscription because local SLURM config is not available")
 	}
 
-	apiUrl := os.Getenv("TEST_SLURM_API")
+	apiURL := os.Getenv("TEST_SLURM_API")
 	user := os.Getenv("TEST_SLURM_USER")
 	token := os.Getenv("TEST_SLURM_TOKEN")
 	apiVersion := os.Getenv("TEST_SLURM_API_VERSION")
 
-	client := operations.New(apiUrl, user, token, apiVersion)
+	client := operations.New(apiURL, user, token, apiVersion)
 
 	auditEvents := make([]*models.AuditEvent, 0)
 
@@ -95,12 +96,12 @@ func TestHandleComputeAllocationCreatedWrongCluster(t *testing.T) {
 		t.Skip("Skipping integration test for compute allocation creation subscription because local SLURM config is not available")
 	}
 
-	apiUrl := os.Getenv("TEST_SLURM_API")
+	apiURL := os.Getenv("TEST_SLURM_API")
 	user := os.Getenv("TEST_SLURM_USER")
 	token := os.Getenv("TEST_SLURM_TOKEN")
 	apiVersion := os.Getenv("TEST_SLURM_API_VERSION")
 
-	client := operations.New(apiUrl, user, token, apiVersion)
+	client := operations.New(apiURL, user, token, apiVersion)
 
 	auditEvents := make([]*models.AuditEvent, 0)
 
@@ -154,8 +155,8 @@ func TestHandleComputeAllocationCreatedWrongCluster(t *testing.T) {
 
 func createAllocationMapping(client *operations.Client, mockCoreService *service.CoreServiceMock, clusterID string, clusterName string,
 	computeAllocationID string, computeAllocationName string,
-	projectID string, allocationMappingId string,
-	allocationResourceId string, partitionName string) error {
+	projectID string, allocationMappingID string,
+	allocationResourceID string, partitionName string) error {
 
 	associationSubscriber := NewAssociationSubscriber(client, nil, mockCoreService, 0, 0)
 
@@ -189,9 +190,9 @@ func createAllocationMapping(client *operations.Client, mockCoreService *service
 	}
 
 	resourceMapping := models.ComputeAllocationResourceMapping{
-		ID:                       allocationMappingId,
+		ID:                       allocationMappingID,
 		ComputeAllocationID:      computeAllocation.ID,
-		ComputeClusterResourceID: allocationResourceId,
+		ComputeClusterResourceID: allocationResourceID,
 		SUAmount:                 10,
 	}
 
@@ -224,12 +225,12 @@ func TestHandleComputeAllocationResourceMappingCreated(t *testing.T) {
 		t.Skip("Skipping integration test for compute allocation creation subscription because local SLURM config is not available")
 	}
 
-	apiUrl := os.Getenv("TEST_SLURM_API")
+	apiURL := os.Getenv("TEST_SLURM_API")
 	user := os.Getenv("TEST_SLURM_USER")
 	token := os.Getenv("TEST_SLURM_TOKEN")
 	apiVersion := os.Getenv("TEST_SLURM_API_VERSION")
 
-	client := operations.New(apiUrl, user, token, apiVersion)
+	client := operations.New(apiURL, user, token, apiVersion)
 
 	clusterID := "cluster-001"
 	clusterName := "artisan"
@@ -237,8 +238,8 @@ func TestHandleComputeAllocationResourceMappingCreated(t *testing.T) {
 	computeAllocationID := "compute-allocation-001"
 	computeAllocationName := "md-allocation"
 	partitionName := "compute"
-	allocationResourceId := "allocation-resource-001"
-	allocationMappingId := "allocation-mapping-001"
+	allocationResourceID := "allocation-resource-001"
+	allocationMappingID := "allocation-mapping-001"
 
 	defer client.DeleteAccount(computeAllocationName)                                      // clean up after test
 	defer client.DeleteAssociation(operations.AssocFilter{Account: computeAllocationName}) // clean up after test
@@ -266,7 +267,7 @@ func TestHandleComputeAllocationResourceMappingCreated(t *testing.T) {
 			return &models.ComputeAllocation{ID: id, Name: computeAllocationName, ComputeClusterID: clusterID}, nil
 		},
 		ListResourceMappingsForAllocationFunc: func(ctx context.Context, allocationID string) ([]models.ComputeAllocationResourceMapping, error) {
-			return []models.ComputeAllocationResourceMapping{{ID: allocationMappingId, ComputeAllocationID: allocationID, ComputeClusterResourceID: allocationResourceId, SUAmount: 10}}, nil
+			return []models.ComputeAllocationResourceMapping{{ID: allocationMappingID, ComputeAllocationID: allocationID, ComputeClusterResourceID: allocationResourceID, SUAmount: 10}}, nil
 		},
 		ListAllAuditEventsFunc: func(ctx context.Context) ([]*models.AuditEvent, error) {
 			return auditEvents, nil
@@ -275,7 +276,7 @@ func TestHandleComputeAllocationResourceMappingCreated(t *testing.T) {
 
 	err := createAllocationMapping(client, mockCoreService, clusterID, clusterName,
 		computeAllocationID, computeAllocationName,
-		projectID, allocationMappingId, allocationResourceId,
+		projectID, allocationMappingID, allocationResourceID,
 		partitionName)
 	if err != nil {
 		t.Fatalf("Failed to create allocation mapping: %v", err)
@@ -294,12 +295,12 @@ func TestHandleComputeAllocationResourceMappingWrongClusterCreated(t *testing.T)
 		t.Skip("Skipping integration test for compute allocation creation subscription because local SLURM config is not available")
 	}
 
-	apiUrl := os.Getenv("TEST_SLURM_API")
+	apiURL := os.Getenv("TEST_SLURM_API")
 	user := os.Getenv("TEST_SLURM_USER")
 	token := os.Getenv("TEST_SLURM_TOKEN")
 	apiVersion := os.Getenv("TEST_SLURM_API_VERSION")
 
-	client := operations.New(apiUrl, user, token, apiVersion)
+	client := operations.New(apiURL, user, token, apiVersion)
 
 	clusterID := "cluster-001"
 	clusterName := "wrong_cluster_name" // this is intentionally wrong to simulate the error case
@@ -307,8 +308,8 @@ func TestHandleComputeAllocationResourceMappingWrongClusterCreated(t *testing.T)
 	computeAllocationID := "compute-allocation-001"
 	computeAllocationName := "md-allocation"
 	partitionName := "compute"
-	allocationResourceId := "allocation-resource-001"
-	allocationMappingId := "allocation-mapping-001"
+	allocationResourceID := "allocation-resource-001"
+	allocationMappingID := "allocation-mapping-001"
 
 	defer client.DeleteAccount(computeAllocationName)                                      // clean up after test
 	defer client.DeleteAssociation(operations.AssocFilter{Account: computeAllocationName}) // clean up after test
@@ -336,7 +337,7 @@ func TestHandleComputeAllocationResourceMappingWrongClusterCreated(t *testing.T)
 			return &models.ComputeAllocation{ID: id, Name: computeAllocationName, ComputeClusterID: clusterID}, nil
 		},
 		ListResourceMappingsForAllocationFunc: func(ctx context.Context, allocationID string) ([]models.ComputeAllocationResourceMapping, error) {
-			return []models.ComputeAllocationResourceMapping{{ID: allocationMappingId, ComputeAllocationID: allocationID, ComputeClusterResourceID: allocationResourceId, SUAmount: 10}}, nil
+			return []models.ComputeAllocationResourceMapping{{ID: allocationMappingID, ComputeAllocationID: allocationID, ComputeClusterResourceID: allocationResourceID, SUAmount: 10}}, nil
 		},
 		ListAllAuditEventsFunc: func(ctx context.Context) ([]*models.AuditEvent, error) {
 			return auditEvents, nil
@@ -345,7 +346,7 @@ func TestHandleComputeAllocationResourceMappingWrongClusterCreated(t *testing.T)
 
 	err := createAllocationMapping(client, mockCoreService, clusterID, clusterName,
 		computeAllocationID, computeAllocationName,
-		projectID, allocationMappingId, allocationResourceId,
+		projectID, allocationMappingID, allocationResourceID,
 		partitionName)
 	if err != nil {
 		expectedErrorMsg := "Expected audit event type 'ComputeAllocationCreationSucceeded', got 'ComputeAllocationCreationFailed'"

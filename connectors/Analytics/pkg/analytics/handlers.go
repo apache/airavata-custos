@@ -159,7 +159,7 @@ func (h *Handlers) getAllocationJobs(w http.ResponseWriter, r *http.Request) {
 	// Members may only see their own records; managers default to everyone and
 	// opt into their own with mine=true.
 	mineOnly := !canManage || q.Get("mine") == "true"
-	page, err := h.svc.AllocationJobsPage(r.Context(), id, caller.UserID, mineOnly, common.AtoiOr(q.Get("limit"), 20), common.AtoiOr(q.Get("offset"), 0))
+	page, err := h.svc.AllocationJobsPage(r.Context(), id, caller.UserID, mineOnly, common.AtoiOr(q.Get("limit"), defaultJobsLimit), common.AtoiOr(q.Get("offset"), 0))
 	if err != nil {
 		common.WriteServiceError(w, err)
 		return

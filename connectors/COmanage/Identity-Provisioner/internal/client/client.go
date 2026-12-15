@@ -32,6 +32,17 @@ import (
 // restAPIVersion is the COmanage REST v1 model version.
 const restAPIVersion = "1.0"
 
+// errorBodyLimit caps the response body quoted in an HTTPError message.
+const errorBodyLimit = 200
+
+// DefaultHTTPTimeout bounds one registry call when Config.HTTPTimeout is unset.
+const DefaultHTTPTimeout = 30 * time.Second
+
+var (
+	// serverErrorRetries counts retries of a 5xx response, after 1s, 2s and 4s.
+	serverErrorRetries = 3
+)
+
 type Config struct {
 	RegistryURL string
 	COID        int
@@ -59,7 +70,7 @@ type Client struct {
 func New(cfg Config) *Client {
 	timeout := cfg.HTTPTimeout
 	if timeout == 0 {
-		timeout = 30 * time.Second
+		timeout = DefaultHTTPTimeout
 	}
 	return &Client{
 		cfg:  cfg,
@@ -79,12 +90,11 @@ func (c *Client) restAPI(path string) string {
 	return c.cfg.RegistryURL + path
 }
 
-// Do issue an authenticated request and retries 5xx with backoff.
+// Do issues an authenticated request and retries 5xx with backoff.
 func (c *Client) Do(method, url string, body []byte) (*http.Response, []byte, error) {
 	resp, respBody, err := c.doOnce(method, url, body, c.cfg.APIKey)
 	if err == nil && resp.StatusCode >= 500 && resp.StatusCode < 600 {
-		// 1s, 2s, 4s
-		for attempt := 1; attempt <= 3; attempt++ {
+		for attempt := 1; attempt <= serverErrorRetries; attempt++ {
 			_ = resp.Body.Close()
 			time.Sleep(time.Duration(1<<uint(attempt-1)) * time.Second)
 			resp, respBody, err = c.doOnce(method, url, body, c.cfg.APIKey)
@@ -135,7 +145,7 @@ type HTTPError struct {
 }
 
 func (e *HTTPError) Error() string {
-	return fmt.Sprintf("comanage %s %s: %d: %s", e.Method, e.URL, e.StatusCode, truncate(e.Body, 200))
+	return fmt.Sprintf("comanage %s %s: %d: %s", e.Method, e.URL, e.StatusCode, truncate(e.Body, errorBodyLimit))
 }
 
 func truncate(s string, n int) string {

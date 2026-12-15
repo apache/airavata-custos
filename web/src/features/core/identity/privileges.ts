@@ -30,27 +30,26 @@ export type PrivilegeRow = {
 type Source = { roleId?: string; kind: ProvenanceKind; label: string };
 
 const UNKNOWN_SOURCE: Source = { kind: "unknown", label: "" };
+const DIRECT_GRANT_SOURCE: Source = { kind: "direct", label: "Direct grant" };
 
 export function buildPrivilegeRows(access: MyAccess): PrivilegeRow[] {
   const sourceByKey = new Map<string, Source>();
-  for (const rwp of access.roles) {
-    const roleId = rwp.role.id;
-    const label = rwp.role.name;
-    for (const key of rwp.privileges) {
+  for (const roleGrant of access.roles) {
+    const roleId = roleGrant.role.id;
+    const label = roleGrant.role.name;
+    for (const key of roleGrant.privileges) {
       if (!sourceByKey.has(key)) sourceByKey.set(key, { roleId, kind: "role", label });
     }
   }
   for (const grant of access.direct) {
     const key = grant.privilege;
     if (key && !sourceByKey.has(key)) {
-      sourceByKey.set(key, { kind: "direct", label: "Direct grant" });
+      sourceByKey.set(key, DIRECT_GRANT_SOURCE);
     }
   }
 
   // Without the admin-gated provenance reads, never claim "Direct grant".
-  const fallback = access.provenance
-    ? { kind: "direct" as const, label: "Direct grant" }
-    : UNKNOWN_SOURCE;
+  const fallback = access.provenance ? DIRECT_GRANT_SOURCE : UNKNOWN_SOURCE;
 
   const rows = new Map<string, PrivilegeRow>();
   for (const key of [...access.privileges].sort()) {

@@ -17,6 +17,7 @@
 
 "use client";
 
+import { MINUTE_MS } from "@/lib/time";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as React from "react";
 import {
@@ -32,12 +33,17 @@ import {
 import type { GenerateCertificateInput } from "./schemas";
 import type { CertificateListParams, CertificateListPaging } from "./types";
 
+const USER_EMAIL_STALE_TIME = 5 * MINUTE_MS;
+const DEFAULT_PAGE_SIZE = 20;
+
 export const signerKeys = {
   all: ["signer-certificates"] as const,
   list: (params: CertificateListParams = {}) => [...signerKeys.all, "list", params] as const,
   detail: (serial: number | string) => [...signerKeys.all, "detail", String(serial)] as const,
-  myList: (params: CertificateListParams = {}) => [...signerKeys.all, "me", "list", params] as const,
-  myDetail: (serial: number | string) => [...signerKeys.all, "me", "detail", String(serial)] as const,
+  myList: (params: CertificateListParams = {}) =>
+    [...signerKeys.all, "me", "list", params] as const,
+  myDetail: (serial: number | string) =>
+    [...signerKeys.all, "me", "detail", String(serial)] as const,
 };
 
 export function useUserEmail(id: string | null): string | undefined {
@@ -46,7 +52,7 @@ export function useUserEmail(id: string | null): string | undefined {
     queryFn: () => getUserEmail(id ?? ""),
     enabled: id !== null,
     retry: false,
-    staleTime: 300_000,
+    staleTime: USER_EMAIL_STALE_TIME,
   });
   return query.data;
 }
@@ -61,7 +67,7 @@ export function useCursorPaging(filters: Omit<CertificateListParams, "limit" | "
     setPagedFilterKey(filterKey);
     setCursors([]);
   }
-  const [pageSize, setPageSize] = React.useState(20);
+  const [pageSize, setPageSize] = React.useState(DEFAULT_PAGE_SIZE);
   const paging = (nextCursor: string | undefined): CertificateListPaging => ({
     page: cursors.length + 1,
     pageSize,
@@ -78,18 +84,11 @@ export function useCursorPaging(filters: Omit<CertificateListParams, "limit" | "
   return { params: { ...filters, limit: pageSize, cursor: cursors.at(-1) }, paging };
 }
 
-const DEFAULTS = {
-  staleTime: 30_000,
-  gcTime: 300_000,
-  refetchOnWindowFocus: false,
-} as const;
-
 export function useCertificates(params: CertificateListParams = {}) {
   return useQuery({
     queryKey: signerKeys.list(params),
     queryFn: () => listCertificates(params),
     placeholderData: keepPreviousData,
-    ...DEFAULTS,
   });
 }
 
@@ -101,7 +100,6 @@ export function useCertificate(serial: number | string | undefined) {
         : [...signerKeys.all, "detail", "none"],
     queryFn: () => getCertificate(serial as number | string),
     enabled: serial !== undefined && serial !== "",
-    ...DEFAULTS,
   });
 }
 
@@ -110,7 +108,6 @@ export function useMyCertificates(params: CertificateListParams = {}) {
     queryKey: signerKeys.myList(params),
     queryFn: () => listMyCertificates(params),
     placeholderData: keepPreviousData,
-    ...DEFAULTS,
   });
 }
 
@@ -118,7 +115,6 @@ export function useMyCertificate(serial: string) {
   return useQuery({
     queryKey: signerKeys.myDetail(serial),
     queryFn: () => getMyCertificate(serial),
-    ...DEFAULTS,
   });
 }
 

@@ -66,7 +66,7 @@ func (s *Service) GrantUserPrivilege(ctx context.Context, userID string, privile
 		if err := s.userPrivileges.Create(ctx, tx, grant); err != nil {
 			return fmt.Errorf("insert privilege grant: %w", err)
 		}
-		return s.writeAuditTx(ctx, tx, "user", privilegeAuditGrant, userID, map[string]any{
+		return s.writeAuditTx(ctx, tx, auditEntityUser, privilegeAuditGrant, userID, map[string]any{
 			"privilege": privilege,
 			"actor_id":  granterID,
 			"reason":    reason,
@@ -118,7 +118,7 @@ func (s *Service) RevokeUserPrivilege(ctx context.Context, userID string, privil
 		if err := s.userPrivileges.Delete(ctx, tx, userID, privilege); err != nil {
 			return fmt.Errorf("delete grant: %w", err)
 		}
-		return s.writeAuditTx(ctx, tx, "user", privilegeAuditRevoke, userID, map[string]any{
+		return s.writeAuditTx(ctx, tx, auditEntityUser, privilegeAuditRevoke, userID, map[string]any{
 			"privilege": privilege,
 			"actor_id":  revokerID,
 			"reason":    reason,

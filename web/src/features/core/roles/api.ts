@@ -44,11 +44,6 @@ export async function getRolePrivileges(roleId: string): Promise<PrivilegeKey[]>
   return detail.privileges;
 }
 
-export async function getRoleMemberCount(roleId: string): Promise<number> {
-  const holders = roleHoldersResponseSchema.parse(await apiFetch(`/roles/${roleId}/holders`));
-  return holders.length;
-}
-
 export async function getRoleHolderIds(roleId: string): Promise<string[]> {
   const holders = roleHoldersResponseSchema.parse(await apiFetch(`/roles/${roleId}/holders`));
   return holders.map((holder) => holder.user_id);

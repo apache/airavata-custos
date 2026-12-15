@@ -54,8 +54,10 @@ import { MergeUsersContainer } from "./MergeUsersContainer";
 import { type AccountStatusFilter, UsersTable, toAccountStatus } from "./UsersTable";
 
 const PAGE_SIZE = 25;
+const DEFAULT_SORT = "-created_at";
 
-// All pages through users; a status pages through cluster accounts in that status, grouped by user.
+// The ALL filter pages through users; a status filter pages through cluster accounts in that
+// status, grouped by user.
 export function UsersTableContainer() {
   const ability = useAbility();
   const canReadUsers = ability.can("read", "User");
@@ -102,7 +104,7 @@ export function UsersTableContainer() {
       setAddError(err instanceof Error ? err.message : "Failed to add user");
     }
   }
-  const sort = params.get("sort") ?? "-created_at";
+  const sort = params.get("sort") ?? DEFAULT_SORT;
   const usersQuery = useUsers({ ...directoryFilter, sort }, { enabled: canReadUsers && !byStatus });
   const accountsQuery = useClusterAccounts(
     { ...directoryFilter, ...(filter === "ALL" ? {} : { approval_status: filter }) },

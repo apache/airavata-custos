@@ -27,11 +27,8 @@ import (
 	"github.com/apache/airavata-custos/internal/connectors/health"
 	"github.com/apache/airavata-custos/internal/tracing"
 	"github.com/apache/airavata-custos/pkg/models"
+	"github.com/apache/airavata-custos/pkg/service"
 )
-
-// DefaultReconcileInterval is how often the sweep runs when the connector
-// config does not set association_reconcile_interval.
-const DefaultReconcileInterval = 5 * time.Minute
 
 // DefaultProvisionGrace holds a just-provisioned account back for one sweep.
 // The stamp means the registry write finished, but the account still has to
@@ -43,13 +40,11 @@ const DefaultProvisionGrace = 30 * time.Second
 // immediate pass so a restart backfills what it missed.
 //
 // The sweep, not the membership event, is what guarantees associations exist.
-// The bus is in-process with no persistence or replay, so a restart or a
-// failed handler loses an event for good and the member cannot submit jobs,
-// silently. Re-declaring every pass makes a lost event cost latency instead.
+// Re-declaring every pass makes a lost or failed event cost latency, not access.
 func (a *AssociationSubscriber) StartReconciler(ctx context.Context) {
 	interval := a.reconcileInterval
 	if interval <= 0 {
-		interval = DefaultReconcileInterval
+		interval = service.ReconcileInterval
 	}
 	slog.Info("Starting SLURM association reconciler", "interval", interval)
 
@@ -77,7 +72,7 @@ func (a *AssociationSubscriber) StartReconciler(ctx context.Context) {
 func (a *AssociationSubscriber) reconcile(ctx context.Context) {
 	ctx, span := tracing.Start(ctx, "slurm.reconcile")
 	defer span.End()
-	sweepCtx, cancel := context.WithTimeout(ctx, reconcileSweepTimeout)
+	sweepCtx, cancel := context.WithTimeout(ctx, service.ReconcileTimeout)
 	defer cancel()
 
 	clusters, err := a.coreService.ListComputeClusters(sweepCtx)

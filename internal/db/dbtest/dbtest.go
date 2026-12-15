@@ -32,6 +32,13 @@ import (
 	"github.com/apache/airavata-custos/pkg/models"
 )
 
+// Connection pool sizes of the shared test database handle.
+var (
+	maxOpenConns = 5
+	maxIdleConns = 2
+)
+
+// Migrations names a connector's migration files and the name its version table is kept under.
 type Migrations struct {
 	FS   fs.FS
 	Dir  string
@@ -44,6 +51,7 @@ var (
 	sharedErr error
 )
 
+// CoreDSN returns the test database DSN from the environment and skips the test when none is set.
 func CoreDSN(t *testing.T) string {
 	t.Helper()
 	dsn := os.Getenv("CORE_TEST_DATABASE_DSN")
@@ -61,7 +69,7 @@ func CoreDSN(t *testing.T) string {
 func Open(t *testing.T, dsn string, connectors ...Migrations) *sqlx.DB {
 	t.Helper()
 	once.Do(func() {
-		database, err := db.Open(db.Config{DSN: dsn, MaxOpenConns: 5, MaxIdleConns: 2})
+		database, err := db.Open(db.Config{DSN: dsn, MaxOpenConns: maxOpenConns, MaxIdleConns: maxIdleConns})
 		if err == nil {
 			err = db.MigrateEmbedded(database)
 		}

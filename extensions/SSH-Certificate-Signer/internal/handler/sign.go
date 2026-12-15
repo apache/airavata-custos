@@ -37,10 +37,6 @@ import (
 
 var principalRegex = regexp.MustCompile(`^[a-z_][a-z0-9_-]{0,31}$`)
 
-// The user_email, user_sub and requested_by columns are VARCHAR(255). The key ID
-// joins two of these with ":", so it always fits its VARCHAR(512) column.
-const maxAttributeLength = 255
-
 type SignRequest struct {
 	Principal         string   `json:"principal"`
 	TTLSeconds        int      `json:"ttl_seconds"`
@@ -276,9 +272,7 @@ func (h *SignHandler) Handle(w http.ResponseWriter, r *http.Request) {
 		GrantedExtensions: grantedExtNames,
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusOK)
-	json.NewEncoder(w).Encode(resp)
+	writeJSON(w, http.StatusOK, resp)
 }
 
 // logRefusal records a turned-down request. Issued certificates are stored, refusals are not.
@@ -290,7 +284,7 @@ func (h *SignHandler) logRefusal(req *SignRequest, code string) {
 // a log line, and ":" could make two key IDs the same.
 func validAttributes(req *SignRequest) bool {
 	for _, value := range []string{req.UserEmail, req.UserSub, req.RequestedBy} {
-		if len(value) > maxAttributeLength || strings.ContainsFunc(value, unicode.IsControl) {
+		if len(value) > maxVarcharLength || strings.ContainsFunc(value, unicode.IsControl) {
 			return false
 		}
 	}
@@ -298,7 +292,7 @@ func validAttributes(req *SignRequest) bool {
 		!strings.Contains(req.UserEmail, ":") && !strings.Contains(req.RequestedBy, ":")
 }
 
-// validSourceAddress validate the ip address that is going be restricted on the certificate
+// validSourceAddress reports whether list is a comma-separated list of plain IP addresses or canonical CIDR blocks.
 func validSourceAddress(list string) bool {
 	for entry := range strings.SplitSeq(list, ",") {
 		if addr, err := netip.ParseAddr(entry); err == nil && addr.Zone() == "" && !addr.Is4In6() {

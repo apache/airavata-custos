@@ -30,7 +30,7 @@ export type StatusBadgeVariant =
   | "warning";
 
 // Flat fill + tinted text; bg-muted for neutral pills so they follow the theme.
-const variantStyles: Record<StatusBadgeVariant, string> = {
+const VARIANT_CLASSES: Record<StatusBadgeVariant, string> = {
   active: "bg-[color:var(--tone-ok-bg)] text-[color:var(--tone-ok-fg)]",
   inactive: "bg-muted text-muted-foreground",
   deleted: "bg-[color:var(--tone-error-bg)] text-[color:var(--tone-error-fg)]",
@@ -63,7 +63,7 @@ export function StatusBadge({ variant, label, className }: StatusBadgeProps) {
     <span
       className={cn(
         "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium",
-        variantStyles[variant],
+        VARIANT_CLASSES[variant],
         className,
       )}
     >

@@ -30,6 +30,11 @@ import (
 	"github.com/apache/airavata-custos/signer/internal/store"
 )
 
+const krlFileMode = 0o644
+
+// revokedSerialGrace keeps a serial in the KRL this long past its expiry, for safety.
+var revokedSerialGrace = time.Hour
+
 type Snapshot struct {
 	Bytes   []byte
 	Version uint64
@@ -84,8 +89,7 @@ func (p *Publisher) Run(ctx context.Context, refresh time.Duration) {
 // Nothing is written when the set is unchanged and the file is still there.
 func (p *Publisher) Publish(ctx context.Context) error {
 	now := time.Now().UTC()
-	// Keep serials an hour past expiry, for safety.
-	serials, err := p.db.ListRevokedSerialsValidAfter(ctx, now.Add(-time.Hour))
+	serials, err := p.db.ListRevokedSerialsValidAfter(ctx, now.Add(-revokedSerialGrace))
 	if err != nil {
 		return err
 	}
@@ -103,7 +107,7 @@ func (p *Publisher) Publish(ctx context.Context) error {
 	b := Build(version, now, serials)
 	// The file is swapped in one step and never truncated. A missing or partial file locks every login out.
 	tmp := p.path + ".tmp"
-	if err := os.WriteFile(tmp, b, 0o644); err != nil {
+	if err := os.WriteFile(tmp, b, krlFileMode); err != nil {
 		return fmt.Errorf("writing KRL: %w", err)
 	}
 	if err := os.Rename(tmp, p.path); err != nil {

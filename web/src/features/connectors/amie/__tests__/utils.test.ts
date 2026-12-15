@@ -16,7 +16,8 @@
 // under the License.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ageHoursOf, formatDate, pluralize } from "../utils";
+import { pluralize } from "@/lib/format";
+import { ageHoursOf, formatDate } from "../utils";
 
 describe("amie utils", () => {
   beforeEach(() => {

@@ -350,7 +350,7 @@ func parsePacketFilter(r *http.Request) (store.PacketListFilter, error) {
 func parseWindow(v string) time.Duration {
 	v = strings.TrimSpace(v)
 	if v == "" {
-		return 30 * 24 * time.Hour
+		return store.DefaultStatsWindow
 	}
 	if strings.HasSuffix(v, "d") {
 		if n, err := strconv.Atoi(strings.TrimSuffix(v, "d")); err == nil && n > 0 {
@@ -360,5 +360,5 @@ func parseWindow(v string) time.Duration {
 	if d, err := time.ParseDuration(v); err == nil && d > 0 {
 		return d
 	}
-	return 30 * 24 * time.Hour
+	return store.DefaultStatsWindow
 }

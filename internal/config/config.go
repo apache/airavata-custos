@@ -30,13 +30,12 @@ import (
 	"github.com/apache/airavata-custos/pkg/models"
 )
 
-// IdentityCacheMaxTTL caps how long the caller resolver may hold a verified
-// identity in process memory.
-const IdentityCacheMaxTTL = 60 * time.Second
-
-// IdentityCacheDefaultTTL is the TTL applied when core.auth.cache_ttl is unset
-// or non-positive.
-const IdentityCacheDefaultTTL = 30 * time.Second
+var (
+	// IdentityCacheDefaultTTL applies when core.auth.cache_ttl is unset or non-positive.
+	IdentityCacheDefaultTTL = 30 * time.Second
+	// IdentityCacheMaxTTL caps how long a verified identity stays in process memory.
+	IdentityCacheMaxTTL = 60 * time.Second
+)
 
 type Config struct {
 	Core       CoreConfig                  `yaml:"core"`

@@ -35,19 +35,30 @@ import (
 	"time"
 )
 
+const (
+	// DefaultTimeout bounds one VMS request.
+	DefaultTimeout = 10 * time.Second
+	// maxErrorBody caps the bytes of a refusal's body quoted in its error.
+	maxErrorBody = 300
+)
+
+var errNotFound = errors.New("vast: not found")
+
+// Client calls one VMS as one tenant's user.
 type Client struct {
 	url, username, password string
 	tenantID                int
 	http                    *http.Client
 }
 
+// New returns a client for the VMS at vmsURL.
 func New(vmsURL, username, password string, tenantID int) *Client {
 	return &Client{
 		url:      strings.TrimSuffix(vmsURL, "/") + "/api/",
 		username: username,
 		password: password,
 		tenantID: tenantID,
-		http:     &http.Client{Timeout: 10 * time.Second},
+		http:     &http.Client{Timeout: DefaultTimeout},
 	}
 }
 
@@ -173,6 +184,7 @@ func (c *Client) DeleteFolder(ctx context.Context, path string) error {
 	return err
 }
 
+// create posts body to path, and counts a refusal as success when exists finds the object.
 func (c *Client) create(ctx context.Context, path string, body map[string]any, exists func(token string) bool) error {
 	token, err := c.login(ctx)
 	if err != nil {
@@ -189,8 +201,6 @@ func (c *Client) login(ctx context.Context) (string, error) {
 	err := c.do(ctx, "", http.MethodPost, "token/", map[string]string{"username": c.username, "password": c.password}, &t)
 	return t.Access, err
 }
-
-var errNotFound = errors.New("vast: not found")
 
 func (c *Client) do(ctx context.Context, token, method, path string, body, out any) error {
 	var rdr io.Reader
@@ -215,7 +225,7 @@ func (c *Client) do(ctx context.Context, token, method, path string, body, out a
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode >= 300 {
-		msg, _ := io.ReadAll(io.LimitReader(resp.Body, 300))
+		msg, _ := io.ReadAll(io.LimitReader(resp.Body, maxErrorBody))
 		err := fmt.Errorf("vast: %s %s: %d: %s", method, path, resp.StatusCode, msg)
 		if resp.StatusCode == http.StatusNotFound {
 			return errors.Join(err, errNotFound)

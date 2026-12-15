@@ -18,6 +18,7 @@
 "use client";
 
 import type { UsageSummary } from "@/generated/analytics/zod.gen";
+import { formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import * as React from "react";
 import {
@@ -25,9 +26,8 @@ import {
   type ResourceSeries,
   buildPeriods,
   buildResourceSeries,
+  formatAmountFull,
   formatCredits,
-  formatCreditsFull,
-  formatDate,
 } from "../lib";
 
 const PLOT_HEIGHT = 160;
@@ -118,7 +118,7 @@ function Bar({
       )}
       style={{ height: plotHeight }}
       role="img"
-      aria-label={`${formatDate(period.label)}${period.isPartial ? " so far" : ""}: ${formatCreditsFull(period.total)} credits`}
+      aria-label={`${formatDate(period.label)}${period.isPartial ? " so far" : ""}: ${formatAmountFull(period.total)} credits`}
     >
       {segments.map((seg, i) => (
         <div
@@ -167,7 +167,7 @@ function BarTooltip({
       </ul>
       <div className="mt-1 flex items-center justify-between border-t border-border pt-1 font-medium">
         <span>Total</span>
-        <span className="tabular-nums">{formatCreditsFull(period.total)}</span>
+        <span className="tabular-nums">{formatAmountFull(period.total)}</span>
       </div>
     </div>
   );

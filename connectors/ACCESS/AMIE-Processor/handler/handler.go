@@ -50,6 +50,15 @@ type AuditService interface {
 
 const amieIdentitySource = "access"
 
+// Success messages of the inform_transaction_complete replies.
+const (
+	transactionCompletedMessage = "Transaction completed successfully by handler."
+	personMergeCompletedMessage = "Person merge completed."
+)
+
+// allocationStatusChangeDiff is the diff type recorded when a project packet flips an allocation's status.
+const allocationStatusChangeDiff = "ALLOCATION_STATUS_CHANGE"
+
 func requireText(val, fieldName string) error {
 	if strings.TrimSpace(val) == "" {
 		return fmt.Errorf("%w: '%s' must not be empty", model.ErrInvalidPacket, fieldName)
@@ -80,21 +89,23 @@ func getBody(packetJSON map[string]any) (map[string]any, error) {
 
 var roleNormalizer = strings.NewReplacer(" ", "", "-", "", "_", "")
 
+// normalizeRole maps an AMIE role to the project role vocabulary; unrecognized roles are MEMBER.
 func normalizeRole(raw string) string {
 	switch strings.ToUpper(roleNormalizer.Replace(raw)) {
 	case "PI":
-		return "PI"
+		return string(models.ProjectRolePI)
 	case "COPI":
-		return "CO_PI"
+		return string(models.ProjectRoleCoPI)
 	case "ALLOCATIONMANAGER":
-		return "ALLOCATION_MANAGER"
+		return string(models.ProjectRoleAllocationManager)
 	default:
-		return "USER"
+		return string(models.ProjectRoleMember)
 	}
 }
 
-func getResourceList(body map[string]any) []string {
-	v, ok := body["ResourceList"]
+// getStringList reads the string items of a packet body array field, or nil.
+func getStringList(body map[string]any, key string) []string {
+	v, ok := body[key]
 	if !ok {
 		return nil
 	}
@@ -102,13 +113,13 @@ func getResourceList(body map[string]any) []string {
 	if !ok {
 		return nil
 	}
-	var result []string
+	var out []string
 	for _, item := range arr {
 		if s, ok := item.(string); ok {
-			result = append(result, s)
+			out = append(out, s)
 		}
 	}
-	return result
+	return out
 }
 
 // ensureUserIdentity is the idempotent upsert used by data_project_create
@@ -291,27 +302,9 @@ func getDate(body map[string]any, key string) (time.Time, error) {
 	if raw == "" {
 		return time.Time{}, fmt.Errorf("'%s' is empty", key)
 	}
-	t, err := time.Parse("2006-01-02", raw)
+	t, err := time.Parse(time.DateOnly, raw)
 	if err != nil {
 		return time.Time{}, fmt.Errorf("'%s' is not a YYYY-MM-DD date: %w", key, err)
 	}
 	return t, nil
-}
-
-func getDNList(body map[string]any) []string {
-	v, ok := body["DnList"]
-	if !ok {
-		return nil
-	}
-	arr, ok := v.([]any)
-	if !ok {
-		return nil
-	}
-	var out []string
-	for _, item := range arr {
-		if s, ok := item.(string); ok {
-			out = append(out, s)
-		}
-	}
-	return out
 }

@@ -24,10 +24,19 @@ import (
 	"fmt"
 	"log/slog"
 
+	"github.com/apache/airavata-custos/internal/db"
 	"github.com/apache/airavata-custos/internal/store"
 	"github.com/apache/airavata-custos/pkg/events"
 	"github.com/apache/airavata-custos/pkg/models"
 	"github.com/jackc/pgx/v5/pgconn"
+)
+
+const (
+	auditEntityUser = "user"
+
+	userAuditEmailChangeRequested = "USER_EMAIL_CHANGE_REQUESTED"
+	userAuditEmailChanged         = "USER_EMAIL_CHANGED"
+	userAuditEmailChangeFailed    = "USER_EMAIL_CHANGE_FAILED"
 )
 
 // CreateUser persists a new user. If user.ID is empty a new UUID is generated.
@@ -230,12 +239,6 @@ func (s *Service) UpdateUserStatus(ctx context.Context, id string, status models
 	return existing, nil
 }
 
-const (
-	userAuditEmailChangeRequested = "USER_EMAIL_CHANGE_REQUESTED"
-	userAuditEmailChanged         = "USER_EMAIL_CHANGED"
-	userAuditEmailChangeFailed    = "USER_EMAIL_CHANGE_FAILED"
-)
-
 // UpdatePendingUserEmail changes the email first sign-in matches on; refused once a sub is bound.
 // The request and a failure are audited in their own transactions, so they outlive a rollback.
 func (s *Service) UpdatePendingUserEmail(ctx context.Context, actorID, id, email string) (*models.User, error) {
@@ -244,7 +247,7 @@ func (s *Service) UpdatePendingUserEmail(ctx context.Context, actorID, id, email
 	}
 	auditCtx := context.WithoutCancel(ctx)
 	audit := func(eventType string, details map[string]any) error {
-		return s.inTx(auditCtx, func(tx *sql.Tx) error { return s.writeAuditTx(auditCtx, tx, "user", eventType, id, details) })
+		return s.inTx(auditCtx, func(tx *sql.Tx) error { return s.writeAuditTx(auditCtx, tx, auditEntityUser, eventType, id, details) })
 	}
 	if err := audit(userAuditEmailChangeRequested, map[string]any{"actor_id": actorID, "email": email}); err != nil {
 		return nil, fmt.Errorf("audit email change request: %w", err)
@@ -260,7 +263,7 @@ func (s *Service) UpdatePendingUserEmail(ctx context.Context, actorID, id, email
 		if err := s.users.Update(ctx, tx, user); err != nil {
 			return err
 		}
-		if err := s.writeAuditTx(ctx, tx, "user", userAuditEmailChanged, id, map[string]any{
+		if err := s.writeAuditTx(ctx, tx, auditEntityUser, userAuditEmailChanged, id, map[string]any{
 			"actor_id": actorID,
 			"from":     previous,
 			"to":       email,
@@ -298,7 +301,7 @@ func (s *Service) DeleteUser(ctx context.Context, id string) error {
 		}
 		return s.users.Delete(ctx, tx, id)
 	}); err != nil {
-		if pgErr := (*pgconn.PgError)(nil); errors.As(err, &pgErr) && pgErr.Code == "23503" {
+		if pgErr := (*pgconn.PgError)(nil); errors.As(err, &pgErr) && pgErr.Code == db.PgForeignKeyViolation {
 			return fmt.Errorf("%w: user %q is referenced by records that must stay", ErrInUse, id)
 		}
 		return fmt.Errorf("delete user: %w", err)

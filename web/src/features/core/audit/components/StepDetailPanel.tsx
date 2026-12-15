@@ -19,6 +19,8 @@
 
 "use client";
 
+import { MAX_DELIVERY_ATTEMPTS } from "@/features/core/events/utils";
+import { pluralize } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { CopyValue } from "@/shared/ui/CopyValue";
 import { buttonVariants } from "@/shared/ui/button";
@@ -28,7 +30,6 @@ import type * as React from "react";
 import type { Step, TraceDelivery } from "../types";
 import type { FlowModel, FlowRow } from "../utils";
 import {
-  MAX_DELIVERY_TRIES,
   deliveryLabel,
   deliveryListStatus,
   errorText,
@@ -240,7 +241,7 @@ function DeliveryBody({ delivery, traceId }: { delivery: TraceDelivery; traceId:
         </Fact>
         <Fact label="Tries">
           <span className="tabular-nums">
-            {delivery.attempts} of {MAX_DELIVERY_TRIES}
+            {delivery.attempts} of {MAX_DELIVERY_ATTEMPTS}
           </span>
         </Fact>
         {delivery.status === "PENDING" && (
@@ -307,8 +308,7 @@ export function StepDetailPanel({ row, model, traceId, className }: StepDetailPa
       <>
         <div className="font-mono text-[13.5px] font-bold text-foreground">{row.eventType}</div>
         <p className="mt-1 text-[13px] text-muted-foreground">
-          Sent to {row.deliveries.length} {row.deliveries.length === 1 ? "connector" : "connectors"}
-          .
+          Sent to {row.deliveries.length} {pluralize("connector", row.deliveries.length)}.
         </p>
         <Section title="Deliveries">
           <ul className="space-y-1.5">

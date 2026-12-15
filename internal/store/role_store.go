@@ -33,6 +33,7 @@ type pgRoleStore struct {
 	db *sqlx.DB
 }
 
+// NewRoleStore returns a PostgreSQL-backed RoleStore.
 func NewRoleStore(db *sqlx.DB) RoleStore {
 	return &pgRoleStore{db: db}
 }

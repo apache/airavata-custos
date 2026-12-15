@@ -219,9 +219,9 @@ func TestFailedDeliveryIsRetriedAfterBackoff(t *testing.T) {
 			if d.Attempts != 1 || d.LastError == nil {
 				t.Fatalf("expected 1 failed attempt with an error, got attempts=%d error=%v", d.Attempts, d.LastError)
 			}
-			// A little under retryBase, since the test itself takes some time.
-			if wait := time.Until(d.NextRunAt); wait < retryBase-5*time.Second || wait > retryBase {
-				t.Fatalf("expected the next run about %v away, got %v", retryBase, wait)
+			// A little under RetryBase, since the test itself takes some time.
+			if wait := time.Until(d.NextRunAt); wait < RetryBase-5*time.Second || wait > RetryBase {
+				t.Fatalf("expected the next run about %v away, got %v", RetryBase, wait)
 			}
 		})
 	}
@@ -239,14 +239,14 @@ func TestDeliveryFailsAtAttemptCap(t *testing.T) {
 	// Jump the row to its last allowed attempt instead of failing it nine times.
 	pending := onlyDelivery(t, bus, models.EventDeliveryPending)
 	if err := db.TxFn(context.Background(), database, func(tx *sql.Tx) error {
-		return bus.store.MarkDeliveryRetry(context.Background(), tx, pending.ID, maxAttempts-1, time.Now().Add(-time.Minute), "still down")
+		return bus.store.MarkDeliveryRetry(context.Background(), tx, pending.ID, MaxAttempts-1, time.Now().Add(-time.Minute), "still down")
 	}); err != nil {
 		t.Fatalf("mark retry: %v", err)
 	}
 	bus.deliverDue(context.Background())
 
-	if d := onlyDelivery(t, bus, models.EventDeliveryFailed); d.Attempts != maxAttempts {
-		t.Fatalf("expected %d attempts, got %d", maxAttempts, d.Attempts)
+	if d := onlyDelivery(t, bus, models.EventDeliveryFailed); d.Attempts != MaxAttempts {
+		t.Fatalf("expected %d attempts, got %d", MaxAttempts, d.Attempts)
 	}
 }
 

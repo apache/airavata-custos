@@ -15,15 +15,13 @@
 // specific language governing permissions and limitations
 // under the License.
 
+import { projectMemberRoleSchema } from "@/features/core/projects/schemas";
 import { zProjectContext } from "@/generated/analytics/zod.gen";
 import { z } from "zod";
 
-export const analyticsRoleSchema = z.enum(["PI", "CO_PI", "ALLOCATION_MANAGER", "MEMBER"]);
-export type AnalyticsRole = z.infer<typeof analyticsRoleSchema>;
-
 // role is null for a project the caller reads only through core:allocations:read.
 export const analyticsContextSchema = zProjectContext.extend({
-  role: analyticsRoleSchema.nullable(),
+  role: projectMemberRoleSchema.nullable(),
 });
 export type AnalyticsContext = z.infer<typeof analyticsContextSchema>;
 

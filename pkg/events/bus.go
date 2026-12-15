@@ -36,6 +36,16 @@ import (
 	"github.com/apache/airavata-custos/pkg/models"
 )
 
+// defaultEventSource is the source of an event published without one on its context.
+const defaultEventSource = "core"
+
+// Subscription is a saved subscription and whether its subscriber is loaded.
+// Not loaded means the connector did not start, so its deliveries stay pending.
+type Subscription struct {
+	models.EventSubscription
+	Loaded bool `json:"loaded"`
+}
+
 // New creates a bus with the existing event subscriptions loaded.
 func New(ctx context.Context, database *sqlx.DB) (*Bus, error) {
 	b := &Bus{
@@ -88,13 +98,6 @@ func (b *Bus) Unsubscribe(ctx context.Context, subscriber string) error {
 	return nil
 }
 
-// Subscription is a saved subscription and whether its subscriber is loaded.
-// Not loaded means the connector did not start, so its deliveries stay pending.
-type Subscription struct {
-	models.EventSubscription
-	Loaded bool `json:"loaded"`
-}
-
 // ListSubscriptions returns every saved subscription with its loaded flag.
 func (b *Bus) ListSubscriptions(ctx context.Context) ([]Subscription, error) {
 	rows, err := b.store.ListSubscriptions(ctx)
@@ -112,7 +115,7 @@ func (b *Bus) ListSubscriptions(ctx context.Context) ([]Subscription, error) {
 // subscribeTyped wraps a handler that takes the payload as T. The payload
 // comes as JSON from a delivery row, or as T or *T from PublishSync.
 func subscribeTyped[T any](b *Bus, subscriber string, topic EventType, handler func(context.Context, T) error) {
-	b.Subscribe(subscriber, topic, func(ctx context.Context, event Event, value interface{}) error {
+	b.Subscribe(subscriber, topic, func(ctx context.Context, event Event, value any) error {
 		switch v := value.(type) {
 		case json.RawMessage:
 			var t T
@@ -152,9 +155,9 @@ func (b *Bus) Publish(ctx context.Context, tx *sql.Tx, topic EventType, payload 
 		return fmt.Errorf("publish %s: %w", topic, err)
 	}
 	source := audit.SourceFromContext(ctx)
-	// FIXME - remove defaulting to 'core' every entry point should put its source
+	// FIXME: drop the default once every entry point sets its source.
 	if source == "" {
-		source = "core"
+		source = defaultEventSource
 	}
 	now := time.Now().UTC()
 	event := &models.Event{
@@ -170,7 +173,6 @@ func (b *Bus) Publish(ctx context.Context, tx *sql.Tx, topic EventType, payload 
 	if err := b.store.CreateEvent(ctx, tx, event); err != nil {
 		return fmt.Errorf("store event: %w", err)
 	}
-	// Create a delivery for each subscriber with a PENDING status
 	for _, name := range subscribers {
 		d := &models.EventDelivery{
 			ID:         uuid.NewString(),
@@ -187,6 +189,7 @@ func (b *Bus) Publish(ctx context.Context, tx *sql.Tx, topic EventType, payload 
 	return nil
 }
 
+// subscribersOf returns the saved subscribers of a topic.
 func (b *Bus) subscribersOf(topic string) []string {
 	b.mu.RLock()
 	defer b.mu.RUnlock()
@@ -210,18 +213,6 @@ func (b *Bus) handlerFor(subscriber, topic string) (EventSubscriberFunc, bool) {
 	return nil, false
 }
 
-// callHandler runs a handler and turns a panic into an error, so a panic
-// counts as a failed attempt like any other.
-func callHandler(ctx context.Context, h EventSubscriberFunc, event Event, payload any) (err error) {
-	defer func() {
-		if r := recover(); r != nil {
-			err = fmt.Errorf("subscriber panic: %v", r)
-			slog.ErrorContext(ctx, "event subscriber panicked", "topic", event.Type, "panic", r, "stack", string(debug.Stack()))
-		}
-	}()
-	return h(ctx, event, payload)
-}
-
 // PublishSync calls the handlers in the caller's goroutine and stores nothing.
 // Use it when the order matters or the caller has to wait. It stops at the
 // first handler error and returns it.
@@ -243,6 +234,19 @@ func (b *Bus) PublishSync(ctx context.Context, topic EventType, payload any) err
 	return nil
 }
 
+// callHandler runs a handler and turns a panic into an error, so a panic
+// counts as a failed attempt like any other.
+func callHandler(ctx context.Context, h EventSubscriberFunc, event Event, payload any) (err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			err = fmt.Errorf("subscriber panic: %v", r)
+			slog.ErrorContext(ctx, "event subscriber panicked", "topic", event.Type, "panic", r, "stack", string(debug.Stack()))
+		}
+	}()
+	return h(ctx, event, payload)
+}
+
+// dispatchSync runs one handler in a span; a panic is recorded and re-raised.
 func dispatchSync(ctx context.Context, h handler, event Event, payload any) error {
 	ctx, span := tracing.Start(ctx, "bus.subscribe:"+string(event.Type))
 	defer span.End()

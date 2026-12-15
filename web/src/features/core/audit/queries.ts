@@ -19,14 +19,15 @@
 
 "use client";
 
+import { MINUTE_MS } from "@/lib/time";
 import { getLastTraceId, subscribeLastTraceId } from "@/shared/api/last-trace-id";
 import { skipToken, useQuery } from "@tanstack/react-query";
 import * as React from "react";
 import { type TraceListFilters, getTrace, listAuditSources, listTraces } from "./api";
 import { useLastTraceContext } from "./components/LastTraceProvider";
 
-const DEFAULT_STALE_TIME = 30_000;
-const DEFAULT_GC_TIME = 5 * 60_000;
+const SOURCES_STALE_TIME = 5 * MINUTE_MS;
+const SOURCES_GC_TIME = 30 * MINUTE_MS;
 
 export const traceKeys = {
   all: ["traces"] as const,
@@ -41,9 +42,6 @@ export function useTraces(filters: TraceListFilters = {}, options?: { enabled?: 
   return useQuery({
     queryKey: traceKeys.list(filters),
     queryFn: () => listTraces(filters),
-    staleTime: DEFAULT_STALE_TIME,
-    gcTime: DEFAULT_GC_TIME,
-    refetchOnWindowFocus: false,
     enabled: options?.enabled ?? true,
   });
 }
@@ -52,9 +50,6 @@ export function useTrace(id: string | undefined) {
   return useQuery({
     queryKey: id ? traceKeys.detail(id) : [...traceKeys.details(), "none"],
     queryFn: id ? () => getTrace(id) : skipToken,
-    staleTime: DEFAULT_STALE_TIME,
-    gcTime: DEFAULT_GC_TIME,
-    refetchOnWindowFocus: false,
   });
 }
 
@@ -62,9 +57,8 @@ export function useAuditSources() {
   return useQuery({
     queryKey: traceKeys.sources(),
     queryFn: listAuditSources,
-    staleTime: 5 * 60_000,
-    gcTime: 30 * 60_000,
-    refetchOnWindowFocus: false,
+    staleTime: SOURCES_STALE_TIME,
+    gcTime: SOURCES_GC_TIME,
   });
 }
 

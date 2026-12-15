@@ -82,15 +82,15 @@ func TestExtractCoPersonID(t *testing.T) {
 
 func TestMergeUnixClusterAccount_PreservesAllKeysAndAppendsBlock(t *testing.T) {
 	block := UnixClusterAccountBlock{
-		UnixClusterId:    1,
+		UnixClusterID:    1,
 		SyncMode:         "M",
 		Status:           "A",
 		Username:         "custos-gthrowa",
-		Uid:              2000016,
+		UID:              2000016,
 		Gecos:            "",
 		LoginShell:       "/bin/bash",
 		HomeDirectory:    "/home/custos-gthrowa",
-		PrimaryCoGroupId: 25,
+		PrimaryCoGroupID: 25,
 	}
 	out, err := mergeUnixClusterAccount([]byte(sampleComposite), block)
 	if err != nil {
@@ -113,7 +113,7 @@ func TestMergeUnixClusterAccount_PreservesAllKeysAndAppendsBlock(t *testing.T) {
 	if err := json.Unmarshal(merged["UnixClusterAccount"], &unix); err != nil {
 		t.Fatalf("decode UnixClusterAccount: %v", err)
 	}
-	if len(unix) != 1 || unix[0].Username != "custos-gthrowa" || unix[0].Uid != 2000016 || unix[0].PrimaryCoGroupId != 25 {
+	if len(unix) != 1 || unix[0].Username != "custos-gthrowa" || unix[0].UID != 2000016 || unix[0].PrimaryCoGroupID != 25 {
 		t.Errorf("unix block: %+v", unix)
 	}
 }

@@ -15,13 +15,26 @@
 // specific language governing permissions and limitations
 // under the License.
 
+import { formatDate, pluralize } from "@/lib/format";
+import { DAY_SECONDS, HOUR_SECONDS, MINUTE_SECONDS } from "@/lib/time";
 import type { StatusBadgeVariant } from "@/shared/ui/StatusBadge";
 import type { Certificate } from "./schemas";
+
+const LIFETIME_PRESETS = [
+  HOUR_SECONDS,
+  2 * HOUR_SECONDS,
+  4 * HOUR_SECONDS,
+  DAY_SECONDS,
+  7 * DAY_SECONDS,
+  30 * DAY_SECONDS,
+];
+export const DEFAULT_SSH_PORT = 22;
+const USER_ACTOR_PREFIX = "user/";
 
 export type CertificateStatus = "active" | "not-yet-valid" | "expired" | "revoked";
 
 export function userIdOf(actor: string | undefined): string | null {
-  return actor?.startsWith("user/") ? actor.slice("user/".length) : null;
+  return actor?.startsWith(USER_ACTOR_PREFIX) ? actor.slice(USER_ACTOR_PREFIX.length) : null;
 }
 
 export const CERTIFICATE_STATUS_LABELS: Record<CertificateStatus, string> = {
@@ -54,20 +67,17 @@ export function formatUnixSeconds(seconds: number): string {
 }
 
 export function formatUnixDate(seconds: number): string {
-  return new Date(seconds * 1000).toLocaleDateString(undefined, {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-  });
+  return formatDate(new Date(seconds * 1000));
 }
 
 // Time left on an active certificate, otherwise its end date. Certificates last at most a day.
 export function formatValidUntil(cert: Certificate, now: Date = new Date()): string {
   if (getCertificateStatus(cert, now) !== "active") return formatUnixDate(cert.valid_before);
-  const left = cert.valid_before - Math.floor(now.getTime() / 1000);
-  if (left < 60) return "in less than a minute";
-  if (left < 3600) return `in ${Math.floor(left / 60)} min`;
-  return `in ${Math.floor(left / 3600)}h ${Math.floor((left % 3600) / 60)}m`;
+  const secondsLeft = cert.valid_before - Math.floor(now.getTime() / 1000);
+  if (secondsLeft < MINUTE_SECONDS) return "in less than a minute";
+  if (secondsLeft < HOUR_SECONDS) return `in ${Math.floor(secondsLeft / MINUTE_SECONDS)} min`;
+  const hours = Math.floor(secondsLeft / HOUR_SECONDS);
+  return `in ${hours}h ${Math.floor((secondsLeft % HOUR_SECONDS) / MINUTE_SECONDS)}m`;
 }
 
 // The standard options a certificate can carry, in display order.
@@ -79,10 +89,6 @@ export const CERTIFICATE_OPTIONS: Array<{ name: string; label: string }> = [
   { name: "permit-user-rc", label: "Run ~/.ssh/rc at login" },
 ];
 
-const HOUR = 3600;
-const DAY = 24 * HOUR;
-const LIFETIME_PRESETS = [HOUR, 2 * HOUR, 4 * HOUR, DAY, 7 * DAY, 30 * DAY];
-
 // The preset lifetimes shorter than the longest the site allows, then the longest.
 export function lifetimeChoices(longest: number): Array<{ seconds: number; label: string }> {
   const seconds = [...LIFETIME_PRESETS.filter((s) => s < longest), longest];
@@ -90,7 +96,7 @@ export function lifetimeChoices(longest: number): Array<{ seconds: number; label
 }
 
 export function sshLoginCommand(principal: string, host: string, port: number): string {
-  return `ssh ${port === 22 ? "" : `-p ${port} `}${principal}@${host}`;
+  return `ssh ${port === DEFAULT_SSH_PORT ? "" : `-p ${port} `}${principal}@${host}`;
 }
 
 export function formatCertificateLifetime(cert: Certificate): string {
@@ -98,12 +104,12 @@ export function formatCertificateLifetime(cert: Certificate): string {
 }
 
 function formatLifetime(seconds: number): string {
-  const days = seconds / DAY;
-  if (Number.isInteger(days) && days > 0) return `${days} day${days === 1 ? "" : "s"}`;
-  const hours = Math.floor(seconds / 3600);
-  const minutes = Math.floor((seconds % 3600) / 60);
-  if (hours > 0 && minutes === 0) return `${hours} hour${hours === 1 ? "" : "s"}`;
+  const days = seconds / DAY_SECONDS;
+  if (Number.isInteger(days) && days > 0) return `${days} ${pluralize("day", days)}`;
+  const hours = Math.floor(seconds / HOUR_SECONDS);
+  const minutes = Math.floor((seconds % HOUR_SECONDS) / MINUTE_SECONDS);
+  if (hours > 0 && minutes === 0) return `${hours} ${pluralize("hour", hours)}`;
   if (hours > 0) return `${hours}h ${minutes}m`;
-  if (minutes > 0) return `${minutes} minute${minutes === 1 ? "" : "s"}`;
+  if (minutes > 0) return `${minutes} ${pluralize("minute", minutes)}`;
   return `${seconds} seconds`;
 }

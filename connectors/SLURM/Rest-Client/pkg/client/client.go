@@ -15,7 +15,7 @@
 // specific language governing permissions and limitations
 // under the License.
 
-// cli/internal/client/client.go
+// Package client calls the slurmrestd REST API.
 package client
 
 import (
@@ -29,6 +29,10 @@ import (
 	"time"
 )
 
+// DefaultTimeout bounds one slurmrestd request.
+const DefaultTimeout = 30 * time.Second
+
+// Client calls slurmrestd as one user with a JWT.
 type Client struct {
 	baseURL    string
 	user       string
@@ -37,16 +41,18 @@ type Client struct {
 	http       *http.Client
 }
 
+// New returns a client for the slurmrestd at baseURL, speaking apiVersion.
 func New(baseURL, user, token, apiVersion string) *Client {
 	return &Client{
 		baseURL:    strings.TrimRight(baseURL, "/"),
 		user:       user,
 		token:      token,
 		apiVersion: apiVersion,
-		http:       &http.Client{Timeout: 30 * time.Second},
+		http:       &http.Client{Timeout: DefaultTimeout},
 	}
 }
 
+// do sends one request and decodes a successful response into out.
 func (c *Client) do(method, path string, body any, out any) (*http.Response, error) {
 	var reqBody io.Reader
 	if body != nil {

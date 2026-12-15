@@ -74,7 +74,7 @@ func (s *Service) GrantRoleToUser(ctx context.Context, userID, roleID, granterID
 		if err := s.userRoles.Create(ctx, tx, assignment); err != nil {
 			return fmt.Errorf("insert role assignment: %w", err)
 		}
-		return s.writeAuditTx(ctx, tx, "role", userRoleAuditGranted, userID, map[string]any{
+		return s.writeAuditTx(ctx, tx, auditEntityRole, userRoleAuditGranted, userID, map[string]any{
 			"actor_id":  granterID,
 			"role_id":   roleID,
 			"role_name": role.Name,
@@ -122,7 +122,7 @@ func (s *Service) RevokeRoleFromUser(ctx context.Context, userID, roleID, revoke
 		if err := s.userRoles.Delete(ctx, tx, userID, roleID); err != nil {
 			return fmt.Errorf("delete role assignment: %w", err)
 		}
-		return s.writeAuditTx(ctx, tx, "role", userRoleAuditRevoked, userID, map[string]any{
+		return s.writeAuditTx(ctx, tx, auditEntityRole, userRoleAuditRevoked, userID, map[string]any{
 			"actor_id":  revokerID,
 			"role_id":   roleID,
 			"role_name": role.Name,
@@ -131,6 +131,7 @@ func (s *Service) RevokeRoleFromUser(ctx context.Context, userID, roleID, revoke
 	})
 }
 
+// ListUserRoles returns the roles assigned to the user.
 func (s *Service) ListUserRoles(ctx context.Context, userID string) ([]models.UserRole, error) {
 	if userID == "" {
 		return nil, fmt.Errorf("%w: user_id is required", ErrInvalidInput)
@@ -138,6 +139,7 @@ func (s *Service) ListUserRoles(ctx context.Context, userID string) ([]models.Us
 	return s.userRoles.ListByUser(ctx, userID)
 }
 
+// ListUserRolesWithPrivileges returns the user's roles with the privileges each carries.
 func (s *Service) ListUserRolesWithPrivileges(ctx context.Context, userID string) ([]store.UserRoleDetail, error) {
 	if userID == "" {
 		return nil, fmt.Errorf("%w: user_id is required", ErrInvalidInput)
@@ -145,6 +147,7 @@ func (s *Service) ListUserRolesWithPrivileges(ctx context.Context, userID string
 	return s.userRoles.ListDetailedByUser(ctx, userID)
 }
 
+// ListRoleHolders returns the assignments of the role.
 func (s *Service) ListRoleHolders(ctx context.Context, roleID string) ([]models.UserRole, error) {
 	if roleID == "" {
 		return nil, fmt.Errorf("%w: role_id is required", ErrInvalidInput)
@@ -201,7 +204,7 @@ func (s *Service) BootstrapSuperAdmin(ctx context.Context, email, source string)
 		if err := s.userRoles.Create(ctx, tx, assignment); err != nil {
 			return fmt.Errorf("insert bootstrap assignment: %w", err)
 		}
-		if err := s.writeAuditTx(ctx, tx, "role", userRoleAuditBootstrap, user.ID, map[string]any{
+		if err := s.writeAuditTx(ctx, tx, auditEntityRole, userRoleAuditBootstrap, user.ID, map[string]any{
 			"role_id":   role.ID,
 			"role_name": role.Name,
 			"source":    source,
@@ -232,7 +235,7 @@ func (s *Service) createBootstrapUser(ctx context.Context, email, source string)
 		if err := s.users.Create(ctx, tx, created); err != nil {
 			return fmt.Errorf("insert bootstrap user: %w", err)
 		}
-		return s.writeAuditTx(ctx, tx, "user", userAuditBootstrapped, created.ID, map[string]any{
+		return s.writeAuditTx(ctx, tx, auditEntityUser, userAuditBootstrapped, created.ID, map[string]any{
 			"email":  email,
 			"source": source,
 		})
@@ -361,6 +364,7 @@ func (s *Service) assertNotLastMetaHolderTx(ctx context.Context, tx *sql.Tx, use
 	return nil
 }
 
+// countUsersHoldingPrivilegeTx counts the users holding key directly or via a role.
 func (s *Service) countUsersHoldingPrivilegeTx(ctx context.Context, tx *sql.Tx, key models.PrivilegeKey) (int, error) {
 	var n int
 	err := tx.QueryRowContext(ctx,

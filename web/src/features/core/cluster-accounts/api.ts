@@ -24,7 +24,7 @@ import {
   zPostComputeClusterUsersByIdApproveResponse,
   zPostComputeClusterUsersByIdDenyResponse,
 } from "@/generated/core/zod.gen";
-import { apiFetch } from "@/shared/api/client";
+import { apiFetch, withQuery } from "@/shared/api/client";
 import type { ClusterAccountListParams } from "./types";
 
 export async function listClusterAccounts(
@@ -37,9 +37,8 @@ export async function listClusterAccounts(
   if (params.identity_source) search.set("identity_source", params.identity_source);
   if (typeof params.limit === "number") search.set("limit", String(params.limit));
   if (typeof params.offset === "number") search.set("offset", String(params.offset));
-  const query = search.toString();
   return zGetComputeClusterUsersResponse.parse(
-    await apiFetch(`/compute-cluster-users${query ? `?${query}` : ""}`),
+    await apiFetch(withQuery("/compute-cluster-users", search)),
   );
 }
 

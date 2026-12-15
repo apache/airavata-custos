@@ -20,6 +20,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { formatNumber } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { ErrorState } from "@/shared/ui/ErrorState";
 import { Spinner } from "@/shared/ui/Loading";
@@ -54,12 +55,12 @@ export type EnableToggleProps = {
   size?: "sm" | "md";
 };
 
-const sizeClasses = {
+const TRACK_SIZE_CLASSES = {
   sm: "h-4 w-7",
   md: "h-5 w-9",
 } as const;
 
-const thumbSizeClasses = {
+const THUMB_SIZE_CLASSES = {
   sm: "size-3",
   md: "size-4",
 } as const;
@@ -78,8 +79,8 @@ export function EnableToggle({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const next = !enabled;
-  const actionLabel = next ? "Enable" : "Disable";
+  const nextEnabled = !enabled;
+  const actionLabel = nextEnabled ? "Enable" : "Disable";
   const actionLabelWithKind = `${actionLabel} ${resource.kind}`;
   const stateLabel = enabled ? "Enabled" : "Disabled";
 
@@ -87,8 +88,8 @@ export function EnableToggle({
     setError(null);
     setSubmitting(true);
     try {
-      await onConfirm(next);
-      toast.success(`${resource.label} ${next ? "enabled" : "disabled"}`);
+      await onConfirm(nextEnabled);
+      toast.success(`${resource.label} ${nextEnabled ? "enabled" : "disabled"}`);
       setOpen(false);
     } catch (err) {
       // Surface the underlying message but never the full Error object — the
@@ -134,13 +135,13 @@ export function EnableToggle({
           aria-hidden="true"
           className={cn(
             "relative inline-flex items-center rounded-full bg-foreground/15",
-            sizeClasses[size],
+            TRACK_SIZE_CLASSES[size],
           )}
         >
           <span
             className={cn(
               "absolute rounded-full bg-background shadow-sm transition-transform",
-              thumbSizeClasses[size],
+              THUMB_SIZE_CLASSES[size],
               enabled ? "translate-x-[calc(100%-2px)]" : "translate-x-[2px]",
             )}
           />
@@ -154,7 +155,7 @@ export function EnableToggle({
               {actionLabel} {resource.label}?
             </DialogTitle>
             <DialogDescription>
-              {next
+              {nextEnabled
                 ? `Re-enabling will allow new allocations to target ${resource.label}.`
                 : `Disabling hides ${resource.label} from new allocation flows. Existing allocations and in-flight jobs continue.`}
             </DialogDescription>
@@ -164,16 +165,16 @@ export function EnableToggle({
             <ul className="grid grid-cols-1 gap-1 rounded-md bg-muted/40 p-3 text-sm sm:grid-cols-3">
               <li>
                 <span className="block text-xs text-muted-foreground">Active allocations</span>
-                <span className="font-medium">{impact.activeAllocations.toLocaleString()}</span>
+                <span className="font-medium">{formatNumber(impact.activeAllocations)}</span>
               </li>
               <li>
                 <span className="block text-xs text-muted-foreground">Active users</span>
-                <span className="font-medium">{impact.activeUsers.toLocaleString()}</span>
+                <span className="font-medium">{formatNumber(impact.activeUsers)}</span>
               </li>
               {typeof impact.inflightJobs === "number" ? (
                 <li>
                   <span className="block text-xs text-muted-foreground">In-flight jobs</span>
-                  <span className="font-medium">{impact.inflightJobs.toLocaleString()}</span>
+                  <span className="font-medium">{formatNumber(impact.inflightJobs)}</span>
                 </li>
               ) : null}
             </ul>

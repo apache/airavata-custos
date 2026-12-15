@@ -27,12 +27,16 @@ import {
   useRetryPacket,
 } from "@/features/connectors/amie/queries";
 import type { Packet } from "@/features/connectors/amie/types";
-import { pluralize } from "@/features/connectors/amie/utils";
+import { MIN_REASON_LENGTH } from "@/features/connectors/amie/schemas";
+import { pluralize } from "@/lib/format";
+import { DAY_MS } from "@/lib/time";
 import * as React from "react";
 import { toast } from "sonner";
 
+const FAILED_PACKETS_LIMIT = 100;
+
 function failedOver24h(rows: Packet[]): number {
-  const cutoff = Date.now() - 24 * 60 * 60 * 1000;
+  const cutoff = Date.now() - DAY_MS;
   return rows.filter((r) => {
     const t = Date.parse(r.received_at);
     return !Number.isNaN(t) && t < cutoff;
@@ -40,7 +44,7 @@ function failedOver24h(rows: Packet[]): number {
 }
 
 export function FailedQueueContainer() {
-  const failedQuery = usePackets({ status: "FAILED", limit: 100 });
+  const failedQuery = usePackets({ status: "FAILED", limit: FAILED_PACKETS_LIMIT });
   const rows = failedQuery.data?.packets ?? [];
   const total = failedQuery.data?.total ?? 0;
 
@@ -63,7 +67,7 @@ export function FailedQueueContainer() {
 
   async function handleResolveRow(packet: Packet) {
     const reason = window.prompt(`Resolve ${packet.amie_id} — reason?`);
-    if (!reason || reason.trim().length < 3) return;
+    if (!reason || reason.trim().length < MIN_REASON_LENGTH) return;
     try {
       await resolveMutation.mutateAsync({ id: packet.id, reason: reason.trim() });
       toast.success(`Resolved ${packet.amie_id}`);

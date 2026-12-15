@@ -24,6 +24,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/golang-migrate/migrate/v4"
+	_ "github.com/golang-migrate/migrate/v4/database/pgx/v5"
+	_ "github.com/golang-migrate/migrate/v4/source/file"
+
 	"github.com/apache/airavata-custos/signer/internal/audit"
 	"github.com/apache/airavata-custos/signer/internal/cert"
 	"github.com/apache/airavata-custos/signer/internal/config"
@@ -35,10 +39,9 @@ import (
 	"github.com/apache/airavata-custos/signer/internal/store"
 	"github.com/apache/airavata-custos/signer/internal/validation"
 	"github.com/apache/airavata-custos/signer/internal/vault"
-	"github.com/golang-migrate/migrate/v4"
-	_ "github.com/golang-migrate/migrate/v4/database/pgx/v5"
-	_ "github.com/golang-migrate/migrate/v4/source/file"
 )
+
+const defaultConfigPath = "config.yaml"
 
 const usage = `Custos Signer Service - SSH certificate signing service.
 
@@ -62,7 +65,7 @@ func main() {
 		args = args[1:]
 	}
 
-	configPath := "config.yaml"
+	configPath := defaultConfigPath
 	autoMigrate := false
 	for i := 0; i < len(args); i++ {
 		switch args[i] {
@@ -102,12 +105,11 @@ func main() {
 	}
 }
 
-// Applies pending migrations and exits.
-// Invoked by the "migrate" subcommand and also reused by --auto-migrate in serve mode.
+// runMigrate applies pending migrations, for the migrate command and --auto-migrate.
 func runMigrate(cfg *config.Config, logger *slog.Logger) {
-	dsn := fmt.Sprintf("pgx5://%s:%s@%s:%d/%s?sslmode=disable",
+	dsn := fmt.Sprintf("pgx5://%s:%s@%s:%d/%s?sslmode=%s",
 		cfg.Database.Username, cfg.Database.Password,
-		cfg.Database.Host, cfg.Database.Port, cfg.Database.Name)
+		cfg.Database.Host, cfg.Database.Port, cfg.Database.Name, store.SSLMode)
 	m, err := migrate.New("file://migrations", dsn)
 	if err != nil {
 		logger.Error("failed to create migrate instance", "error", err)
@@ -125,6 +127,7 @@ func runMigrate(cfg *config.Config, logger *slog.Logger) {
 	}
 }
 
+// runServer serves the signer API until the server fails.
 func runServer(cfg *config.Config, logger *slog.Logger, autoMigrate bool) {
 	if err := cfg.Validate(); err != nil {
 		logger.Error("invalid configuration", "error", err)
@@ -236,6 +239,7 @@ func loadCA(ctx context.Context, vaultClient *vault.Client, createIfMissing bool
 	return cert.CAFingerprint(kp.PublicKey)
 }
 
+// setupLogger builds the logger cfg's level and format ask for.
 func setupLogger(cfg config.LoggingConfig) *slog.Logger {
 	var level slog.Level
 	switch strings.ToLower(cfg.Level) {

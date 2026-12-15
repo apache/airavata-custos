@@ -27,7 +27,9 @@ import {
   useRoleDetails,
   useUpdateUserRoles,
 } from "@/features/core/users/queries";
+import { firstLastName } from "@/features/core/users/schemas";
 import type { ComputeAllocationMembership, Role } from "@/generated/core/zod.gen";
+import { formatMediumDate } from "@/lib/format";
 import { SideDrawer } from "@/shared/ui/SideDrawer";
 import { StatusIcon } from "@/shared/ui/StatusIcon";
 import { Badge } from "@/shared/ui/badge";
@@ -43,13 +45,13 @@ import { RoleAssignMenu } from "./RoleAssignMenu";
 import { UserStatusBadge } from "./UserStatusBadge";
 import { identitySourceIcon, identitySourceLabel } from "./identities";
 
-const HEADING = "mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground";
+const HEADING_CLASS = "mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground";
 
 function formatDate(iso: string | null | undefined): string {
-  return iso ? new Date(iso).toLocaleDateString(undefined, { dateStyle: "medium" }) : "";
+  return iso ? formatMediumDate(iso) : "";
 }
 
-const CELL = "py-2 pr-3";
+const CELL_CLASS = "py-2 pr-3";
 
 // Headers stay visible when empty, so the reader always sees what the columns hold.
 function DrawerTable({
@@ -84,7 +86,7 @@ function MembershipRow({ membership }: { membership: ComputeAllocationMembership
   const active = membership.membership_status === "ACTIVE";
   return (
     <tr className="border-t border-border/60">
-      <td className={CELL}>
+      <td className={CELL_CLASS}>
         <span className="inline-flex items-center gap-2">
           <StatusIcon
             icon={Server}
@@ -99,8 +101,8 @@ function MembershipRow({ membership }: { membership: ComputeAllocationMembership
           </Link>
         </span>
       </td>
-      <td className={CELL}>{formatDate(membership.start_time)}</td>
-      <td className={CELL}>{formatDate(membership.end_time)}</td>
+      <td className={CELL_CLASS}>{formatDate(membership.start_time)}</td>
+      <td className={CELL_CLASS}>{formatDate(membership.end_time)}</td>
     </tr>
   );
 }
@@ -183,7 +185,7 @@ export function PermissionsDrawer({
           onClose();
         }
       }}
-      title={user ? [user.first_name, user.last_name].filter(Boolean).join(" ") : undefined}
+      title={user ? firstLastName(user) : undefined}
       description={user?.email}
       width="lg"
       modal={false}
@@ -192,7 +194,7 @@ export function PermissionsDrawer({
       {user ? (
         <div className="space-y-5">
           <section>
-            <h3 className={HEADING}>Details</h3>
+            <h3 className={HEADING_CLASS}>Details</h3>
             <dl className="grid grid-cols-[max-content_1fr] items-center gap-x-4 gap-y-2 text-sm">
               {user.status === "PENDING" ? (
                 <PendingEmailField key={user.id} userId={user.id} email={user.email} />
@@ -210,7 +212,7 @@ export function PermissionsDrawer({
 
           {clusterAccounts ? (
             <section>
-              <h3 className={HEADING}>Cluster accounts</h3>
+              <h3 className={HEADING_CLASS}>Cluster accounts</h3>
               <DrawerTable
                 headers={["Cluster", "Username", "Created on", ""]}
                 empty={clusterAccounts.clusters.length === 0 ? "No clusters" : null}
@@ -219,13 +221,13 @@ export function PermissionsDrawer({
                   const account = accounts.find((a) => a.compute_cluster_id === cluster.id);
                   return (
                     <tr key={cluster.id} className="border-t border-border/60">
-                      <td className={CELL}>
+                      <td className={CELL_CLASS}>
                         <ClusterAccountBadge name={cluster.name} account={account} />
                       </td>
-                      <td className={`${CELL} font-mono text-xs`}>
+                      <td className={`${CELL_CLASS} font-mono text-xs`}>
                         {account?.local_username ?? "—"}
                       </td>
-                      <td className={CELL}>{formatDate(account?.provisioned_at) || "—"}</td>
+                      <td className={CELL_CLASS}>{formatDate(account?.provisioned_at) || "—"}</td>
                       <td className="py-2 text-right">
                         {account ? (
                           <ClusterAccountDecisions
@@ -244,7 +246,7 @@ export function PermissionsDrawer({
 
           {canReadAllocations ? (
             <section>
-              <h3 className={HEADING}>Allocations</h3>
+              <h3 className={HEADING_CLASS}>Allocations</h3>
               <DrawerTable
                 headers={["Allocation", "Created on", "Valid until"]}
                 empty={

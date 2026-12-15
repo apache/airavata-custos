@@ -71,8 +71,8 @@ func (s *pgComputeAllocationMembershipStore) FindByID(ctx context.Context, id st
 }
 
 func (s *pgComputeAllocationMembershipStore) FindByIDTx(ctx context.Context, tx *sql.Tx, id string) (*models.ComputeAllocationMembership, error) {
-	var r models.ComputeAllocationMembership
-	err := (&sqlx.Tx{Tx: tx, Mapper: s.db.Mapper}).GetContext(ctx, &r,
+	var m models.ComputeAllocationMembership
+	err := (&sqlx.Tx{Tx: tx, Mapper: s.db.Mapper}).GetContext(ctx, &m,
 		`SELECT `+computeAllocationMembershipColumns+` FROM compute_allocation_memberships WHERE id = $1 FOR UPDATE`, id)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
@@ -80,7 +80,7 @@ func (s *pgComputeAllocationMembershipStore) FindByIDTx(ctx context.Context, tx 
 	if err != nil {
 		return nil, err
 	}
-	return &r, nil
+	return &m, nil
 }
 
 func (s *pgComputeAllocationMembershipStore) FindByPair(ctx context.Context, allocationID, userID string) (*models.ComputeAllocationMembership, error) {
