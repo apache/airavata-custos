@@ -40,8 +40,8 @@ const (
 )
 
 // baseDataProjectCreateBody returns a fully populated data_project_create
-// body. AMIE ships GlobalID and DnList in this packet; the handler reads
-// GlobalID (not PersonID) to find the local user.
+// body. PersonID is not a Custos user id here, so the handler falls back to
+// GlobalID to find the local user.
 func baseDataProjectCreateBody() map[string]any {
 	return map[string]any{
 		"PersonID":  "site-pi-001",
@@ -187,6 +187,31 @@ func TestDataProjectCreate_HappyPath(t *testing.T) {
 	}
 	if _, ok := reply["Message"]; !ok {
 		t.Errorf("reply.Message: missing; required by reply contract")
+	}
+}
+
+// TestDataProjectCreate_ByPersonID asserts that a packet without GlobalID,
+// as ACCESS sends it, resolves the PI by PersonID (the Custos user id).
+func TestDataProjectCreate_ByPersonID(t *testing.T) {
+	database := setupTestDB(t)
+
+	userID := seedPIWithIdentity(t, database, "bl-pi-001")
+	body := baseDataProjectCreateBody()
+	delete(body, "GlobalID")
+	body["PersonID"] = userID
+	pkt := insertPacket(t, database, "data_project_create", body)
+
+	amie := &fakeAmieClient{}
+	h, _ := newDataProjectCreateHandlerForTest(database, amie)
+
+	if err := runHandlerInTx(t, database, func(ctx context.Context, tx *sql.Tx) error {
+		return h.Handle(ctx, tx, map[string]any{"type": pkt.Type, "body": body}, pkt, "")
+	}); err != nil {
+		t.Fatalf("Handle returned error: %v", err)
+	}
+
+	if got, want := countDNsForUser(t, database, userID), 3; got != want {
+		t.Errorf("amie_user_dns for PI: got %d, want %d", got, want)
 	}
 }
 

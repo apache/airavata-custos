@@ -111,6 +111,16 @@ func getResourceList(body map[string]any) []string {
 	return result
 }
 
+// resolvePerson finds a user by PersonID (the Custos user id sent in
+// notify_account_create and notify_project_create), else by GlobalID.
+func resolvePerson(ctx context.Context, svc *service.Service, personID, globalID string) (*models.User, error) {
+	user, err := svc.GetUser(ctx, personID)
+	if errors.Is(err, service.ErrNotFound) && globalID != "" {
+		return svc.GetUserByUserIdentity(ctx, amieIdentitySource, globalID)
+	}
+	return user, err
+}
+
 // ensureUserIdentity is the idempotent upsert used by data_project_create
 // and data_account_create. It is a no-op when the user already has an AMIE
 // UserIdentity row for this globalID; creates one otherwise. Pre-existing

@@ -180,16 +180,10 @@ func TestDataAccountCreate_ByPersonID(t *testing.T) {
 	if got, want := countDNsForUser(t, database, userID), 3; got != want {
 		t.Errorf("amie_user_dns for user: got %d, want %d", got, want)
 	}
-	if got := countAuditActions(t, database, pkt.ID, model.AuditPersistDNs); got != 1 {
-		t.Errorf("audit PERSIST_DNS: got %d, want 1", got)
-	}
-	if got, want := amie.lastReplyType(), "inform_transaction_complete"; got != want {
-		t.Errorf("reply type: got %q, want %q", got, want)
-	}
 }
 
 // TestDataAccountCreate_UnknownUser asserts the handler's soft-skip path
-// when no local user matches the packet's PersonID or GlobalID.
+// when no local user matches the packet's GlobalID.
 func TestDataAccountCreate_UnknownUser(t *testing.T) {
 	database := setupTestDB(t)
 

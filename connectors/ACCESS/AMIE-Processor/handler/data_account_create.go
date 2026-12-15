@@ -66,13 +66,9 @@ func (h *DataAccountCreateHandler) Handle(ctx context.Context, tx *sql.Tx, packe
 	if err := requireText(personID, "PersonID"); err != nil {
 		return err
 	}
-	// PersonID is the Custos user id; GlobalID is an optional fallback.
 	personGlobalID := getString(body, "GlobalID")
 
-	user, err := h.svc.GetUser(ctx, personID)
-	if errors.Is(err, service.ErrNotFound) && personGlobalID != "" {
-		user, err = h.svc.GetUserByUserIdentity(ctx, amieIdentitySource, personGlobalID)
-	}
+	user, err := resolvePerson(ctx, h.svc, personID, personGlobalID)
 	if err != nil {
 		if errors.Is(err, service.ErrNotFound) {
 			slog.WarnContext(ctx, "data_account_create: user not found for AMIE PersonID; skipping DN persistence and UserIdentity upsert",
