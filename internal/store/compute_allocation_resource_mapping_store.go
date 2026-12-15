@@ -55,6 +55,22 @@ func (s *pgComputeAllocationResourceMappingStore) FindByPair(ctx context.Context
 	return &m, nil
 }
 
+func (s *pgComputeAllocationResourceMappingStore) FindByPairTx(ctx context.Context, tx *sql.Tx, allocationID, resourceID string) (*models.ComputeAllocationResourceMapping, error) {
+	var m models.ComputeAllocationResourceMapping
+	err := (&sqlx.Tx{Tx: tx, Mapper: s.db.Mapper}).GetContext(ctx, &m,
+		`SELECT `+computeAllocationResourceMappingColumns+`
+		 FROM compute_allocation_resource_mappings
+		 WHERE compute_allocation_id = $1 AND compute_cluster_resource_id = $2`,
+		allocationID, resourceID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &m, nil
+}
+
 func (s *pgComputeAllocationResourceMappingStore) FindByAllocation(ctx context.Context, allocationID string) ([]models.ComputeAllocationResourceMapping, error) {
 	var mappings []models.ComputeAllocationResourceMapping
 	err := s.db.SelectContext(ctx, &mappings,

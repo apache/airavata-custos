@@ -86,6 +86,16 @@ func (s *pgComputeAllocationStore) FindByCluster(ctx context.Context, clusterID 
 	return allocs, nil
 }
 
+func (s *pgComputeAllocationStore) FindByClusterTx(ctx context.Context, tx *sql.Tx, clusterID string) ([]models.ComputeAllocation, error) {
+	var allocs []models.ComputeAllocation
+	err := (&sqlx.Tx{Tx: tx, Mapper: s.db.Mapper}).SelectContext(ctx, &allocs,
+		`SELECT `+computeAllocationColumns+` FROM compute_allocations WHERE compute_cluster_id = $1`, clusterID)
+	if err != nil {
+		return nil, err
+	}
+	return allocs, nil
+}
+
 func (s *pgComputeAllocationStore) Create(ctx context.Context, tx *sql.Tx, a *models.ComputeAllocation) error {
 	_, err := tx.ExecContext(ctx,
 		`INSERT INTO compute_allocations (`+computeAllocationColumns+`)

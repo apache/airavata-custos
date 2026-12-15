@@ -49,6 +49,19 @@ func (s *pgComputeClusterStore) FindByID(ctx context.Context, id string) (*model
 	return &c, nil
 }
 
+func (s *pgComputeClusterStore) FindByIDTx(ctx context.Context, tx *sql.Tx, id string) (*models.ComputeCluster, error) {
+	var c models.ComputeCluster
+	err := (&sqlx.Tx{Tx: tx, Mapper: s.db.Mapper}).GetContext(ctx, &c,
+		`SELECT id, name FROM compute_clusters WHERE id = $1`, id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &c, nil
+}
+
 func (s *pgComputeClusterStore) FindByName(ctx context.Context, name string) (*models.ComputeCluster, error) {
 	var c models.ComputeCluster
 	err := s.db.GetContext(ctx, &c,

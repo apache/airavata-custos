@@ -659,5 +659,71 @@ func TestRequestProjectCreate_AttachesEveryAliasedResource(t *testing.T) {
 	}
 }
 
+// Make sure a repeat packet attaches a missing resource and creates a missing
+// PI membership inside the packet tx, which holds a lock on the allocation row.
+func TestRequestProjectCreate_RepeatCompletesAllocation(t *testing.T) {
+	database := setupTestDB(t)
+	svc := newTestCoreService(database)
+	h := NewRequestProjectCreateHandler(svc, testClusterID, &fakeAmieClient{}, newTestAuditService(database), nil)
+
+	first := baseRPCBody()
+	firstPkt := insertPacket(t, database, "request_project_create", first)
+	if err := runHandlerInTx(t, database, func(ctx context.Context, tx *sql.Tx) error {
+		return h.Handle(ctx, tx, map[string]any{"type": firstPkt.Type, "body": first}, firstPkt, "")
+	}); err != nil {
+		t.Fatalf("first Handle: %v", err)
+	}
+	if _, err := svc.CreateComputeClusterResource(context.Background(), &models.ComputeClusterResource{
+		Name: "compute.access-ci.org", ResourceType: "slurm", ComputeClusterID: testClusterID,
+	}); err != nil {
+		t.Fatalf("seed catalog resource: %v", err)
+	}
+	// As left by a first delivery before allocations were created in the packet tx.
+	if _, err := database.Exec("DELETE FROM compute_allocation_memberships"); err != nil {
+		t.Fatalf("delete membership: %v", err)
+	}
+
+	second := baseRPCBody()
+	second["AllocationType"] = "supplement"
+	secondPkt := insertPacket(t, database, "request_project_create", second)
+	if err := runHandlerInTx(t, database, func(ctx context.Context, tx *sql.Tx) error {
+		return h.Handle(ctx, tx, map[string]any{"type": secondPkt.Type, "body": second}, secondPkt, "")
+	}); err != nil {
+		t.Fatalf("second Handle: %v", err)
+	}
+	for _, table := range []string{"compute_allocation_resource_mappings", "compute_allocation_memberships"} {
+		if got := countRows(t, database, table); got != 1 {
+			t.Errorf("%s: got %d, want 1", table, got)
+		}
+	}
+}
+
+// Make sure a retried first delivery grants its SUs once, when the first try
+// failed after creating the allocation.
+func TestRequestProjectCreate_RetryAfterFailureGrantsOnce(t *testing.T) {
+	database := setupTestDB(t)
+	amie := &fakeAmieClient{FailWith: errors.New("simulated AMIE outage")}
+	h := NewRequestProjectCreateHandler(newTestCoreService(database), testClusterID, amie, newTestAuditService(database), nil)
+
+	body := baseRPCBody()
+	pkt := insertPacket(t, database, "request_project_create", body)
+	handle := func() error {
+		return runHandlerInTx(t, database, func(ctx context.Context, tx *sql.Tx) error {
+			return h.Handle(ctx, tx, map[string]any{"type": pkt.Type, "body": body}, pkt, "")
+		})
+	}
+	if err := handle(); err == nil {
+		t.Fatal("first Handle: expected the reply failure")
+	}
+	amie.FailWith = nil
+	if err := handle(); err != nil {
+		t.Fatalf("retry Handle: %v", err)
+	}
+
+	if got := allocationAfter(t, database); got.InitialSUAmount != 1000 {
+		t.Errorf("initial_su_amount: got %g, want 1000", got.InitialSUAmount)
+	}
+}
+
 // silence unused-import false positives when only some tests reference these.
 var _ = model.AuditCreatePerson

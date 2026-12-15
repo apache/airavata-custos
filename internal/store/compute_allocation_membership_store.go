@@ -98,6 +98,21 @@ func (s *pgComputeAllocationMembershipStore) FindByPair(ctx context.Context, all
 	return &m, nil
 }
 
+func (s *pgComputeAllocationMembershipStore) FindByPairTx(ctx context.Context, tx *sql.Tx, allocationID, userID string) (*models.ComputeAllocationMembership, error) {
+	var m models.ComputeAllocationMembership
+	err := (&sqlx.Tx{Tx: tx, Mapper: s.db.Mapper}).GetContext(ctx, &m,
+		`SELECT `+computeAllocationMembershipColumns+`
+		 FROM compute_allocation_memberships
+		 WHERE compute_allocation_id = $1 AND user_id = $2`, allocationID, userID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &m, nil
+}
+
 func (s *pgComputeAllocationMembershipStore) FindByUser(ctx context.Context, userID string) ([]models.ComputeAllocationMembership, error) {
 	var rows []models.ComputeAllocationMembership
 	err := s.db.SelectContext(ctx, &rows,

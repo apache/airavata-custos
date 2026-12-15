@@ -22,6 +22,7 @@ import (
 	"database/sql"
 	"fmt"
 
+	"github.com/apache/airavata-custos/internal/store"
 	"github.com/apache/airavata-custos/pkg/events"
 	"github.com/apache/airavata-custos/pkg/models"
 )
@@ -31,7 +32,15 @@ import (
 // the allocation. Both entities must already exist. The link is idempotent —
 // if the same (allocation, resource) pair is already linked, ErrAlreadyExists
 // is returned.
-func (s *Service) AttachResourceToAllocation(ctx context.Context, allocationID, resourceID string, suAmount int64) (*models.ComputeAllocationResourceMapping, error) {
+func (s *Service) AttachResourceToAllocation(ctx context.Context, allocationID, resourceID string, suAmount int64) (mapping *models.ComputeAllocationResourceMapping, err error) {
+	err = s.inTx(ctx, func(tx *sql.Tx) (err error) {
+		mapping, err = s.AttachResourceToAllocationTx(ctx, tx, allocationID, resourceID, suAmount)
+		return
+	})
+	return
+}
+
+func (s *Service) AttachResourceToAllocationTx(ctx context.Context, tx *sql.Tx, allocationID, resourceID string, suAmount int64) (*models.ComputeAllocationResourceMapping, error) {
 	if allocationID == "" {
 		return nil, fmt.Errorf("%w: compute_allocation_id is required", ErrInvalidInput)
 	}
@@ -42,19 +51,19 @@ func (s *Service) AttachResourceToAllocation(ctx context.Context, allocationID, 
 		return nil, fmt.Errorf("%w: su_amount must be non-negative", ErrInvalidInput)
 	}
 
-	if alloc, err := s.allocs.FindByID(ctx, allocationID); err != nil {
+	if alloc, err := s.allocs.FindByIDTx(ctx, tx, allocationID, store.NoLock); err != nil {
 		return nil, fmt.Errorf("lookup compute allocation: %w", err)
 	} else if alloc == nil {
 		return nil, fmt.Errorf("%w: compute allocation %q not found", ErrInvalidInput, allocationID)
 	}
 
-	if res, err := s.resources.FindByID(ctx, resourceID); err != nil {
+	if res, err := s.resources.FindByIDTx(ctx, tx, resourceID); err != nil {
 		return nil, fmt.Errorf("lookup compute cluster resource: %w", err)
 	} else if res == nil {
 		return nil, fmt.Errorf("%w: compute cluster resource %q not found", ErrInvalidInput, resourceID)
 	}
 
-	if existing, err := s.resourceMappings.FindByPair(ctx, allocationID, resourceID); err != nil {
+	if existing, err := s.resourceMappings.FindByPairTx(ctx, tx, allocationID, resourceID); err != nil {
 		return nil, fmt.Errorf("lookup mapping: %w", err)
 	} else if existing != nil {
 		return nil, fmt.Errorf("%w: resource %q already attached to allocation %q", ErrAlreadyExists, resourceID, allocationID)
@@ -66,12 +75,12 @@ func (s *Service) AttachResourceToAllocation(ctx context.Context, allocationID, 
 		ComputeClusterResourceID: resourceID,
 		SUAmount:                 suAmount,
 	}
-	if err := s.inTx(ctx, func(tx *sql.Tx) error {
+	if err := func() error {
 		if err := s.resourceMappings.Create(ctx, tx, mapping); err != nil {
 			return err
 		}
 		return s.eventBus.Publish(ctx, tx, events.ComputeAllocationResourceMappingCreateEvent, mapping)
-	}); err != nil {
+	}(); err != nil {
 		return nil, fmt.Errorf("attach resource to allocation: %w", err)
 	}
 	return mapping, nil

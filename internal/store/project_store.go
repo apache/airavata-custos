@@ -86,10 +86,10 @@ func (s *pgProjectStore) FindByID(ctx context.Context, id string) (*models.Proje
 	return &p, nil
 }
 
-func (s *pgProjectStore) FindByIDTx(ctx context.Context, tx *sql.Tx, id string) (*models.Project, error) {
+func (s *pgProjectStore) FindByIDTx(ctx context.Context, tx *sql.Tx, id string, lock RowLock) (*models.Project, error) {
 	var r models.Project
 	err := (&sqlx.Tx{Tx: tx, Mapper: s.db.Mapper}).GetContext(ctx, &r,
-		`SELECT `+projectColumns+` FROM projects WHERE id = $1 `+string(NoKeyUpdateLock), id)
+		`SELECT `+projectColumns+` FROM projects WHERE id = $1 `+string(lock), id)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}

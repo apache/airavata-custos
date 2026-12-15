@@ -62,7 +62,15 @@ func (s *Service) AllocationRoleForUser(ctx context.Context, allocationID, userI
 // CreateComputeAllocation persists a new compute allocation. The referenced
 // project and compute cluster must already exist. If alloc.ID is empty a new
 // UUID is generated; if Status is empty it defaults to ACTIVE.
-func (s *Service) CreateComputeAllocation(ctx context.Context, alloc *models.ComputeAllocation) (*models.ComputeAllocation, error) {
+func (s *Service) CreateComputeAllocation(ctx context.Context, alloc *models.ComputeAllocation) (created *models.ComputeAllocation, err error) {
+	err = s.inTx(ctx, func(tx *sql.Tx) (err error) {
+		created, err = s.CreateComputeAllocationTx(ctx, tx, alloc)
+		return
+	})
+	return
+}
+
+func (s *Service) CreateComputeAllocationTx(ctx context.Context, tx *sql.Tx, alloc *models.ComputeAllocation) (*models.ComputeAllocation, error) {
 	if alloc == nil {
 		return nil, fmt.Errorf("%w: compute allocation is nil", ErrInvalidInput)
 	}
@@ -82,21 +90,21 @@ func (s *Service) CreateComputeAllocation(ctx context.Context, alloc *models.Com
 		alloc.Status = models.ComputeAllocationActive
 	}
 
-	proj, err := s.projs.FindByID(ctx, alloc.ProjectID)
+	proj, err := s.projs.FindByIDTx(ctx, tx, alloc.ProjectID, store.NoLock)
 	if err != nil {
 		return nil, fmt.Errorf("lookup project: %w", err)
 	} else if proj == nil {
 		return nil, fmt.Errorf("%w: project %q not found", ErrInvalidInput, alloc.ProjectID)
 	}
 
-	if cluster, err := s.clusters.FindByID(ctx, alloc.ComputeClusterID); err != nil {
+	if cluster, err := s.clusters.FindByIDTx(ctx, tx, alloc.ComputeClusterID); err != nil {
 		return nil, fmt.Errorf("lookup compute cluster: %w", err)
 	} else if cluster == nil {
 		return nil, fmt.Errorf("%w: compute cluster %q not found", ErrInvalidInput, alloc.ComputeClusterID)
 	}
 
 	// Named after the project's ref, the name the portal shows, so it remains the same through renewals.
-	siblings, err := s.allocs.FindByCluster(ctx, alloc.ComputeClusterID)
+	siblings, err := s.allocs.FindByClusterTx(ctx, tx, alloc.ComputeClusterID)
 	if err != nil {
 		return nil, fmt.Errorf("lookup cluster allocations: %w", err)
 	}
@@ -114,12 +122,12 @@ func (s *Service) CreateComputeAllocation(ctx context.Context, alloc *models.Com
 	}
 	alloc.PosixGroup = &group
 
-	if err := s.inTx(ctx, func(tx *sql.Tx) error {
+	if err := func() error {
 		if err := s.allocs.Create(ctx, tx, alloc); err != nil {
 			return err
 		}
 		return s.eventBus.Publish(ctx, tx, events.ComputeAllocationCreateEvent, alloc)
-	}); err != nil {
+	}(); err != nil {
 		return nil, fmt.Errorf("create compute allocation: %w", err)
 	}
 	return alloc, nil

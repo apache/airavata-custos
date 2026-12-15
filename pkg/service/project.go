@@ -208,7 +208,7 @@ func (s *Service) UpdateProjectStatusTx(ctx context.Context, tx *sql.Tx, id stri
 	if status == "" {
 		return nil, fmt.Errorf("%w: status is required", ErrInvalidInput)
 	}
-	existing, err := s.projs.FindByIDTx(ctx, tx, id)
+	existing, err := s.projs.FindByIDTx(ctx, tx, id, store.NoKeyUpdateLock)
 	if err != nil {
 		return nil, fmt.Errorf("lookup project: %w", err)
 	}

@@ -31,7 +31,15 @@ import (
 // compute allocation. Both the referenced allocation and user must exist, and
 // the (allocation, user) pair must not already have a membership.
 // MembershipStatus defaults to ACTIVE when unset.
-func (s *Service) CreateComputeAllocationMembership(ctx context.Context, m *models.ComputeAllocationMembership) (*models.ComputeAllocationMembership, error) {
+func (s *Service) CreateComputeAllocationMembership(ctx context.Context, m *models.ComputeAllocationMembership) (created *models.ComputeAllocationMembership, err error) {
+	err = s.inTx(ctx, func(tx *sql.Tx) (err error) {
+		created, err = s.CreateComputeAllocationMembershipTx(ctx, tx, m)
+		return
+	})
+	return
+}
+
+func (s *Service) CreateComputeAllocationMembershipTx(ctx context.Context, tx *sql.Tx, m *models.ComputeAllocationMembership) (*models.ComputeAllocationMembership, error) {
 	if m == nil {
 		return nil, fmt.Errorf("%w: compute allocation membership is nil", ErrInvalidInput)
 	}
@@ -42,18 +50,18 @@ func (s *Service) CreateComputeAllocationMembership(ctx context.Context, m *mode
 		return nil, fmt.Errorf("%w: user_id is required", ErrInvalidInput)
 	}
 
-	if alloc, err := s.allocs.FindByID(ctx, m.ComputeAllocationID); err != nil {
+	if alloc, err := s.allocs.FindByIDTx(ctx, tx, m.ComputeAllocationID, store.NoLock); err != nil {
 		return nil, fmt.Errorf("lookup compute allocation: %w", err)
 	} else if alloc == nil {
 		return nil, fmt.Errorf("%w: compute allocation %q not found", ErrInvalidInput, m.ComputeAllocationID)
 	}
-	if u, err := s.users.FindByID(ctx, m.UserID); err != nil {
+	if u, err := s.users.FindByIDTx(ctx, tx, m.UserID, store.NoLock); err != nil {
 		return nil, fmt.Errorf("lookup user: %w", err)
 	} else if u == nil {
 		return nil, fmt.Errorf("%w: user %q not found", ErrInvalidInput, m.UserID)
 	}
 
-	if existing, err := s.allocMemberships.FindByPair(ctx, m.ComputeAllocationID, m.UserID); err != nil {
+	if existing, err := s.allocMemberships.FindByPairTx(ctx, tx, m.ComputeAllocationID, m.UserID); err != nil {
 		return nil, fmt.Errorf("lookup compute allocation membership: %w", err)
 	} else if existing != nil {
 		return nil, fmt.Errorf("%w: user %q already has a membership on allocation %q", ErrAlreadyExists, m.UserID, m.ComputeAllocationID)
@@ -66,7 +74,7 @@ func (s *Service) CreateComputeAllocationMembership(ctx context.Context, m *mode
 		m.MembershipStatus = models.ComputeAllocationMembershipActive
 	}
 
-	if err := s.inTx(ctx, func(tx *sql.Tx) error {
+	if err := func() error {
 		if err := s.allocMemberships.Create(ctx, tx, m); err != nil {
 			return err
 		}
@@ -74,7 +82,7 @@ func (s *Service) CreateComputeAllocationMembership(ctx context.Context, m *mode
 			return err
 		}
 		return s.eventBus.Publish(ctx, tx, events.ComputeAllocationMembershipCreateEvent, m)
-	}); err != nil {
+	}(); err != nil {
 		return nil, fmt.Errorf("create compute allocation membership: %w", err)
 	}
 	return m, nil

@@ -243,7 +243,9 @@ func insertPacket(t *testing.T, database *sqlx.DB, packetType string, body map[s
 
 func runHandlerInTx(t *testing.T, database *sqlx.DB, fn func(ctx context.Context, tx *sql.Tx) error) error {
 	t.Helper()
-	ctx := context.Background()
+	// Bounded, so a lock wait fails the test instead of hanging it.
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
 	tx, err := database.BeginTx(ctx, nil)
 	if err != nil {
 		return err
