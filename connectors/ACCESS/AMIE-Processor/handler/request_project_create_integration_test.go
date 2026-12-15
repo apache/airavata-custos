@@ -659,5 +659,38 @@ func TestRequestProjectCreate_AttachesEveryAliasedResource(t *testing.T) {
 	}
 }
 
+// Make sure a repeat packet attaches a missing resource inside the packet tx,
+// which holds a lock on the allocation row.
+func TestRequestProjectCreate_RepeatCompletesAllocation(t *testing.T) {
+	database := setupTestDB(t)
+	svc := newTestCoreService(database)
+	h := NewRequestProjectCreateHandler(svc, testClusterID, &fakeAmieClient{}, newTestAuditService(database), nil)
+
+	first := baseRPCBody()
+	firstPkt := insertPacket(t, database, "request_project_create", first)
+	if err := runHandlerInTx(t, database, func(ctx context.Context, tx *sql.Tx) error {
+		return h.Handle(ctx, tx, map[string]any{"type": firstPkt.Type, "body": first}, firstPkt, "")
+	}); err != nil {
+		t.Fatalf("first Handle: %v", err)
+	}
+	if _, err := svc.CreateComputeClusterResource(context.Background(), &models.ComputeClusterResource{
+		Name: "compute.access-ci.org", ResourceType: "slurm", ComputeClusterID: testClusterID,
+	}); err != nil {
+		t.Fatalf("seed catalog resource: %v", err)
+	}
+
+	second := baseRPCBody()
+	second["AllocationType"] = "supplement"
+	secondPkt := insertPacket(t, database, "request_project_create", second)
+	if err := runHandlerInTx(t, database, func(ctx context.Context, tx *sql.Tx) error {
+		return h.Handle(ctx, tx, map[string]any{"type": secondPkt.Type, "body": second}, secondPkt, "")
+	}); err != nil {
+		t.Fatalf("second Handle: %v", err)
+	}
+	if got := countRows(t, database, "compute_allocation_resource_mappings"); got != 1 {
+		t.Errorf("mappings: got %d, want 1", got)
+	}
+}
+
 // silence unused-import false positives when only some tests reference these.
 var _ = model.AuditCreatePerson

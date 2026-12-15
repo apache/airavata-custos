@@ -250,6 +250,8 @@ type ComputeClusterResourceSummary struct {
 type ComputeClusterResourceStore interface {
 	// FindByID returns the resource with the given ID, or nil if not found.
 	FindByID(ctx context.Context, id string) (*models.ComputeClusterResource, error)
+	// FindByIDTx is FindByID inside the given transaction.
+	FindByIDTx(ctx context.Context, tx *sql.Tx, id string) (*models.ComputeClusterResource, error)
 	// FindByNameAndCluster returns the resource with the given name on the
 	// given compute cluster, or nil if not found.
 	FindByNameAndCluster(ctx context.Context, name, clusterID string) (*models.ComputeClusterResource, error)
@@ -274,6 +276,8 @@ type ComputeClusterResourceStore interface {
 type ComputeAllocationResourceMappingStore interface {
 	// FindByPair returns the mapping for a (allocation, resource) pair, or nil if absent.
 	FindByPair(ctx context.Context, allocationID, resourceID string) (*models.ComputeAllocationResourceMapping, error)
+	// FindByPairTx is FindByPair inside the given transaction.
+	FindByPairTx(ctx context.Context, tx *sql.Tx, allocationID, resourceID string) (*models.ComputeAllocationResourceMapping, error)
 	// FindByAllocation returns every mapping of the given allocation.
 	FindByAllocation(ctx context.Context, allocationID string) ([]models.ComputeAllocationResourceMapping, error)
 	// FindResourcesByAllocation returns every resource attached to the given allocation.

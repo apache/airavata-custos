@@ -52,6 +52,19 @@ func (s *pgComputeClusterResourceStore) FindByID(ctx context.Context, id string)
 	return &r, nil
 }
 
+func (s *pgComputeClusterResourceStore) FindByIDTx(ctx context.Context, tx *sql.Tx, id string) (*models.ComputeClusterResource, error) {
+	var r models.ComputeClusterResource
+	err := (&sqlx.Tx{Tx: tx, Mapper: s.db.Mapper}).GetContext(ctx, &r,
+		`SELECT `+computeClusterResourceColumns+` FROM compute_cluster_resources WHERE id = $1`, id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &r, nil
+}
+
 func (s *pgComputeClusterResourceStore) FindByNameAndCluster(ctx context.Context, name, clusterID string) (*models.ComputeClusterResource, error) {
 	var r models.ComputeClusterResource
 	err := s.db.GetContext(ctx, &r,
