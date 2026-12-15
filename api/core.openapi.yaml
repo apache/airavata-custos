@@ -217,7 +217,7 @@ definitions:
       id:
         type: string
       new_su_amount:
-        description: The SU amount of this change, as the source sent it.
+        description: The signed SU change.
         type: number
       status:
         allOf:
