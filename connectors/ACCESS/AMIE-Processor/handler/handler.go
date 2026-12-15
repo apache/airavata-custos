@@ -113,8 +113,12 @@ func getResourceList(body map[string]any) []string {
 
 // resolvePerson finds a user by PersonID (the Custos user id sent in
 // notify_account_create and notify_project_create), else by GlobalID.
+// A merged user counts as not found; its identities moved to the survivor.
 func resolvePerson(ctx context.Context, svc *service.Service, personID, globalID string) (*models.User, error) {
 	user, err := svc.GetUser(ctx, personID)
+	if err == nil && user.Status == models.UserMerged {
+		user, err = nil, service.ErrNotFound
+	}
 	if errors.Is(err, service.ErrNotFound) && globalID != "" {
 		return svc.GetUserByUserIdentity(ctx, amieIdentitySource, globalID)
 	}

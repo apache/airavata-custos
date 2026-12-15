@@ -182,6 +182,34 @@ func TestDataAccountCreate_ByPersonID(t *testing.T) {
 	}
 }
 
+// TestDataAccountCreate_MergedPersonID asserts that a PersonID naming a
+// merged (retired) user is skipped, so no DNs land on the retired account.
+func TestDataAccountCreate_MergedPersonID(t *testing.T) {
+	database := setupTestDB(t)
+
+	userID := seedUserWithIdentity(t, database, "bl-user-001")
+	if _, err := database.Exec(`UPDATE users SET status = $1 WHERE id = $2`, string(models.UserMerged), userID); err != nil {
+		t.Fatalf("mark user merged: %v", err)
+	}
+	body := baseDataAccountCreateBody()
+	delete(body, "GlobalID")
+	body["PersonID"] = userID
+	pkt := insertPacket(t, database, "data_account_create", body)
+
+	amie := &fakeAmieClient{}
+	h := newDataAccountCreateHandlerForTest(database, amie)
+
+	if err := runHandlerInTx(t, database, func(ctx context.Context, tx *sql.Tx) error {
+		return h.Handle(ctx, tx, map[string]any{"type": pkt.Type, "body": body}, pkt, "")
+	}); err != nil {
+		t.Fatalf("Handle returned error: %v", err)
+	}
+
+	if got := countDNsForUser(t, database, userID); got != 0 {
+		t.Errorf("amie_user_dns for merged user: got %d, want 0", got)
+	}
+}
+
 // TestDataAccountCreate_UnknownUser asserts the handler's soft-skip path
 // when no local user matches the packet's GlobalID.
 func TestDataAccountCreate_UnknownUser(t *testing.T) {
