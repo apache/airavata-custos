@@ -48,8 +48,11 @@ type CoreConfig struct {
 
 	BootstrapAdminEmail string `yaml:"bootstrap_admin_email"`
 
-	Clusters []ClusterConfig `yaml:"clusters"`
-	Events   EventsConfig    `yaml:"events"`
+	Clusters          []ClusterConfig `yaml:"clusters"`
+	Events            EventsConfig    `yaml:"events"`
+	CallTimeout       time.Duration   `yaml:"call_timeout"`
+	ReconcileInterval time.Duration   `yaml:"reconcile_interval"`
+	ReconcileTimeout  time.Duration   `yaml:"reconcile_timeout"`
 }
 
 // EventsConfig tunes event delivery.
@@ -186,6 +189,16 @@ func (c *ConnectorConfig) GetDurationField(key string) (time.Duration, error) {
 		return 0, fmt.Errorf("field %s is not a string", key)
 	}
 	return 0, fmt.Errorf("field %s not found", key)
+}
+
+// DurationIn reads a positive duration key from a config map.
+func DurationIn(values map[string]interface{}, key string) (time.Duration, error) {
+	s, _ := values[key].(string)
+	d, err := time.ParseDuration(s)
+	if err != nil || d <= 0 {
+		return 0, fmt.Errorf("%s must be set to a positive duration", key)
+	}
+	return d, nil
 }
 
 func (c *ConnectorConfig) GetNestedConfig(key string) (map[string]interface{}, error) {

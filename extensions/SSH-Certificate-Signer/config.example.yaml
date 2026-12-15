@@ -22,24 +22,25 @@ server:
   shutdown_timeout_seconds: 30         # Graceful shutdown drain
 
 database:
-  host: localhost                      # env: DB_HOST
-  port: 5432                           # env: DB_PORT
-  name: custos_signer                  # env: DB_NAME
-  username: admin                      # env: DB_USERNAME
-  password: admin                      # env: DB_PASSWORD
+  host: "${DB_HOST:-localhost}"
+  port: ${DB_PORT:-5432}
+  name: "${DB_NAME:-custos_signer}"
+  username: "${DB_USERNAME:-admin}"
+  password: "${DB_PASSWORD:-admin}"
+  sslmode: disable
   max_open_conns: 25
   max_idle_conns: 5
   conn_max_lifetime_seconds: 300
 
 vault:
-  address: http://localhost:8200       # env: VAULT_ADDRESS
-  token: root-token                    # env: VAULT_TOKEN
+  address: "${VAULT_ADDRESS:-http://localhost:8200}"
+  token: "${VAULT_TOKEN:-root-token}"
   mount_path: ssh-ca                   # KV v2 mount path
   ca_key_path: ca/current              # secret with private_key, public_key and optional created_at
   timeout_seconds: 10
 
 signer:
-  service_token: ""                    # env: SIGNER_SERVICE_TOKEN. At least 32 characters.
+  service_token: "${SIGNER_SERVICE_TOKEN}"   # At least 32 characters.
   reserved_usernames:                  # never signed, whatever the caller asks
     - root
     - daemon
@@ -55,7 +56,7 @@ signer:
   ca:
     create_if_missing: false          # true creates a CA when none is stored.
   policy:
-    # Set max_ttl_seconds, or SIGNER_MAX_TTL_SECONDS, to the longest certificate lifetime.
+    max_ttl_seconds: ${SIGNER_MAX_TTL_SECONDS}   # the longest certificate lifetime
     allowed_key_types:
       - ed25519
       - rsa
@@ -72,5 +73,5 @@ signer:
     refresh_seconds: 300               # rebuild to drop expired serials and retry a failed write
 
 logging:
-  level: info                          # debug, info, warn, error
+  level: "${LOG_LEVEL:-info}"           # debug, info, warn, error
   format: json                         # json or text

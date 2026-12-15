@@ -49,7 +49,7 @@ Core decides each storage; see [Storage](../../../docs/storage.md). This connect
 | Update | Sets the quota. |
 | Delete | Removes the view and quota, then moves the folder to VAST's trash. |
 
-At startup, then once per `reconcile_interval`, it has core create the cluster's missing storages, makes every active
+At startup, then once per `core.reconcile_interval`, it has core create the cluster's missing storages, makes every active
 storage again so one missing on VAST comes back.
 
 A storage with a quota gets one named after its path. A storage whose type is `true` in `vast.views` also becomes a view,
@@ -67,7 +67,7 @@ Settings are in the `connectors.vast-provisioner` block of [`config/custos.yaml`
   vast-provisioner:
     type: "vast-storage-provisioner"
     enabled: true
-    reconcile_interval: "5m"
+    request_timeout: "30s"
     clusters:
       - id: "${CUSTOS_CLUSTER_ID}"
         vast:
@@ -88,7 +88,7 @@ Settings are in the `connectors.vast-provisioner` block of [`config/custos.yaml`
 
 | Key | Purpose |
 |---|---|
-| `reconcile_interval` | Sweep interval, a positive Go duration. Default `5m`. |
+| `request_timeout` | Deadline for one VMS request, sample `30s` |
 | `clusters[].id` | Custos compute cluster ID. Events for clusters not listed are ignored. |
 | `clusters[].vast.url`, `username`, `password`, `tenant_id` | VMS endpoint, service account and tenant |
 | `clusters[].vast.views` | Whether each [storage type](../../../docs/storage.md#targets) with a target is a view |
@@ -98,9 +98,9 @@ Settings are in the `connectors.vast-provisioner` block of [`config/custos.yaml`
 Unlike other connectors, a bad configuration stops the server instead of skipping the connector. Custos does not start
 when:
 
+- `request_timeout` is not a positive duration
 - no cluster is listed
 - a cluster lacks `id`, a `vast` setting or core storage `targets`
-- `reconcile_interval` is not a positive duration
 - a cluster's `views` does not say, for exactly its target types, whether each is a view
 - a cluster has views without `view_policy` and `view_protocols`, or VMS has no such policy
 

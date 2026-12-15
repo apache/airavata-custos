@@ -275,7 +275,7 @@ func TestReconcilerDoesNotPruneAssociationsInsideGrace(t *testing.T) {
 	slurm := &fakeSlurmClient{existing: []client.Association{
 		{Account: "test-alloc", Cluster: "testcluster", User: "testuser"},
 	}}
-	NewAssociationSubscriber(slurm, nil, core, 0, 0).reconcile(context.Background())
+	NewAssociationSubscriber(slurm, nil, core, 0, 30*time.Second).reconcile(context.Background())
 
 	if n := len(slurm.allDeletes()); n != 0 {
 		t.Fatalf("a member inside the grace must keep their association, got %d deletes", n)

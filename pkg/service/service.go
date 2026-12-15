@@ -35,6 +35,13 @@ import (
 	"github.com/apache/airavata-custos/pkg/models"
 )
 
+// Shared by connectors that call into core and reconcile on a schedule; core config sets these at startup.
+var (
+	CallTimeout       time.Duration
+	ReconcileInterval time.Duration
+	ReconcileTimeout  time.Duration
+)
+
 // Service is a high-level façade over the underlying stores. It wraps each
 // mutating operation in a transaction so callers do not need to manage
 // *sql.Tx themselves.

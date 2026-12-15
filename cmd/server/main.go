@@ -105,6 +105,9 @@ func run() error {
 		requirePositive("core.events.retry_base", ev.RetryBase),
 		requirePositive("core.events.retry_max", ev.RetryMax),
 		requirePositive("core.storage.max_quota_days", cfg.Core.Storage.MaxQuotaDays),
+		requirePositive("core.call_timeout", cfg.Core.CallTimeout),
+		requirePositive("core.reconcile_interval", cfg.Core.ReconcileInterval),
+		requirePositive("core.reconcile_timeout", cfg.Core.ReconcileTimeout),
 	); err != nil {
 		return err
 	}
@@ -161,6 +164,9 @@ func run() error {
 		return err
 	}
 	svc := service.New(database, eventBus)
+	service.CallTimeout = cfg.Core.CallTimeout
+	service.ReconcileInterval = cfg.Core.ReconcileInterval
+	service.ReconcileTimeout = cfg.Core.ReconcileTimeout
 	service.MaxQuotaDays = cfg.Core.Storage.MaxQuotaDays
 	loginHosts := map[string]string{}
 	for _, c := range cfg.Core.Clusters {

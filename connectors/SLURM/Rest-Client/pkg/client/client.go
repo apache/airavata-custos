@@ -28,9 +28,6 @@ import (
 	"time"
 )
 
-// defaultTimeout bounds one slurmrestd request.
-const defaultTimeout = 30 * time.Second
-
 type Client struct {
 	baseURL    string
 	user       string
@@ -45,8 +42,13 @@ func New(baseURL, user, token, apiVersion string) *Client {
 		user:       user,
 		token:      token,
 		apiVersion: apiVersion,
-		http:       &http.Client{Timeout: defaultTimeout},
+		http:       &http.Client{},
 	}
+}
+
+// SetTimeout bounds each request.
+func (c *Client) SetTimeout(d time.Duration) {
+	c.http.Timeout = d
 }
 
 func (c *Client) do(method, path string, body any, out any) (*http.Response, error) {

@@ -47,13 +47,14 @@ AMIE API ──poll──> Poller ──persist──> DB (packets + events)
                           Reply to AMIE
 ```
 
-1. The poller asks the AMIE API for in-progress packets once per `poll_interval` (30s by default).
+1. The poller asks the AMIE API for in-progress packets once per `poll_interval`.
 2. It stores each new packet with a processing event in status `NEW`.
-3. The processor picks up to 50 due events once per `worker_interval` (5s by default).
+3. The processor picks up to 50 due events once per `worker_interval`.
 4. Each event runs in one database transaction.
 5. The router dispatches the event to the handler for its packet type.
 6. The handler calls the core service, then replies to AMIE.
-7. A failed event is retried with exponential backoff from 30s, capped at 600s, for at most 3 attempts.
+7. A failed event is retried with exponential backoff from `retry_base`, capped at `retry_max`, for at most `max_attempts`
+   attempts.
 8. An invalid packet is not retried. The connector ends its transaction at ACCESS with a failure reply.
 
 A `request_account_create` reply waits for an administrator to approve the cluster account. Until then the packet
@@ -116,10 +117,10 @@ Negative SUs for a project with no allocation is an invalid packet.
 
 ## Configuration
 
-The connector reads the `connectors.amie-processor` block of [`config/custos.yaml`](../../../config/custos.yaml). A
-missing or empty YAML value falls back to the variable in the same row.
+The connector reads the `connectors.amie-processor` block of [`config/custos.yaml`](../../../config/custos.yaml). The
+sample reads each value from the variable in the same row.
 
-| YAML key                   | Fallback variable      | Default | Purpose                                          |
+| YAML key                   | Variable               | Default | Purpose                                          |
 |----------------------------|------------------------|---------|--------------------------------------------------|
 | `credentials.base_url`     | `AMIE_BASE_URL`        |         | AMIE API endpoint, or the local mock             |
 | `credentials.site_code`    | `AMIE_SITE_CODE`       |         | ACCESS site code (`TESTSITE` for the mock)       |
@@ -130,9 +131,13 @@ missing or empty YAML value falls back to the variable in the same row.
 | `polling.poller_enabled`   | `AMIE_POLLER_ENABLED`  | `true`  | `false` turns off polling; stored events still run |
 | `timeouts.connect_timeout` | `AMIE_CONNECT_TIMEOUT` | `5s`    | HTTP connect timeout                             |
 | `timeouts.read_timeout`    | `AMIE_READ_TIMEOUT`    | `60s`   | HTTP read timeout                                |
+| `max_attempts`             |                        | `3`     | Processing attempts before an event fails        |
+| `retry_base`               |                        | `30s`   | First retry delay; it doubles each attempt       |
+| `retry_max`                |                        | `1h`    | Longest retry delay                              |
 | `resource_aliases`         |                        | `{}`    | Maps ACCESS resource names to catalog resources  |
 
 Without all three credentials the connector does not start. It logs a warning and reports the gap on `GET /connectors`.
+A missing or non-positive polling, timeout or retry setting does the same.
 Without a cluster ID it starts, but the project and account create handlers fail.
 
 A packet's `ResourceList` names match the cluster's resource catalog by name. Map any other ACCESS name under
@@ -173,7 +178,7 @@ The connector records Prometheus metrics in the default registry: `amie_packets_
 | Symptom | Cause | Fix |
 |---|---|---|
 | Log shows `AMIE credentials not fully provided, skipping AMIE connector` | A credential is empty | Set all three credentials |
-| Project and account packets fail; log warns that the cluster id is not set | No `cluster.id` | Set `cluster.id` or `AMIE_CLUSTER_ID` |
+| Project and account packets fail; log warns that the cluster id is not set | No `cluster.id` | Set `cluster.id` |
 | A packet sits in `WAITING_APPROVAL` | Its cluster account awaits approval, or its person merge awaits an administrator | Approve or deny the account, merge the users, or resolve the packet |
 | An allocation has no resource | `ResourceList` names no catalog resource | Add the name under `resource_aliases` |
 | An event is `PERMANENTLY_FAILED` | Three attempts failed | Fix the cause found in the packet's events and audits. The retry route returns `501` |

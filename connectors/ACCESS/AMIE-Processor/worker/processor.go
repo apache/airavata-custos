@@ -42,17 +42,17 @@ const rootEventMaxBytes = 64 * 1024
 // maxErrorDetailLen caps the error detail stored with a failure.
 const maxErrorDetailLen = 8000
 
-const (
+// The connector config sets these at load.
+var (
 	// MaxAttempts is the maximum number of processing attempts before an
 	// event is marked as permanently failed.
-	MaxAttempts = 3
+	MaxAttempts int
 
-	// BaseBackoffSeconds is the base delay in seconds for exponential
-	// backoff retry scheduling.
-	BaseBackoffSeconds = 30
+	// BaseBackoff is the base delay for exponential backoff retry scheduling.
+	BaseBackoff time.Duration
 
-	// MaxBackoffSeconds is the upper bound on retry delay in seconds.
-	MaxBackoffSeconds = 600
+	// MaxBackoff is the upper bound on retry delay.
+	MaxBackoff time.Duration
 )
 
 type processorEventStore interface {
@@ -358,6 +358,6 @@ func (p *Processor) recordFailureInNewTransaction(ctx context.Context, eventID s
 
 // ComputeNextRetryAt calculates the next retry time.
 func ComputeNextRetryAt(attempt int) time.Time {
-	delay := events.NextRetryDelay(attempt, BaseBackoffSeconds*time.Second, MaxBackoffSeconds*time.Second)
+	delay := events.NextRetryDelay(attempt, BaseBackoff, MaxBackoff)
 	return time.Now().UTC().Add(delay)
 }

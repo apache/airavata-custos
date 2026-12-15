@@ -45,10 +45,7 @@ func LoadConnector(_ context.Context, _ *sqlx.DB, eventBus *events.Bus, coreServ
 		v, _ := cfg.GetStringField(key)
 		return v
 	}
-	port, err := cfg.GetIntField("smtp_port")
-	if err != nil {
-		port = 587
-	}
+	port, _ := cfg.GetIntField("smtp_port")
 	host, username, password, from := get("smtp_host"), get("username"), get("password"), get("from")
 	site := notify.Site{
 		SiteName:     get("site_name"),
@@ -56,6 +53,11 @@ func LoadConnector(_ context.Context, _ *sqlx.DB, eventBus *events.Bus, coreServ
 		ClusterHost:  coreService.LoginHost(get("cluster_id")),
 		SupportEmail: get("support_email"),
 		LogoURL:      get("logo_url"),
+	}
+	if port <= 0 {
+		slog.Info("email notifications: required setting not set; skipping", "setting", "smtp_port")
+		health.Record(Type, "config", errors.New("required setting smtp_port not set"))
+		return nil
 	}
 	for key, v := range map[string]string{
 		"smtp_host": host, "from": from,

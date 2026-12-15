@@ -250,6 +250,7 @@ func TestSlurmMonitorIntegration(t *testing.T) {
 		eventBus:        nil,        // You can use a mock or real event bus here depending on your testing strategy
 		coreService:     mockCoreService,
 		clusterId:       "test-cluster",
+		pollStep:        testPollStep,
 		lastMonitorTime: currentTime, // initialize to 1 to avoid issues with zero value
 	}
 

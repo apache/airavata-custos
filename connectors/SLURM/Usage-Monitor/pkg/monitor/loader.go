@@ -21,7 +21,6 @@ import (
 	"context"
 	"errors"
 	"log/slog"
-	"os"
 	"sync"
 	"time"
 
@@ -42,7 +41,7 @@ func LoadConnector(ctx context.Context, _ *sqlx.DB, eventBus *events.Bus, coreSe
 
 	// Read url, username, and password from config or environment variables
 	var apiUrl, user, token, apiVersion, clusterID string
-	var pollOverlap time.Duration
+	var pollOverlap, pollInterval, pollStep, catchUp time.Duration
 
 	if connectorConfig != nil {
 		slurmAPI, err := connectorConfig.GetNestedConfig("slurm_api")
@@ -63,34 +62,6 @@ func LoadConnector(ctx context.Context, _ *sqlx.DB, eventBus *events.Bus, coreSe
 		if id, ok := connectorConfig.Config["cluster_id"].(string); ok {
 			clusterID = id
 		}
-		if lb, ok := connectorConfig.Config["usage_lookback"].(string); ok && lb != "" {
-			if d, err := time.ParseDuration(lb); err == nil {
-				pollOverlap = d
-			} else {
-				slog.Warn("invalid usage_lookback, using default", "value", lb, "error", err)
-			}
-		}
-	}
-
-	// Fall back to environment variables
-	if apiUrl == "" {
-		apiUrl = os.Getenv("SLURM_API")
-	}
-	if user == "" {
-		user = os.Getenv("SLURM_USER")
-	}
-	if token == "" {
-		token = os.Getenv("SLURM_TOKEN")
-	}
-	if apiVersion == "" {
-		apiVersion = os.Getenv("SLURM_API_VERSION")
-	}
-	if clusterID == "" {
-		clusterID = os.Getenv("SLURM_MONITOR_CLUSTER_ID")
-		if clusterID == "" {
-			slog.Warn("SLURM_MONITOR_CLUSTER_ID not set, defaulting to 'slurm-cluster'")
-			clusterID = "slurm-cluster"
-		}
 	}
 
 	if apiUrl == "" || user == "" || token == "" || apiVersion == "" {
@@ -100,8 +71,31 @@ func LoadConnector(ctx context.Context, _ *sqlx.DB, eventBus *events.Bus, coreSe
 		return nil
 	}
 
+	slurmAPI, _ := connectorConfig.GetNestedConfig("slurm_api")
+	requestTimeout, err := config.DurationIn(slurmAPI, "request_timeout")
+	for key, d := range map[string]*time.Duration{"usage_lookback": &pollOverlap, "poll_interval": &pollInterval, "poll_window": &pollStep, "initial_backfill": &catchUp} {
+		if err == nil {
+			*d, err = config.DurationIn(connectorConfig.Config, key)
+		}
+	}
+	if err == nil && pollOverlap < time.Second {
+		err = errors.New("usage_lookback must be at least one second")
+	}
+	if err == nil && pollStep.Truncate(time.Second) <= pollInterval {
+		err = errors.New("poll_window must exceed poll_interval and one second")
+	}
+	if err == nil && clusterID == "" {
+		err = errors.New("required setting cluster_id not set")
+	}
+	if err != nil {
+		slog.Warn("skipping SLURM Usage Monitor connector", "error", err)
+		health.Record(Type, "config", err)
+		return nil
+	}
+
 	slurmClient := client.New(apiUrl, user, token, apiVersion)
-	monitor := smonitor.NewSlurmMonitor(slurmClient, eventBus, coreService, clusterID, pollOverlap)
+	slurmClient.SetTimeout(requestTimeout)
+	monitor := smonitor.NewSlurmMonitor(slurmClient, eventBus, coreService, clusterID, pollOverlap, pollInterval, pollStep, catchUp)
 	wg.Add(1)
 	go func() {
 		defer wg.Done()

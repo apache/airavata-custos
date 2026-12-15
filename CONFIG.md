@@ -117,6 +117,9 @@ unset, zero or negative stops startup with an error that names the key.
 | `core.clusters`                 | empty    | Per-cluster properties: `id` and `login_host`, the host users SSH to. Connectors name their cluster by `id`.                                                                                   |
 | `core.storage.max_quota_days`   | `90`     | How far ahead an administrator's quota may lapse.                                                                                                                                              |
 | `core.storage.clusters`         | empty    | Each cluster's storage targets, made by a storage connector. See [storage](docs/storage.md).                                                                                                   |
+| `core.call_timeout`             | `10s`    | Deadline for one SLURM connector call into the core service.                                                                                                                                   |
+| `core.reconcile_interval`       | `5m`     | How often reconcilers re-declare desired state.                                                                                                                                                |
+| `core.reconcile_timeout`        | `5m`     | Deadline for one SLURM association reconcile pass; no SLURM write starts after it, and `slurm_api.request_timeout` bounds each request.                                                     |
 | `core.events.handler_timeout`   | `2m`     | Deadline for one delivery.                                                                                                                                                                     |
 | `core.events.max_attempts`      | `10`     | Attempts before a delivery is marked failed.                                                                                                                                                   |
 | `core.events.retry_base`        | `30s`    | First retry delay; it doubles each attempt.                                                                                                                                                    |
@@ -169,5 +172,6 @@ The `temp-account` and `analytics` connectors take no keys beyond `type` and `en
 | `base_url`               | The Airavata server                                                            |
 | `service_token`          | Token of an Airavata service account with `user:create` that manages the group |
 | `virtual_users_group_id` | The Airavata group `VIRTUAL` users join                                        |
+| `request_timeout`        | Deadline for one Airavata call, sample `30s`                                   |
 
-The connector is skipped when any key is empty.
+The connector is skipped when any key is empty or `request_timeout` is not a positive duration.

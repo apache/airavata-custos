@@ -142,7 +142,7 @@ type testPipeline struct {
 }
 
 // newTestPipeline mirrors pkg/amie.LoadConnector but with short poll/worker
-// intervals so tests don't wait the production default of 30s/5s.
+// intervals so tests don't wait the production ones.
 func newTestPipeline(t *testing.T) *testPipeline {
 	t.Helper()
 	database := setupTestDB(t)
@@ -161,6 +161,7 @@ func newTestPipeline(t *testing.T) *testPipeline {
 	amieClient := amieclient.New(cfg)
 	events.HandlerTimeout, events.MaxAttempts, events.RetryBase, events.RetryMax = 2*time.Minute, 10, 30*time.Second, time.Hour
 	posix.UsernamePrefix = "custos"
+	worker.MaxAttempts, worker.BaseBackoff, worker.MaxBackoff = 3, 30*time.Second, time.Hour
 	eventBus, err := events.New(context.Background(), database)
 	if err != nil {
 		t.Fatalf("event bus: %v", err)

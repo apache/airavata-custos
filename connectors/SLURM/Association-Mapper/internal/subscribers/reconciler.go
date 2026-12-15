@@ -27,17 +27,8 @@ import (
 	"github.com/apache/airavata-custos/internal/connectors/health"
 	"github.com/apache/airavata-custos/internal/tracing"
 	"github.com/apache/airavata-custos/pkg/models"
+	"github.com/apache/airavata-custos/pkg/service"
 )
-
-// DefaultReconcileInterval is how often the sweep runs when the connector
-// config does not set association_reconcile_interval.
-const DefaultReconcileInterval = 5 * time.Minute
-
-// DefaultProvisionGrace holds a just-provisioned account back for one sweep.
-// The stamp means the registry write finished, but the account still has to
-// reach the directory and the cluster's name cache, which Custos cannot
-// observe. How long that takes is site-specific, hence configurable.
-const DefaultProvisionGrace = 30 * time.Second
 
 // StartReconciler runs the sweep until ctx is cancelled, beginning with an
 // immediate pass so a restart backfills what it missed.
@@ -48,9 +39,6 @@ const DefaultProvisionGrace = 30 * time.Second
 // silently. Re-declaring every pass makes a lost event cost latency instead.
 func (a *AssociationSubscriber) StartReconciler(ctx context.Context) {
 	interval := a.reconcileInterval
-	if interval <= 0 {
-		interval = DefaultReconcileInterval
-	}
 	slog.Info("Starting SLURM association reconciler", "interval", interval)
 
 	a.reconcile(ctx)
@@ -77,7 +65,7 @@ func (a *AssociationSubscriber) StartReconciler(ctx context.Context) {
 func (a *AssociationSubscriber) reconcile(ctx context.Context) {
 	ctx, span := tracing.Start(ctx, "slurm.reconcile")
 	defer span.End()
-	sweepCtx, cancel := context.WithTimeout(ctx, reconcileSweepTimeout)
+	sweepCtx, cancel := context.WithTimeout(ctx, service.ReconcileTimeout)
 	defer cancel()
 
 	clusters, err := a.coreService.ListComputeClusters(sweepCtx)
@@ -159,7 +147,7 @@ func (a *AssociationSubscriber) reconcileCluster(ctx context.Context, cluster mo
 			if got, ok := existing[keyOf(*record)]; ok && sameLimits(*record, got) && hasDefault {
 				continue
 			}
-			if err := a.writeAssociation(*record); err != nil {
+			if err := a.writeAssociation(ctx, *record); err != nil {
 				slog.ErrorContext(ctx, "Association reconciler: failed to upsert association",
 					"membership_id", membership.ID, "error", err)
 				continue
@@ -200,6 +188,9 @@ func (a *AssociationSubscriber) pruneStaleAssociations(ctx context.Context, clus
 
 	removed := 0
 	for key, assoc := range existing {
+		if ctx.Err() != nil {
+			break
+		}
 		if assoc.User == "" {
 			continue
 		}
@@ -264,9 +255,5 @@ func (a *AssociationSubscriber) readyForAssociation(csu models.ComputeClusterUse
 	if csu.ProvisionedAt == nil {
 		return false
 	}
-	grace := a.provisionGrace
-	if grace <= 0 {
-		grace = DefaultProvisionGrace
-	}
-	return time.Since(*csu.ProvisionedAt) >= grace
+	return time.Since(*csu.ProvisionedAt) >= a.provisionGrace
 }

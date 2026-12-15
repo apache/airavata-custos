@@ -21,9 +21,21 @@ import (
 	"testing"
 )
 
+// exampleConfig loads config.example.yaml, which sets every setting but the service token.
+func exampleConfig(t *testing.T) *Config {
+	t.Helper()
+	t.Setenv("SIGNER_SERVICE_TOKEN", "")
+	t.Setenv("SIGNER_MAX_TTL_SECONDS", "1")
+	cfg, err := Load("../../config.example.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return cfg
+}
+
 // Make sure the signer does not start with a missing or short service token.
 func TestValidate_RefusesWeakServiceToken(t *testing.T) {
-	cfg := DefaultConfig()
+	cfg := exampleConfig(t)
 	cfg.Signer.LoginHost = "login.example.edu"
 	cfg.Signer.KRL.Path = "/var/lib/custos-signer/revoked_keys"
 	cfg.Signer.Policy.MaxTTLSeconds = 1
@@ -42,7 +54,7 @@ func TestValidate_RefusesWeakServiceToken(t *testing.T) {
 
 // Make sure certificates are not generated for reserved usernames.
 func TestValidate_RefusesReservedListWithoutRoot(t *testing.T) {
-	cfg := DefaultConfig()
+	cfg := exampleConfig(t)
 	cfg.Signer.ServiceToken = "0123456789abcdef0123456789abcdef"
 	cfg.Signer.ReservedUsernames = []string{"slurm"}
 	if err := cfg.Validate(); err == nil {
@@ -52,7 +64,7 @@ func TestValidate_RefusesReservedListWithoutRoot(t *testing.T) {
 
 // Make sure a mistyped validator name stops startup instead of failing every sign request.
 func TestValidate_RefusesUnknownValidator(t *testing.T) {
-	cfg := DefaultConfig()
+	cfg := exampleConfig(t)
 	cfg.Signer.ServiceToken = "0123456789abcdef0123456789abcdef"
 	cfg.Signer.Validation.PrincipalValidator = "ldpa"
 	if err := cfg.Validate(); err == nil {
@@ -90,11 +102,11 @@ database:
 	}
 }
 
-func TestLoad_EnvOverridesYAML(t *testing.T) {
+func TestLoad_ExpandsEnvVars(t *testing.T) {
 	yaml := `
 database:
-  password: file_password
-  host: filehost
+  password: "${DB_PASSWORD:-file_password}"
+  host: "${DB_HOST:-filehost}"
 `
 	tmpDir := t.TempDir()
 	path := filepath.Join(tmpDir, "config.yaml")
@@ -103,10 +115,7 @@ database:
 	}
 
 	t.Setenv("DB_PASSWORD", "env_password")
-	t.Setenv("DB_HOST", "envhost")
-	t.Setenv("VAULT_ADDRESS", "http://vault:8200")
-	t.Setenv("SIGNER_SERVICE_TOKEN", "env-token")
-	t.Setenv("LOG_LEVEL", "debug")
+	t.Setenv("DB_HOST", "")
 
 	cfg, err := Load(path)
 	if err != nil {
@@ -115,16 +124,7 @@ database:
 	if cfg.Database.Password != "env_password" {
 		t.Errorf("expected env_password, got %s", cfg.Database.Password)
 	}
-	if cfg.Database.Host != "envhost" {
-		t.Errorf("expected envhost, got %s", cfg.Database.Host)
-	}
-	if cfg.Vault.Address != "http://vault:8200" {
-		t.Errorf("expected vault address override, got %s", cfg.Vault.Address)
-	}
-	if cfg.Signer.ServiceToken != "env-token" {
-		t.Errorf("expected service token from env, got %s", cfg.Signer.ServiceToken)
-	}
-	if cfg.Logging.Level != "debug" {
-		t.Errorf("expected debug log level, got %s", cfg.Logging.Level)
+	if cfg.Database.Host != "filehost" {
+		t.Errorf("expected filehost, got %s", cfg.Database.Host)
 	}
 }

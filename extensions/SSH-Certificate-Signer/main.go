@@ -84,6 +84,14 @@ func main() {
 		slog.Error("failed to load configuration", "error", err)
 		os.Exit(1)
 	}
+	validate := cfg.Validate
+	if cmd == "migrate" {
+		validate = cfg.ValidateDatabase
+	}
+	if err := validate(); err != nil {
+		slog.Error("invalid configuration", "error", err)
+		os.Exit(1)
+	}
 
 	logger := setupLogger(cfg.Logging)
 	slog.SetDefault(logger)
@@ -105,9 +113,9 @@ func main() {
 // Applies pending migrations and exits.
 // Invoked by the "migrate" subcommand and also reused by --auto-migrate in serve mode.
 func runMigrate(cfg *config.Config, logger *slog.Logger) {
-	dsn := fmt.Sprintf("pgx5://%s:%s@%s:%d/%s?sslmode=disable",
+	dsn := fmt.Sprintf("pgx5://%s:%s@%s:%d/%s?sslmode=%s",
 		cfg.Database.Username, cfg.Database.Password,
-		cfg.Database.Host, cfg.Database.Port, cfg.Database.Name)
+		cfg.Database.Host, cfg.Database.Port, cfg.Database.Name, cfg.Database.SSLMode)
 	m, err := migrate.New("file://migrations", dsn)
 	if err != nil {
 		logger.Error("failed to create migrate instance", "error", err)
@@ -126,11 +134,6 @@ func runMigrate(cfg *config.Config, logger *slog.Logger) {
 }
 
 func runServer(cfg *config.Config, logger *slog.Logger, autoMigrate bool) {
-	if err := cfg.Validate(); err != nil {
-		logger.Error("invalid configuration", "error", err)
-		os.Exit(1)
-	}
-
 	db, err := store.NewDB(cfg.Database)
 	if err != nil {
 		logger.Error("failed to connect to database", "error", err)

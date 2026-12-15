@@ -104,15 +104,21 @@ func sameTRES(want, got []client.TRES) bool {
 // and no allocation is anyone's default, which SLURM would refuse to remove.
 const noAllocation = "none"
 
-// writeAssociation upserts a user's association after making noAllocation their default.
-func (a *AssociationSubscriber) writeAssociation(assoc client.Association) error {
+// writeAssociation upserts a user's association after making noAllocation their default; it starts no SLURM call once ctx ends.
+func (a *AssociationSubscriber) writeAssociation(ctx context.Context, assoc client.Association) error {
 	noJobs := int64(0)
 	account := client.Account{Name: noAllocation, Description: "Default account; runs no jobs", GrpJobs: &noJobs}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	if err := a.slurmClient.CreateAccount(account, assoc.Cluster); err != nil {
 		return fmt.Errorf("create %s account: %w", noAllocation, err)
 	}
-	if err := a.slurmClient.SetDefaultAccount(assoc.Cluster, assoc.User, noAllocation); err != nil {
+	if err := a.slurmClient.SetDefaultAccount(ctx, assoc.Cluster, assoc.User, noAllocation); err != nil {
 		return fmt.Errorf("set default account: %w", err)
+	}
+	if err := ctx.Err(); err != nil {
+		return err
 	}
 	return a.slurmClient.UpsertAssociation(assoc)
 }
@@ -128,7 +134,8 @@ func (a *AssociationSubscriber) upsertAssociationsForMembership(ctx context.Cont
 	if err := a.checkConflict(member); err != nil {
 		return err
 	}
-	if err := a.writeAssociation(*association); err != nil {
+	// Only the reconcile pass bounds SLURM writes; a handler's ctx bounds its core lookups.
+	if err := a.writeAssociation(context.WithoutCancel(ctx), *association); err != nil {
 		return fmt.Errorf("upsert association: %w", err)
 	}
 	slog.InfoContext(ctx, "Upserted association", "association", *association)

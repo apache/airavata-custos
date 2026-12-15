@@ -93,23 +93,31 @@ func newMockCore(rates map[string]float64, knownUsers map[string]bool) *service.
 	}
 }
 
+const (
+	testPollOverlap  = 15 * time.Minute
+	testPollInterval = 5 * time.Minute
+	testPollStep     = time.Hour
+	testCatchUp      = 24 * time.Hour
+)
+
 func newTestMonitor(core *service.CoreServiceMock, jobs ...client.JobInfo) *SlurmMonitor {
 	return &SlurmMonitor{
 		slurmClient:     &fakeJobLister{jobs: jobs},
 		coreService:     core,
 		clusterId:       "cl-1",
-		pollOverlap:     defaultPollOverlap,
+		pollOverlap:     testPollOverlap,
+		pollStep:        testPollStep,
 		lastMonitorTime: time.Now().Unix(),
 	}
 }
 
 // maxQuerySeconds is the longest time range one job query may cover.
-const maxQuerySeconds = int64((maxPollStep + defaultPollOverlap) / time.Second)
+const maxQuerySeconds = int64((testPollStep + testPollOverlap) / time.Second)
 
 // Make sure the first poll after a start asks for one step of jobs.
 func TestPollFirstQueryAfterAStartCoversOneStep(t *testing.T) {
 	lister := &fakeJobLister{}
-	m := NewSlurmMonitor(nil, nil, newMockCore(nil, nil), "cl-1", 0)
+	m := NewSlurmMonitor(nil, nil, newMockCore(nil, nil), "cl-1", testPollOverlap, testPollInterval, testPollStep, testCatchUp)
 	m.slurmClient = lister
 
 	m.poll(context.Background())
@@ -130,13 +138,13 @@ func TestPollResumesFromTheLastRecordedUsage(t *testing.T) {
 		return &lastUsage, nil
 	}
 	lister := &fakeJobLister{}
-	m := NewSlurmMonitor(nil, nil, core, "cl-1", 0)
+	m := NewSlurmMonitor(nil, nil, core, "cl-1", testPollOverlap, testPollInterval, testPollStep, testCatchUp)
 	m.slurmClient = lister
 
 	m.resumeFromLastUsage(context.Background())
 	m.poll(context.Background())
 
-	if got, want := lister.filters[0].StartTime, lastUsage.Add(-defaultPollOverlap).Unix(); got != want {
+	if got, want := lister.filters[0].StartTime, lastUsage.Add(-testPollOverlap).Unix(); got != want {
 		t.Errorf("first query starts at %d, want %d", got, want)
 	}
 }
@@ -148,8 +156,8 @@ func TestPollStartsOneDayBackWithoutRecordedUsage(t *testing.T) {
 		return nil, nil
 	}
 	lister := &fakeJobLister{}
-	before := time.Now().Add(-startupCatchUp - defaultPollOverlap).Unix()
-	m := NewSlurmMonitor(nil, nil, core, "cl-1", 0)
+	before := time.Now().Add(-testCatchUp - testPollOverlap).Unix()
+	m := NewSlurmMonitor(nil, nil, core, "cl-1", testPollOverlap, testPollInterval, testPollStep, testCatchUp)
 	m.slurmClient = lister
 
 	m.resumeFromLastUsage(context.Background())

@@ -46,7 +46,7 @@ setting's name and reports the gap on `GET /connectors`.
 | Key | Variable in `config/custos.yaml` | Required | Purpose |
 |---|---|---|---|
 | `smtp_host` | `EMAIL_SMTP_HOST` | yes | SMTP server |
-| `smtp_port` | | no | SMTP port, default `587` |
+| `smtp_port` | | yes | SMTP port, sample `587` |
 | `username`, `password` | `EMAIL_SMTP_USERNAME`, `EMAIL_SMTP_PASSWORD` | no | SMTP login. With a username, TLS is mandatory. Without one, TLS is opportunistic, for a relay that needs no login. |
 | `from` | `EMAIL_FROM` | yes | Sender address |
 | `support_email` | `EMAIL_SUPPORT` | yes | Contact address shown in the emails |

@@ -21,7 +21,6 @@ import (
 	"context"
 	"errors"
 	"log/slog"
-	"os"
 	"sync"
 	"time"
 
@@ -43,7 +42,7 @@ func LoadConnector(ctx context.Context, _ *sqlx.DB, eventBus *events.Bus, coreSe
 
 	// Read url, username, and password from config or environment variables
 	var apiUrl, user, token, apiVersion string
-	var reconcileInterval, provisionGrace time.Duration
+	var provisionGrace time.Duration
 
 	if connectorConfig != nil {
 		slurmAPI, err := connectorConfig.GetNestedConfig("slurm_api")
@@ -61,34 +60,6 @@ func LoadConnector(ctx context.Context, _ *sqlx.DB, eventBus *events.Bus, coreSe
 				apiVersion = v
 			}
 		}
-		if ri, ok := connectorConfig.Config["association_reconcile_interval"].(string); ok && ri != "" {
-			if d, err := time.ParseDuration(ri); err == nil {
-				reconcileInterval = d
-			} else {
-				slog.Warn("invalid association_reconcile_interval, using default", "value", ri, "error", err)
-			}
-		}
-		if pg, ok := connectorConfig.Config["association_provision_grace"].(string); ok && pg != "" {
-			if d, err := time.ParseDuration(pg); err == nil {
-				provisionGrace = d
-			} else {
-				slog.Warn("invalid association_provision_grace, using default", "value", pg, "error", err)
-			}
-		}
-	}
-
-	// Fall back to environment variables
-	if apiUrl == "" {
-		apiUrl = os.Getenv("SLURM_API")
-	}
-	if user == "" {
-		user = os.Getenv("SLURM_USER")
-	}
-	if token == "" {
-		token = os.Getenv("SLURM_TOKEN")
-	}
-	if apiVersion == "" {
-		apiVersion = os.Getenv("SLURM_API_VERSION")
 	}
 
 	if apiUrl == "" || user == "" || token == "" || apiVersion == "" {
@@ -98,8 +69,20 @@ func LoadConnector(ctx context.Context, _ *sqlx.DB, eventBus *events.Bus, coreSe
 		return nil
 	}
 
+	slurmAPI, _ := connectorConfig.GetNestedConfig("slurm_api")
+	requestTimeout, err := config.DurationIn(slurmAPI, "request_timeout")
+	if err == nil {
+		provisionGrace, err = config.DurationIn(connectorConfig.Config, "association_provision_grace")
+	}
+	if err != nil {
+		slog.Info("skipping SLURM Association Mapper connector", "error", err)
+		health.Record(Type, "config", err)
+		return nil
+	}
+
 	slurmClient := client.New(apiUrl, user, token, apiVersion)
-	subscriber := subscribers.NewAssociationSubscriber(slurmClient, eventBus, coreService, reconcileInterval, provisionGrace)
+	slurmClient.SetTimeout(requestTimeout)
+	subscriber := subscribers.NewAssociationSubscriber(slurmClient, eventBus, coreService, service.ReconcileInterval, provisionGrace)
 	subscriber.RegisterSubscribers(Type)
 
 	// The sweep, not the events above, is what guarantees associations exist.
