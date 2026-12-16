@@ -156,7 +156,8 @@ func run() error {
 	router := identity.NewRouter(http.NewServeMux())
 	srv := server.New(svc, router)
 
-	// Tracks connector goroutines so shutdown drains them instead of cutting them off.
+	// Tracks every background goroutine spawned by connectors so we can wait
+	// for them to drain on shutdown instead of killing them mid-flight.
 	var connectorsWG sync.WaitGroup
 	if err := connectors.LoadConnectorsFromConfig(ctx, cfg, database, eventBus, svc, &connectorsWG, router); err != nil {
 		return err

@@ -28,7 +28,6 @@ type slogHandler struct {
 	inner slog.Handler
 }
 
-// SlogHandler wraps inner so each record carries the trace_id and span_id of the span in its ctx.
 func SlogHandler(inner slog.Handler) slog.Handler {
 	return &slogHandler{inner: inner}
 }

@@ -707,7 +707,7 @@ function onPathOf(row: FlowRow): boolean {
 // level 1..depth: true when the header owning that rail is on the path and
 // the path continues at or below this row inside that header's rows.
 export function pathRails(rows: FlowRow[]): boolean[][] {
-  // O(rows * depth) scan; the backend caps rows at 500.
+  // ponytail: O(rows * depth) scan, rows are capped at 500 by the backend.
   const lastOnPath = rows.map((row, i) => {
     let last = -1;
     for (let j = i + 1; j < rows.length; j++) {

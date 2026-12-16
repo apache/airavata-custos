@@ -62,6 +62,7 @@ func Middleware(verifier TokenVerifier, resolver UserResolver, public, withoutUs
 			return
 		}
 
+		// Determine that this endpoint requires no user consent
 		allowedWithoutUserConsent := withoutUserConsent != nil && withoutUserConsent(req)
 		if caller.NeedsOnboarding && !allowedWithoutUserConsent {
 			writeJSONError(w, http.StatusForbidden, "onboarding_required", "Accept the user agreement to continue")

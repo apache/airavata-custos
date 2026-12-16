@@ -138,15 +138,15 @@ const (
 // The payload is the full record after the change (e.g. the
 // new state of a project after an update).
 type Event struct {
-	Type    EventType `json:"type"`
-	Payload any       `json:"payload"`
+	Type    EventType   `json:"type"`
+	Payload interface{} `json:"payload"`
 }
 
 // EventSubscriberFunc is a function type that can be registered to receive events from the bus.
 // A returned error means the event was not handled, and the bus will call the handler again later.
 // It must be safe to run more than once for the same event, since a retry,
 // a crash before the outcome is recorded, or a restart can each cause a repeat.
-type EventSubscriberFunc func(ctx context.Context, event Event, value any) error
+type EventSubscriberFunc func(ctx context.Context, event Event, value interface{}) error
 
 // handler is one subscriber's registered function for a topic.
 type handler struct {
@@ -173,8 +173,8 @@ type Bus struct {
 	// fails to load exists in `subscriptions` and not in `topicHandlers`, so its
 	// events are stored and wait for it.
 
-	// Handlers registered in this process: topic -> handlers.
+	// Handlers registered in this process - topic -> handlers.
 	topicHandlers map[string][]handler
-	// Cache of event_subscriptions: topic -> subscribers.
+	// Cache the event_subscriptions - topic -> subscriber.
 	subscriptions map[string]map[string]struct{}
 }

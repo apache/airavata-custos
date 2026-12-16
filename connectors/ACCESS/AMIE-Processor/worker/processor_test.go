@@ -24,6 +24,10 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
+// ---------------------------------------------------------------------------
+// ComputeNextRetryAt tests
+// ---------------------------------------------------------------------------
+
 // TestComputeNextRetryAt_Attempt1Is30s verifies that after the first failure
 // the backoff delay is exactly 30 seconds (BaseBackoffSeconds * 2^0).
 func TestComputeNextRetryAt_Attempt1Is30s(t *testing.T) {

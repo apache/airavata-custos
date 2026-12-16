@@ -109,7 +109,6 @@ func Start(ctx context.Context, name string, opts ...trace.SpanStartOption) (con
 	return newCtx, span
 }
 
-// ParentSpanIDFromContext returns the audit parent span id stamped in ctx, or nil.
 func ParentSpanIDFromContext(ctx context.Context) *string {
 	if p, ok := ctx.Value(parentSpanIDKey).(trace.SpanID); ok && p.IsValid() {
 		s := p.String()

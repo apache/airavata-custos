@@ -24,7 +24,7 @@ type ServiceAccountStatus string
 const (
 	ServiceAccountActive   ServiceAccountStatus = "ACTIVE"
 	ServiceAccountDisabled ServiceAccountStatus = "DISABLED"
-	// ServiceAccountDeleted marks a soft-deleted record.
+	// ServiceAccountDeleted soft delete the record.
 	ServiceAccountDeleted ServiceAccountStatus = "DELETED"
 )
 

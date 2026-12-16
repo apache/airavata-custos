@@ -116,7 +116,7 @@ func (s *Service) InvalidateIdentity(sub string) {
 	s.identityCache.invalidate(sub)
 }
 
-// ResolveCaller maps verified OIDC claims to a Caller and its effective privileges.
+// ResolveCaller maps verified OIDC claims to a Caller + effective privilege set
 func (s *Service) ResolveCaller(ctx context.Context, claims *identity.Claims) (*identity.Caller, []models.PrivilegeKey, error) {
 	if claims == nil || claims.Sub == "" {
 		return nil, nil, identity.ErrNotLinked

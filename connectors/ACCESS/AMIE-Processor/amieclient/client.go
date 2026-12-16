@@ -151,7 +151,6 @@ func parsePacketsFromResponse(ctx context.Context, body []byte) ([]map[string]an
 	return []map[string]any{obj}, nil
 }
 
-// ReplyToPacket posts a reply to the packet with the given AMIE record id.
 func (c *Client) ReplyToPacket(ctx context.Context, packetRecID int64, reply map[string]any) error {
 	url := fmt.Sprintf("%s/packets/%s/%d/reply", c.baseURL, c.siteCode, packetRecID)
 

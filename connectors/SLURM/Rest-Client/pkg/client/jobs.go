@@ -27,7 +27,6 @@ type jobsResponse struct {
 	Jobs []JobInfo `json:"jobs"`
 }
 
-// JobFilter selects jobs by user and by a unix-seconds time window.
 type JobFilter struct {
 	Users     []string `json:"users,omitempty"`
 	StartTime int64    `json:"start_time,omitempty"`
@@ -40,7 +39,6 @@ func slurmQueryTime(ts int64) string {
 	return time.Unix(ts, 0).UTC().Format("2006-01-02T15:04:05")
 }
 
-// ListJobs lists the accounting records of the jobs filter selects.
 func (c *Client) ListJobs(filter JobFilter) ([]JobInfo, error) {
 	var out jobsResponse
 	params := url.Values{}

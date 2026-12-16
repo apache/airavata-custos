@@ -19,7 +19,6 @@ package tracing
 
 import "context"
 
-// PopulateAuditIDs fills unset trace, span and parent span ids of an audit row from ctx.
 func PopulateAuditIDs(ctx context.Context, traceID, spanID *string, parentSpanID **string) error {
 	if *traceID == "" && *spanID == "" {
 		var err error

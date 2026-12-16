@@ -37,7 +37,6 @@ type pgUserAgreementAcceptanceStore struct {
 	db *sqlx.DB
 }
 
-// NewUserAgreementAcceptanceStore returns a PostgreSQL-backed UserAgreementAcceptanceStore.
 func NewUserAgreementAcceptanceStore(db *sqlx.DB) UserAgreementAcceptanceStore {
 	return &pgUserAgreementAcceptanceStore{db: db}
 }

@@ -85,7 +85,7 @@ func (p *Poller) Run(ctx context.Context) {
 	ticker := time.NewTicker(p.pollInterval)
 	defer ticker.Stop()
 
-	// Poll once on start, then on every tick.
+	// Poll immediately on start, then on ticker.
 	p.pollForPackets(ctx)
 	for {
 		select {
@@ -150,6 +150,7 @@ func (p *Poller) ingestPacket(ctx context.Context, packetNode map[string]any) {
 
 	logger := slog.With("amieId", amiePacketRecID, "packetType", packetType)
 
+	// Deduplication check.
 	existing, err := p.packetStore.FindByAmieID(ctx, amiePacketRecID)
 	if err != nil {
 		logger.ErrorContext(ctx, "failed to check for existing packet", "error", err)
@@ -160,7 +161,9 @@ func (p *Poller) ingestPacket(ctx context.Context, packetNode map[string]any) {
 		return
 	}
 
+	// Persist in a transaction.
 	err = custosdb.TxFn(ctx, p.db, func(tx *sql.Tx) error {
+		// Create packet.
 		rawJSON, _ := json.Marshal(packetNode)
 		now := time.Now().UTC()
 		newPacket := &model.Packet{
@@ -175,6 +178,7 @@ func (p *Poller) ingestPacket(ctx context.Context, packetNode map[string]any) {
 			return fmt.Errorf("save packet: %w", err)
 		}
 
+		// Create processing event.
 		traceID, spanID, err := tracing.IDsFromContext(ctx)
 		if err != nil {
 			return err

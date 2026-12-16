@@ -49,8 +49,8 @@ func (c *Caller) Requester() string {
 	return "user/" + c.UserID
 }
 
-// The causes wrap ErrNotLinked, so the log keeps the cause while clients get a
-// single 401 identity_not_linked.
+// Wrap the ErrNotLinked to keep the specific cause in the log while the middleware
+// returns a single 401 identity_not_linked to clients.
 var (
 	ErrNotLinked                  = errors.New("identity not linked")
 	ErrEmailNotVerified           = fmt.Errorf("%w: verified email claim missing", ErrNotLinked)
@@ -62,7 +62,6 @@ var (
 	ErrServiceAccountDisabled     = errors.New("service account is disabled")
 )
 
-// TokenVerifier verifies a raw bearer token and returns its claims.
 type TokenVerifier interface {
 	Verify(ctx context.Context, rawToken string) (*Claims, error)
 }
@@ -73,7 +72,6 @@ type UserResolver interface {
 	ResolveCaller(ctx context.Context, claims *Claims) (*Caller, []models.PrivilegeKey, error)
 }
 
-// ServiceAccountResolver resolves a service account token to its account.
 type ServiceAccountResolver interface {
 	ResolveServiceAccount(ctx context.Context, token string) (*models.ServiceAccount, error)
 }

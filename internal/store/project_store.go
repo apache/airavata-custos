@@ -160,7 +160,8 @@ func (s *pgProjectStore) ListWithPIForParticipant(ctx context.Context, userID st
 	return rows, nil
 }
 
-// ListWithPI returns a filtered page of projects with the PI user joined.
+// ListWithPI returns a filtered page of projects with the PI user joined. Replaces per-row GetUser calls
+// the handler used to fan out across the result set.
 func (s *pgProjectStore) ListWithPI(ctx context.Context, f ProjectListFilter) ([]ProjectWithPI, int, error) {
 	where := []string{}
 	args := []any{}

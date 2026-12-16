@@ -74,6 +74,7 @@ func ValidateExtensionList(names []string) ([]SSHExtension, error) {
 // ResolveExtensions computes the granted extension set by starting with all
 // standard extensions and removing denied and excluded entries.
 func ResolveExtensions(denied []string, excluded []string) ([]SSHExtension, error) {
+	// Validate inputs
 	if _, err := ValidateExtensionList(denied); err != nil {
 		return nil, fmt.Errorf("invalid denied extension: %w", err)
 	}
@@ -81,6 +82,7 @@ func ResolveExtensions(denied []string, excluded []string) ([]SSHExtension, erro
 		return nil, fmt.Errorf("invalid excluded extension: %w", err)
 	}
 
+	// Build removal set
 	remove := make(map[SSHExtension]bool, len(denied)+len(excluded))
 	for _, d := range denied {
 		remove[SSHExtension(d)] = true
@@ -89,6 +91,7 @@ func ResolveExtensions(denied []string, excluded []string) ([]SSHExtension, erro
 		remove[SSHExtension(e)] = true
 	}
 
+	// Filter
 	var granted []SSHExtension
 	for _, ext := range AllStandardExtensions() {
 		if !remove[ext] {

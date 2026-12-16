@@ -33,7 +33,6 @@ type pgServiceAccountStore struct {
 	db *sqlx.DB
 }
 
-// NewServiceAccountStore returns a PostgreSQL-backed ServiceAccountStore.
 func NewServiceAccountStore(db *sqlx.DB) ServiceAccountStore {
 	return &pgServiceAccountStore{db: db}
 }

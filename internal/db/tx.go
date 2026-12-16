@@ -25,8 +25,9 @@ import (
 	"github.com/jmoiron/sqlx"
 )
 
-// TxFn runs fn in a new transaction, committing when fn returns nil and
-// rolling back when it returns an error.
+// TxFn executes fn within a new database transaction.
+// If fn returns an error, the transaction is rolled back.
+// If fn returns nil, the transaction is committed.
 func TxFn(ctx context.Context, db *sqlx.DB, fn func(tx *sql.Tx) error) error {
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {

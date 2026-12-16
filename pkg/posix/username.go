@@ -47,7 +47,7 @@ func ProjectRef(p models.Project) string {
 }
 
 // BuildBase returns the unsuffixed username. 'truncated' is set when the name
-// portion was shortened to fit MaxLoginLen.
+// portion was shortened to fit the 32-char POSIX login cap.
 func BuildBase(u *models.User, prefix string) (string, bool, error) {
 	first := Normalize(u.FirstName)
 	last := Normalize(u.LastName)
@@ -82,7 +82,6 @@ func Candidate(base string, n int) string {
 	return base + strconv.Itoa(n+1)
 }
 
-// Normalize lowercases s and keeps only ASCII letters and digits.
 func Normalize(s string) string {
 	s = strings.ToLower(s)
 	var b strings.Builder

@@ -69,14 +69,12 @@ func RequireCaller(w http.ResponseWriter, r *http.Request) *identity.Caller {
 	return c
 }
 
-// DecodeJSON decodes the request body into dst and rejects unknown fields.
 func DecodeJSON(r *http.Request, dst any) error {
 	dec := json.NewDecoder(r.Body)
 	dec.DisallowUnknownFields()
 	return dec.Decode(dst)
 }
 
-// WriteJSON writes body as JSON with status.
 func WriteJSON(w http.ResponseWriter, status int, body any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
@@ -90,12 +88,10 @@ func WriteJSON(w http.ResponseWriter, status int, body any) {
 	_ = json.NewEncoder(w).Encode(body)
 }
 
-// WriteError writes err as a JSON {"error": ...} body with status.
 func WriteError(w http.ResponseWriter, status int, err error) {
 	WriteJSON(w, status, map[string]string{"error": err.Error()})
 }
 
-// WriteServiceError maps a service or database error to its HTTP status.
 func WriteServiceError(w http.ResponseWriter, err error) {
 	var pgErr *pgconn.PgError
 	switch {

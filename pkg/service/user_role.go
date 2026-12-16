@@ -361,7 +361,6 @@ func (s *Service) assertNotLastMetaHolderTx(ctx context.Context, tx *sql.Tx, use
 	return nil
 }
 
-// countUsersHoldingPrivilegeTx counts the users holding key directly or via a role.
 func (s *Service) countUsersHoldingPrivilegeTx(ctx context.Context, tx *sql.Tx, key models.PrivilegeKey) (int, error) {
 	var n int
 	err := tx.QueryRowContext(ctx,

@@ -25,7 +25,7 @@ import (
 	"github.com/jmoiron/sqlx"
 )
 
-// inAllocationPeriod matches usage inside the allocation period. The end date counts as a whole day.
+// The end date counts as a whole day.
 const inAllocationPeriod = `u.calculated_time >= ca.start_time AND u.calculated_time < ca.end_time + INTERVAL '1 day'`
 
 // ProjectRow is a project the caller is involved with plus the

@@ -58,7 +58,6 @@ type Packet struct {
 	HeldFor *string `db:"held_for" json:"held_for,omitempty"`
 }
 
-// TransactionFailureReply builds the inform_transaction_complete reply that reports a failure.
 func TransactionFailureReply(message string) map[string]any {
 	return map[string]any{
 		"type": "inform_transaction_complete",

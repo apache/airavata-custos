@@ -138,7 +138,7 @@ func (d *ValidatorDispatcher) getOrCreateValidator(creds *vault.ValidationCreden
 
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	// Another request may have built one since the read lock was released.
+	// Double-check after acquiring write lock
 	if d.ldap == nil {
 		d.ldap = validator
 	}

@@ -15,7 +15,6 @@
 // specific language governing permissions and limitations
 // under the License.
 
-// Package client calls the slurmrestd REST API.
 package client
 
 import (

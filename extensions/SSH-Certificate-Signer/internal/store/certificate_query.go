@@ -194,7 +194,6 @@ func scanCertificates(rows certificateRows) ([]CertificateWithStatus, error) {
 	return certs, nil
 }
 
-// GetCertificateBySerial returns the certificate with serial, or ErrCertificateNotFound.
 func (d *DB) GetCertificateBySerial(ctx context.Context, serial int64) (*CertificateWithStatus, error) {
 	rows, err := d.QueryContext(ctx, certificateSelect+" WHERE c.serial_number = $1", serial)
 	if err != nil {

@@ -51,7 +51,6 @@ func NewDB(cfg config.DatabaseConfig) (*DB, error) {
 	return &DB{db}, nil
 }
 
-// Ping runs SELECT 1.
 func (d *DB) Ping() error {
 	var n int
 	return d.QueryRow("SELECT 1").Scan(&n)

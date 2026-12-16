@@ -164,7 +164,6 @@ func reportHealth(ctx context.Context, amie *amieclient.Client, cfg amieclient.C
 	}
 }
 
-// loadConfig reads the connector config, then the AMIE_* environment, then the defaults.
 func loadConfig(connectorConfig *custosconfig.ConnectorConfig) amieclient.Config {
 	cfg := amieclient.Config{}
 	pollerEnabledSet := false
