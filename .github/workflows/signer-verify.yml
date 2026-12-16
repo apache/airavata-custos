@@ -29,6 +29,10 @@ on:
       - '.github/workflows/signer-verify.yml'
   workflow_dispatch:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   verify:
     name: Format, build, vet, test
