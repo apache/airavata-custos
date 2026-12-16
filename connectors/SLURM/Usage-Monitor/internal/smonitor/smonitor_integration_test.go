@@ -32,7 +32,7 @@ func TestSlurmMonitorIntegration(t *testing.T) {
 		t.Skip("Skipping integration test for listing jobs because local SLURM config is not available")
 	}
 
-	apiURL := "http://localhost:6820"
+	apiUrl := "http://localhost:6820"
 	user := os.Getenv("TEST_SLURM_USER")
 	token := os.Getenv("TEST_SLURM_TOKEN")
 	user1Token := os.Getenv("TEST_SLURM_TOKEN2")
@@ -44,10 +44,10 @@ func TestSlurmMonitorIntegration(t *testing.T) {
 	user1 := "testuser"
 	user2 := "testuser2"
 	user3 := "testuser3"
-	rootClient := operations.New(apiURL, user, token, apiVersion)
-	user1Client := operations.New(apiURL, user1, user1Token, apiVersion)
-	user2Client := operations.New(apiURL, user2, user2Token, apiVersion)
-	user3Client := operations.New(apiURL, user3, user3Token, apiVersion)
+	rootClient := operations.New(apiUrl, user, token, apiVersion)
+	user1Client := operations.New(apiUrl, user1, user1Token, apiVersion)
+	user2Client := operations.New(apiUrl, user2, user2Token, apiVersion)
+	user3Client := operations.New(apiUrl, user3, user3Token, apiVersion)
 
 	currentTime := time.Now().Unix()
 
@@ -185,32 +185,32 @@ func TestSlurmMonitorIntegration(t *testing.T) {
 
 	mockCoreService := &service.CoreServiceMock{
 
-		GetComputeClusterFunc: func(ctx context.Context, clusterID string) (*models.ComputeCluster, error) {
+		GetComputeClusterFunc: func(ctx context.Context, clusterId string) (*models.ComputeCluster, error) {
 			return &models.ComputeCluster{
-				ID:   clusterID,
+				ID:   clusterId,
 				Name: "artisan",
 			}, nil
 		},
 
-		ListComputeAllocationsByClusterFunc: func(ctx context.Context, clusterID string) ([]models.ComputeAllocation, error) {
+		ListComputeAllocationsByClusterFunc: func(ctx context.Context, clusterId string) ([]models.ComputeAllocation, error) {
 			return []models.ComputeAllocation{
 				{
 					ID:               "allocation-1",
 					Name:             accountName, // Match the SLURM account name to link jobs to this allocation
-					ComputeClusterID: clusterID,
+					ComputeClusterID: clusterId,
 				},
 				{
 					ID:               "allocation-2",
 					Name:             "Test Allocation 2",
-					ComputeClusterID: clusterID,
+					ComputeClusterID: clusterId,
 				},
 			}, nil
 		},
 
-		GetComputeClusterUserByClusterAndLocalUsernameFunc: func(ctx context.Context, clusterID string, localUsername string) (*models.ComputeClusterUser, error) {
+		GetComputeClusterUserByClusterAndLocalUsernameFunc: func(ctx context.Context, clusterId string, localUsername string) (*models.ComputeClusterUser, error) {
 			return &models.ComputeClusterUser{
 				ID:               "user-" + localUsername,
-				ComputeClusterID: clusterID,
+				ComputeClusterID: clusterId,
 				UserID:           "user-id-" + localUsername,
 				LocalUsername:    localUsername,
 			}, nil
@@ -222,12 +222,12 @@ func TestSlurmMonitorIntegration(t *testing.T) {
 			return u, nil
 		},
 
-		GetComputeClusterResourceByNameAndClusterFunc: func(ctx context.Context, name string, clusterID string) (*models.ComputeClusterResource, error) {
+		GetComputeClusterResourceByNameAndClusterFunc: func(ctx context.Context, name string, clusterId string) (*models.ComputeClusterResource, error) {
 			return &models.ComputeClusterResource{
 				ID:               "resource-" + name,
 				Name:             name,
 				ResourceType:     "slurm",
-				ComputeClusterID: clusterID,
+				ComputeClusterID: clusterId,
 			}, nil
 		},
 
@@ -249,7 +249,7 @@ func TestSlurmMonitorIntegration(t *testing.T) {
 		slurmClient:     rootClient, // You can use a mock or real client here depending on your testing strategy
 		eventBus:        nil,        // You can use a mock or real event bus here depending on your testing strategy
 		coreService:     mockCoreService,
-		clusterID:       "test-cluster",
+		clusterId:       "test-cluster",
 		lastMonitorTime: currentTime, // initialize to 1 to avoid issues with zero value
 	}
 

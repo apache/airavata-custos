@@ -143,9 +143,9 @@ func TestTraceStatusComesFromDeliveries(t *testing.T) {
 	}{
 		{"delivery out of tries", rows, delivery(models.EventDeliveryFailed), tracing.StatusError},
 		{"delivery still retrying", rows, delivery(models.EventDeliveryPending), tracing.StatusInProgress},
-		{"delivery recovered on a later try", rows, delivery(models.EventDeliverySucceeded), tracing.StatusOK},
+		{"delivery recovered on a later try", rows, delivery(models.EventDeliverySucceeded), tracing.StatusOk},
 		{"step failed outside any delivery", outside, delivery(models.EventDeliverySucceeded), tracing.StatusError},
-		{"nothing delivered, nothing failed", rows[:1], nil, tracing.StatusOK},
+		{"nothing delivered, nothing failed", rows[:1], nil, tracing.StatusOk},
 	}
 	for _, c := range cases {
 		if got := traceStatus(c.rows, c.deliveries); got != c.want {

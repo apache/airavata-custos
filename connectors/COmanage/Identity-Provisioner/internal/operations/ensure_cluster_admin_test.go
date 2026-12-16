@@ -59,8 +59,8 @@ func TestEnsureClusterAdminMembership_JoinsAsPlainMember(t *testing.T) {
 
 	want := client.CoGroupMemberCreateOne{
 		Version:   "1.0",
-		Person:    client.IdentifierParent{Type: "CO", ID: 42},
-		CoGroupID: adminGroupID,
+		Person:    client.IdentifierParent{Type: "CO", Id: 42},
+		CoGroupId: adminGroupID,
 		Member:    true,
 		Owner:     false,
 	}

@@ -33,7 +33,7 @@ type CoGroupCreateRequest struct {
 
 type CoGroupCreateOne struct {
 	Version     string `json:"Version"`
-	COID        int    `json:"CoId"`
+	CoId        int    `json:"CoId"`
 	Name        string `json:"Name"`
 	Description string `json:"Description"`
 	Open        bool   `json:"Open"`
@@ -48,7 +48,7 @@ type CoGroupCreateResponse struct {
 	ResponseType string `json:"ResponseType"`
 	Version      string `json:"Version"`
 	ObjectType   string `json:"ObjectType"`
-	ID           string `json:"Id"`
+	Id           string `json:"Id"`
 }
 
 func (c *Client) CreateCoGroup(name, description string) (int, error) {
@@ -57,7 +57,7 @@ func (c *Client) CreateCoGroup(name, description string) (int, error) {
 		Version:     restAPIVersion,
 		CoGroups: []CoGroupCreateOne{{
 			Version:     restAPIVersion,
-			COID:        c.cfg.COID,
+			CoId:        c.cfg.COID,
 			Name:        name,
 			Description: description,
 			Open:        false,
@@ -82,8 +82,8 @@ func (c *Client) CreateCoGroup(name, description string) (int, error) {
 			return 0, fmt.Errorf("decode co_group create response: %w: %s", err, string(respBody))
 		}
 		var id int
-		if _, err := fmt.Sscanf(out.ID, "%d", &id); err != nil {
-			return 0, fmt.Errorf("parse co_group id %q: %w", out.ID, err)
+		if _, err := fmt.Sscanf(out.Id, "%d", &id); err != nil {
+			return 0, fmt.Errorf("parse co_group id %q: %w", out.Id, err)
 		}
 		return id, nil
 	case http.StatusUnauthorized:
@@ -101,8 +101,8 @@ type CoGroupListResponse struct {
 
 type CoGroupReadOne struct {
 	Version string `json:"Version"`
-	ID      int    `json:"Id"`
-	COID    int    `json:"CoId"`
+	Id      int    `json:"Id"`
+	CoId    int    `json:"CoId"`
 	Name    string `json:"Name"`
 }
 
@@ -122,7 +122,7 @@ func (c *Client) FindCoGroupByName(name string) (int, error) {
 		}
 		for _, g := range out.CoGroups {
 			if g.Name == name {
-				return g.ID, nil
+				return g.Id, nil
 			}
 		}
 		return 0, nil

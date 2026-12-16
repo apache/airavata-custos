@@ -152,7 +152,7 @@ func generateEd25519CAKey() (*CAKeyPair, error) {
 // Stored at {mount}/validation.
 type ValidationCredentials struct {
 	Type              string `json:"type"`                         // "ldap" or "comanage"
-	LDAPURL           string `json:"ldap_url,omitempty"`           // LDAP
+	LDAPUrl           string `json:"ldap_url,omitempty"`           // LDAP
 	BindDN            string `json:"bind_dn,omitempty"`            // LDAP
 	BindPassword      string `json:"bind_password,omitempty"`      // LDAP
 	BaseDN            string `json:"base_dn,omitempty"`            // LDAP

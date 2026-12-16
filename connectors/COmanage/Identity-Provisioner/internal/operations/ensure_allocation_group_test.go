@@ -32,7 +32,7 @@ func TestEnsureAllocationGroup_RemovesExtraAndDuplicateMemberRows(t *testing.T) 
 	name := "proj-grant"
 	alloc := &models.ComputeAllocation{ID: "alloc-1", Status: models.ComputeAllocationActive, PosixGroup: &name}
 	row := func(id, person int) client.CoGroupMemberListOne {
-		return client.CoGroupMemberListOne{ID: id, CoGroupID: 55, Person: client.IdentifierParent{Type: "CO", ID: person}, Member: true}
+		return client.CoGroupMemberListOne{Id: id, CoGroupId: 55, Person: client.IdentifierParent{Type: "CO", Id: person}, Member: true}
 	}
 	reg := mockRegistry{members: []client.CoGroupMemberListOne{row(9, 42), row(10, 42), row(11, 7)}}
 	srv := mockComanageServer(t, &reg)

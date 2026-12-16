@@ -28,12 +28,12 @@ func TestAccountCreatiion_Integration(t *testing.T) {
 		t.Skip("Skipping integration test for account creation because local SLURM config is not available")
 	}
 
-	apiURL := os.Getenv("TEST_SLURM_API")
+	apiUrl := os.Getenv("TEST_SLURM_API")
 	user := os.Getenv("TEST_SLURM_USER")
 	token := os.Getenv("TEST_SLURM_TOKEN")
 	apiVersion := os.Getenv("TEST_SLURM_API_VERSION")
 
-	client := New(apiURL, user, token, apiVersion)
+	client := New(apiUrl, user, token, apiVersion)
 
 	client.DeleteAccount("test_account")       // clean up before test in case it was left over from a previous failed test run
 	defer client.DeleteAccount("test_account") // clean up after test
@@ -46,12 +46,12 @@ func TestAccountDeletion_Integration(t *testing.T) {
 		t.Skip("Skipping integration test for account deletion because local SLURM config is not available")
 	}
 
-	apiURL := os.Getenv("TEST_SLURM_API")
+	apiUrl := os.Getenv("TEST_SLURM_API")
 	user := os.Getenv("TEST_SLURM_USER")
 	token := os.Getenv("TEST_SLURM_TOKEN")
 	apiVersion := os.Getenv("TEST_SLURM_API_VERSION")
 
-	client := New(apiURL, user, token, apiVersion)
+	client := New(apiUrl, user, token, apiVersion)
 
 	CreateAndValidateAccount(t, client)
 
@@ -80,12 +80,12 @@ func TestGetAccount_Integration(t *testing.T) {
 		t.Skip("Skipping integration test for get account because local SLURM config is not available")
 	}
 
-	apiURL := os.Getenv("TEST_SLURM_API")
+	apiUrl := os.Getenv("TEST_SLURM_API")
 	user := os.Getenv("TEST_SLURM_USER")
 	token := os.Getenv("TEST_SLURM_TOKEN")
 	apiVersion := os.Getenv("TEST_SLURM_API_VERSION")
 
-	client := New(apiURL, user, token, apiVersion)
+	client := New(apiUrl, user, token, apiVersion)
 
 	client.DeleteAccount("test_account")       // clean up before test in case it was left over from a previous failed test run
 	defer client.DeleteAccount("test_account") // clean up after test

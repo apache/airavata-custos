@@ -228,7 +228,7 @@ func traceStatus(rows []rowEvent, deliveries []models.TraceDelivery) string {
 	if pending {
 		return tracing.StatusInProgress
 	}
-	return tracing.StatusOK
+	return tracing.StatusOk
 }
 
 // insideDelivery reports whether the row was written during a delivery try, by walking up the parent spans to a delivery row.

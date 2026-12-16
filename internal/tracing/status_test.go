@@ -21,13 +21,13 @@ import "testing"
 
 func TestEventStatus(t *testing.T) {
 	cases := map[string]string{
-		"CREATE_PERSON":                  StatusOK,
-		"ComanageClusterAccountAttached": StatusOK,
-		"TRANSACTION_COMPLETE":           StatusOK,
+		"CREATE_PERSON":                  StatusOk,
+		"ComanageClusterAccountAttached": StatusOk,
+		"TRANSACTION_COMPLETE":           StatusOk,
 		"ComanageProvisioningFailed":     StatusError,
 		"REQUEST_REJECTED":               StatusError,
 		"some.error.happened":            StatusError,
-		"":                               StatusOK,
+		"":                               StatusOk,
 	}
 	for in, want := range cases {
 		if got := EventStatus(in); got != want {

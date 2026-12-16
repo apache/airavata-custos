@@ -77,7 +77,7 @@ func (o *Orchestrator) findAccountPerson(username string) (personID string, grou
 	}
 	for _, m := range members {
 		if m.Member {
-			if personID, err = o.c.FindIdentifierValueOnPerson(m.Person.ID, o.c.Config().PersonIDType); err != nil {
+			if personID, err = o.c.FindIdentifierValueOnPerson(m.Person.Id, o.c.Config().PersonIDType); err != nil {
 				return "", 0, fmt.Errorf("find person identifier: %w", err)
 			}
 			break

@@ -89,14 +89,14 @@ func (o *Orchestrator) EnsureAllocationGroup(ctx context.Context, a *models.Comp
 		return err
 	}
 	for _, row := range rows {
-		if row.Member && want[row.Person.ID] {
-			delete(want, row.Person.ID)
+		if row.Member && want[row.Person.Id] {
+			delete(want, row.Person.Id)
 			continue
 		}
-		if err := ignoreNotFound(o.c.DeleteCoGroupMember(row.ID)); err != nil {
+		if err := ignoreNotFound(o.c.DeleteCoGroupMember(row.Id)); err != nil {
 			return err
 		}
-		o.auditAllocation(ctx, a, "ComanageAllocationGroupMemberRemoved", fmt.Sprintf("group=%s co_person_id=%d", *a.PosixGroup, row.Person.ID))
+		o.auditAllocation(ctx, a, "ComanageAllocationGroupMemberRemoved", fmt.Sprintf("group=%s co_person_id=%d", *a.PosixGroup, row.Person.Id))
 	}
 	for id := range want {
 		if _, err := o.c.CreateCoGroupMember(id, groupID); err != nil {

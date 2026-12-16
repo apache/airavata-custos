@@ -29,12 +29,12 @@ func TestListJobs(t *testing.T) {
 		t.Skip("Skipping integration test for listing jobs because local SLURM config is not available")
 	}
 
-	apiURL := "http://localhost:6820"
+	apiUrl := "http://localhost:6820"
 	user := os.Getenv("TEST_SLURM_USER")
 	token := os.Getenv("TEST_SLURM_TOKEN")
 	apiVersion := os.Getenv("TEST_SLURM_API_VERSION")
 
-	client := New(apiURL, user, token, apiVersion)
+	client := New(apiUrl, user, token, apiVersion)
 
 	JobSubmitRequest := JobSubmitRequest{
 		JobSubmitParam: JobSubmitParam{

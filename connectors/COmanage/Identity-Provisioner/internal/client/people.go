@@ -123,8 +123,8 @@ type CoPersonListResponse struct {
 
 type CoPersonListOne struct {
 	Version string `json:"Version"`
-	ID      int    `json:"Id"`
-	COID    int    `json:"CoId"`
+	Id      int    `json:"Id"`
+	CoId    int    `json:"CoId"`
 	Status  string `json:"Status"`
 }
 

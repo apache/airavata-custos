@@ -251,7 +251,7 @@ func parseTraceFilter(r *http.Request) (store.TraceFilter, error) {
 
 func isValidStatus(raw string) bool {
 	switch raw {
-	case tracing.StatusOK, tracing.StatusError, tracing.StatusInProgress:
+	case tracing.StatusOk, tracing.StatusError, tracing.StatusInProgress:
 		return true
 	}
 	return false
