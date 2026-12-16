@@ -19,7 +19,7 @@ import type {
   GetConnectorsAmieStatsData,
   GetConnectorsAmieUnmappedData,
 } from "@/generated/amie/types.gen";
-import { apiFetch, withQuery } from "@/shared/api/client";
+import { apiFetch } from "@/shared/api/client";
 import { z } from "zod";
 import {
   linkUnmappedPayloadSchema,
@@ -49,17 +49,18 @@ export type PacketListParams = {
   offset?: number;
 };
 
-function searchParams(params: Record<string, string | number | undefined | null>): URLSearchParams {
+function qs(params: Record<string, string | number | undefined | null>): string {
   const search = new URLSearchParams();
   for (const [key, value] of Object.entries(params)) {
     if (value === undefined || value === null || value === "") continue;
     search.set(key, String(value));
   }
-  return search;
+  const str = search.toString();
+  return str ? `?${str}` : "";
 }
 
 export async function listPackets(params: PacketListParams = {}): Promise<PacketListResponse> {
-  const raw = await apiFetch(withQuery("/connectors/amie/packets", searchParams(params)));
+  const raw = await apiFetch(`/connectors/amie/packets${qs(params)}`);
   return packetListResponseSchema.parse(raw);
 }
 
@@ -98,7 +99,7 @@ export type ReplyListParams = {
 };
 
 export async function listReplies(params: ReplyListParams = {}): Promise<ReplyListResponse> {
-  const raw = await apiFetch(withQuery("/connectors/amie/replies", searchParams(params)));
+  const raw = await apiFetch(`/connectors/amie/replies${qs(params)}`);
   return replyListResponseSchema.parse(raw);
 }
 
@@ -112,7 +113,7 @@ export async function retryReply(id: string): Promise<{ queued: true }> {
 export type UnmappedListParams = NonNullable<GetConnectorsAmieUnmappedData["query"]>;
 
 export async function listUnmapped(params: UnmappedListParams = {}): Promise<PacketListResponse> {
-  const raw = await apiFetch(withQuery("/connectors/amie/unmapped", searchParams(params)));
+  const raw = await apiFetch(`/connectors/amie/unmapped${qs(params)}`);
   return packetListResponseSchema.parse(raw);
 }
 
@@ -133,6 +134,6 @@ export type StatsParams = NonNullable<GetConnectorsAmieStatsData["query"]>;
 export async function getPacketStats(
   params: StatsParams = { window: "30d" },
 ): Promise<PacketStats> {
-  const raw = await apiFetch(withQuery("/connectors/amie/stats", searchParams(params)));
+  const raw = await apiFetch(`/connectors/amie/stats${qs(params)}`);
   return packetStatsSchema.parse(raw);
 }

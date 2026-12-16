@@ -27,7 +27,7 @@ import { ErrorState } from "@/shared/ui/ErrorState";
 import { GuardedButton } from "@/shared/ui/GuardedButton";
 import { TableSkeleton } from "@/shared/ui/Loading";
 import { StatusBadge } from "@/shared/ui/StatusBadge";
-import { Avatar, AvatarFallback, initialsFrom } from "@/shared/ui/avatar";
+import { Avatar, AvatarFallback } from "@/shared/ui/avatar";
 import * as React from "react";
 import { toast } from "sonner";
 import { useAddMember, useAllocationMembers, useSetMemberStatus } from "../queries";
@@ -45,6 +45,12 @@ export type AllocationMembersTabProps = {
   canEditRoles: boolean;
   canSearchUsers: boolean;
 };
+
+function initialsFrom(name: string): string {
+  const parts = name.trim().split(/\s+/);
+  if (parts.length >= 2) return `${parts[0]?.[0] ?? ""}${parts[1]?.[0] ?? ""}`.toUpperCase();
+  return name.slice(0, 2).toUpperCase();
+}
 
 export function AllocationMembersTab({
   allocation,

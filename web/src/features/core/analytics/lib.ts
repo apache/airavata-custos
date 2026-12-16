@@ -135,9 +135,14 @@ export function formatCredits(n: number): string {
   }).format(n);
 }
 
-// Full grouped amount (credits or native units) for tooltips and sublines.
-// Sub-unit values keep enough digits to stay visibly non-zero.
-export function formatAmountFull(n: number): string {
+// Full grouped credits for tooltips and sublines. Sub-unit values keep
+// enough digits to stay visibly non-zero.
+export function formatCreditsFull(n: number): string {
+  const fractionDigits = n !== 0 && Math.abs(n) < 1 ? 3 : 0;
+  return new Intl.NumberFormat(undefined, { maximumFractionDigits: fractionDigits }).format(n);
+}
+
+export function formatNative(n: number): string {
   const fractionDigits = n !== 0 && Math.abs(n) < 1 ? 3 : 0;
   return new Intl.NumberFormat(undefined, { maximumFractionDigits: fractionDigits }).format(n);
 }

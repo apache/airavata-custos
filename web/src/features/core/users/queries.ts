@@ -44,7 +44,7 @@ import {
   removeUserRole,
   updatePendingUserEmail,
 } from "./api";
-import { type CreateUserPayload, firstLastName } from "./schemas";
+import type { CreateUserPayload } from "./schemas";
 import type {
   RoleWithPrivileges,
   UpdateUserRolesInput,
@@ -331,7 +331,7 @@ export function useUserEmailSearch(email: string, enabled: boolean) {
   return {
     suggestions: found.map((u) => ({
       value: u.email,
-      detail: firstLastName(u),
+      detail: [u.first_name, u.last_name].filter(Boolean).join(" "),
     })),
     match: found.find((u) => u.email.toLowerCase() === typed.toLowerCase()),
     emptyMessage: !typed

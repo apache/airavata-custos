@@ -16,8 +16,8 @@
 // under the License.
 
 // "Aug 1, 2026"
-export function formatDate(value: Date | string): string {
-  return new Date(value).toLocaleDateString(undefined, {
+export function formatDate(iso: string): string {
+  return new Date(iso).toLocaleDateString(undefined, {
     year: "numeric",
     month: "short",
     day: "numeric",

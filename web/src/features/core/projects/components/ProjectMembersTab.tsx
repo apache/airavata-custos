@@ -35,7 +35,7 @@ import { ErrorState } from "@/shared/ui/ErrorState";
 import { GuardedButton } from "@/shared/ui/GuardedButton";
 import { TableSkeleton } from "@/shared/ui/Loading";
 import { SuggestInput } from "@/shared/ui/SuggestInput";
-import { Avatar, AvatarFallback, initialsFrom } from "@/shared/ui/avatar";
+import { Avatar, AvatarFallback } from "@/shared/ui/avatar";
 import { Button } from "@/shared/ui/button";
 import {
   Dialog,
@@ -98,6 +98,12 @@ type Draft = {
 const EMPTY_DRAFT: Draft = { roles: {}, access: {}, added: [] };
 
 const CHANGED = "bg-amber-50 dark:bg-amber-500/10";
+
+function initialsFrom(name: string): string {
+  const parts = name.trim().split(/\s+/);
+  if (parts.length >= 2) return `${parts[0]?.[0] ?? ""}${parts[1]?.[0] ?? ""}`.toUpperCase();
+  return name.slice(0, 2).toUpperCase();
+}
 
 // The name truncates first so the email always stays visible at the right end.
 function MemberCell({

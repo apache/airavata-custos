@@ -18,7 +18,6 @@
 "use client";
 
 import { useClusters } from "@/features/core/clusters/queries";
-import { firstLastName } from "@/features/core/users/schemas";
 import type { ComputeClusterUserResponse, User } from "@/generated/core/zod.gen";
 import {
   keepPreviousData,
@@ -79,7 +78,7 @@ export function useUserClusterAccounts(users: User[], enabled: boolean) {
           (results[i]?.data ?? []).map((a) => ({
             ...a,
             cluster_name: names.get(a.compute_cluster_id) ?? a.compute_cluster_id,
-            display_name: firstLastName(user),
+            display_name: [user.first_name, user.last_name].filter(Boolean).join(" "),
             email: user.email,
             // The per-user route has no request date.
             requested_at: "",

@@ -18,7 +18,7 @@
 "use client";
 
 import * as React from "react";
-import { CHART_OTHER_COLOR, formatAmountFull, formatCredits, formatPercent } from "../lib";
+import { CHART_OTHER_COLOR, formatCredits, formatCreditsFull, formatPercent } from "../lib";
 
 // folded items are listed individually in the legend but share one ring arc,
 // so fifty hair-thin sectors never happen.
@@ -83,7 +83,7 @@ export function BudgetDonut({
         viewBox="0 0 42 42"
         className="h-[220px] w-[220px] shrink-0 md:h-[260px] md:w-[260px]"
         role="img"
-        aria-label={`${ariaContext}: ${formatAmountFull(used)} of ${formatAmountFull(total)} credits used`}
+        aria-label={`${ariaContext}: ${formatCreditsFull(used)} of ${formatCreditsFull(total)} credits used`}
       >
         <circle cx="21" cy="21" r="15.915" fill="none" stroke={REMAINDER_COLOR} strokeWidth="7" />
         {(() => {
@@ -111,7 +111,7 @@ export function BudgetDonut({
                 onMouseEnter={() => setActive(s.key)}
                 onMouseLeave={() => setActive(null)}
               >
-                <title>{`${s.label}: ${formatAmountFull(s.value)} credits, ${formatPercent(pct)}`}</title>
+                <title>{`${s.label}: ${formatCreditsFull(s.value)} credits, ${formatPercent(pct)}`}</title>
               </circle>
             );
             cumulative += pct;
@@ -129,7 +129,7 @@ export function BudgetDonut({
       </svg>
       <div aria-live="polite" className="sr-only">
         {activeItem
-          ? `${activeItem.label}: ${formatAmountFull(activeItem.value)} credits, ${formatPercent(pctOf(activeItem.value))}`
+          ? `${activeItem.label}: ${formatCreditsFull(activeItem.value)} credits, ${formatPercent(pctOf(activeItem.value))}`
           : null}
       </div>
       <div className="w-full min-w-0 max-w-[420px] flex-1">

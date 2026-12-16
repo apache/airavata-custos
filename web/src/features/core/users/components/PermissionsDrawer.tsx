@@ -36,7 +36,6 @@ import { Server } from "lucide-react";
 import Link from "next/link";
 import * as React from "react";
 import { toast } from "sonner";
-import { firstLastName } from "../schemas";
 import type { ClusterAccountsView, UserAccountRow } from "../types";
 import { PendingEmailField } from "./PendingEmailField";
 import { PrivilegeList } from "./PrivilegeList";
@@ -184,7 +183,7 @@ export function PermissionsDrawer({
           onClose();
         }
       }}
-      title={user ? firstLastName(user) : undefined}
+      title={user ? [user.first_name, user.last_name].filter(Boolean).join(" ") : undefined}
       description={user?.email}
       width="lg"
       modal={false}

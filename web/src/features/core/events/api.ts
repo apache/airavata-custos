@@ -15,7 +15,6 @@
 // specific language governing permissions and limitations
 // under the License.
 
-import { firstLastName } from "@/features/core/users/schemas";
 import type { EventDeliveryStatus } from "@/generated/core/zod.gen";
 import { apiFetch } from "@/shared/api/client";
 import {
@@ -55,7 +54,7 @@ export async function retryDelivery(id: string): Promise<void> {
 export async function getUserName(id: string): Promise<string> {
   try {
     const user = userNameSchema.parse(await apiFetch(`/users/${encodeURIComponent(id)}`));
-    const name = firstLastName(user);
+    const name = [user.first_name, user.last_name].filter(Boolean).join(" ");
     return name || user.email || id;
   } catch {
     return id;
