@@ -36,6 +36,9 @@ const MaxCollisionSuffix = 999
 // MaxLoginLen is the POSIX login name cap.
 const MaxLoginLen = 32
 
+// defaultUsernamePrefix is the username prefix when POSIX_USERNAME_PREFIX is unset.
+const defaultUsernamePrefix = "custos"
+
 var ErrUnbuildableUsername = errors.New("posix: cannot build username from empty first and last name")
 
 // ProjectRef names a project by its source and id, e.g., ACCESS + TG-CIS230001 -> access-tgcis230001.
@@ -95,7 +98,7 @@ func Normalize(s string) string {
 // ValidChosen reports whether s is acceptable as a user-picked login, 1 to 32
 // lowercase letters, digits, hyphen or underscore, starting with a letter.
 func ValidChosen(s string) bool {
-	if s == "" || len(s) > 32 {
+	if s == "" || len(s) > MaxLoginLen {
 		return false
 	}
 	for i, r := range s {
@@ -113,5 +116,5 @@ func Prefix() string {
 	if v := os.Getenv("POSIX_USERNAME_PREFIX"); v != "" {
 		return v
 	}
-	return "custos"
+	return defaultUsernamePrefix
 }

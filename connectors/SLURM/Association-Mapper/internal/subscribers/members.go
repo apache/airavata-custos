@@ -115,7 +115,7 @@ func (a *AssociationSubscriber) writeAssociationForQuota(ctx context.Context, qu
 
 	slog.InfoContext(ctx, "Received compute allocation membership resource quota creation event", "quota", quota)
 
-	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, coreCallTimeout)
 	defer cancel()
 	membership, err := a.coreService.GetComputeAllocationMembership(ctx, quota.ComputeAllocationMembershipID)
 	if err != nil {

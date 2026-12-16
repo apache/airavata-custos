@@ -20,6 +20,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -33,6 +34,12 @@ import (
 	signerservice "github.com/apache/airavata-custos/signer/internal/service"
 	"github.com/apache/airavata-custos/signer/internal/store"
 )
+
+// maxRevokeBodyBytes caps a revoke request body.
+const maxRevokeBodyBytes = 4096
+
+// maxRevocationFieldLength caps the revocation reason and revoked_by, as their columns do.
+const maxRevocationFieldLength = 255
 
 type CertificateResponse struct {
 	SerialNumber         int64    `json:"serial_number"`
@@ -107,10 +114,10 @@ func NewCertificatesHandler(db CertificateStore, revoker CertificateRevoker, krl
 func (h *CertificatesHandler) HandleList(w http.ResponseWriter, r *http.Request) {
 	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
 	if limit <= 0 {
-		limit = 20
+		limit = store.DefaultListLimit
 	}
-	if limit > 100 {
-		limit = 100
+	if limit > store.MaxListLimit {
+		limit = store.MaxListLimit
 	}
 	cursor, err := decodeCertificateCursor(r.URL.Query().Get("cursor"))
 	if err != nil {
@@ -171,7 +178,7 @@ func (h *CertificatesHandler) HandleRevoke(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	var request CertificateRevokeRequest
-	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096))
+	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxRevokeBodyBytes))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&request); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid_request", "Invalid request body")
@@ -183,13 +190,13 @@ func (h *CertificatesHandler) HandleRevoke(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	reason := strings.TrimSpace(request.Reason)
-	if utf8.RuneCountInString(reason) > 255 {
-		writeError(w, http.StatusBadRequest, "invalid_reason", "Reason is limited to 255 characters")
+	if utf8.RuneCountInString(reason) > maxRevocationFieldLength {
+		writeError(w, http.StatusBadRequest, "invalid_reason", fmt.Sprintf("Reason is limited to %d characters", maxRevocationFieldLength))
 		return
 	}
 	revokedBy := strings.TrimSpace(request.RevokedBy)
-	if revokedBy == "" || utf8.RuneCountInString(revokedBy) > 255 {
-		writeError(w, http.StatusBadRequest, "invalid_request", "revoked_by must be between 1 and 255 characters")
+	if revokedBy == "" || utf8.RuneCountInString(revokedBy) > maxRevocationFieldLength {
+		writeError(w, http.StatusBadRequest, "invalid_request", fmt.Sprintf("revoked_by must be between 1 and %d characters", maxRevocationFieldLength))
 		return
 	}
 

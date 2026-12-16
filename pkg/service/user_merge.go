@@ -261,7 +261,7 @@ func (s *Service) MergeUsersTx(ctx context.Context, tx *sql.Tx, survivingID, ret
 		if err := s.publishUserTx(ctx, tx, events.UserUpdateEvent, survivor); err != nil {
 			return err
 		}
-		if err := s.writeAuditTx(ctx, tx, "user", userAuditMerged, survivingID, map[string]any{
+		if err := s.writeAuditTx(ctx, tx, userEntity, userAuditMerged, survivingID, map[string]any{
 			"actor_id":         mergedBy,
 			"retiring_user_id": retiringID,
 			"kept":             kept,

@@ -107,7 +107,7 @@ func (h *RequestProjectReactivateHandler) reactivateAllocationsAndPI(ctx context
 		}
 		if _, err := h.svc.CreateComputeAllocationDiffTx(ctx, tx, &models.ComputeAllocationDiff{
 			ComputeAllocationID: a.ID,
-			DiffType:            "ALLOCATION_STATUS_CHANGE",
+			DiffType:            allocationStatusChangeDiff,
 			Status:              models.ComputeAllocationActive,
 			Description:         "Reactivated by AMIE request_project_reactivate",
 		}); err != nil {

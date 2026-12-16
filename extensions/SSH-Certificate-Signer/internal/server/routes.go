@@ -23,6 +23,8 @@ import (
 	"github.com/apache/airavata-custos/signer/internal/config"
 )
 
+const maxRequestBodyBytes = 1 << 20
+
 type Handlers struct {
 	Sign              http.HandlerFunc
 	CAPublicKey       http.HandlerFunc
@@ -37,7 +39,7 @@ func NewRouter(cfg *config.Config, handlers Handlers) *chi.Mux {
 	r := chi.NewRouter()
 
 	r.Use(SecurityHeadersMiddleware)
-	r.Use(BodyLimitMiddleware(1 << 20)) // 1 MB
+	r.Use(BodyLimitMiddleware(maxRequestBodyBytes))
 
 	// No token needed for health and the revocation list endpoints
 	r.Get("/api/v1/health", handlers.Health)

@@ -50,6 +50,8 @@ type AuditService interface {
 
 const amieIdentitySource = "access"
 
+const allocationStatusChangeDiff = "ALLOCATION_STATUS_CHANGE"
+
 func requireText(val, fieldName string) error {
 	if strings.TrimSpace(val) == "" {
 		return fmt.Errorf("%w: '%s' must not be empty", model.ErrInvalidPacket, fieldName)

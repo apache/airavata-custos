@@ -25,6 +25,7 @@ import (
 	"time"
 
 	"github.com/apache/airavata-custos/internal/store"
+	"github.com/apache/airavata-custos/internal/tracing"
 	"github.com/apache/airavata-custos/pkg/common"
 	"github.com/apache/airavata-custos/pkg/models"
 )
@@ -250,7 +251,7 @@ func parseTraceFilter(r *http.Request) (store.TraceFilter, error) {
 
 func isValidStatus(raw string) bool {
 	switch raw {
-	case "ok", "error", "in_progress":
+	case tracing.StatusOk, tracing.StatusError, tracing.StatusInProgress:
 		return true
 	}
 	return false

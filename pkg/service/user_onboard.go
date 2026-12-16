@@ -34,6 +34,14 @@ import (
 	"github.com/apache/airavata-custos/pkg/posix"
 )
 
+const (
+	userOnboardingReason = "user onboarding"
+
+	setupStepRegistry       = "registry"
+	setupStepClusterAccount = "cluster_account"
+	setupStepProjectGroup   = "project_group"
+)
+
 // OnboardUserInput is what an admin fills in to create a user. A researcher
 // has both admin flags false. The user type, role, and cluster account come with the flags.
 type OnboardUserInput struct {
@@ -244,16 +252,16 @@ func (s *Service) OnboardUser(ctx context.Context, in OnboardUserInput) (*models
 				RoleID:    role.ID,
 				GrantedBy: stringPtrOrNil(in.OnboardedBy),
 				GrantedAt: nowUTC(),
-				Reason:    stringPtrOrNil("user onboarding"),
+				Reason:    stringPtrOrNil(userOnboardingReason),
 			}); err != nil {
 				return fmt.Errorf("grant admin role: %w", err)
 			}
 
-			if err := s.writeAuditTx(ctx, tx, "role", userRoleAuditGranted, created.ID, map[string]any{
+			if err := s.writeAuditTx(ctx, tx, roleEntity, userRoleAuditGranted, created.ID, map[string]any{
 				"actor_id":  in.OnboardedBy,
 				"role_id":   role.ID,
 				"role_name": role.Name,
-				"reason":    "user onboarding",
+				"reason":    userOnboardingReason,
 			}); err != nil {
 				return err
 			}
@@ -264,12 +272,12 @@ func (s *Service) OnboardUser(ctx context.Context, in OnboardUserInput) (*models
 				return fmt.Errorf("create cluster user: %w", err)
 			}
 			if in.ClusterAdmin {
-				if err := s.writeAuditTx(ctx, tx, "compute_cluster_user", clusterUserAuditAdminGranted, clusterUser.ID, map[string]any{
+				if err := s.writeAuditTx(ctx, tx, computeClusterUserEntity, clusterUserAuditAdminGranted, clusterUser.ID, map[string]any{
 					"actor_id":       in.OnboardedBy,
 					"user_id":        created.ID,
 					"cluster_id":     clusterUser.ComputeClusterID,
 					"local_username": clusterUser.LocalUsername,
-					"reason":         "user onboarding",
+					"reason":         userOnboardingReason,
 				}); err != nil {
 					return err
 				}
@@ -526,7 +534,7 @@ func (s *Service) SetupSteps(ctx context.Context, userID string) ([]SetupStep, e
 	if registered != nil {
 		registeredAt = &registered.CreatedAt
 	}
-	steps := []SetupStep{{Key: "registry", DoneAt: registeredAt}}
+	steps := []SetupStep{{Key: setupStepRegistry, DoneAt: registeredAt}}
 
 	accounts, err := s.clusterUsers.FindByUser(ctx, userID)
 	if err != nil {
@@ -540,7 +548,7 @@ func (s *Service) SetupSteps(ctx context.Context, userID string) ([]SetupStep, e
 		if err != nil {
 			return nil, err
 		}
-		steps = append(steps, SetupStep{Key: "cluster_account", Name: cluster.Name, DoneAt: a.ProvisionedAt})
+		steps = append(steps, SetupStep{Key: setupStepClusterAccount, Name: cluster.Name, DoneAt: a.ProvisionedAt})
 	}
 
 	allocations, err := s.ListComputeAllocationsForParticipant(ctx, userID)
@@ -549,7 +557,7 @@ func (s *Service) SetupSteps(ctx context.Context, userID string) ([]SetupStep, e
 	}
 	for _, a := range allocations {
 		if a.PosixGroup != nil {
-			steps = append(steps, SetupStep{Key: "project_group", Name: a.Name, DoneAt: a.GroupProvisionedAt})
+			steps = append(steps, SetupStep{Key: setupStepProjectGroup, Name: a.Name, DoneAt: a.GroupProvisionedAt})
 		}
 	}
 	return steps, nil

@@ -42,6 +42,12 @@ import (
 // Type is the connector type in the config file and the subscriber name on the bus.
 const Type = "comanage-identity-provisioner"
 
+// fallbackShell and fallbackHomedirPrefix apply when the config leaves them unset.
+const (
+	fallbackShell         = "/bin/bash"
+	fallbackHomedirPrefix = "/home/"
+)
+
 // LoadConnector wires the subscriber to the event bus. Reads YAML config first
 // and falls back to environment variables. If neither yields a complete
 // config, it logs and returns nil without registering.
@@ -74,7 +80,7 @@ func loadConfigFromConnectorConfig(connectorConfig *config.ConnectorConfig) (cli
 	var registryURL, apiUser, apiKey, personIDType, custosCluster, defaultShell, homedirPrefix string
 	var adminGroup string
 	var coID, unixClusterID int
-	timeout := 30 * time.Second
+	timeout := client.DefaultHTTPTimeout
 
 	// Load registry config
 	if registry, err := connectorConfig.GetNestedConfig("registry"); err == nil {
@@ -124,10 +130,10 @@ func loadConfigFromConnectorConfig(connectorConfig *config.ConnectorConfig) (cli
 	}
 
 	if defaultShell == "" {
-		defaultShell = "/bin/bash"
+		defaultShell = fallbackShell
 	}
 	if homedirPrefix == "" {
-		homedirPrefix = "/home/"
+		homedirPrefix = fallbackHomedirPrefix
 	}
 
 	return client.Config{
@@ -182,7 +188,7 @@ func loadConfigFromEnv() (client.Config, bool) {
 		return client.Config{}, false
 	}
 
-	timeout := 30 * time.Second
+	timeout := client.DefaultHTTPTimeout
 	if v := os.Getenv("COMANAGE_HTTP_TIMEOUT"); v != "" {
 		if d, err := time.ParseDuration(v); err == nil {
 			timeout = d
@@ -191,11 +197,11 @@ func loadConfigFromEnv() (client.Config, bool) {
 
 	defaultShell := os.Getenv("COMANAGE_DEFAULT_SHELL")
 	if defaultShell == "" {
-		defaultShell = "/bin/bash"
+		defaultShell = fallbackShell
 	}
 	homedirPrefix := os.Getenv("COMANAGE_HOMEDIR_PREFIX")
 	if homedirPrefix == "" {
-		homedirPrefix = "/home/"
+		homedirPrefix = fallbackHomedirPrefix
 	}
 
 	return client.Config{

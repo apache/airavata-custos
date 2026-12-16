@@ -35,6 +35,9 @@ import (
 
 const storageAuditQuotaChanged = "STORAGE_QUOTA_CHANGED"
 
+// maxQuotaDays caps how far ahead an administrator's quota may lapse.
+const maxQuotaDays = 90
+
 // StorageUsage reads the bytes used under each storage path on a cluster, keyed by path.
 type StorageUsage func(ctx context.Context) (map[string]int64, error)
 
@@ -121,8 +124,8 @@ func (s *Service) EnsureStorages(ctx context.Context, clusterID string) ([]model
 
 // UpdateStorage puts an administrator's quota in place of the target's until it lapses.
 func (s *Service) UpdateStorage(ctx context.Context, id string, bytes int64, until *time.Time, reason, actorID string) error {
-	if bytes <= 0 || until == nil || !until.After(time.Now()) || until.After(time.Now().AddDate(0, 0, 90)) {
-		return fmt.Errorf("%w: quota must be positive and until within the next 90 days", ErrInvalidInput)
+	if bytes <= 0 || until == nil || !until.After(time.Now()) || until.After(time.Now().AddDate(0, 0, maxQuotaDays)) {
+		return fmt.Errorf("%w: quota must be positive and until within the next %d days", ErrInvalidInput, maxQuotaDays)
 	}
 	return s.inTx(ctx, func(tx *sql.Tx) error {
 		st, previousBytes, err := s.storages.SetQuota(ctx, tx, id, bytes, *until)

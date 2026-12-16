@@ -46,6 +46,20 @@ import (
 	"github.com/apache/airavata-custos/pkg/service"
 )
 
+const (
+	defaultConfigPath   = "config/custos.yaml"
+	defaultPort         = 8080
+	defaultMaxOpenConns = 25
+	defaultMaxIdleConns = 5
+	readHeaderTimeout   = 10 * time.Second
+	readTimeout         = 30 * time.Second
+	writeTimeout        = 30 * time.Second
+	idleTimeout         = 120 * time.Second
+	shutdownTimeout     = 15 * time.Second
+	drainTimeout        = 30 * time.Second
+	tracingFlushTimeout = 10 * time.Second
+)
+
 // @title	Apache Custos Core API
 // @version	0.2.0
 // @description	REST API for Apache Custos: organizations, users, projects, compute clusters, allocations, audit traces, and the privilege/role authorization layer. OIDC bearer auth required. Connector endpoints live under /connectors/<name>/.
@@ -65,7 +79,7 @@ func main() {
 }
 
 func run() error {
-	configPath := envDefault("CONFIG_PATH", "config/custos.yaml")
+	configPath := envDefault("CONFIG_PATH", defaultConfigPath)
 	cfg, err := config.LoadConfig(configPath)
 	if err != nil {
 		return errors.New("failed to load config: " + err.Error())
@@ -81,12 +95,12 @@ func run() error {
 
 	port := cfg.Core.API.Port
 	if port == 0 {
-		port = 8080
+		port = defaultPort
 	}
 	addr := ":" + strconv.Itoa(port)
 
-	maxOpen := envInt("DB_MAX_OPEN_CONNS", 25)
-	maxIdle := envInt("DB_MAX_IDLE_CONNS", 5)
+	maxOpen := envInt("DB_MAX_OPEN_CONNS", defaultMaxOpenConns)
+	maxIdle := envInt("DB_MAX_IDLE_CONNS", defaultMaxIdleConns)
 
 	database, err := db.Open(db.Config{
 		DSN:          dsn,
@@ -112,7 +126,7 @@ func run() error {
 		return err
 	}
 	defer func() {
-		shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), tracingFlushTimeout)
 		defer cancel()
 		if err := tracingShutdown(shutdownCtx); err != nil {
 			slog.Warn("tracing shutdown returned error", "error", err)
@@ -172,10 +186,10 @@ func run() error {
 	httpServer := &http.Server{
 		Addr:              addr,
 		Handler:           handler,
-		ReadHeaderTimeout: 10 * time.Second,
-		ReadTimeout:       30 * time.Second,
-		WriteTimeout:      30 * time.Second,
-		IdleTimeout:       120 * time.Second,
+		ReadHeaderTimeout: readHeaderTimeout,
+		ReadTimeout:       readTimeout,
+		WriteTimeout:      writeTimeout,
+		IdleTimeout:       idleTimeout,
 	}
 
 	serverErr := make(chan error, 1)
@@ -196,7 +210,7 @@ func run() error {
 		}
 	}
 
-	shutdownCtx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
 	defer cancel()
 	if err := httpServer.Shutdown(shutdownCtx); err != nil {
 		return err
@@ -211,7 +225,7 @@ func run() error {
 	select {
 	case <-connectorsDone:
 		slog.Info("connectors drained cleanly")
-	case <-time.After(30 * time.Second):
+	case <-time.After(drainTimeout):
 		slog.Warn("connector drain timed out; some workers may have leaked")
 	}
 

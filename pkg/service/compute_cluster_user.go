@@ -29,6 +29,8 @@ import (
 )
 
 const (
+	computeClusterUserEntity = "compute_cluster_user"
+
 	clusterUserAuditAdminGranted = "CLUSTER_ADMIN_GRANTED"
 	clusterUserAuditApproved     = "CLUSTER_ACCOUNT_APPROVED"
 	clusterUserAuditDenied       = "CLUSTER_ACCOUNT_DENIED"
@@ -157,7 +159,7 @@ func (s *Service) ApproveComputeClusterUser(ctx context.Context, id, reviewerID 
 		if err := s.clusterUsers.Review(ctx, tx, id, models.ComputeClusterUserApproved, reviewerID, "", now); err != nil {
 			return err
 		}
-		if err := s.writeAuditTx(ctx, tx, "compute_cluster_user", clusterUserAuditApproved, id, map[string]any{
+		if err := s.writeAuditTx(ctx, tx, computeClusterUserEntity, clusterUserAuditApproved, id, map[string]any{
 			"actor_id":       reviewerID,
 			"user_id":        cu.UserID,
 			"cluster_id":     cu.ComputeClusterID,
@@ -199,7 +201,7 @@ func (s *Service) DenyComputeClusterUser(ctx context.Context, id, reviewerID, no
 		if err := s.clusterUsers.Review(ctx, tx, id, models.ComputeClusterUserDenied, reviewerID, note, now); err != nil {
 			return err
 		}
-		if err := s.writeAuditTx(ctx, tx, "compute_cluster_user", clusterUserAuditDenied, id, map[string]any{
+		if err := s.writeAuditTx(ctx, tx, computeClusterUserEntity, clusterUserAuditDenied, id, map[string]any{
 			"actor_id":       reviewerID,
 			"user_id":        cu.UserID,
 			"cluster_id":     cu.ComputeClusterID,

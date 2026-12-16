@@ -29,6 +29,9 @@ import (
 	"github.com/jmoiron/sqlx"
 )
 
+// defaultStatsWindow is the GetStats look-back when the caller gives none.
+const defaultStatsWindow = 30 * 24 * time.Hour
+
 // PacketListFilter narrows the packet listing returned by ListPackets.
 type PacketListFilter struct {
 	Status string
@@ -188,7 +191,7 @@ func (s *pgPacketStore) ListPacketEvents(ctx context.Context, packetID string) (
 
 func (s *pgPacketStore) GetStats(ctx context.Context, window time.Duration) ([]StatBucket, error) {
 	if window <= 0 {
-		window = 30 * 24 * time.Hour
+		window = defaultStatsWindow
 	}
 	since := time.Now().UTC().Add(-window)
 	var rows []StatBucket

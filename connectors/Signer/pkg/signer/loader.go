@@ -36,6 +36,13 @@ import (
 
 const Type = internal.Type
 
+const (
+	// defaultCertificateTTLSeconds is the certificate lifetime when certificate_ttl_seconds is unset.
+	defaultCertificateTTLSeconds = 14400
+	// defaultTimeoutSeconds bounds one signer call when timeout_seconds is unset.
+	defaultTimeoutSeconds = 10
+)
+
 func LoadConnector(ctx context.Context, _ *sqlx.DB, _ *events.Bus, core *service.Service, _ *sync.WaitGroup, router *identity.Router, cfg *config.ConnectorConfig) error {
 	settings := make(map[string]string, 3)
 	for _, key := range []string{"base_url", "service_token", "cluster_id"} {
@@ -49,11 +56,11 @@ func LoadConnector(ctx context.Context, _ *sqlx.DB, _ *events.Bus, core *service
 	}
 	timeout, err := cfg.GetIntField("timeout_seconds")
 	if err != nil {
-		timeout = 10
+		timeout = defaultTimeoutSeconds
 	}
 	ttl, err := cfg.GetIntField("certificate_ttl_seconds")
 	if err != nil {
-		ttl = 14400
+		ttl = defaultCertificateTTLSeconds
 	}
 	handlers := internal.NewHandlers(internal.Config{
 		BaseURL:      settings["base_url"],

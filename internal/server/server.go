@@ -245,7 +245,7 @@ func LoggingMiddleware(next http.Handler) http.Handler {
 			"path", r.URL.Path,
 			"status", rw.Status,
 			"duration", time.Since(start).String(),
-			"trace_id", rw.Header().Get("X-Trace-Id"),
+			"trace_id", rw.Header().Get(tracing.TraceIDHeader),
 		)
 	})
 }
