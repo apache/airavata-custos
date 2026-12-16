@@ -56,23 +56,23 @@ function parseDetails(details: string): z.infer<typeof detailsSchema> {
 }
 
 export function historyStep(entry: HistoryEntry): HistoryStep {
-  const d = parseDetails(entry.details);
+  const details = parseDetails(entry.details);
   switch (entry.event_type) {
     case "EVENT_DELIVERY_SUCCEEDED":
     case "EVENT_DELIVERY_FAILED":
       return {
         kind: "attempt",
         at: entry.event_time,
-        attempt: Number(d.attempt) || 0,
+        attempt: Number(details.attempt) || 0,
         ok: entry.event_type === "EVENT_DELIVERY_SUCCEEDED",
-        error: typeof d.error === "string" ? d.error : undefined,
+        error: typeof details.error === "string" ? details.error : undefined,
       };
     case "EVENT_DELIVERY_RETRIED":
       return {
         kind: "retry",
         at: entry.event_time,
-        actorId: typeof d.actor_id === "string" ? d.actor_id : "",
-        previousAttempts: Number(d.previous_attempts) || 0,
+        actorId: typeof details.actor_id === "string" ? details.actor_id : "",
+        previousAttempts: Number(details.previous_attempts) || 0,
       };
     default:
       return { kind: "other", at: entry.event_time, label: entry.event_type };

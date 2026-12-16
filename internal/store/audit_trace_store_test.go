@@ -143,9 +143,9 @@ func TestTraceStatusComesFromDeliveries(t *testing.T) {
 	}{
 		{"delivery out of tries", rows, delivery(models.EventDeliveryFailed), tracing.StatusError},
 		{"delivery still retrying", rows, delivery(models.EventDeliveryPending), tracing.StatusInProgress},
-		{"delivery recovered on a later try", rows, delivery(models.EventDeliverySucceeded), tracing.StatusOk},
+		{"delivery recovered on a later try", rows, delivery(models.EventDeliverySucceeded), tracing.StatusOK},
 		{"step failed outside any delivery", outside, delivery(models.EventDeliverySucceeded), tracing.StatusError},
-		{"nothing delivered, nothing failed", rows[:1], nil, tracing.StatusOk},
+		{"nothing delivered, nothing failed", rows[:1], nil, tracing.StatusOK},
 	}
 	for _, c := range cases {
 		if got := traceStatus(c.rows, c.deliveries); got != c.want {
@@ -171,13 +171,13 @@ func TestDeliveryCounts(t *testing.T) {
 
 // The root is the first row whose parent span wrote no row, so a trace
 // resumed from an unaudited span (an AMIE ingest, a publisher) still has one.
-func TestSummarisePicksRootWithUnauditedParent(t *testing.T) {
+func TestSummarizePicksRootWithUnauditedParent(t *testing.T) {
 	ingest, received := mkSpan(0x01), mkSpan(0x02)
 	rows := []rowEvent{
 		{SpanID: received, ParentSpanID: &ingest, Source: "amie", EventType: "PACKET_RECEIVED"},
 		{SpanID: mkSpan(0x03), ParentSpanID: &received, Source: "comanage", EventType: "ComanageLookup"},
 	}
-	if op, src := summarise(rows); op != "PACKET_RECEIVED" || src != "amie" {
+	if op, src := summarize(rows); op != "PACKET_RECEIVED" || src != "amie" {
 		t.Errorf("root = %s/%s, want PACKET_RECEIVED/amie", op, src)
 	}
 }

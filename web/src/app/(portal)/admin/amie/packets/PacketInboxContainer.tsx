@@ -163,10 +163,10 @@ export function PacketInboxContainer({ initialPacketId }: { initialPacketId?: st
     const exported = rows.filter((r) => selected.has(r.id));
     const blob = new Blob([JSON.stringify(exported, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `amie-packets-${Date.now()}.json`;
-    a.click();
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `amie-packets-${Date.now()}.json`;
+    link.click();
     URL.revokeObjectURL(url);
   }
 

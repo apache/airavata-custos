@@ -205,11 +205,11 @@ export function parseDetails(description: string | undefined): ParsedDetails {
       m = re.exec(text);
     }
     for (let i = 0; i < keys.length; i++) {
-      const cur = keys[i];
+      const current = keys[i];
       const next = keys[i + 1];
-      if (!cur) continue;
-      const value = text.slice(cur.end, next ? next.start : undefined).trim();
-      entries.push([cur.key, value]);
+      if (!current) continue;
+      const value = text.slice(current.end, next ? next.start : undefined).trim();
+      entries.push([current.key, value]);
     }
     if (entries.length > 0) return { entries };
   }
@@ -470,22 +470,22 @@ export function buildFlow(detail: TraceDetail): FlowModel {
     }
     return undefined;
   };
-  const everything = new Set<string>();
-  for (const g of groups) everything.add(g.key);
-  for (const d of detail.deliveries) everything.add(deliveryKey(d.id));
-  for (const d of detail.deliveries) everything.add(foldKey(d.id));
-  const display = flattenFlow(model, everything);
+  const allExpanded = new Set<string>();
+  for (const g of groups) allExpanded.add(g.key);
+  for (const d of detail.deliveries) allExpanded.add(deliveryKey(d.id));
+  for (const d of detail.deliveries) allExpanded.add(foldKey(d.id));
+  const display = flattenFlow(model, allExpanded);
   const candidates = display.flatMap((row) => {
     if (row.kind !== "step" || row.step.status !== "error") return [];
     const deliveryId = deliveryOf(row.node);
     if (deliveryId && deliveriesById.get(deliveryId)?.status === "SUCCEEDED") return [];
     return [row];
   });
-  const nonTry = new Set(
+  const deliveriesWithNonTryErrors = new Set(
     candidates.filter((r) => !tryOf.has(r.step.id)).map((r) => deliveryOf(r.node)),
   );
   model.errorStepIds = candidates
-    .filter((r) => !tryOf.has(r.step.id) || !nonTry.has(deliveryOf(r.node)))
+    .filter((r) => !tryOf.has(r.step.id) || !deliveriesWithNonTryErrors.has(deliveryOf(r.node)))
     .map((r) => r.step.id);
   model.failingStepId = model.errorStepIds[0] ?? null;
 

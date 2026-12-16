@@ -127,7 +127,7 @@ func (d *ValidatorDispatcher) getOrCreateValidator(creds *vault.ValidationCreden
 	}
 
 	validator := NewLDAPValidator(LDAPConfig{
-		URL:               creds.LDAPUrl,
+		URL:               creds.LDAPURL,
 		BindDN:            creds.BindDN,
 		BindPassword:      creds.BindPassword,
 		BaseDN:            creds.BaseDN,

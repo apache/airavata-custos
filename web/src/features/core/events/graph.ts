@@ -45,15 +45,15 @@ export const verbOf = (id: string) => id.split("::")[1] ?? id;
 export const triggerId = (kind: string) => `in:${kind}`;
 const endId = (event: string) => `end:${event}`;
 
-export function selectGraph(graph: EventGraph, o: GraphOptions): Selected {
+export function selectGraph(graph: EventGraph, options: GraphOptions): Selected {
   const byId = new Map(graph.events.map((e) => [e.id, e]));
-  const terms = o.ends ? graph.terms : [];
-  let edges = o.connector ? graph.edges : [];
+  const terms = options.ends ? graph.terms : [];
+  let edges = options.connector ? graph.edges : [];
   // Drop transitions into events nobody handles and that lead nowhere, until none remain.
   for (let n = -1; n !== edges.length; ) {
     n = edges.length;
-    const out = new Set([...edges.map((e) => e.from), ...terms.map((t) => t.from)]);
-    edges = edges.filter((e) => byId.get(e.to)?.subs || out.has(e.to));
+    const sources = new Set([...edges.map((e) => e.from), ...terms.map((t) => t.from)]);
+    edges = edges.filter((e) => byId.get(e.to)?.subs || sources.has(e.to));
   }
   const merged = new Map<string, Transition>();
   for (const e of edges) {
@@ -74,7 +74,7 @@ export function selectGraph(graph: EventGraph, o: GraphOptions): Selected {
   return {
     events: graph.events
       .filter((e) => used.has(e.id))
-      .map((e) => (o.entries ? e : { ...e, entry: [] })),
+      .map((e) => (options.entries ? e : { ...e, entry: [] })),
     edges: transitions,
     terms,
   };
@@ -83,17 +83,17 @@ export function selectGraph(graph: EventGraph, o: GraphOptions): Selected {
 export type Trace = { from?: string | undefined; to?: string | undefined };
 
 // Keeps what lies on some path from `from` and on some path to `to`; either end may be open.
-export function traceGraph(sel: Selected, { from, to }: Trace): Selected {
-  if (!from && !to) return sel;
+export function traceGraph(selected: Selected, { from, to }: Trace): Selected {
+  if (!from && !to) return selected;
   const next = new Map<string, string[]>();
   const prev = new Map<string, string[]>();
   const link = (a: string, b: string) => {
     next.set(a, [...(next.get(a) ?? []), b]);
     prev.set(b, [...(prev.get(b) ?? []), a]);
   };
-  for (const e of sel.events) for (const x of e.entry) link(triggerId(x.kind), e.id);
-  for (const t of sel.edges) link(t.from, t.to);
-  for (const t of sel.terms) link(t.from, endId(t.from));
+  for (const e of selected.events) for (const x of e.entry) link(triggerId(x.kind), e.id);
+  for (const t of selected.edges) link(t.from, t.to);
+  for (const t of selected.terms) link(t.from, endId(t.from));
   const reach = (start: string | undefined, adj: Map<string, string[]>) => {
     if (!start) return null;
     const seen = new Set([start]);
@@ -111,11 +111,11 @@ export function traceGraph(sel: Selected, { from, to }: Trace): Selected {
   const up = reach(to, prev);
   const keep = (id: string) => (!down || down.has(id)) && (!up || up.has(id));
   return {
-    events: sel.events
+    events: selected.events
       .filter((e) => keep(e.id))
       .map((e) => ({ ...e, entry: e.entry.filter((x) => keep(triggerId(x.kind))) })),
-    edges: sel.edges.filter((t) => keep(t.from) && keep(t.to)),
-    terms: sel.terms.filter((t) => keep(t.from) && keep(endId(t.from))),
+    edges: selected.edges.filter((t) => keep(t.from) && keep(t.to)),
+    terms: selected.terms.filter((t) => keep(t.from) && keep(endId(t.from))),
   };
 }
 
@@ -190,7 +190,7 @@ type Spec = (LaidEdge extends infer E
 const elk = new ELK();
 
 // Left to right, so each step of a chain is a column.
-export async function layoutGraph(sel: Selected): Promise<Layout> {
+export async function layoutGraph(selected: Selected): Promise<Layout> {
   const base = {
     "elk.algorithm": "layered",
     "elk.direction": "RIGHT",
@@ -260,7 +260,7 @@ export async function layoutGraph(sel: Selected): Promise<Layout> {
   };
 
   const box = { x: 0, y: 0 };
-  for (const event of sel.events) {
+  for (const event of selected.events) {
     const width = textWidth([verbOf(event.id)], SIZE.event) + 2 * PAD + 6;
     place(
       { ...box, kind: "event", id: event.id, event, width, height: NODE_HEIGHT },
@@ -269,7 +269,7 @@ export async function layoutGraph(sel: Selected): Promise<Layout> {
   }
 
   const specs: Spec[] = [];
-  for (const event of sel.events) {
+  for (const event of selected.events) {
     const byKind = new Map<string, string[]>();
     for (const x of event.entry) byKind.set(x.kind, [...(byKind.get(x.kind) ?? []), x.label]);
     for (const [kind, routes] of byKind) {
@@ -293,7 +293,7 @@ export async function layoutGraph(sel: Selected): Promise<Layout> {
       specs.push({ id: `${id}→${event.id}`, kind: "entry", from: id, to: event.id, routes, lines });
     }
   }
-  for (const t of sel.edges) {
+  for (const t of selected.edges) {
     specs.push({
       id: `${t.from}→${t.to}|${t.actor}`,
       kind: t.kind,
@@ -304,7 +304,8 @@ export async function layoutGraph(sel: Selected): Promise<Layout> {
     });
   }
   const termsByEvent = new Map<string, GraphTerm[]>();
-  for (const t of sel.terms) termsByEvent.set(t.from, [...(termsByEvent.get(t.from) ?? []), t]);
+  for (const t of selected.terms)
+    termsByEvent.set(t.from, [...(termsByEvent.get(t.from) ?? []), t]);
   for (const [from, terms] of termsByEvent) {
     if (!meta.has(from)) continue;
     const id = endId(from);

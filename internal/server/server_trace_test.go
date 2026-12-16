@@ -31,10 +31,10 @@ import (
 	"github.com/apache/airavata-custos/pkg/models"
 )
 
-// TestLoggingWrapsTracingProducesTraceIdHeader verifies the cmd/server stack
+// TestLoggingWrapsTracingProducesTraceIDHeader verifies the cmd/server stack
 // composition: LoggingMiddleware(tracing.Middleware(identity.Middleware(server.New(...)))) lets the
 // access log see the trace_id and surfaces X-Trace-Id to the client.
-func TestLoggingWrapsTracingProducesTraceIdHeader(t *testing.T) {
+func TestLoggingWrapsTracingProducesTraceIDHeader(t *testing.T) {
 	sr := tracetest.NewSpanRecorder()
 	tp := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(sr))
 	prev := tracing.SetProvider(tp)

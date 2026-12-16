@@ -97,8 +97,8 @@ func (o *Orchestrator) findByEmailExact(email string) (int, error) {
 	for _, p := range candidates {
 		// Soft-deleted people stay searchable; reusing one provisions into a
 		// dead record, so only Active matches count.
-		if p.CoId == o.c.Config().COID && p.Status == "Active" {
-			return p.Id, nil
+		if p.COID == o.c.Config().COID && p.Status == "Active" {
+			return p.ID, nil
 		}
 	}
 	return 0, nil

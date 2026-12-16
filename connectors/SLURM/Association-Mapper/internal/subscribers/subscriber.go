@@ -81,10 +81,10 @@ func (a *AssociationSubscriber) RegisterSubscribers(subscriber string) {
 	a.eventBus.SubscribeComputeClusterUserDeleted(subscriber, a.handleComputeClusterUserDeleted)
 }
 
-func (a *AssociationSubscriber) recordAuditEvent(ctx context.Context, eventType, entityType, entityId, message string) {
+func (a *AssociationSubscriber) recordAuditEvent(ctx context.Context, eventType, entityType, entityID, message string) {
 	auditEvent := &models.AuditEvent{
 		EventType:  eventType,
-		EntityID:   entityId,
+		EntityID:   entityID,
 		EntityType: entityType,
 		Details:    message,
 		EventTime:  time.Now(),

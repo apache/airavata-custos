@@ -97,7 +97,7 @@ func newTestMonitor(core *service.CoreServiceMock, jobs ...client.JobInfo) *Slur
 	return &SlurmMonitor{
 		slurmClient:     &fakeJobLister{jobs: jobs},
 		coreService:     core,
-		clusterId:       "cl-1",
+		clusterID:       "cl-1",
 		pollOverlap:     defaultPollOverlap,
 		lastMonitorTime: time.Now().Unix(),
 	}

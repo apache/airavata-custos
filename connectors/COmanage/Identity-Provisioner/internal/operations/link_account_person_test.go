@@ -31,7 +31,7 @@ func accountHeldByPerson42() *mockRegistry {
 	return &mockRegistry{
 		account:           "jdoe",
 		userGroup:         55,
-		members:           []client.CoGroupMemberListOne{{Id: 12, CoGroupId: 55, Person: client.IdentifierParent{Type: "CO", Id: 42}, Member: true}},
+		members:           []client.CoGroupMemberListOne{{ID: 12, CoGroupID: 55, Person: client.IdentifierParent{Type: "CO", ID: 42}, Member: true}},
 		personIdentifiers: []client.IdentifierListOne{{Identifier: "Person100099", Type: "comanage_id"}},
 	}
 }

@@ -73,7 +73,7 @@ func TestRemoveClusterAccount_EditsThePersonHoldingTheAccount(t *testing.T) {
 func TestRemoveClusterAccount_TakesAnAdminOutOfTheAdminGroup(t *testing.T) {
 	reg := accountHeldByPerson42()
 	reg.adminGroup = adminGroupID
-	reg.members = append(reg.members, client.CoGroupMemberListOne{Id: 9, CoGroupId: adminGroupID, Person: client.IdentifierParent{Type: "CO", Id: 42}, Member: true})
+	reg.members = append(reg.members, client.CoGroupMemberListOne{ID: 9, CoGroupID: adminGroupID, Person: client.IdentifierParent{Type: "CO", ID: 42}, Member: true})
 	srv := mockComanageServer(t, reg)
 	defer srv.Close()
 

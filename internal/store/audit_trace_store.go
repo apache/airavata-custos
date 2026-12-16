@@ -163,7 +163,7 @@ func (s *pgAuditTraceStore) ListTraces(ctx context.Context, f TraceFilter) ([]mo
 	}
 	out := make([]models.TraceSummary, 0, len(raw))
 	for _, r := range raw {
-		rootOp, src := summarise(byTrace[r.TraceID])
+		rootOp, src := summarize(byTrace[r.TraceID])
 		out = append(out, models.TraceSummary{
 			TraceID:       r.TraceID,
 			RootOperation: rootOp,
@@ -228,7 +228,7 @@ func traceStatus(rows []rowEvent, deliveries []models.TraceDelivery) string {
 	if pending {
 		return tracing.StatusInProgress
 	}
-	return tracing.StatusOk
+	return tracing.StatusOK
 }
 
 // insideDelivery reports whether the row was written during a delivery try, by walking up the parent spans to a delivery row.
@@ -279,8 +279,8 @@ func (s *pgAuditTraceStore) traceRows(ctx context.Context, where string, args ..
 	return byTrace, nil
 }
 
-// summarise names a trace by its root row, the first whose parent span wrote no row.
-func summarise(rows []rowEvent) (rootOp, source string) {
+// summarize names a trace by its root row, the first whose parent span wrote no row.
+func summarize(rows []rowEvent) (rootOp, source string) {
 	spans := make(map[string]bool, len(rows))
 	for _, r := range rows {
 		spans[r.SpanID] = true

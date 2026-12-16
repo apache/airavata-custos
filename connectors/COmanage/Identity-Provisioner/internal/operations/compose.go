@@ -25,15 +25,15 @@ import (
 // UnixClusterAccountBlock is appended to the composite PUT body. Field names
 // mirror COmanage's JSON attributes.
 type UnixClusterAccountBlock struct {
-	UnixClusterId    int    `json:"unix_cluster_id"`
+	UnixClusterID    int    `json:"unix_cluster_id"`
 	SyncMode         string `json:"sync_mode"`
 	Status           string `json:"status"`
 	Username         string `json:"username"`
-	Uid              int64  `json:"uid"`
+	UID              int64  `json:"uid"`
 	Gecos            string `json:"gecos"`
 	LoginShell       string `json:"login_shell"`
 	HomeDirectory    string `json:"home_directory"`
-	PrimaryCoGroupId int    `json:"primary_co_group_id"`
+	PrimaryCoGroupID int    `json:"primary_co_group_id"`
 }
 
 // mergeUnixClusterAccount sets "UnixClusterAccount" on the composite while
@@ -200,12 +200,12 @@ func extractCoPersonID(composite json.RawMessage) (int, error) {
 	var top struct {
 		CoPerson struct {
 			Meta struct {
-				Id int `json:"id"`
+				ID int `json:"id"`
 			} `json:"meta"`
 		} `json:"CoPerson"`
 	}
 	if err := json.Unmarshal(composite, &top); err != nil {
 		return 0, fmt.Errorf("decode composite for CoPerson.id: %w", err)
 	}
-	return top.CoPerson.Meta.Id, nil
+	return top.CoPerson.Meta.ID, nil
 }

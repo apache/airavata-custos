@@ -100,7 +100,7 @@ func (p *Poller) Run(ctx context.Context) {
 
 func (p *Poller) pollForPackets(ctx context.Context) {
 	for _, packetNode := range p.fetchPackets(ctx) {
-		p.processIndividualPacket(ctx, packetNode)
+		p.ingestPacket(ctx, packetNode)
 	}
 }
 
@@ -123,7 +123,7 @@ func (p *Poller) fetchPackets(ctx context.Context) []map[string]any {
 	return packets
 }
 
-func (p *Poller) processIndividualPacket(ctx context.Context, packetNode map[string]any) {
+func (p *Poller) ingestPacket(ctx context.Context, packetNode map[string]any) {
 	ctx, span := tracing.Start(ctx, "amie.ingest")
 	defer span.End()
 	// Extract amie_id from header.packet_rec_id.

@@ -66,12 +66,12 @@ type SlurmMonitor struct {
 	slurmClient     jobLister
 	eventBus        *events.Bus
 	coreService     service.CoreService
-	clusterId       string
+	clusterID       string
 	pollOverlap     time.Duration
 	lastMonitorTime int64
 }
 
-func NewSlurmMonitor(slurmClient *client.Client, eventBus *events.Bus, coreService service.CoreService, clusterId string, pollOverlap time.Duration) *SlurmMonitor {
+func NewSlurmMonitor(slurmClient *client.Client, eventBus *events.Bus, coreService service.CoreService, clusterID string, pollOverlap time.Duration) *SlurmMonitor {
 	if pollOverlap <= 0 {
 		pollOverlap = defaultPollOverlap
 	}
@@ -79,7 +79,7 @@ func NewSlurmMonitor(slurmClient *client.Client, eventBus *events.Bus, coreServi
 		slurmClient:     slurmClient,
 		eventBus:        eventBus,
 		coreService:     coreService,
-		clusterId:       clusterId,
+		clusterID:       clusterID,
 		pollOverlap:     pollOverlap,
 		lastMonitorTime: time.Now().Add(-startupCatchUp).Unix(),
 	}
@@ -87,7 +87,7 @@ func NewSlurmMonitor(slurmClient *client.Client, eventBus *events.Bus, coreServi
 
 // resumeFromLastUsage starts polling from the end of the last recorded job.
 func (m *SlurmMonitor) resumeFromLastUsage(ctx context.Context) {
-	last, err := m.coreService.LatestUsageTimeForCluster(ctx, m.clusterId)
+	last, err := m.coreService.LatestUsageTimeForCluster(ctx, m.clusterID)
 	if err != nil {
 		slog.Warn("could not read the last recorded usage, starting from the default", "error", err)
 		return
@@ -122,7 +122,7 @@ func (m *SlurmMonitor) poll(ctx context.Context) {
 	defer span.End()
 	setupCtx, cancel := context.WithTimeout(ctx, coreCallTimeout)
 	defer cancel()
-	cluster, err := m.coreService.GetComputeCluster(setupCtx, m.clusterId)
+	cluster, err := m.coreService.GetComputeCluster(setupCtx, m.clusterID)
 	if err != nil {
 		slog.ErrorContext(ctx, "failed to get compute cluster", "error", err)
 		return
@@ -206,8 +206,8 @@ func (m *SlurmMonitor) recordJob(ctx context.Context, job client.JobInfo, cluste
 			return
 		}
 
-		jobId := strconv.FormatInt(job.JobID, 10)
-		existing, err := m.coreService.GetComputeAllocationUsageByComputeAllocationIDAndJobID(ctx, alloc.ID, jobId)
+		jobID := strconv.FormatInt(job.JobID, 10)
+		existing, err := m.coreService.GetComputeAllocationUsageByComputeAllocationIDAndJobID(ctx, alloc.ID, jobID)
 		if err != nil && err != service.ErrNotFound {
 			slog.ErrorContext(ctx, "failed to check for existing compute allocation usage", "error", err)
 			return
@@ -251,7 +251,7 @@ func (m *SlurmMonitor) recordJob(ctx context.Context, job client.JobInfo, cluste
 			UsedSUAmount:             calculatedRawAmount * rate.Rate,
 			CalculatedTime:           time.Unix(job.Time.End, 0),
 			UserID:                   user.UserID,
-			JobID:                    jobId,
+			JobID:                    jobID,
 			ComputeClusterResourceID: resource.ID,
 		}
 

@@ -65,7 +65,7 @@ func TestDispatcher_LDAPSource_PrincipalFound(t *testing.T) {
 	fetcher := &mockCredentialFetcher{
 		creds: &vault.ValidationCredentials{
 			Type:         "ldap",
-			LDAPUrl:      "ldaps://ldap.test:636",
+			LDAPURL:      "ldaps://ldap.test:636",
 			BindDN:       "cn=reader,dc=test",
 			BindPassword: "secret",
 			BaseDN:       "ou=people,dc=test",
@@ -127,7 +127,7 @@ func TestDispatcher_CacheHit(t *testing.T) {
 	fetcher := &mockCredentialFetcher{
 		creds: &vault.ValidationCredentials{
 			Type:         "ldap",
-			LDAPUrl:      "ldaps://ldap.test:636",
+			LDAPURL:      "ldaps://ldap.test:636",
 			BindDN:       "cn=reader,dc=test",
 			BindPassword: "secret",
 			BaseDN:       "ou=people,dc=test",
@@ -159,7 +159,7 @@ func TestDispatcher_CacheExpiry(t *testing.T) {
 	fetcher := &mockCredentialFetcher{
 		creds: &vault.ValidationCredentials{
 			Type:         "ldap",
-			LDAPUrl:      "ldaps://ldap.test:636",
+			LDAPURL:      "ldaps://ldap.test:636",
 			BindDN:       "cn=reader,dc=test",
 			BindPassword: "secret",
 			BaseDN:       "ou=people,dc=test",

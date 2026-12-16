@@ -33,21 +33,21 @@ type CoGroupMemberCreateRequest struct {
 type CoGroupMemberCreateOne struct {
 	Version   string           `json:"Version"`
 	Person    IdentifierParent `json:"Person"`
-	CoGroupId int              `json:"CoGroupId"`
+	CoGroupID int              `json:"CoGroupId"`
 	Member    bool             `json:"Member"`
 	Owner     bool             `json:"Owner"`
 }
 
 // CreateCoGroupMember adds a person to a group as a plain member, never as an owner.
 // An owner can add anyone to the group in the registry, going around Custos.
-func (c *Client) CreateCoGroupMember(coPersonId, coGroupId int) (int, error) {
+func (c *Client) CreateCoGroupMember(coPersonID, coGroupID int) (int, error) {
 	body, err := json.Marshal(CoGroupMemberCreateRequest{
 		RequestType: "CoGroupMembers",
 		Version:     restAPIVersion,
 		CoGroupMembers: []CoGroupMemberCreateOne{{
 			Version:   restAPIVersion,
-			Person:    IdentifierParent{Type: "CO", Id: coPersonId},
-			CoGroupId: coGroupId,
+			Person:    IdentifierParent{Type: "CO", ID: coPersonID},
+			CoGroupID: coGroupID,
 			Member:    true,
 			Owner:     false,
 		}},
@@ -68,8 +68,8 @@ func (c *Client) CreateCoGroupMember(coPersonId, coGroupId int) (int, error) {
 			return 0, fmt.Errorf("decode co_group_member response: %w: %s", err, string(respBody))
 		}
 		var id int
-		if _, err := fmt.Sscanf(out.Id, "%d", &id); err != nil {
-			return 0, fmt.Errorf("parse co_group_member id %q: %w", out.Id, err)
+		if _, err := fmt.Sscanf(out.ID, "%d", &id); err != nil {
+			return 0, fmt.Errorf("parse co_group_member id %q: %w", out.ID, err)
 		}
 		return id, nil
 	case http.StatusUnauthorized:
@@ -87,17 +87,17 @@ type CoGroupMemberListResponse struct {
 
 type CoGroupMemberListOne struct {
 	Version   string           `json:"Version"`
-	Id        int              `json:"Id"`
+	ID        int              `json:"Id"`
 	Person    IdentifierParent `json:"Person"`
-	CoGroupId int              `json:"CoGroupId"`
+	CoGroupID int              `json:"CoGroupId"`
 	Member    bool             `json:"Member"`
 	Owner     bool             `json:"Owner"`
 }
 
 // FindCoGroupMember returns the membership id for a (group, person) pair, or
 // 0 if none.
-func (c *Client) FindCoGroupMember(coGroupId, coPersonId int) (int, error) {
-	u := c.restAPI(fmt.Sprintf("/co_group_members.json?cogroupid=%d&copersonid=%d", coGroupId, coPersonId))
+func (c *Client) FindCoGroupMember(coGroupID, coPersonID int) (int, error) {
+	u := c.restAPI(fmt.Sprintf("/co_group_members.json?cogroupid=%d&copersonid=%d", coGroupID, coPersonID))
 	resp, respBody, err := c.Do(http.MethodGet, u, nil)
 	if err != nil {
 		return 0, err
@@ -109,8 +109,8 @@ func (c *Client) FindCoGroupMember(coGroupId, coPersonId int) (int, error) {
 			return 0, fmt.Errorf("decode co_group_members list: %w", err)
 		}
 		for _, m := range out.CoGroupMembers {
-			if m.CoGroupId == coGroupId && m.Person.Id == coPersonId {
-				return m.Id, nil
+			if m.CoGroupID == coGroupID && m.Person.ID == coPersonID {
+				return m.ID, nil
 			}
 		}
 		return 0, nil
@@ -142,8 +142,8 @@ func (c *Client) DeleteCoGroupMember(id int) error {
 }
 
 // ListCoGroupMembers returns every membership row of a group.
-func (c *Client) ListCoGroupMembers(coGroupId int) ([]CoGroupMemberListOne, error) {
-	u := c.restAPI(fmt.Sprintf("/co_group_members.json?cogroupid=%d", coGroupId))
+func (c *Client) ListCoGroupMembers(coGroupID int) ([]CoGroupMemberListOne, error) {
+	u := c.restAPI(fmt.Sprintf("/co_group_members.json?cogroupid=%d", coGroupID))
 	resp, respBody, err := c.Do(http.MethodGet, u, nil)
 	if err != nil {
 		return nil, err
@@ -154,7 +154,7 @@ func (c *Client) ListCoGroupMembers(coGroupId int) ([]CoGroupMemberListOne, erro
 		if err := json.Unmarshal(respBody, &out); err != nil {
 			return nil, fmt.Errorf("decode co_group_members list: %w", err)
 		}
-		return slices.DeleteFunc(out.CoGroupMembers, func(m CoGroupMemberListOne) bool { return m.CoGroupId != coGroupId }), nil
+		return slices.DeleteFunc(out.CoGroupMembers, func(m CoGroupMemberListOne) bool { return m.CoGroupID != coGroupID }), nil
 	case http.StatusNoContent:
 		return nil, nil
 	case http.StatusUnauthorized:

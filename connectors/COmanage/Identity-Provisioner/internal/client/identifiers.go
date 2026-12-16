@@ -27,7 +27,7 @@ import (
 // attaches an Identifier to a CoGroup or CoPerson.
 type IdentifierParent struct {
 	Type string `json:"Type"`
-	Id   int    `json:"Id"`
+	ID   int    `json:"Id"`
 }
 
 type IdentifierCreateRequest struct {
@@ -46,7 +46,7 @@ type IdentifierCreateOne struct {
 }
 
 // CreateIdentifierOnGroup POSTs an Identifier attached to a CoGroup.
-func (c *Client) CreateIdentifierOnGroup(value, identifierType string, coGroupId int) (int, error) {
+func (c *Client) CreateIdentifierOnGroup(value, identifierType string, coGroupID int) (int, error) {
 	body, err := json.Marshal(IdentifierCreateRequest{
 		RequestType: "Identifiers",
 		Version:     restAPIVersion,
@@ -56,7 +56,7 @@ func (c *Client) CreateIdentifierOnGroup(value, identifierType string, coGroupId
 			Type:       identifierType,
 			Login:      false,
 			Status:     "Active",
-			Person:     IdentifierParent{Type: "Group", Id: coGroupId},
+			Person:     IdentifierParent{Type: "Group", ID: coGroupID},
 		}},
 	})
 	if err != nil {
@@ -75,8 +75,8 @@ func (c *Client) CreateIdentifierOnGroup(value, identifierType string, coGroupId
 			return 0, fmt.Errorf("decode identifier create response: %w: %s", err, string(respBody))
 		}
 		var id int
-		if _, err := fmt.Sscanf(out.Id, "%d", &id); err != nil {
-			return 0, fmt.Errorf("parse identifier id %q: %w", out.Id, err)
+		if _, err := fmt.Sscanf(out.ID, "%d", &id); err != nil {
+			return 0, fmt.Errorf("parse identifier id %q: %w", out.ID, err)
 		}
 		return id, nil
 	case http.StatusUnauthorized:
@@ -94,7 +94,7 @@ type IdentifierListResponse struct {
 
 type IdentifierListOne struct {
 	Version    string `json:"Version"`
-	Id         int    `json:"Id"`
+	ID         int    `json:"Id"`
 	Identifier string `json:"Identifier"`
 	Type       string `json:"Type"`
 	Status     string `json:"Status"`
@@ -102,8 +102,8 @@ type IdentifierListOne struct {
 
 // FindIdentifierOnGroup returns the existing Identifier id with the given
 // type on a CoGroup, or 0 if none.
-func (c *Client) FindIdentifierOnGroup(coGroupId int, identifierType string) (int, error) {
-	u := c.restAPI(fmt.Sprintf("/identifiers.json?cogroupid=%d", coGroupId))
+func (c *Client) FindIdentifierOnGroup(coGroupID int, identifierType string) (int, error) {
+	u := c.restAPI(fmt.Sprintf("/identifiers.json?cogroupid=%d", coGroupID))
 	resp, respBody, err := c.Do(http.MethodGet, u, nil)
 	if err != nil {
 		return 0, err
@@ -116,7 +116,7 @@ func (c *Client) FindIdentifierOnGroup(coGroupId int, identifierType string) (in
 		}
 		for _, ident := range out.Identifiers {
 			if ident.Type == identifierType {
-				return ident.Id, nil
+				return ident.ID, nil
 			}
 		}
 		return 0, nil

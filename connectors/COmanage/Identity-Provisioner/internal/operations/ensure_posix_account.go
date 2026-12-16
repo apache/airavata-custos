@@ -122,15 +122,15 @@ func (o *Orchestrator) ensureClusterAccountImpl(ctx context.Context, cu *models.
 		return err
 	}
 	block := UnixClusterAccountBlock{
-		UnixClusterId:    o.c.Config().UnixClusterID,
+		UnixClusterID:    o.c.Config().UnixClusterID,
 		SyncMode:         "M",
 		Status:           unixAccountStatus(user.Status),
 		Username:         cu.LocalUsername,
-		Uid:              uidInt,
+		UID:              uidInt,
 		Gecos:            "",
 		LoginShell:       o.c.Config().DefaultShell,
 		HomeDirectory:    o.c.Config().HomedirPrefix + cu.LocalUsername,
-		PrimaryCoGroupId: coGroupID,
+		PrimaryCoGroupID: coGroupID,
 	}
 	putBody, err := mergeUnixClusterAccount(fresh, block)
 	if err != nil {

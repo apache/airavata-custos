@@ -31,19 +31,19 @@ func TestHandleComputeAllocationMembershipCreated(t *testing.T) {
 		t.Skip("Skipping integration test for compute allocation creation subscription because local SLURM config is not available")
 	}
 
-	apiUrl := os.Getenv("TEST_SLURM_API")
+	apiURL := os.Getenv("TEST_SLURM_API")
 	user := os.Getenv("TEST_SLURM_USER")
 	token := os.Getenv("TEST_SLURM_TOKEN")
 	apiVersion := os.Getenv("TEST_SLURM_API_VERSION")
 
-	client := operations.New(apiUrl, user, token, apiVersion)
+	client := operations.New(apiURL, user, token, apiVersion)
 
 	clusterID := "cluster-001"
 	clusterName := "artisan"
 	computeAllocationID := "compute-allocation-001"
 	computeAllocationName := "md-allocation"
 	partitionName := "compute"
-	allocationResourceId := "allocation-resource-001"
+	allocationResourceID := "allocation-resource-001"
 	//allocationMappingId := "allocation-mapping-001"
 	orgName := "Georgia Institute of Technology"
 	localUsername := "testuser" // testuser, testuser2, and testuser3 are the 3 users in the test cluster
@@ -106,7 +106,7 @@ func TestHandleComputeAllocationMembershipCreated(t *testing.T) {
 		},
 		ListResourcesForAllocationFunc: func(ctx context.Context, allocationID string) ([]models.ComputeClusterResource, error) {
 			return []models.ComputeClusterResource{
-				{ID: allocationResourceId, Name: partitionName, ResourceType: "slurm"},
+				{ID: allocationResourceID, Name: partitionName, ResourceType: "slurm"},
 			}, nil
 		},
 	}
@@ -136,19 +136,19 @@ func TestHandleComputeAllocationMembershipResourceQuotaCreated(t *testing.T) {
 		t.Skip("Skipping integration test for compute allocation membership resource quota creation subscription because local SLURM config is not available")
 	}
 
-	apiUrl := os.Getenv("TEST_SLURM_API")
+	apiURL := os.Getenv("TEST_SLURM_API")
 	user := os.Getenv("TEST_SLURM_USER")
 	token := os.Getenv("TEST_SLURM_TOKEN")
 	apiVersion := os.Getenv("TEST_SLURM_API_VERSION")
 
-	client := operations.New(apiUrl, user, token, apiVersion)
+	client := operations.New(apiURL, user, token, apiVersion)
 
 	clusterID := "cluster-001"
 	clusterName := "artisan"
 	computeAllocationID := "compute-allocation-001"
 	computeAllocationName := "md-allocation"
 	partitionName := "compute"
-	allocationResourceId := "allocation-resource-001"
+	allocationResourceID := "allocation-resource-001"
 	//allocationMappingId := "allocation-mapping-001"
 	orgName := "Georgia Institute of Technology"
 	localUsername := "testuser" // testuser, testuser2, and testuser3 are the 3 users in the test cluster
@@ -223,7 +223,7 @@ func TestHandleComputeAllocationMembershipResourceQuotaCreated(t *testing.T) {
 		},
 		ListResourcesForAllocationFunc: func(ctx context.Context, allocationID string) ([]models.ComputeClusterResource, error) {
 			return []models.ComputeClusterResource{
-				{ID: allocationResourceId, Name: partitionName, ResourceType: "slurm"},
+				{ID: allocationResourceID, Name: partitionName, ResourceType: "slurm"},
 			}, nil
 		},
 		GetComputeAllocationMembershipFunc: func(ctx context.Context, id string) (*models.ComputeAllocationMembership, error) {
@@ -239,7 +239,7 @@ func TestHandleComputeAllocationMembershipResourceQuotaCreated(t *testing.T) {
 	quota := &models.ComputeAllocationMembershipResourceQuota{
 		ID:                            "quota-001",
 		ComputeAllocationMembershipID: "membership-001",
-		ComputeClusterResourceID:      allocationResourceId,
+		ComputeClusterResourceID:      allocationResourceID,
 		SUAmount:                      1,
 	}
 

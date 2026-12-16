@@ -24,7 +24,7 @@ export type GroupedPrivilege =
 
 export function groupPrivileges(privileges: string[]): GroupedPrivilege[] {
   const unique = Array.from(new Set(privileges.filter(Boolean))).sort();
-  const rw = new Map<string, { read: boolean; write: boolean }>();
+  const readWriteBySection = new Map<string, { read: boolean; write: boolean }>();
   const standalone: string[] = [];
 
   for (const key of unique) {
@@ -35,13 +35,13 @@ export function groupPrivileges(privileges: string[]): GroupedPrivilege[] {
     }
     const [, section, action] = match;
     if (!section || (action !== "read" && action !== "write")) continue;
-    const current = rw.get(section) ?? { read: false, write: false };
+    const current = readWriteBySection.get(section) ?? { read: false, write: false };
     current[action] = true;
-    rw.set(section, current);
+    readWriteBySection.set(section, current);
   }
 
   return [
-    ...Array.from(rw, ([key, value]) => ({ kind: "rw" as const, key, ...value })),
+    ...Array.from(readWriteBySection, ([key, value]) => ({ kind: "rw" as const, key, ...value })),
     ...standalone.map((key) => ({ kind: "standalone" as const, key })),
   ];
 }

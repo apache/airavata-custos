@@ -20,7 +20,7 @@ package tracing
 import "strings"
 
 const (
-	StatusOk         = "ok"
+	StatusOK         = "ok"
 	StatusError      = "error"
 	StatusInProgress = "in_progress"
 )
@@ -37,5 +37,5 @@ func EventStatus(eventType string) string {
 			return StatusError
 		}
 	}
-	return StatusOk
+	return StatusOK
 }

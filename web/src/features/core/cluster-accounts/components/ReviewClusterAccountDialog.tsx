@@ -60,9 +60,9 @@ const copy: Record<ReviewAction, { title: string; description: string; button: s
   },
 };
 
-const DETAILS =
+const DETAILS_CLASS =
   "grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1.5 rounded-lg bg-muted px-3 py-2 text-sm";
-const NOTICE =
+const NOTICE_CLASS =
   "block rounded-lg bg-[color:var(--tone-warn-bg)] px-3 py-2 text-sm text-[color:var(--tone-warn-fg)]";
 
 export function ReviewClusterAccountDialog({
@@ -101,7 +101,7 @@ export function ReviewClusterAccountDialog({
         </DialogHeader>
         {account && bulk ? (
           <>
-            <dl className={DETAILS}>
+            <dl className={DETAILS_CLASS}>
               <dt className="text-muted-foreground">Allocation</dt>
               <dd>
                 <AllocationRef account={account} />
@@ -133,7 +133,7 @@ export function ReviewClusterAccountDialog({
             </ul>
           </>
         ) : account ? (
-          <dl className={DETAILS}>
+          <dl className={DETAILS_CLASS}>
             <dt className="text-muted-foreground">User</dt>
             <dd>
               {account.display_name || account.email}
@@ -157,7 +157,7 @@ export function ReviewClusterAccountDialog({
         ) : null}
         {action === "deny" ? (
           <>
-            <p className={NOTICE}>
+            <p className={NOTICE_CLASS}>
               If ACCESS is waiting on this person, it is told no for every request, not only this
               allocation. Approving later still creates the account, but ACCESS is not told again.
             </p>
@@ -174,7 +174,7 @@ export function ReviewClusterAccountDialog({
             </div>
           </>
         ) : bulk ? null : (
-          <output className={NOTICE}>
+          <output className={NOTICE_CLASS}>
             Your name is recorded as the approver in the audit log.
           </output>
         )}

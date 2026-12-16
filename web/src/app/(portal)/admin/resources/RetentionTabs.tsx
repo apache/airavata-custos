@@ -37,47 +37,47 @@ import { UsageBar } from "@/shared/ui/UsageBar";
 type Folder = Storage & { inherited: boolean };
 
 // Marks a folder without a quota inside a folder with one, whose quota it counts against.
-const nest = (folders: Storage[]): Folder[] =>
-  folders.map((f) => ({
-    ...f,
+const markInherited = (folders: Storage[]): Folder[] =>
+  folders.map((folder) => ({
+    ...folder,
     inherited:
-      !f.quota_bytes &&
+      !folder.quota_bytes &&
       folders.some(
-        (g) =>
-          g.quota_bytes &&
-          g.compute_cluster_id === f.compute_cluster_id &&
-          f.path.startsWith(`${g.path}/`),
+        (parent) =>
+          parent.quota_bytes &&
+          parent.compute_cluster_id === folder.compute_cluster_id &&
+          folder.path.startsWith(`${parent.path}/`),
       ),
   }));
 
 // Rows an admin may remove.
-const DISPOSABLE = "bg-[color:var(--tone-warn-bg)]/40";
+const DISPOSABLE_ROW_CLASS = "bg-[color:var(--tone-warn-bg)]/40";
 
-const day = (iso: string) => new Date(iso).toLocaleDateString();
+const formatDay = (iso: string) => new Date(iso).toLocaleDateString();
 
-const mono = (text: string) => <span className="font-mono text-xs">{text}</span>;
+const monoText = (text: string) => <span className="font-mono text-xs">{text}</span>;
 
-const inherited = <span className="text-xs text-muted-foreground">Inherited</span>;
+const inheritedNote = <span className="text-xs text-muted-foreground">Inherited</span>;
 
-const bytes = (n: number) => {
-  const i = n > 0 ? Math.min(5, Math.floor(Math.log2(n) / 10)) : 0;
-  return `${(n / 1024 ** i).toFixed(i ? 1 : 0)} ${["B", "KiB", "MiB", "GiB", "TiB", "PiB"][i]}`;
+const formatBytes = (n: number) => {
+  const unit = n > 0 ? Math.min(5, Math.floor(Math.log2(n) / 10)) : 0;
+  return `${(n / 1024 ** unit).toFixed(unit ? 1 : 0)} ${["B", "KiB", "MiB", "GiB", "TiB", "PiB"][unit]}`;
 };
 
 // An admin's row button that deletes target's path, toasts the outcome and refreshes the list.
 function useDeleteColumn<T>(
-  list: string,
+  listKey: string,
   variant: "destructive" | "outline",
   label: string,
   target: (row: T) => { path: string; done: string } | false,
 ): DataTableColumn<T> {
-  const client = useQueryClient();
+  const queryClient = useQueryClient();
   const canManage = useAbility().can("manage", "Cluster");
-  const del = useMutation({
+  const deletion = useMutation({
     mutationFn: ({ path }: { path: string; done: string }) => apiFetch(path, { method: "DELETE" }),
     onSuccess: (_, { done }) => {
       toast.success(done);
-      return client.invalidateQueries({ queryKey: [list] });
+      return queryClient.invalidateQueries({ queryKey: [listKey] });
     },
     onError: (err) => toast.error(err.message),
   });
@@ -88,9 +88,14 @@ function useDeleteColumn<T>(
     align: "right",
     interactive: true,
     cell: (row) => {
-      const t = canManage && target(row);
-      return t ? (
-        <Button size="xs" variant={variant} disabled={del.isPending} onClick={() => del.mutate(t)}>
+      const rowTarget = canManage && target(row);
+      return rowTarget ? (
+        <Button
+          size="xs"
+          variant={variant}
+          disabled={deletion.isPending}
+          onClick={() => deletion.mutate(rowTarget)}
+        >
           {label}
         </Button>
       ) : null;
@@ -99,19 +104,19 @@ function useDeleteColumn<T>(
 }
 
 function Listing<T>({
-  list,
+  listKey,
   path,
   parse,
   keep = () => true,
   ...table
 }: Omit<DataTableProps<T>, "rows"> & {
-  list: string;
+  listKey: string;
   path: string;
   parse: (data: unknown) => T[];
   keep?: (row: T) => boolean;
 }) {
   const query = useQuery({
-    queryKey: [list, path],
+    queryKey: [listKey, path],
     queryFn: async () => parse(await apiFetch(path)),
   });
   if (query.isLoading) return <TableSkeleton rows={6} columns={table.columns.length} />;
@@ -124,11 +129,11 @@ const GIB = 1024 ** 3;
 
 // Sets a temporary hard limit on a folder's own quota; the change and its history are audited under cluster:path.
 function QuotaDialog({ folder, onClose }: { folder: Folder; onClose: () => void }) {
-  const client = useQueryClient();
+  const queryClient = useQueryClient();
   const [gib, setGib] = React.useState(String(folder.quota_bytes / GIB));
   const [until, setUntil] = React.useState("");
   const [reason, setReason] = React.useState("");
-  const latest = new Date(Date.now() + 90 * 864e5).toISOString().slice(0, 10);
+  const latestUntil = new Date(Date.now() + 90 * 864e5).toISOString().slice(0, 10);
   const save = useMutation({
     mutationFn: () =>
       apiFetch(`/storages/${folder.id}`, {
@@ -142,7 +147,7 @@ function QuotaDialog({ folder, onClose }: { folder: Folder; onClose: () => void 
     onSuccess: () => {
       toast.success(`${folder.path} quota set until ${until}`);
       onClose();
-      return client.invalidateQueries({ queryKey: ["storages"] });
+      return queryClient.invalidateQueries({ queryKey: ["storages"] });
     },
     onError: (err) => toast.error(err.message),
   });
@@ -176,7 +181,7 @@ function QuotaDialog({ folder, onClose }: { folder: Folder; onClose: () => void 
             <Input
               id="quota-until"
               type="date"
-              max={latest}
+              max={latestUntil}
               value={until}
               onChange={(e) => setUntil(e.target.value)}
               required
@@ -210,7 +215,7 @@ function QuotaDialog({ folder, onClose }: { folder: Folder; onClose: () => void 
 export function StorageFoldersTab({ clusterId }: { clusterId: string | undefined }) {
   const canManage = useAbility().can("manage", "Cluster");
   const [editing, setEditing] = React.useState<Folder | null>(null);
-  const del = useDeleteColumn<Folder>(
+  const deleteColumn = useDeleteColumn<Folder>(
     "storages",
     "destructive",
     "Delete",
@@ -235,7 +240,7 @@ export function StorageFoldersTab({ clusterId }: { clusterId: string | undefined
               aria-hidden
               className={`size-3.5 shrink-0 ${row.status === "active" ? "text-[color:var(--tone-ok-fg)]" : "text-muted-foreground/40"}`}
             />
-            {mono(row.path)}
+            {monoText(row.path)}
           </span>
         );
       },
@@ -262,7 +267,7 @@ export function StorageFoldersTab({ clusterId }: { clusterId: string | undefined
           {row.username ? (
             <span className="flex items-center gap-1">
               <User aria-hidden className="size-3.5 text-muted-foreground" />
-              {mono(row.username)}
+              {monoText(row.username)}
             </span>
           ) : null}
         </span>
@@ -275,7 +280,7 @@ export function StorageFoldersTab({ clusterId }: { clusterId: string | undefined
       cell: (row) =>
         row.start_time && row.end_time ? (
           <span className="whitespace-nowrap">
-            {day(row.start_time)} – {day(row.end_time)}
+            {formatDay(row.start_time)} – {formatDay(row.end_time)}
           </span>
         ) : (
           "—"
@@ -289,9 +294,11 @@ export function StorageFoldersTab({ clusterId }: { clusterId: string | undefined
       cell: (row) =>
         row.quota_bytes ? (
           <span className="flex items-center gap-1 whitespace-nowrap">
-            {bytes(row.quota_bytes)}
+            {formatBytes(row.quota_bytes)}
             {row.quota_until && new Date(row.quota_until) > new Date() ? (
-              <span className="text-xs text-muted-foreground">until {day(row.quota_until)}</span>
+              <span className="text-xs text-muted-foreground">
+                until {formatDay(row.quota_until)}
+              </span>
             ) : null}
             {canManage ? (
               <button type="button" aria-label="Edit quota" onClick={() => setEditing(row)}>
@@ -303,7 +310,7 @@ export function StorageFoldersTab({ clusterId }: { clusterId: string | undefined
             ) : null}
           </span>
         ) : row.inherited ? (
-          inherited
+          inheritedNote
         ) : (
           "—"
         ),
@@ -318,24 +325,24 @@ export function StorageFoldersTab({ clusterId }: { clusterId: string | undefined
             size="sm"
             value={row.used_bytes}
             max={row.quota_bytes}
-            label={bytes(row.used_bytes)}
+            label={formatBytes(row.used_bytes)}
             className="min-w-32"
           />
         ) : row.inherited ? (
-          inherited
+          inheritedNote
         ) : null,
     },
-    del,
+    deleteColumn,
   ];
   return (
     <>
       <Listing
-        list="storages"
+        listKey="storages"
         path="/storages"
-        parse={(data) => nest(zGetStoragesResponse.parse(data))}
+        parse={(data) => markInherited(zGetStoragesResponse.parse(data))}
         columns={columns}
         rowKey={(row) => row.id}
-        rowClassName={(row) => (row.status === "active" ? undefined : DISPOSABLE)}
+        rowClassName={(row) => (row.status === "active" ? undefined : DISPOSABLE_ROW_CLASS)}
         keep={(row) => row.compute_cluster_id === clusterId}
         empty="No folders recorded."
       />
