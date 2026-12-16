@@ -27,6 +27,20 @@ import { z } from "zod";
 export const projectMemberRoleSchema = z.enum(["PI", "CO_PI", "ALLOCATION_MANAGER", "MEMBER"]);
 export type ProjectMemberRole = z.infer<typeof projectMemberRoleSchema>;
 
+// Roles an admin can assign; PI is set on the project itself.
+export const ASSIGNABLE_PROJECT_ROLES = [
+  "CO_PI",
+  "ALLOCATION_MANAGER",
+  "MEMBER",
+] as const satisfies readonly ProjectMemberRole[];
+
+export const PROJECT_ROLE_LABELS: Record<ProjectMemberRole, string> = {
+  PI: "PI",
+  CO_PI: "Co-PI",
+  ALLOCATION_MANAGER: "Allocation Manager",
+  MEMBER: "Member",
+};
+
 // The backend types role and status as plain strings; the portal narrows them to the values it
 // renders.
 export const projectMemberAllocationSchema = zProjectMemberAllocationRef.extend({

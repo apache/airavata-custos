@@ -18,23 +18,18 @@
 "use client";
 
 import type { UserRole } from "@/generated/core/zod.gen";
+import { formatOptionalDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/shared/ui/badge";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/shared/ui/card";
+import { ACTION_CHIP_CLASSES, ACTION_CHIP_FALLBACK } from "@/shared/users-admin/PermissionRW";
 import { useState } from "react";
 import { buildPrivilegeRows } from "../privileges";
 import type { MyAccess } from "../queries";
 import type { RoleWithPrivileges } from "../schemas";
 
-function formatDate(iso?: string): string | null {
-  if (!iso) return null;
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return null;
-  return date.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
-}
-
 function grantedLine(grant: UserRole): string | null {
-  const when = formatDate(grant.granted_at);
+  const when = formatOptionalDate(grant.granted_at);
   const by = grant.granted_by;
   if (when && by) return `Granted ${when} · by ${by}`;
   if (when) return `Granted ${when}`;
@@ -43,14 +38,6 @@ function grantedLine(grant: UserRole): string | null {
 }
 
 const columnHeading = "mb-3 text-xs font-semibold tracking-wide text-muted-foreground uppercase";
-
-// Same chip treatment as the users-admin read/write boxes; verbs outside the
-// read/write pair (grant, manage) get the accent tone.
-const ACTION_CHIP_CLASSES: Record<string, string> = {
-  read: "bg-[color:var(--tone-info-bg)] text-[color:var(--tone-info-fg)]",
-  write: "bg-[color:var(--tone-ok-bg)] text-[color:var(--tone-ok-fg)]",
-};
-const ACTION_CHIP_FALLBACK = "bg-[color:var(--tone-accent-bg)] text-[color:var(--tone-accent-fg)]";
 
 export function AccessCard({ access }: { access: MyAccess }) {
   const [activeRole, setActiveRole] = useState<string | null>(null);

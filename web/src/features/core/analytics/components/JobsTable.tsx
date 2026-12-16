@@ -23,7 +23,7 @@ import { ErrorState } from "@/shared/ui/ErrorState";
 import { Skeleton } from "@/shared/ui/skeleton";
 import { TableEmptyRow } from "@/shared/ui/table";
 import * as React from "react";
-import { CHART_OTHER_COLOR, formatCredits, formatDateTime, formatNative } from "../lib";
+import { CHART_OTHER_COLOR, formatAmountFull, formatCredits, formatDateTime } from "../lib";
 import { useAllocationJobs } from "../queries";
 
 const PAGE_SIZE = 10;
@@ -151,7 +151,7 @@ function JobRow({
         </span>
       </td>
       <td className="py-2.5 pr-3 whitespace-nowrap">
-        {formatNative(job.used_raw)} {job.native_unit}
+        {formatAmountFull(job.used_raw)} {job.native_unit}
       </td>
       <td className="py-2.5 text-right tabular-nums">{formatCredits(job.used)}</td>
     </tr>

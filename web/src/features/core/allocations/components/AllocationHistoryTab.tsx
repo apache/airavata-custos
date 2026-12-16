@@ -18,6 +18,7 @@
 "use client";
 
 import type { ComputeAllocation, ComputeAllocationDiff } from "@/generated/core/zod.gen";
+import { formatDateTime } from "@/lib/format";
 import { DataTable, type DataTableColumn } from "@/shared/ui/DataTable";
 import { ErrorState } from "@/shared/ui/ErrorState";
 import { TableSkeleton } from "@/shared/ui/Loading";
@@ -27,20 +28,6 @@ import { useAllocationDiffs } from "../queries";
 export type AllocationHistoryTabProps = {
   allocation: ComputeAllocation;
 };
-
-function formatDateTime(iso: string): string {
-  try {
-    return new Date(iso).toLocaleString(undefined, {
-      year: "numeric",
-      month: "short",
-      day: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-  } catch {
-    return iso;
-  }
-}
 
 export function AllocationHistoryTab({ allocation }: AllocationHistoryTabProps) {
   const query = useAllocationDiffs(allocation.id);

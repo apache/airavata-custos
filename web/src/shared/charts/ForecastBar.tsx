@@ -17,6 +17,7 @@
 
 "use client";
 
+import { formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { BurnDownBar } from "@/shared/charts/BurnDownBar";
 
@@ -36,10 +37,6 @@ function toDate(input: Date | string | null | undefined): Date | null {
   if (input instanceof Date) return Number.isNaN(input.getTime()) ? null : input;
   const ms = Date.parse(input);
   return Number.isNaN(ms) ? null : new Date(ms);
-}
-
-function formatDate(d: Date): string {
-  return d.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
 }
 
 function daysBetween(a: Date, b: Date): number {

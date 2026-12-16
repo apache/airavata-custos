@@ -19,12 +19,12 @@
 
 import Link from "next/link";
 import type * as React from "react";
+import { formatDate } from "@/lib/format";
 import { DataTable, type DataTableColumn } from "@/shared/ui/DataTable";
 import { EmptyState } from "@/shared/ui/EmptyState";
 import { ErrorState } from "@/shared/ui/ErrorState";
 import { CardSkeleton } from "@/shared/ui/Loading";
 import { StatusBadge } from "@/shared/ui/StatusBadge";
-import { formatDate } from "../format";
 import type { AgreementListItem } from "../schemas";
 import { AgreementStatusBadge } from "./AgreementStatusBadge";
 

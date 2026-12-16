@@ -20,6 +20,7 @@
 import { useCreateRole, usePrivilegeCatalog, useUpdateRole } from "@/features/core/roles/queries";
 import type { RoleRow } from "@/features/core/roles/schemas";
 import { useUsers } from "@/features/core/users/queries";
+import { firstLastName } from "@/features/core/users/schemas";
 import type { User } from "@/generated/core/zod.gen";
 import { Button } from "@/shared/ui/button";
 import {
@@ -40,7 +41,7 @@ import { toast } from "sonner";
 import { PermissionMatrixEditor } from "./PermissionMatrixEditor";
 
 function fullNameFor(user: User): string {
-  const name = [user.first_name, user.last_name].filter(Boolean).join(" ");
+  const name = firstLastName(user);
   return name || user.email || "Unknown user";
 }
 

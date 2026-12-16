@@ -19,12 +19,10 @@
 
 import { cn } from "@/lib/utils";
 import { Sparkline } from "@/shared/charts/Sparkline";
+import { cardChrome } from "@/shared/ui/StatCard";
 import { Skeleton } from "@/shared/ui/skeleton";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import type { ElementType, ReactNode } from "react";
-
-// Card chrome matches StatCard so KPI strip + StatCardRow stay visually aligned.
-const cardChrome = "rounded-lg border border-border bg-card p-5 shadow-sm";
 
 export type KpiDeltaTone = "positive" | "negative" | "neutral";
 

@@ -18,7 +18,7 @@
  */
 
 import { zGetAuditSourcesResponse } from "@/generated/core/zod.gen";
-import { apiFetch } from "@/shared/api/client";
+import { apiFetch, withQuery } from "@/shared/api/client";
 import { traceDetailSchema, traceListSchema } from "./schemas";
 import type { TraceDetail, TraceListResponse, TraceStatus } from "./types";
 
@@ -33,7 +33,7 @@ export type TraceListFilters = {
 };
 
 // Sorted so the same filters make the same URL and the same query key.
-function qs(filters: TraceListFilters): string {
+function traceListSearch(filters: TraceListFilters): URLSearchParams {
   const search = new URLSearchParams();
   for (const s of [...(filters.source ?? [])].sort()) search.append("source", s);
   for (const s of [...(filters.status ?? [])].sort()) search.append("status", s);
@@ -42,12 +42,13 @@ function qs(filters: TraceListFilters): string {
   if (filters.q) search.set("q", filters.q);
   if (typeof filters.limit === "number") search.set("limit", String(filters.limit));
   if (typeof filters.offset === "number") search.set("offset", String(filters.offset));
-  const str = search.toString();
-  return str ? `?${str}` : "";
+  return search;
 }
 
 export async function listTraces(filters: TraceListFilters = {}): Promise<TraceListResponse> {
-  return traceListSchema.parse(await apiFetch(`/audit/traces${qs(filters)}`));
+  return traceListSchema.parse(
+    await apiFetch(withQuery("/audit/traces", traceListSearch(filters))),
+  );
 }
 
 export async function getTrace(traceId: string): Promise<TraceDetail> {

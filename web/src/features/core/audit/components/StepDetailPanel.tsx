@@ -19,6 +19,7 @@
 
 "use client";
 
+import { MAX_ATTEMPTS } from "@/features/core/events/utils";
 import { cn } from "@/lib/utils";
 import { CopyValue } from "@/shared/ui/CopyValue";
 import { buttonVariants } from "@/shared/ui/button";
@@ -28,7 +29,6 @@ import type * as React from "react";
 import type { Step, TraceDelivery } from "../types";
 import type { FlowModel, FlowRow } from "../utils";
 import {
-  MAX_DELIVERY_TRIES,
   deliveryLabel,
   deliveryListStatus,
   errorText,
@@ -240,7 +240,7 @@ function DeliveryBody({ delivery, traceId }: { delivery: TraceDelivery; traceId:
         </Fact>
         <Fact label="Tries">
           <span className="tabular-nums">
-            {delivery.attempts} of {MAX_DELIVERY_TRIES}
+            {delivery.attempts} of {MAX_ATTEMPTS}
           </span>
         </Fact>
         {delivery.status === "PENDING" && (

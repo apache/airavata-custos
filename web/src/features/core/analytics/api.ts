@@ -22,7 +22,7 @@ import {
   zAllocationJobs,
   zUsageSummary,
 } from "@/generated/analytics/zod.gen";
-import { apiFetch } from "@/shared/api/client";
+import { apiFetch, withQuery } from "@/shared/api/client";
 import { type AnalyticsContext, analyticsContextsSchema } from "./schemas";
 
 export async function getAnalyticsContexts(): Promise<AnalyticsContext[]> {
@@ -45,9 +45,8 @@ export async function getAllocationJobs(
   if (params.mine) search.set("mine", "true");
   if (typeof params.limit === "number") search.set("limit", String(params.limit));
   if (typeof params.offset === "number") search.set("offset", String(params.offset));
-  const qs = search.toString();
   const raw = await apiFetch(
-    `/connectors/analytics/allocations/${allocationId}/jobs${qs ? `?${qs}` : ""}`,
+    withQuery(`/connectors/analytics/allocations/${allocationId}/jobs`, search),
   );
   return zAllocationJobs.parse(raw);
 }

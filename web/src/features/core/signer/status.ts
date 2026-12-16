@@ -15,6 +15,7 @@
 // specific language governing permissions and limitations
 // under the License.
 
+import { formatDate } from "@/lib/format";
 import type { StatusBadgeVariant } from "@/shared/ui/StatusBadge";
 import type { Certificate } from "./schemas";
 
@@ -54,11 +55,7 @@ export function formatUnixSeconds(seconds: number): string {
 }
 
 export function formatUnixDate(seconds: number): string {
-  return new Date(seconds * 1000).toLocaleDateString(undefined, {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-  });
+  return formatDate(new Date(seconds * 1000));
 }
 
 // Time left on an active certificate, otherwise its end date. Certificates last at most a day.

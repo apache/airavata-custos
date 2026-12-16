@@ -56,16 +56,11 @@ func (s *pgUserAgreementAcceptanceStore) FindTx(ctx context.Context, tx *sql.Tx,
 }
 
 func (s *pgUserAgreementAcceptanceStore) Create(ctx context.Context, tx *sql.Tx, a *models.UserAgreementAcceptance) (bool, error) {
-	res, err := tx.ExecContext(ctx,
+	return execOnce(ctx, tx,
 		`INSERT INTO user_agreement_acceptances (id, user_id, agreement_id, body_hash)
 		 VALUES ($1, $2, $3, $4)
 		 ON CONFLICT (user_id, agreement_id) DO NOTHING`,
 		a.ID, a.UserID, a.AgreementID, a.BodyHash)
-	if err != nil {
-		return false, err
-	}
-	n, err := res.RowsAffected()
-	return n == 1, err
 }
 
 func (s *pgUserAgreementAcceptanceStore) ListByAgreement(ctx context.Context, agreementID string, limit, offset int) ([]models.UserAgreementAcceptance, error) {

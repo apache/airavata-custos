@@ -18,6 +18,7 @@
 "use client";
 
 import { useCurrentUser } from "@/features/core/identity/queries";
+import { formatNumber } from "@/lib/format";
 import { requires, usePermissions } from "@/shared/casl/permissions";
 import { ErrorState } from "@/shared/ui/ErrorState";
 import { GuardedButton } from "@/shared/ui/GuardedButton";
@@ -43,10 +44,6 @@ function formatDate(iso: string): string {
   } catch {
     return iso;
   }
-}
-
-function formatSU(n: number): string {
-  return new Intl.NumberFormat().format(n);
 }
 
 export function ChangeRequestDetail({ changeRequestId }: ChangeRequestDetailProps) {
@@ -137,7 +134,9 @@ export function ChangeRequestDetail({ changeRequestId }: ChangeRequestDetailProp
           <dd className="text-foreground">{formatDate(request.timestamp)}</dd>
 
           <dt className="text-muted-foreground">Requested SUs</dt>
-          <dd className="tabular-nums text-foreground">{formatSU(request.requested_su_amount)}</dd>
+          <dd className="tabular-nums text-foreground">
+            {formatNumber(request.requested_su_amount)}
+          </dd>
 
           <dt className="text-muted-foreground">Requested status</dt>
           <dd className="text-foreground">{request.requested_status}</dd>

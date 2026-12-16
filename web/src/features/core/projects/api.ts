@@ -24,7 +24,7 @@ import {
   zProjectResponse,
   zPutProjectsByIdStatusResponse,
 } from "@/generated/core/zod.gen";
-import { apiFetch } from "@/shared/api/client";
+import { apiFetch, withQuery } from "@/shared/api/client";
 import {
   type AddProjectMemberPayload,
   type CreateProjectPayload,
@@ -48,8 +48,7 @@ export async function listProjects(params: ProjectListParams = {}): Promise<Proj
   if (params.status) search.set("status", params.status);
   if (params.origination) search.set("origination", params.origination);
   if (params.q) search.set("q", params.q);
-  const qs = search.toString();
-  const raw = await apiFetch(`/projects${qs ? `?${qs}` : ""}`);
+  const raw = await apiFetch(withQuery("/projects", search));
   return zGetProjectsResponse.parse(raw);
 }
 

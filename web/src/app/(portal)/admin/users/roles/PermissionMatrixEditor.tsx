@@ -18,14 +18,10 @@
 "use client";
 
 import { cn } from "@/lib/utils";
+import { ACTION_CHIP_CLASSES, ACTION_CHIP_FALLBACK } from "@/shared/users-admin/PermissionRW";
 import type { PermissionKey } from "@/shared/users-admin/permissions";
 import { permissionRowsFor } from "@/shared/users-admin/permissions";
 
-const ACTION_CHIP_CLASSES: Record<string, string> = {
-  read: "bg-[color:var(--tone-info-bg)] text-[color:var(--tone-info-fg)]",
-  write: "bg-[color:var(--tone-ok-bg)] text-[color:var(--tone-ok-fg)]",
-};
-const ACTION_CHIP_FALLBACK = "bg-[color:var(--tone-accent-bg)] text-[color:var(--tone-accent-fg)]";
 const INACTIVE_CHIP_CLASS = "border border-border text-muted-foreground";
 
 export function PermissionMatrixEditor({

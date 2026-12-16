@@ -180,7 +180,7 @@ func (h *RequestUserModifyHandler) updateUserIdentity(ctx context.Context, body 
 }
 
 func (h *RequestUserModifyHandler) deleteDNs(ctx context.Context, tx *sql.Tx, packet *model.Packet, eventID string, body map[string]any, userID string) error {
-	dns := getDNList(body)
+	dns := getStringList(body, "DnList")
 	if len(dns) == 0 {
 		return nil
 	}
@@ -230,7 +230,7 @@ func unhandledModifyTags(body map[string]any) []string {
 func (h *RequestUserModifyHandler) syncDNs(ctx context.Context, tx *sql.Tx, packet *model.Packet, eventID string, body map[string]any, userID string) error {
 	// An absent DnList, or one with no string DN, leaves DNs alone; an empty one clears them.
 	raw, ok := body["DnList"].([]any)
-	incoming := getDNList(body)
+	incoming := getStringList(body, "DnList")
 	if !ok || (len(incoming) == 0 && len(raw) > 0) {
 		return nil
 	}

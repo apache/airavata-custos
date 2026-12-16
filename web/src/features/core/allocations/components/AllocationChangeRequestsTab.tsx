@@ -18,6 +18,7 @@
 "use client";
 
 import type { ComputeAllocation } from "@/generated/core/zod.gen";
+import { formatDate } from "@/lib/format";
 import { requires } from "@/shared/casl/permissions";
 import { DataTable, type DataTableColumn } from "@/shared/ui/DataTable";
 import { ErrorState } from "@/shared/ui/ErrorState";
@@ -36,18 +37,6 @@ export type AllocationChangeRequestsTabProps = {
   canSubmit: boolean;
   requesterId: string;
 };
-
-function formatDate(iso: string): string {
-  try {
-    return new Date(iso).toLocaleDateString(undefined, {
-      year: "numeric",
-      month: "short",
-      day: "numeric",
-    });
-  } catch {
-    return iso;
-  }
-}
 
 export function AllocationChangeRequestsTab({
   allocation,

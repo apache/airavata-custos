@@ -18,9 +18,9 @@
 "use client";
 
 import { Download } from "lucide-react";
+import { formatDate } from "@/lib/format";
 import { Button } from "@/shared/ui/button";
 import { StatusBadge } from "@/shared/ui/StatusBadge";
-import { formatDate } from "../format";
 import type { PendingAgreement } from "../schemas";
 import { AgreementBody } from "./AgreementBody";
 

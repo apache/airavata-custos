@@ -34,7 +34,7 @@ import {
   zPostComputeAllocationsByIdMembershipsResponse,
   zPostComputeAllocationsResponse,
 } from "@/generated/core/zod.gen";
-import { apiFetch } from "@/shared/api/client";
+import { apiFetch, withQuery } from "@/shared/api/client";
 import {
   type AllocationMembership,
   type ChangeRequest,
@@ -61,8 +61,7 @@ export async function listAllocations(
   if (params.project_id) search.set("project_id", params.project_id);
   if (params.status) search.set("status", params.status);
   if (params.q) search.set("q", params.q);
-  const qs = search.toString();
-  const raw = await apiFetch(`/compute-allocations${qs ? `?${qs}` : ""}`);
+  const raw = await apiFetch(withQuery("/compute-allocations", search));
   return zGetComputeAllocationsResponse.parse(raw);
 }
 
@@ -146,8 +145,7 @@ export async function listChangeRequests(
   }
   const search = new URLSearchParams();
   if (params.status) search.set("status", params.status);
-  const qs = search.toString();
-  const raw = await apiFetch(`/compute-allocation-change-requests${qs ? `?${qs}` : ""}`);
+  const raw = await apiFetch(withQuery("/compute-allocation-change-requests", search));
   return changeRequestSchema.array().parse(raw ?? []);
 }
 

@@ -17,6 +17,17 @@
 
 import { cn } from "@/lib/utils";
 
+// Chip tone per privilege action; verbs outside the read/write pair (grant, manage)
+// get the accent tone.
+const READ_CHIP_CLASS = "bg-[color:var(--tone-info-bg)] text-[color:var(--tone-info-fg)]";
+const WRITE_CHIP_CLASS = "bg-[color:var(--tone-ok-bg)] text-[color:var(--tone-ok-fg)]";
+export const ACTION_CHIP_CLASSES: Record<string, string> = {
+  read: READ_CHIP_CLASS,
+  write: WRITE_CHIP_CLASS,
+};
+export const ACTION_CHIP_FALLBACK =
+  "bg-[color:var(--tone-accent-bg)] text-[color:var(--tone-accent-fg)]";
+
 function Cell({
   label,
   active,
@@ -68,18 +79,8 @@ export function PermissionRW({
 }) {
   return (
     <div className="flex items-center gap-1">
-      <Cell
-        label="read"
-        active={read}
-        activeClass="bg-[color:var(--tone-info-bg)] text-[color:var(--tone-info-fg)]"
-        onClick={onToggleRead}
-      />
-      <Cell
-        label="write"
-        active={write}
-        activeClass="bg-[color:var(--tone-ok-bg)] text-[color:var(--tone-ok-fg)]"
-        onClick={onToggleWrite}
-      />
+      <Cell label="read" active={read} activeClass={READ_CHIP_CLASS} onClick={onToggleRead} />
+      <Cell label="write" active={write} activeClass={WRITE_CHIP_CLASS} onClick={onToggleWrite} />
     </div>
   );
 }

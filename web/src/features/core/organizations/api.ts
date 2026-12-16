@@ -21,7 +21,7 @@ import {
   zGetOrganizationsResponse,
   zPostOrganizationsResponse,
 } from "@/generated/core/zod.gen";
-import { apiFetch } from "@/shared/api/client";
+import { apiFetch, withQuery } from "@/shared/api/client";
 import { type CreateOrganizationPayload, createOrganizationPayloadSchema } from "./schemas";
 import type { OrganizationListParams } from "./types";
 
@@ -31,8 +31,7 @@ export async function listOrganizations(
   const search = new URLSearchParams();
   if (typeof params.limit === "number") search.set("limit", String(params.limit));
   if (typeof params.offset === "number") search.set("offset", String(params.offset));
-  const qs = search.toString();
-  const raw = await apiFetch(`/organizations${qs ? `?${qs}` : ""}`);
+  const raw = await apiFetch(withQuery("/organizations", search));
   return zGetOrganizationsResponse.parse(raw);
 }
 

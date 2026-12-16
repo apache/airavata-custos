@@ -193,7 +193,7 @@ func TestMergeUsers_KeepsTheIdentitiesMembershipsAndGrantsTheAdminKept(t *testin
 	svc.EventBus().SubscribeComputeAllocationMembershipDeleted("test-subscriber", func(context.Context, models.ComputeAllocationMembership) error { return nil })
 	svc.EventBus().SubscribeComputeAllocationMembershipUpdated("test-subscriber", func(context.Context, models.ComputeAllocationMembership) error { return nil })
 	survivor, retiring, admin, pi := seedNamedUser(t, database, "survivor"), seedNamedUser(t, database, "retiring"), seedNamedUser(t, database, "admin"), seedNamedUser(t, database, "pi")
-	seedPrivilegesGrant(t, database, admin)
+	seedPrivilege(t, database, admin, models.PrivilegesGrant)
 	seedPrivilege(t, database, admin, models.RolesManage)
 
 	identity := func(userID string) string {
