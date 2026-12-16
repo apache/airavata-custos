@@ -15,8 +15,7 @@
 // specific language governing permissions and limitations
 // under the License.
 
-// Package vast is the VAST-Provisioner entry point. Wired from
-// internal/connectors/loader.go.
+// Package vast loads the VAST-Provisioner connector.
 package vast
 
 import (
@@ -44,6 +43,7 @@ const Type = "vast-storage-provisioner"
 // defaultReconcileInterval applies when reconcile_interval is unset.
 const defaultReconcileInterval = 5 * time.Minute
 
+// LoadConnector registers each configured cluster's VMS and starts the storage reconciler.
 func LoadConnector(ctx context.Context, _ *sqlx.DB, eventBus *events.Bus, coreService *service.Service, wg *sync.WaitGroup, _ *identity.Router, connectorConfig *config.ConnectorConfig) error {
 	entries, _ := connectorConfig.Config["clusters"].([]interface{})
 	clusters := map[string]subscribers.Cluster{}
@@ -73,7 +73,7 @@ func LoadConnector(ctx context.Context, _ *sqlx.DB, eventBus *events.Bus, coreSe
 			}
 			c.Views[typ], hasViews = view, hasViews || view
 		}
-		// Verify that view policy is set otherwise stop the startup instead of failing every create request.
+		// Fail startup on a missing view policy instead of failing every create request.
 		if hasViews {
 			policy := setting(vms, "view_policy")
 			for p := range strings.SplitSeq(setting(vms, "view_protocols"), ",") {
@@ -113,6 +113,7 @@ func LoadConnector(ctx context.Context, _ *sqlx.DB, eventBus *events.Bus, coreSe
 	return nil
 }
 
+// setting returns m[key] when it is a string, else "".
 func setting(m map[string]interface{}, key string) string {
 	s, _ := m[key].(string)
 	return s

@@ -70,6 +70,7 @@ func (s *Service) CreateComputeAllocation(ctx context.Context, alloc *models.Com
 	return
 }
 
+// CreateComputeAllocationTx is CreateComputeAllocation inside the caller's transaction.
 func (s *Service) CreateComputeAllocationTx(ctx context.Context, tx *sql.Tx, alloc *models.ComputeAllocation) (*models.ComputeAllocation, error) {
 	if alloc == nil {
 		return nil, fmt.Errorf("%w: compute allocation is nil", ErrInvalidInput)
@@ -171,6 +172,7 @@ func (s *Service) UpdateComputeAllocation(ctx context.Context, alloc *models.Com
 	})
 }
 
+// UpdateComputeAllocationTx is UpdateComputeAllocation inside the caller's transaction.
 func (s *Service) UpdateComputeAllocationTx(ctx context.Context, tx *sql.Tx, alloc *models.ComputeAllocation) error {
 	if alloc == nil || alloc.ID == "" {
 		return fmt.Errorf("%w: compute allocation id is required", ErrInvalidInput)
@@ -203,6 +205,7 @@ func (s *Service) MarkComputeAllocationGroupProvisioned(ctx context.Context, id 
 	return nil
 }
 
+// markGroupProvisionedTx stamps group_provisioned_at and, the first time only, ensures storages and publishes.
 func (s *Service) markGroupProvisionedTx(ctx context.Context, tx *sql.Tx, alloc *models.ComputeAllocation) error {
 	now := nowUTC()
 	firstTime, err := s.allocs.MarkGroupProvisioned(ctx, tx, alloc.ID, now)
@@ -213,10 +216,7 @@ func (s *Service) markGroupProvisionedTx(ctx context.Context, tx *sql.Tx, alloc 
 	if err := s.ensureStoragesTx(ctx, tx, store.StorageScope{AllocationID: alloc.ID}); err != nil {
 		return err
 	}
-	if err := s.eventBus.Publish(ctx, tx, events.ComputeAllocationGroupProvisionEvent, alloc); err != nil {
-		return err
-	}
-	return nil
+	return s.eventBus.Publish(ctx, tx, events.ComputeAllocationGroupProvisionEvent, alloc)
 }
 
 // DeleteComputeAllocation removes a compute allocation by ID.

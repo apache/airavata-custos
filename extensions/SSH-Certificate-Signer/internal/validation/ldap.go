@@ -106,7 +106,7 @@ func (v *LDAPValidator) Validate(principal, identitySubject string) (*Validation
 
 	result, err := v.searchLDAP(identitySubject)
 	if err != nil {
-		// Connection may be stale — close, reconnect, and retry once
+		// The connection may be stale: reconnect and retry once.
 		v.closeConn()
 		result, err = v.searchLDAP(identitySubject)
 		if err != nil {

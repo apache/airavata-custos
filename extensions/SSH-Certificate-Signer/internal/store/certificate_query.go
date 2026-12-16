@@ -73,11 +73,13 @@ func IsCertificateStatus(status string) bool {
 	return ok
 }
 
+// CertificateCursor marks where the next page starts in issued_at, id order.
 type CertificateCursor struct {
 	IssuedAt time.Time
 	ID       int64
 }
 
+// CertificatePageResult is one page and the cursor to the next, nil on the last.
 type CertificatePageResult struct {
 	Certificates []CertificateWithStatus
 	NextCursor   *CertificateCursor
@@ -192,6 +194,7 @@ func scanCertificates(rows certificateRows) ([]CertificateWithStatus, error) {
 	return certs, nil
 }
 
+// GetCertificateBySerial returns the certificate with serial, or ErrCertificateNotFound.
 func (d *DB) GetCertificateBySerial(ctx context.Context, serial int64) (*CertificateWithStatus, error) {
 	rows, err := d.QueryContext(ctx, certificateSelect+" WHERE c.serial_number = $1", serial)
 	if err != nil {

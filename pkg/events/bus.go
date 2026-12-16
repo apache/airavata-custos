@@ -112,7 +112,7 @@ func (b *Bus) ListSubscriptions(ctx context.Context) ([]Subscription, error) {
 // subscribeTyped wraps a handler that takes the payload as T. The payload
 // comes as JSON from a delivery row, or as T or *T from PublishSync.
 func subscribeTyped[T any](b *Bus, subscriber string, topic EventType, handler func(context.Context, T) error) {
-	b.Subscribe(subscriber, topic, func(ctx context.Context, event Event, value interface{}) error {
+	b.Subscribe(subscriber, topic, func(ctx context.Context, event Event, value any) error {
 		switch v := value.(type) {
 		case json.RawMessage:
 			var t T
@@ -170,7 +170,6 @@ func (b *Bus) Publish(ctx context.Context, tx *sql.Tx, topic EventType, payload 
 	if err := b.store.CreateEvent(ctx, tx, event); err != nil {
 		return fmt.Errorf("store event: %w", err)
 	}
-	// Create a delivery for each subscriber with a PENDING status
 	for _, name := range subscribers {
 		d := &models.EventDelivery{
 			ID:         uuid.NewString(),
@@ -187,6 +186,7 @@ func (b *Bus) Publish(ctx context.Context, tx *sql.Tx, topic EventType, payload 
 	return nil
 }
 
+// subscribersOf returns the saved subscribers of a topic.
 func (b *Bus) subscribersOf(topic string) []string {
 	b.mu.RLock()
 	defer b.mu.RUnlock()

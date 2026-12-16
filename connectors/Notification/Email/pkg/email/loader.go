@@ -15,8 +15,7 @@
 // specific language governing permissions and limitations
 // under the License.
 
-// Package email is the email notification connector entry point. Wired from
-// internal/connectors/loader.go.
+// Package email loads the email notification connector.
 package email
 
 import (

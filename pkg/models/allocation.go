@@ -86,7 +86,7 @@ type ComputeAllocation struct {
 	GroupProvisionedAt *time.Time `json:"group_provisioned_at" db:"group_provisioned_at"` // When the group gained its first member and so reached the cluster; nil until then.
 }
 
-// Typically store the a paritition information
+// ComputeClusterResource is a resource of a compute cluster, typically a partition.
 type ComputeClusterResource struct {
 	ID               string `json:"id"                 db:"id"`
 	Name             string `json:"name"               db:"name"`               // resource / partition name, e.g., "cpu-01", "gpu-01", "gpu-interactive", etc.
@@ -94,7 +94,7 @@ type ComputeClusterResource struct {
 	ComputeClusterID string `json:"compute_cluster_id" db:"compute_cluster_id"` // The ID of the compute cluster the resource (partition) belongs to.
 }
 
-// Store the association amount for a parition and allocation
+// ComputeAllocationResourceMapping assigns part of an allocation's SUs to a cluster resource.
 type ComputeAllocationResourceMapping struct {
 	ID                       string `json:"id"                             db:"id"`
 	ComputeAllocationID      string `json:"compute_allocation_id"          db:"compute_allocation_id"`
@@ -110,7 +110,8 @@ type ComputeClusterResourceRate struct {
 	EndTime                  time.Time `json:"end_time"                       db:"end_time"`   // The time when this rate expires.
 }
 
-type ComputeAllocationDiff struct { // Diff will occur either through a change reqest or automated workflow like ACCESS AIME
+// ComputeAllocationDiff is a change to an allocation, made by a change request or an automated workflow such as ACCESS AMIE.
+type ComputeAllocationDiff struct {
 	ID                  string                  `json:"id"                    db:"id"`
 	ComputeAllocationID string                  `json:"compute_allocation_id" db:"compute_allocation_id"`
 	DiffType            string                  `json:"diff_type"             db:"diff_type"`     // "USAGE_UPDATE", "ALLOCATION_STATUS_CHANGE", etc.
@@ -120,7 +121,8 @@ type ComputeAllocationDiff struct { // Diff will occur either through a change r
 	Description         string                  `json:"description,omitempty" db:"description"`   // Optional description of the diff, e.g., "SU usage updated based on job completion", "Allocation marked as INACTIVE due to end time reached", etc.
 }
 
-type ComputeAllocationChangeRequest struct { // Represents a request to change the allocation, e.g., requesting more SUs, requesting a reduction in SUs, etc from users or admins.
+// ComputeAllocationChangeRequest is a user's or admin's request to change an allocation, such as more or fewer SUs.
+type ComputeAllocationChangeRequest struct {
 	ID                  string                  `json:"id"                    db:"id"`
 	ComputeAllocationID string                  `json:"compute_allocation_id" db:"compute_allocation_id"`
 	RequestedSUAmount   float64                 `json:"requested_su_amount"   db:"requested_su_amount"` // The requested allocation amount in SUs, e.g., 1200 SUs, etc.
@@ -140,7 +142,8 @@ type ComputeAllocationChangeRequestEvent struct {
 	Timestamp                        time.Time `json:"timestamp"                            db:"timestamp"`   // The time when the event occurred.
 }
 
-type ComputeAllocationUsage struct { // Represents the usage of a compute allocation, e.g., when a job consumes some of the allocated SUs, etc.
+// ComputeAllocationUsage is the usage of a compute allocation, such as the SUs a job consumed.
+type ComputeAllocationUsage struct {
 	ID                       string    `json:"id"                             db:"id"`
 	ComputeAllocationID      string    `json:"compute_allocation_id"          db:"compute_allocation_id"`
 	UsedRawAmount            float64   `json:"used_raw_amount"                db:"used_raw_amount"`          // The raw amount of resource used, e.g., 20 CPU hours, 10 GPU hours, etc.

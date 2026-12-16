@@ -28,10 +28,8 @@ import (
 )
 
 // AttachResourceToAllocation links a compute cluster resource to a compute
-// allocation, recording the resource amount granted to
-// the allocation. Both entities must already exist. The link is idempotent —
-// if the same (allocation, resource) pair is already linked, ErrAlreadyExists
-// is returned.
+// allocation, recording the SU amount granted to the allocation. Both entities
+// must already exist. A pair already linked returns ErrAlreadyExists.
 func (s *Service) AttachResourceToAllocation(ctx context.Context, allocationID, resourceID string, suAmount int64) (mapping *models.ComputeAllocationResourceMapping, err error) {
 	err = s.inTx(ctx, func(tx *sql.Tx) (err error) {
 		mapping, err = s.AttachResourceToAllocationTx(ctx, tx, allocationID, resourceID, suAmount)
@@ -40,6 +38,7 @@ func (s *Service) AttachResourceToAllocation(ctx context.Context, allocationID, 
 	return
 }
 
+// AttachResourceToAllocationTx is AttachResourceToAllocation inside the caller's transaction.
 func (s *Service) AttachResourceToAllocationTx(ctx context.Context, tx *sql.Tx, allocationID, resourceID string, suAmount int64) (*models.ComputeAllocationResourceMapping, error) {
 	if allocationID == "" {
 		return nil, fmt.Errorf("%w: compute_allocation_id is required", ErrInvalidInput)

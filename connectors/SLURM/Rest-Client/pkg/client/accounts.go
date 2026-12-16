@@ -15,7 +15,6 @@
 // specific language governing permissions and limitations
 // under the License.
 
-// cli/internal/client/accounts.go
 package client
 
 import "fmt"

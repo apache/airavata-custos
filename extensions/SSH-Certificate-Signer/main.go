@@ -24,6 +24,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/golang-migrate/migrate/v4"
+	_ "github.com/golang-migrate/migrate/v4/database/pgx/v5"
+	_ "github.com/golang-migrate/migrate/v4/source/file"
+
 	"github.com/apache/airavata-custos/signer/internal/audit"
 	"github.com/apache/airavata-custos/signer/internal/cert"
 	"github.com/apache/airavata-custos/signer/internal/config"
@@ -35,9 +39,6 @@ import (
 	"github.com/apache/airavata-custos/signer/internal/store"
 	"github.com/apache/airavata-custos/signer/internal/validation"
 	"github.com/apache/airavata-custos/signer/internal/vault"
-	"github.com/golang-migrate/migrate/v4"
-	_ "github.com/golang-migrate/migrate/v4/database/pgx/v5"
-	_ "github.com/golang-migrate/migrate/v4/source/file"
 )
 
 const usage = `Custos Signer Service - SSH certificate signing service.
@@ -125,6 +126,7 @@ func runMigrate(cfg *config.Config, logger *slog.Logger) {
 	}
 }
 
+// runServer wires the signer and serves its API, exiting the process on any failure.
 func runServer(cfg *config.Config, logger *slog.Logger, autoMigrate bool) {
 	if err := cfg.Validate(); err != nil {
 		logger.Error("invalid configuration", "error", err)
@@ -236,6 +238,7 @@ func loadCA(ctx context.Context, vaultClient *vault.Client, createIfMissing bool
 	return cert.CAFingerprint(kp.PublicKey)
 }
 
+// setupLogger builds the logger cfg's level and format ask for.
 func setupLogger(cfg config.LoggingConfig) *slog.Logger {
 	var level slog.Level
 	switch strings.ToLower(cfg.Level) {

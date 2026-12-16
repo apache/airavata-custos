@@ -159,10 +159,12 @@ func (s *Service) GetRole(ctx context.Context, roleID string) (*models.Role, err
 	return r, nil
 }
 
+// ListRoles returns every role.
 func (s *Service) ListRoles(ctx context.Context) ([]models.Role, error) {
 	return s.roles.List(ctx)
 }
 
+// ListRolePrivileges returns the privileges the role carries.
 func (s *Service) ListRolePrivileges(ctx context.Context, roleID string) ([]models.PrivilegeKey, error) {
 	if roleID == "" {
 		return nil, fmt.Errorf("%w: role_id is required", ErrInvalidInput)

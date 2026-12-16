@@ -15,8 +15,7 @@
 // specific language governing permissions and limitations
 // under the License.
 
-// Package comanage is the COmanage Identity-Provisioner entry point. Wired
-// from internal/connectors/loader.go.
+// Package comanage loads the COmanage Identity-Provisioner connector.
 package comanage
 
 import (
@@ -96,7 +95,6 @@ func loadConfigFromConnectorConfig(connectorConfig *config.ConnectorConfig) (cli
 		coID = asInt(registry["co_id"])
 	}
 
-	// Load unix_cluster config
 	if unixCluster, err := connectorConfig.GetNestedConfig("unix_cluster"); err == nil {
 		unixClusterID = asInt(unixCluster["id"])
 		if pType, ok := unixCluster["person_id_type"].(string); ok {
@@ -107,7 +105,6 @@ func loadConfigFromConnectorConfig(connectorConfig *config.ConnectorConfig) (cli
 		}
 	}
 
-	// Load provisioning config
 	if provisioning, err := connectorConfig.GetNestedConfig("provisioning"); err == nil {
 		if id, ok := provisioning["custos_cluster_id"].(string); ok {
 			custosCluster = id
@@ -164,6 +161,7 @@ func asInt(v interface{}) int {
 	return 0
 }
 
+// loadConfigFromEnv reads the COMANAGE_* environment; ok is false when a required variable is missing or invalid.
 func loadConfigFromEnv() (client.Config, bool) {
 	registryURL := os.Getenv("COMANAGE_REGISTRY_URL")
 	coIDStr := os.Getenv("COMANAGE_CO_ID")

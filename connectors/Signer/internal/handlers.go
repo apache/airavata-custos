@@ -113,7 +113,7 @@ func requireClaims(w http.ResponseWriter, r *http.Request) *identity.Claims {
 	return claims
 }
 
-// The caller's own token never goes to the signer.
+// callSigner calls the signer with the service token. The caller's own token never goes to the signer.
 func (h *Handlers) callSigner(ctx context.Context, method, path string, body any) (*http.Response, error) {
 	var payload io.Reader
 	if body != nil {
@@ -376,7 +376,7 @@ func activeAt(now time.Time, active bool, start, end time.Time) bool {
 	return active && !now.Before(start) && now.Before(end)
 }
 
-// A 5xx counts as a failure. A 4xx is the signer working and refusing the request.
+// callResult counts a 5xx as a failure. A 4xx is the signer working and refusing the request.
 func callResult(resp *http.Response, err error) error {
 	if err == nil && resp.StatusCode >= http.StatusInternalServerError {
 		return fmt.Errorf("signer returned %d", resp.StatusCode)
@@ -405,7 +405,7 @@ func (h *Handlers) CheckHealth(ctx context.Context) error {
 	return err
 }
 
-// An unreachable signer is still a 200 here, so the caller can show it.
+// status answers 200 even for an unreachable signer, so the caller can show it.
 func (h *Handlers) status(w http.ResponseWriter, r *http.Request) {
 	start := time.Now()
 	err := h.CheckHealth(r.Context())

@@ -117,8 +117,8 @@ func (a *AssociationSubscriber) writeAssociation(assoc client.Association) error
 	return a.slurmClient.UpsertAssociation(assoc)
 }
 
-// The event handlers use this. An event means something changed, so the
-// record is written unless the member's associations in the account conflict.
+// upsertAssociationsForMembership writes the member's association for an event,
+// unless the member's associations in the account conflict.
 func (a *AssociationSubscriber) upsertAssociationsForMembership(ctx context.Context, membership models.ComputeAllocationMembership) error {
 	association, err := a.desiredAssociationForMembership(ctx, membership)
 	if err != nil || association == nil {
@@ -135,9 +135,8 @@ func (a *AssociationSubscriber) upsertAssociationsForMembership(ctx context.Cont
 	return nil
 }
 
-// Builds the member's association without writing it. It has no partition,
-// so the cluster's own partition settings decide where the member can run.
-// Returns nil when the membership or allocation is not active.
+// desiredAssociationForMembership builds the member's association without writing it, or nil when the membership
+// or allocation is not active. It has no partition, so the cluster's partition settings decide where the member runs.
 func (a *AssociationSubscriber) desiredAssociationForMembership(ctx context.Context, membership models.ComputeAllocationMembership) (*client.Association, error) {
 	allocation, err := a.coreService.GetComputeAllocation(ctx, membership.ComputeAllocationID)
 	if err != nil {

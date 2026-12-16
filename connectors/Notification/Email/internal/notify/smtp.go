@@ -39,7 +39,7 @@ type SMTP struct {
 	from   string
 }
 
-// NewSMTP TLS is required only with a login, so a password never goes out unencrypted.
+// NewSMTP builds an SMTP sender. TLS is required only with a login, so a password never goes out unencrypted.
 func NewSMTP(host string, port int, username, password, from string) (*SMTP, error) {
 	opts := []mail.Option{mail.WithPort(port), mail.WithTLSPolicy(mail.TLSOpportunistic)}
 	if username != "" {

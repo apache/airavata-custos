@@ -462,7 +462,7 @@ func (s *Service) lockUnboundPendingTx(ctx context.Context, tx *sql.Tx, id strin
 	return user, nil
 }
 
-// A locked name is skipped, not refused, so onboarding still finishes.
+// renameComputeClusterUsersTx renames the user's cluster accounts. A locked name is skipped, not refused, so onboarding still finishes.
 func (s *Service) renameComputeClusterUsersTx(ctx context.Context, tx *sql.Tx, user *models.User, name string) error {
 	accounts, err := s.clusterUsers.FindByUserTx(ctx, tx, user.ID)
 	if err != nil {

@@ -107,10 +107,10 @@ func (s *Server) createComputeClusterUser(w http.ResponseWriter, r *http.Request
 	if caller == nil {
 		return
 	}
-	// Access level is left out on purpose. Granting cluster admin goes through
-	// user onboarding, which checks roles:manage first.
+	// Access level is left out on purpose: granting cluster admin goes through
+	// user onboarding, which checks roles:manage first. An admin creating the
+	// account by hand is the approval.
 	// TODO - accept an access level here once the caller can be checked for ADMIN on the same cluster
-	// An admin creating the account by hand is the approval.
 	created, err := s.svc.CreateComputeClusterUser(r.Context(), &models.ComputeClusterUser{
 		ComputeClusterID: req.ComputeClusterID,
 		UserID:           req.UserID,

@@ -67,7 +67,7 @@ type PendingDelivery struct {
 	Event Event `json:"event" db:"event"`
 }
 
-// DeliveryHistory is event deliveries with its audit rows.
+// DeliveryHistory is an event delivery with its audit rows.
 type DeliveryHistory struct {
 	PendingDelivery
 	History []AuditEvent `json:"history"`

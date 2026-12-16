@@ -61,6 +61,7 @@ type pgAuditTraceStore struct {
 	db *sqlx.DB
 }
 
+// NewAuditTraceStore returns a PostgreSQL-backed AuditTraceStore.
 func NewAuditTraceStore(db *sqlx.DB) AuditTraceStore {
 	return &pgAuditTraceStore{db: db}
 }

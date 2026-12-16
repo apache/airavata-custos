@@ -74,7 +74,7 @@ func setupTestDB(t *testing.T) *sqlx.DB {
 	return sharedDB
 }
 
-// truncateAll disables FK checks so we don't have to order the table list.
+// truncateAll truncates with CASCADE, so the table list needs no FK order.
 func truncateAll(t *testing.T, database *sqlx.DB) {
 	t.Helper()
 	tables := []string{

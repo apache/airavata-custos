@@ -17,22 +17,6 @@
 
 package client
 
-/*
-curl -s -X GET \
-  "http://localhost:6820/slurmdb/v0.0.41/jobs" \
-  -H "X-SLURM-USER-NAME: root" \
-  -H "X-SLURM-USER-TOKEN: $SLURM_JWT" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "users": ["root"],
-    "start_time": {
-      "set": true,
-      "infinite": false,
-      "number": 1746057600
-    }
-  }'
-*/
-
 import (
 	"fmt"
 	"net/url"
@@ -43,6 +27,7 @@ type jobsResponse struct {
 	Jobs []JobInfo `json:"jobs"`
 }
 
+// JobFilter selects jobs by user and by a unix-seconds time window.
 type JobFilter struct {
 	Users     []string `json:"users,omitempty"`
 	StartTime int64    `json:"start_time,omitempty"`
@@ -55,6 +40,7 @@ func slurmQueryTime(ts int64) string {
 	return time.Unix(ts, 0).UTC().Format("2006-01-02T15:04:05")
 }
 
+// ListJobs lists the accounting records of the jobs filter selects.
 func (c *Client) ListJobs(filter JobFilter) ([]JobInfo, error) {
 	var out jobsResponse
 	params := url.Values{}

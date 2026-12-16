@@ -119,7 +119,7 @@ func (s *Service) GetServiceAccount(ctx context.Context, id string) (*models.Ser
 	return a, nil
 }
 
-// CreateServiceAccount The returned token cannot be read again.
+// CreateServiceAccount creates an active service account. The returned token cannot be read again.
 func (s *Service) CreateServiceAccount(ctx context.Context, key, name, description string, privileges []models.PrivilegeKey, actorID string) (*models.ServiceAccount, string, error) {
 	if err := validateServiceAccountKey(key); err != nil {
 		return nil, "", err
@@ -192,10 +192,12 @@ func (s *Service) UpdateServiceAccount(ctx context.Context, id, name, descriptio
 	})
 }
 
+// DisableServiceAccount stops the account's token from authenticating.
 func (s *Service) DisableServiceAccount(ctx context.Context, id, actorID string) (*models.ServiceAccount, error) {
 	return s.changeServiceAccount(ctx, id, actorID, serviceAccountAuditDisabled, func(a *models.ServiceAccount) { a.Status = models.ServiceAccountDisabled })
 }
 
+// EnableServiceAccount lets a disabled account authenticate again.
 func (s *Service) EnableServiceAccount(ctx context.Context, id, actorID string) (*models.ServiceAccount, error) {
 	return s.changeServiceAccount(ctx, id, actorID, serviceAccountAuditEnabled, func(a *models.ServiceAccount) { a.Status = models.ServiceAccountActive })
 }

@@ -39,6 +39,7 @@ func (s *Service) CreateComputeAllocationDiff(ctx context.Context, diff *models.
 	return
 }
 
+// CreateComputeAllocationDiffTx is CreateComputeAllocationDiff inside the caller's transaction.
 func (s *Service) CreateComputeAllocationDiffTx(ctx context.Context, tx *sql.Tx, diff *models.ComputeAllocationDiff) (*models.ComputeAllocationDiff, error) {
 	if diff == nil {
 		return nil, fmt.Errorf("%w: compute allocation diff is nil", ErrInvalidInput)

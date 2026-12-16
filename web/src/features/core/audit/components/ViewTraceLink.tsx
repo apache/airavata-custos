@@ -34,12 +34,8 @@ export type ViewTraceLinkProps = {
   variant?: "icon" | "text";
 };
 
-/**
- * Sanctioned cross-feature export (ADR-0004).
- * This is the ONE primitive that other features may import from `core/audit`.
- * Phase 7 (`features/connectors/amie`) imports it for packet event rows.
- * Do NOT add additional cross-feature exports to this folder.
- */
+// Sanctioned cross-feature export (ADR-0004): the one primitive other features may import
+// from `core/audit`, such as the AMIE packet event rows. Add no other cross-feature exports here.
 export function ViewTraceLink({ traceId, spanId, variant = "text" }: ViewTraceLinkProps) {
   const router = useRouter();
   const pathname = usePathname();

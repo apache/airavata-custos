@@ -188,7 +188,7 @@ func (s *Service) PublishUserAgreement(ctx context.Context, id, actorID string) 
 	return a, nil
 }
 
-// RemoveUserAgreement marks a published version REMOVED, the row is kept.
+// RemoveUserAgreement marks a published version REMOVED; the row is kept.
 func (s *Service) RemoveUserAgreement(ctx context.Context, id, actorID string) (*models.UserAgreement, error) {
 	var a *models.UserAgreement
 	if err := s.inTx(ctx, func(tx *sql.Tx) (err error) {
@@ -219,7 +219,7 @@ func (s *Service) RemoveUserAgreement(ctx context.Context, id, actorID string) (
 	return a, nil
 }
 
-// Users are pending only on the current version.
+// isCurrentUserAgreement reports whether id is the current version; users are pending only on it.
 func (s *Service) isCurrentUserAgreement(ctx context.Context, id string) (bool, error) {
 	current, err := s.agreements.FindCurrent(ctx)
 	if err != nil {
@@ -228,6 +228,7 @@ func (s *Service) isCurrentUserAgreement(ctx context.Context, id string) (bool, 
 	return current != nil && current.ID == id, nil
 }
 
+// UserAgreementCounts returns the acceptances of the agreement and, for the current version, the pending users.
 func (s *Service) UserAgreementCounts(ctx context.Context, id string) (accepted, pending int, err error) {
 	if accepted, err = s.agreements.CountAcceptances(ctx, id); err != nil {
 		return 0, 0, fmt.Errorf("count acceptances: %w", err)

@@ -32,6 +32,7 @@ import (
 	"github.com/apache/airavata-custos/pkg/service"
 )
 
+// Cluster is one cluster's VMS and which storage types it serves as views.
 type Cluster struct {
 	VMS           *client.Client
 	Views         map[models.StorageType]bool
@@ -39,12 +40,14 @@ type Cluster struct {
 	ViewProtocols []string
 }
 
+// StorageSubscriber applies storage events on each cluster's VMS.
 type StorageSubscriber struct {
 	bus      *events.Bus
 	core     service.CoreService
 	clusters map[string]Cluster
 }
 
+// NewStorageSubscriber returns a subscriber for clusters, keyed by cluster id.
 func NewStorageSubscriber(bus *events.Bus, core service.CoreService, clusters map[string]Cluster) *StorageSubscriber {
 	return &StorageSubscriber{bus: bus, core: core, clusters: clusters}
 }
@@ -84,6 +87,7 @@ func (s *StorageSubscriber) updateStorage(ctx context.Context, st models.Storage
 	return nil
 }
 
+// deleteStorage removes the storage's views and quotas and moves its folder to VAST's trash.
 func (s *StorageSubscriber) deleteStorage(ctx context.Context, st models.Storage) error {
 	if c, ok := s.clusters[st.ComputeClusterID]; ok {
 		return c.VMS.DeleteFolder(ctx, st.Path)
@@ -91,6 +95,7 @@ func (s *StorageSubscriber) deleteStorage(ctx context.Context, st models.Storage
 	return nil
 }
 
+// StartReconciler reconciles every cluster at once and then every interval until ctx is done.
 func (s *StorageSubscriber) StartReconciler(ctx context.Context, interval time.Duration) {
 	for {
 		for id := range s.clusters {
@@ -104,6 +109,7 @@ func (s *StorageSubscriber) StartReconciler(ctx context.Context, interval time.D
 	}
 }
 
+// reconcile has core settle the cluster's storages, then re-creates each active one on the VMS.
 func (s *StorageSubscriber) reconcile(ctx context.Context, id string) {
 	ctx, span := tracing.Start(ctx, "vast.reconcile")
 	defer span.End()

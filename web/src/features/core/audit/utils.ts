@@ -699,15 +699,15 @@ export function flattenFlow(
   return rows;
 }
 
-// Which rail segments carry the failing path. For each row, one flag per
-// level 1..depth: true when the header owning that rail is on the path and
-// the path continues at or below this row inside that header's rows.
 function onPathOf(row: FlowRow): boolean {
   return "onPath" in row && row.onPath;
 }
 
+// Which rail segments carry the failing path. For each row, one flag per
+// level 1..depth: true when the header owning that rail is on the path and
+// the path continues at or below this row inside that header's rows.
 export function pathRails(rows: FlowRow[]): boolean[][] {
-  // ponytail: O(rows * depth) scan, rows are capped at 500 by the backend.
+  // O(rows * depth) scan; the backend caps rows at 500.
   const lastOnPath = rows.map((row, i) => {
     let last = -1;
     for (let j = i + 1; j < rows.length; j++) {

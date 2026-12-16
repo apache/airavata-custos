@@ -50,6 +50,7 @@ var (
 	sharedErr error
 )
 
+// CoreDSN returns the test database DSN from the environment and skips the test when none is set.
 func CoreDSN(t *testing.T) string {
 	t.Helper()
 	dsn := os.Getenv("CORE_TEST_DATABASE_DSN")

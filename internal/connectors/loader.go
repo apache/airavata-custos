@@ -22,6 +22,8 @@ import (
 	"log/slog"
 	"sync"
 
+	"github.com/jmoiron/sqlx"
+
 	"github.com/apache/airavata-custos/connectors/ACCESS/AMIE-Processor/pkg/amie"
 	"github.com/apache/airavata-custos/connectors/Airavata/pkg/airavata"
 	"github.com/apache/airavata-custos/connectors/Analytics/pkg/analytics"
@@ -37,9 +39,9 @@ import (
 	"github.com/apache/airavata-custos/pkg/identity"
 	"github.com/apache/airavata-custos/pkg/models"
 	"github.com/apache/airavata-custos/pkg/service"
-	"github.com/jmoiron/sqlx"
 )
 
+// LoadConnectorsFromConfig registers the connector routes and loads every enabled connector in cfg.
 func LoadConnectorsFromConfig(ctx context.Context, cfg *config.Config, database *sqlx.DB, eventBus *events.Bus, coreService *service.Service, wg *sync.WaitGroup, router *identity.Router) error {
 	slog.Info("loading connectors from config")
 	router.RequirePrivilege("GET /connectors", models.ClustersRead, listStatus(cfg.Connectors, eventBus))

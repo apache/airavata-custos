@@ -28,7 +28,7 @@ import (
 	"github.com/apache/airavata-custos/pkg/service"
 )
 
-// The Slurm account for an allocation. Slurm wants lowercase names in its accounting database.
+// slurmAccount names an allocation's Slurm account; Slurm stores lowercase names.
 func slurmAccount(allocationName string) string {
 	return strings.ToLower(allocationName)
 }
@@ -43,6 +43,7 @@ type SlurmClient interface {
 	DeleteUser(name string) error
 }
 
+// AssociationSubscriber keeps Slurm accounts and associations in line with Custos allocations.
 type AssociationSubscriber struct {
 	slurmClient       SlurmClient
 	eventBus          *events.Bus

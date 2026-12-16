@@ -88,6 +88,7 @@ type processorReplier interface {
 	ReplyToPacket(ctx context.Context, packetRecID int64, reply map[string]any) error
 }
 
+// Processor runs due AMIE processing events, each in its own transaction.
 type Processor struct {
 	eventStore     processorEventStore
 	packetStore    processorPacketStore
@@ -100,6 +101,7 @@ type Processor struct {
 	workerInterval time.Duration
 }
 
+// NewProcessor returns a processor polling every cfg.WorkerInterval.
 func NewProcessor(eventStore processorEventStore, packetStore processorPacketStore, errorStore processorErrorStore, router processorRouter, metrics processorMetrics, auditSvc processorAuditService, amie processorReplier, db *sqlx.DB, cfg amieclient.Config) *Processor {
 	return &Processor{
 		eventStore:     eventStore,
@@ -114,6 +116,7 @@ func NewProcessor(eventStore processorEventStore, packetStore processorPacketSto
 	}
 }
 
+// Run processes due events at once and then every interval until ctx is done.
 func (p *Processor) Run(ctx context.Context) {
 	slog.Info("AMIE processor started", "interval", p.workerInterval)
 	ticker := time.NewTicker(p.workerInterval)
