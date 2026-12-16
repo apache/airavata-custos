@@ -53,13 +53,19 @@ const font = (key: keyof typeof SIZE): React.CSSProperties => ({
 
 type View = { k: number; x: number; y: number };
 
+// A pointer must move this far before a press becomes a pan.
+const DRAG_THRESHOLD_PX = 3;
+
 // Below this scale the in-block titles are too small to read.
 const ZOOMED_OUT = 0.7;
+
+// Largest scale a fit zooms in to.
+const MAX_FIT_SCALE = 1.5;
 
 // Fills the canvas height and starts at the left; the rest pans into view.
 function fitView(layout: Layout, el: SVGSVGElement): View {
   const { clientWidth: w, clientHeight: h } = el;
-  const k = Math.min(1.5, (h - 8) / layout.height);
+  const k = Math.min(MAX_FIT_SCALE, (h - 8) / layout.height);
   const x = k * layout.width > w - 8 ? 4 : (w - k * layout.width) / 2;
   return { k, x, y: (h - k * layout.height) / 2 };
 }
@@ -157,7 +163,8 @@ export function EventGraphCanvas({
       }}
       onPointerMove={(e) => {
         const d = drag.current;
-        if (!d || (!d.moved && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 3)) return;
+        if (!d || (!d.moved && Math.hypot(e.clientX - d.x, e.clientY - d.y) < DRAG_THRESHOLD_PX))
+          return;
         // Capture only once moving, so a plain click still reaches the box under it.
         if (!d.moved) e.currentTarget.setPointerCapture(e.pointerId);
         pan(e.clientX - d.x, e.clientY - d.y);

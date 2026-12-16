@@ -34,6 +34,8 @@ export type BudgetSlice = {
 // distinct from the darker chart-5 that marks the folded-tail arc.
 const REMAINDER_COLOR = "var(--brand-tint)";
 const OTHERS_KEY = "__others";
+// Longer labels are cut to fit inside the ring.
+const MAX_CENTER_LABEL_LENGTH = 24;
 
 // A donut against the allocation's full credit budget: colored sectors are
 // consumed credits, the track that shows through is what remains. Hovering
@@ -184,7 +186,9 @@ function CenterText({
     return (
       <>
         <text x="21" y="17.5" textAnchor="middle" className="fill-muted-foreground text-[2.4px]">
-          {activeItem.label.length > 24 ? `${activeItem.label.slice(0, 23)}…` : activeItem.label}
+          {activeItem.label.length > MAX_CENTER_LABEL_LENGTH
+            ? `${activeItem.label.slice(0, MAX_CENTER_LABEL_LENGTH - 1)}…`
+            : activeItem.label}
         </text>
         <text
           x="21"

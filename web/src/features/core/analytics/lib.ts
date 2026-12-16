@@ -86,6 +86,7 @@ export function bucketTotal(bucket: UsageDailyBucket): number {
 
 export const DAY_PERIODS = 30;
 export const WEEK_PERIODS = 12;
+const DAYS_PER_WEEK = 7;
 
 export type UsagePeriod = {
   label: string;
@@ -110,8 +111,8 @@ export function buildPeriods(daily: UsageDailyBucket[], mode: "day" | "week"): U
   }
 
   const weeks: UsageDailyBucket[][] = [];
-  for (let i = daily.length; i > 0; i -= 7) {
-    weeks.unshift(daily.slice(Math.max(0, i - 7), i));
+  for (let i = daily.length; i > 0; i -= DAYS_PER_WEEK) {
+    weeks.unshift(daily.slice(Math.max(0, i - DAYS_PER_WEEK), i));
   }
   const recent = weeks.slice(-WEEK_PERIODS);
   return recent.map((chunk, i) => {

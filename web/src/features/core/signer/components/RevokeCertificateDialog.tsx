@@ -30,6 +30,8 @@ import {
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
 
+const MAX_REASON_LENGTH = 255;
+
 export type RevokeCertificateDialogProps = {
   serialNumber: number;
   open: boolean;
@@ -50,7 +52,7 @@ export function RevokeCertificateDialog({
   const [reason, setReason] = React.useState("");
   const trimmedReason = reason.trim();
   const reasonLength = Array.from(trimmedReason).length;
-  const reasonIsValid = reasonLength <= 255;
+  const reasonIsValid = reasonLength <= MAX_REASON_LENGTH;
 
   React.useEffect(() => {
     if (!open) setReason("");
@@ -87,7 +89,7 @@ export function RevokeCertificateDialog({
               onChange={(e) => setReason(e.target.value)}
               placeholder="Why is this certificate being revoked?"
               aria-describedby="revoke-reason-help"
-              aria-invalid={reasonLength > 255}
+              aria-invalid={reasonLength > MAX_REASON_LENGTH}
               disabled={isPending}
             />
             <div
@@ -95,11 +97,11 @@ export function RevokeCertificateDialog({
               className="flex justify-between gap-3 text-xs text-muted-foreground"
             >
               <span>
-                {reasonLength > 255
-                  ? "Reason must be 255 characters or fewer."
+                {reasonLength > MAX_REASON_LENGTH
+                  ? `Reason must be ${MAX_REASON_LENGTH} characters or fewer.`
                   : "Optional."}
               </span>
-              <span>{Math.max(0, 255 - reasonLength)} remaining</span>
+              <span>{Math.max(0, MAX_REASON_LENGTH - reasonLength)} remaining</span>
             </div>
           </div>
           {error ? <p className="text-sm text-destructive">{error}</p> : null}

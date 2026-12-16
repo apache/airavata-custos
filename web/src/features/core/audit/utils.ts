@@ -26,6 +26,13 @@ export const MAX_DELIVERY_TRIES = 10;
 // Rows the event worker writes for a delivery try carry this entity type.
 export const DELIVERY_ENTITY = "event_delivery";
 
+// A delivery with more tries than this shows the first and last with a fold between.
+const MAX_UNFOLDED_TRIES = 3;
+
+const ORIGIN_KEY_PREFIX = "o:";
+const DELIVERY_KEY_PREFIX = "d:";
+const FOLD_KEY_PREFIX = "f:";
+
 // ---------- formatting ----------
 
 export function shortHex(value: string | undefined | null, length = 8): string {
@@ -315,17 +322,17 @@ function hopKey(spanId: string, eventType: string): string {
 }
 
 export function deliveryKey(id: string): string {
-  return `d:${id}`;
+  return `${DELIVERY_KEY_PREFIX}${id}`;
 }
 
 export function originKey(rootStepId: string): string {
-  return `o:${rootStepId}`;
+  return `${ORIGIN_KEY_PREFIX}${rootStepId}`;
 }
 
 export const ORPHANS_KEY = "orphans";
 
 function foldKey(deliveryId: string): string {
-  return `f:${deliveryId}`;
+  return `${FOLD_KEY_PREFIX}${deliveryId}`;
 }
 
 function tryNumber(step: Step, index: number): number {
@@ -512,8 +519,8 @@ export function defaultExpanded(model: FlowModel): Set<string> {
   const short = model.stepCount < 40;
   const open = new Set<string>();
   for (const key of expandableKeys(model)) {
-    if (key.startsWith("f:")) continue;
-    if (short || key.startsWith("o:") || model.pathKeys.has(key)) open.add(key);
+    if (key.startsWith(FOLD_KEY_PREFIX)) continue;
+    if (short || key.startsWith(ORIGIN_KEY_PREFIX) || model.pathKeys.has(key)) open.add(key);
   }
   open.delete(ORPHANS_KEY);
   return open;
@@ -582,7 +589,7 @@ export function flattenFlow(
     if (!isOpen) return;
     const foldOpen = expanded.has(foldKey(delivery.id));
     const shown: Array<{ node: FlowStep; index: number } | { fold: number }> = [];
-    if (tries.length > 3 && !foldOpen) {
+    if (tries.length > MAX_UNFOLDED_TRIES && !foldOpen) {
       const first = tries[0];
       const last = tries[tries.length - 1];
       if (first) shown.push({ node: first, index: 0 });
@@ -735,7 +742,7 @@ export function expandableKeys(model: FlowModel): string[] {
     for (const hop of hops) {
       for (const dg of hop.deliveries) {
         keys.push(dg.key);
-        if (dg.tries.length > 3) keys.push(foldKey(dg.delivery.id));
+        if (dg.tries.length > MAX_UNFOLDED_TRIES) keys.push(foldKey(dg.delivery.id));
       }
     }
   };
@@ -749,7 +756,7 @@ export function expandableKeys(model: FlowModel): string[] {
 
 // The groups and folds that must be open for the row with this key to show.
 export function containersOf(model: FlowModel, key: string): string[] {
-  const groups = expandableKeys(model).filter((k) => !k.startsWith("f:"));
+  const groups = expandableKeys(model).filter((k) => !k.startsWith(FOLD_KEY_PREFIX));
   const find = (expanded: Set<string>) => {
     const stack: string[] = [];
     for (const row of flattenFlow(model, expanded)) {
@@ -764,8 +771,8 @@ export function containersOf(model: FlowModel, key: string): string[] {
   // Hidden by a fold, so that fold opens too. A try sits right under its delivery.
   const withFolds = find(new Set(expandableKeys(model)));
   if (!withFolds) return [];
-  const delivery = withFolds.findLast((k) => k.startsWith("d:"));
-  return delivery ? [...withFolds, foldKey(delivery.slice(2))] : withFolds;
+  const delivery = withFolds.findLast((k) => k.startsWith(DELIVERY_KEY_PREFIX));
+  return delivery ? [...withFolds, foldKey(delivery.slice(DELIVERY_KEY_PREFIX.length))] : withFolds;
 }
 
 // Steps under a node, not counting rows that belong to a delivery.

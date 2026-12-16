@@ -25,10 +25,12 @@ import * as React from "react";
 import { useDebounce } from "./useDebounce";
 import { replaceShallowSearchParam, useShallowSearchParams } from "./useShallowSearchParams";
 
+export const SEARCH_DEBOUNCE_MS = 300;
+
 export function useUrlSearch() {
   const params = useShallowSearchParams();
   const [text, setText] = React.useState(() => params.get("q") ?? "");
-  const settledQuery = useDebounce(text.trim(), 300);
+  const settledQuery = useDebounce(text.trim(), SEARCH_DEBOUNCE_MS);
 
   React.useEffect(() => {
     if ((new URLSearchParams(window.location.search).get("q") ?? "") !== settledQuery) {

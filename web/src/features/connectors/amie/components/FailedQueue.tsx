@@ -24,7 +24,7 @@ import { TableSkeleton } from "@/shared/ui/Loading";
 import { Button } from "@/shared/ui/button";
 import { TriangleAlertIcon } from "lucide-react";
 import type { Packet } from "../types";
-import { ageHoursOf, formatDate } from "../utils";
+import { STALE_FAILURE_HOURS, ageHoursOf, formatDate } from "../utils";
 import { PacketStatusBadge } from "./PacketStatusBadge";
 
 export type FailedQueueProps = {
@@ -103,7 +103,7 @@ export function FailedQueue({
       header: "Age",
       cell: (row) => {
         const age = ageHoursOf(row.received_at);
-        const loud = age > 24;
+        const loud = age > STALE_FAILURE_HOURS;
         return (
           <span
             className={cn(
