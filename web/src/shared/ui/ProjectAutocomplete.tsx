@@ -47,7 +47,7 @@ export function ProjectAutocomplete({
   className,
 }: ProjectAutocompleteProps) {
   const [query, setQuery] = React.useState(value?.originated_id ?? "");
-  const debouncedQuery = useDebounce(query, 200);
+  const debounced = useDebounce(query, 200);
   const [results, setResults] = React.useState<ProjectAutocompletePick[]>([]);
   const [isFetching, setIsFetching] = React.useState(false);
   const [open, setOpen] = React.useState(false);
@@ -56,14 +56,14 @@ export function ProjectAutocomplete({
 
   React.useEffect(() => {
     let cancelled = false;
-    if (!debouncedQuery.trim()) {
+    if (!debounced.trim()) {
       setResults([]);
       return () => {
         cancelled = true;
       };
     }
     setIsFetching(true);
-    search(debouncedQuery)
+    search(debounced)
       .then((rows) => {
         if (!cancelled) setResults(rows);
       })
@@ -76,7 +76,7 @@ export function ProjectAutocomplete({
     return () => {
       cancelled = true;
     };
-  }, [debouncedQuery, search]);
+  }, [debounced, search]);
 
   function commit(pick: ProjectAutocompletePick) {
     onChange(pick);

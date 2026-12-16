@@ -41,11 +41,11 @@ func (s *Service) EnsureProjectMembership(ctx context.Context, projectID, userID
 	if err != nil {
 		return fmt.Errorf("lookup project membership: %w", err)
 	}
-	projectRole := models.ProjectRole(role)
+	pr := models.ProjectRole(role)
 	switch {
-	case existing != nil && existing.Role == models.ProjectRolePI && projectRole == models.ProjectRolePI:
+	case existing != nil && existing.Role == models.ProjectRolePI && pr == models.ProjectRolePI:
 		return nil
-	case existing != nil && existing.Role == models.ProjectRolePI, projectRole == models.ProjectRolePI:
+	case existing != nil && existing.Role == models.ProjectRolePI, pr == models.ProjectRolePI:
 		return fmt.Errorf("%w: project %q", ErrPIChange, projectID)
 	}
 	if role == "MEMBER" || role == "" {
@@ -53,13 +53,13 @@ func (s *Service) EnsureProjectMembership(ctx context.Context, projectID, userID
 			return s.projectMemberships.Delete(ctx, tx, projectID, userID)
 		})
 	}
-	if projectRole != models.ProjectRoleCoPI && projectRole != models.ProjectRoleAllocationManager {
+	if pr != models.ProjectRoleCoPI && pr != models.ProjectRoleAllocationManager {
 		return fmt.Errorf("%w: unknown project role %q", ErrInvalidInput, role)
 	}
 
 	return s.inTx(ctx, func(tx *sql.Tx) error {
 		return s.projectMemberships.Upsert(ctx, tx, &models.ProjectMembership{
-			ProjectID: projectID, UserID: userID, Role: projectRole, AddedTime: nowUTC(),
+			ProjectID: projectID, UserID: userID, Role: pr, AddedTime: nowUTC(),
 		})
 	})
 }

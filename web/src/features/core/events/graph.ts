@@ -52,8 +52,8 @@ export function selectGraph(graph: EventGraph, options: GraphOptions): Selected 
   // Drop transitions into events nobody handles and that lead nowhere, until none remain.
   for (let n = -1; n !== edges.length; ) {
     n = edges.length;
-    const sources = new Set([...edges.map((e) => e.from), ...terms.map((t) => t.from)]);
-    edges = edges.filter((e) => byId.get(e.to)?.subs || sources.has(e.to));
+    const out = new Set([...edges.map((e) => e.from), ...terms.map((t) => t.from)]);
+    edges = edges.filter((e) => byId.get(e.to)?.subs || out.has(e.to));
   }
   const merged = new Map<string, Transition>();
   for (const e of edges) {

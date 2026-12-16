@@ -205,11 +205,11 @@ export function parseDetails(description: string | undefined): ParsedDetails {
       m = re.exec(text);
     }
     for (let i = 0; i < keys.length; i++) {
-      const current = keys[i];
+      const cur = keys[i];
       const next = keys[i + 1];
-      if (!current) continue;
-      const value = text.slice(current.end, next ? next.start : undefined).trim();
-      entries.push([current.key, value]);
+      if (!cur) continue;
+      const value = text.slice(cur.end, next ? next.start : undefined).trim();
+      entries.push([cur.key, value]);
     }
     if (entries.length > 0) return { entries };
   }

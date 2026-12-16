@@ -29,8 +29,8 @@ export type LastSyncedBadgeProps = {
   className?: string;
 };
 
-const MINUTE_MS = 60 * 1000;
-const HOUR_MS = 60 * MINUTE_MS;
+const MIN_MS = 60 * 1000;
+const HOUR_MS = 60 * MIN_MS;
 const DAY_MS = 24 * HOUR_MS;
 
 type Tint = "fresh" | "stale" | "expired";
@@ -42,8 +42,8 @@ function tintFor(ageMs: number): Tint {
 }
 
 function formatAbbreviated(ageMs: number): string {
-  if (ageMs < MINUTE_MS) return "just now";
-  if (ageMs < HOUR_MS) return `${Math.floor(ageMs / MINUTE_MS)}m ago`;
+  if (ageMs < MIN_MS) return "just now";
+  if (ageMs < HOUR_MS) return `${Math.floor(ageMs / MIN_MS)}m ago`;
   if (ageMs < DAY_MS) return `${Math.floor(ageMs / HOUR_MS)}h ago`;
   return `${Math.floor(ageMs / DAY_MS)}d ago`;
 }

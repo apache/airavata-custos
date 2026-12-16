@@ -64,10 +64,10 @@ const MAX_FIT_SCALE = 1.5;
 
 // Fills the canvas height and starts at the left; the rest pans into view.
 function fitView(layout: Layout, el: SVGSVGElement): View {
-  const { clientWidth: width, clientHeight: height } = el;
-  const scale = Math.min(MAX_FIT_SCALE, (height - 8) / layout.height);
-  const x = scale * layout.width > width - 8 ? 4 : (width - scale * layout.width) / 2;
-  return { scale, x, y: (height - scale * layout.height) / 2 };
+  const { clientWidth: w, clientHeight: h } = el;
+  const scale = Math.min(MAX_FIT_SCALE, (h - 8) / layout.height);
+  const x = scale * layout.width > w - 8 ? 4 : (w - scale * layout.width) / 2;
+  return { scale, x, y: (h - scale * layout.height) / 2 };
 }
 
 const groupOf = (n: LaidNode) => entityOf(n.kind === "end" ? n.from : n.id);
@@ -96,14 +96,14 @@ export function EventGraphCanvas({
   onPick: (p: Pick) => void;
   onClear: () => void;
 }) {
-  const svgRef = React.useRef<SVGSVGElement>(null);
+  const svg = React.useRef<SVGSVGElement>(null);
   const [view, setView] = React.useState<View>({ scale: 1, x: 0, y: 0 });
-  const dragRef = React.useRef<{ x: number; y: number; moved: boolean } | null>(null);
+  const drag = React.useRef<{ x: number; y: number; moved: boolean } | null>(null);
 
   // Pans stop where the content's edge meets the canvas margin; content that fits stays centred.
   const pan = React.useCallback(
     (dx: number, dy: number) => {
-      const el = svgRef.current;
+      const el = svg.current;
       if (!el) return;
       const axis = (at: number, content: number, size: number) =>
         content + 8 <= size ? (size - content) / 2 : Math.min(4, Math.max(size - 4 - content, at));
@@ -116,11 +116,11 @@ export function EventGraphCanvas({
     [layout],
   );
   const refit = React.useCallback(() => {
-    if (svgRef.current) setView(fitView(layout, svgRef.current));
+    if (svg.current) setView(fitView(layout, svg.current));
   }, [layout]);
 
   React.useLayoutEffect(() => {
-    const el = svgRef.current;
+    const el = svg.current;
     if (!el) return;
     refit();
     const observer = new ResizeObserver(refit);
@@ -130,7 +130,7 @@ export function EventGraphCanvas({
 
   // React registers wheel listeners as passive, so panning binds natively to stop page scroll.
   React.useEffect(() => {
-    const el = svgRef.current;
+    const el = svg.current;
     if (!el) return;
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
@@ -154,25 +154,25 @@ export function EventGraphCanvas({
 
   return (
     <svg
-      ref={svgRef}
+      ref={svg}
       role="img"
       aria-label="Event state machine"
       className="block h-full w-full cursor-grab touch-none select-none font-mono"
       onPointerDown={(e) => {
-        dragRef.current = { x: e.clientX, y: e.clientY, moved: false };
+        drag.current = { x: e.clientX, y: e.clientY, moved: false };
       }}
       onPointerMove={(e) => {
-        const d = dragRef.current;
+        const d = drag.current;
         if (!d || (!d.moved && Math.hypot(e.clientX - d.x, e.clientY - d.y) < DRAG_THRESHOLD_PX))
           return;
         // Capture only once moving, so a plain click still reaches the box under it.
         if (!d.moved) e.currentTarget.setPointerCapture(e.pointerId);
         pan(e.clientX - d.x, e.clientY - d.y);
-        dragRef.current = { x: e.clientX, y: e.clientY, moved: true };
+        drag.current = { x: e.clientX, y: e.clientY, moved: true };
       }}
       onClickCapture={(e) => {
-        if (dragRef.current?.moved) e.stopPropagation();
-        dragRef.current = null;
+        if (drag.current?.moved) e.stopPropagation();
+        drag.current = null;
       }}
       onClick={onClear}
     >

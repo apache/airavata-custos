@@ -55,13 +55,13 @@ const DISPOSABLE_ROW_CLASS = "bg-[color:var(--tone-warn-bg)]/40";
 
 const formatDay = (iso: string) => new Date(iso).toLocaleDateString();
 
-const monoText = (text: string) => <span className="font-mono text-xs">{text}</span>;
+const mono = (text: string) => <span className="font-mono text-xs">{text}</span>;
 
 const inheritedNote = <span className="text-xs text-muted-foreground">Inherited</span>;
 
 const formatBytes = (n: number) => {
-  const unit = n > 0 ? Math.min(5, Math.floor(Math.log2(n) / 10)) : 0;
-  return `${(n / 1024 ** unit).toFixed(unit ? 1 : 0)} ${["B", "KiB", "MiB", "GiB", "TiB", "PiB"][unit]}`;
+  const i = n > 0 ? Math.min(5, Math.floor(Math.log2(n) / 10)) : 0;
+  return `${(n / 1024 ** i).toFixed(i ? 1 : 0)} ${["B", "KiB", "MiB", "GiB", "TiB", "PiB"][i]}`;
 };
 
 // An admin's row button that deletes target's path, toasts the outcome and refreshes the list.
@@ -71,13 +71,13 @@ function useDeleteColumn<T>(
   label: string,
   target: (row: T) => { path: string; done: string } | false,
 ): DataTableColumn<T> {
-  const queryClient = useQueryClient();
+  const client = useQueryClient();
   const canManage = useAbility().can("manage", "Cluster");
-  const deletion = useMutation({
+  const del = useMutation({
     mutationFn: ({ path }: { path: string; done: string }) => apiFetch(path, { method: "DELETE" }),
     onSuccess: (_, { done }) => {
       toast.success(done);
-      return queryClient.invalidateQueries({ queryKey: [listKey] });
+      return client.invalidateQueries({ queryKey: [listKey] });
     },
     onError: (err) => toast.error(err.message),
   });
@@ -88,14 +88,9 @@ function useDeleteColumn<T>(
     align: "right",
     interactive: true,
     cell: (row) => {
-      const rowTarget = canManage && target(row);
-      return rowTarget ? (
-        <Button
-          size="xs"
-          variant={variant}
-          disabled={deletion.isPending}
-          onClick={() => deletion.mutate(rowTarget)}
-        >
+      const t = canManage && target(row);
+      return t ? (
+        <Button size="xs" variant={variant} disabled={del.isPending} onClick={() => del.mutate(t)}>
           {label}
         </Button>
       ) : null;
@@ -129,7 +124,7 @@ const GIB = 1024 ** 3;
 
 // Sets a temporary hard limit on a folder's own quota; the change and its history are audited under cluster:path.
 function QuotaDialog({ folder, onClose }: { folder: Folder; onClose: () => void }) {
-  const queryClient = useQueryClient();
+  const client = useQueryClient();
   const [gib, setGib] = React.useState(String(folder.quota_bytes / GIB));
   const [until, setUntil] = React.useState("");
   const [reason, setReason] = React.useState("");
@@ -147,7 +142,7 @@ function QuotaDialog({ folder, onClose }: { folder: Folder; onClose: () => void 
     onSuccess: () => {
       toast.success(`${folder.path} quota set until ${until}`);
       onClose();
-      return queryClient.invalidateQueries({ queryKey: ["storages"] });
+      return client.invalidateQueries({ queryKey: ["storages"] });
     },
     onError: (err) => toast.error(err.message),
   });
@@ -240,7 +235,7 @@ export function StorageFoldersTab({ clusterId }: { clusterId: string | undefined
               aria-hidden
               className={`size-3.5 shrink-0 ${row.status === "active" ? "text-[color:var(--tone-ok-fg)]" : "text-muted-foreground/40"}`}
             />
-            {monoText(row.path)}
+            {mono(row.path)}
           </span>
         );
       },
@@ -267,7 +262,7 @@ export function StorageFoldersTab({ clusterId }: { clusterId: string | undefined
           {row.username ? (
             <span className="flex items-center gap-1">
               <User aria-hidden className="size-3.5 text-muted-foreground" />
-              {monoText(row.username)}
+              {mono(row.username)}
             </span>
           ) : null}
         </span>

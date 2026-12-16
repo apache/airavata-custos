@@ -60,7 +60,7 @@ func hashUserAgreementBody(md string) string {
 	return hex.EncodeToString(sum[:])
 }
 
-func userAgreementWriteErr(op string, err error) error {
+func agreementWriteErr(op string, err error) error {
 	if strings.Contains(err.Error(), "uq_user_agreements_version") {
 		return fmt.Errorf("%w: this version already exists", ErrAlreadyExists)
 	}
@@ -103,7 +103,7 @@ func (s *Service) CreateUserAgreementDraft(ctx context.Context, in UserAgreement
 			return err
 		}
 		if err := s.agreements.Create(ctx, tx, a); err != nil {
-			return userAgreementWriteErr("insert user agreement", err)
+			return agreementWriteErr("insert user agreement", err)
 		}
 		return s.writeAuditTx(ctx, tx, userAgreementEntity, userAgreementAuditCreated, a.ID, map[string]any{
 			"actor_id":      actorID,
@@ -131,7 +131,7 @@ func (s *Service) UpdateUserAgreementDraft(ctx context.Context, id string, in Us
 		a.Title, a.VersionLabel = in.Title, in.VersionLabel
 		a.Summary, a.BodyMD, a.BodyHash, a.ChangeNote = in.Summary, in.BodyMD, hashUserAgreementBody(in.BodyMD), in.ChangeNote
 		if err := s.agreements.Update(ctx, tx, a); err != nil {
-			return userAgreementWriteErr("update user agreement", err)
+			return agreementWriteErr("update user agreement", err)
 		}
 		return s.writeAuditTx(ctx, tx, userAgreementEntity, userAgreementAuditUpdated, id, map[string]any{"actor_id": actorID})
 	}); err != nil {

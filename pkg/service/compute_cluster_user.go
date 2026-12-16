@@ -115,7 +115,7 @@ func (s *Service) CreateComputeClusterUser(ctx context.Context, cu *models.Compu
 		switch {
 		case isLocalUsernameDuplicate(err):
 			return nil, fmt.Errorf("%w: %s", ErrAlreadyExists, cu.LocalUsername)
-		case isClusterUserPairDuplicate(err):
+		case isPairDuplicate(err):
 			return nil, fmt.Errorf("%w: user %q is already mapped on cluster %q",
 				ErrAlreadyExists, cu.UserID, cu.ComputeClusterID)
 		default:
@@ -238,7 +238,7 @@ func isLocalUsernameDuplicate(err error) bool {
 	return err != nil && strings.Contains(err.Error(), "uq_compute_cluster_users_local_username")
 }
 
-func isClusterUserPairDuplicate(err error) bool {
+func isPairDuplicate(err error) bool {
 	return err != nil && strings.Contains(err.Error(), "uq_compute_cluster_users_pair")
 }
 
