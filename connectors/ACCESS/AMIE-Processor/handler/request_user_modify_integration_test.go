@@ -370,34 +370,45 @@ func TestRequestUserModify_ReplaceWithDifferentDNs(t *testing.T) {
 	}
 }
 
-// TestRequestUserModify_ReplaceWithEmptyDnListClearsDNs: an empty DnList is
-// the complete desired set, so replace removes every local DN.
-func TestRequestUserModify_ReplaceWithEmptyDnListClearsDNs(t *testing.T) {
-	database := setupTestDB(t)
+// TestRequestUserModify_ReplaceWithEmptyDnList: an empty DnList clears every
+// local DN; one with no string DN is malformed and leaves them alone.
+func TestRequestUserModify_ReplaceWithEmptyDnList(t *testing.T) {
+	const oldDN = "/C=US/O=Org/CN=Old"
+	for name, tc := range map[string]struct {
+		dnList []any
+		want   int
+	}{
+		"empty clears":    {dnList: []any{}, want: 0},
+		"malformed keeps": {dnList: []any{nil}, want: 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			database := setupTestDB(t)
 
-	const userGlobalID = "amie-user-1004"
-	userID, _, _ := seedUser(t, database,
-		userGlobalID, "Empty", "List", "user1004@example.edu",
-		[]string{"/C=US/O=Org/CN=Old"},
-	)
+			const userGlobalID = "amie-user-1004"
+			userID, _, _ := seedUser(t, database,
+				userGlobalID, "Empty", "List", "user1004@example.edu",
+				[]string{oldDN},
+			)
 
-	body := baseUserModifyBody("replace", userGlobalID)
-	body["UserFirstName"] = "Empty"
-	body["UserLastName"] = "List"
-	body["UserEmail"] = "user1004@example.edu"
-	body["DnList"] = []any{}
+			body := baseUserModifyBody("replace", userGlobalID)
+			body["UserFirstName"] = "Empty"
+			body["UserLastName"] = "List"
+			body["UserEmail"] = "user1004@example.edu"
+			body["DnList"] = tc.dnList
 
-	pkt := insertPacket(t, database, "request_user_modify", body)
-	h := newRequestUserModifyHandlerForTest(database, &fakeAmieClient{})
+			pkt := insertPacket(t, database, "request_user_modify", body)
+			h := newRequestUserModifyHandlerForTest(database, &fakeAmieClient{})
 
-	if err := runHandlerInTx(t, database, func(ctx context.Context, tx *sql.Tx) error {
-		return h.Handle(ctx, tx, map[string]any{"type": pkt.Type, "body": body}, pkt, "")
-	}); err != nil {
-		t.Fatalf("Handle returned error: %v", err)
-	}
+			if err := runHandlerInTx(t, database, func(ctx context.Context, tx *sql.Tx) error {
+				return h.Handle(ctx, tx, map[string]any{"type": pkt.Type, "body": body}, pkt, "")
+			}); err != nil {
+				t.Fatalf("Handle returned error: %v", err)
+			}
 
-	if got := listUserDNs(t, database, userID); len(got) != 0 {
-		t.Errorf("DN set after empty replace: got %v, want none", got)
+			if got := listUserDNs(t, database, userID); len(got) != tc.want {
+				t.Errorf("DN set after replace: got %v, want %d DNs", got, tc.want)
+			}
+		})
 	}
 }
 
