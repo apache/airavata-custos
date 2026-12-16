@@ -218,7 +218,7 @@ func (s *Service) bindSubTx(ctx context.Context, tx *sql.Tx, user *models.User, 
 	if err := s.users.UpdateStatus(ctx, tx, user.ID, models.UserActive); err != nil {
 		return fmt.Errorf("activate user: %w", err)
 	}
-	if err := s.writeAuditTx(ctx, tx, "user", identityAuditLinked, user.ID, map[string]any{
+	if err := s.writeAuditTx(ctx, tx, userEntity, identityAuditLinked, user.ID, map[string]any{
 		"oidc_sub": claims.Sub,
 		"email":    claims.Email,
 		"source":   "first_sign_in",

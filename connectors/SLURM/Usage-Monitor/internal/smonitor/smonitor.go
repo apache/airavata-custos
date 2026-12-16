@@ -33,6 +33,9 @@ import (
 
 const monitorInterval = 30 * time.Second
 
+// coreCallTimeout bounds one call into core.
+const coreCallTimeout = 10 * time.Second
+
 // defaultPollOverlap is the look-back used when usage_lookback is not set.
 // The look-back makes each poll re-scan a short way before where the last one
 // stopped. SLURM saves a finished job to its accounting database a little
@@ -117,7 +120,7 @@ func (m *SlurmMonitor) poll(ctx context.Context) {
 	slog.Debug("polling SLURM usage")
 	ctx, span := tracing.Start(ctx, "slurm.usage_poll")
 	defer span.End()
-	setupCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	setupCtx, cancel := context.WithTimeout(ctx, coreCallTimeout)
 	defer cancel()
 	cluster, err := m.coreService.GetComputeCluster(setupCtx, m.clusterId)
 	if err != nil {
@@ -148,7 +151,7 @@ func (m *SlurmMonitor) poll(ctx context.Context) {
 		}
 		m.lastMonitorTime = jobFilter.EndTime
 
-		recordCtx, recordCancel := context.WithTimeout(ctx, 10*time.Second)
+		recordCtx, recordCancel := context.WithTimeout(ctx, coreCallTimeout)
 		for _, job := range jobs {
 			if _, ok := recorded[job.JobID]; ok {
 				continue

@@ -34,6 +34,9 @@ import (
 	"github.com/apache/airavata-custos/pkg/service"
 )
 
+// auditSource tags the audit events this connector writes.
+const auditSource = "comanage"
+
 // Subscriber drives the orchestrator from five events,
 // ComputeClusterUserApproveEvent, ComputeClusterUserDeleteEvent, UserOnboardedEvent, UserMergeEvent and UserUpdateEvent.
 // All are ignored if the user doesn't have a cluster account on `CustosClusterID`.
@@ -88,7 +91,7 @@ func (s *Subscriber) handleClusterUserDeleted(ctx context.Context, cu models.Com
 	if cu.ComputeClusterID != s.custosClusterID || cu.ApprovalStatus != models.ComputeClusterUserApproved {
 		return nil
 	}
-	ctx = audit.WithSource(ctx, "comanage")
+	ctx = audit.WithSource(ctx, auditSource)
 	ctx, span := tracing.Start(ctx, "comanage.cluster_user_deleted")
 	defer span.End()
 	if err := s.ops.RemoveClusterAccount(ctx, &cu); err != nil {
@@ -111,7 +114,7 @@ func (s *Subscriber) handleUserMerged(ctx context.Context, merge models.UserMerg
 	if cu.ProvisionedAt == nil {
 		return nil
 	}
-	ctx = audit.WithSource(ctx, "comanage")
+	ctx = audit.WithSource(ctx, auditSource)
 	ctx, span := tracing.Start(ctx, "comanage.user_merged")
 	defer span.End()
 	if err := s.ops.LinkUserToAccountPerson(ctx, cu); err != nil {
@@ -129,7 +132,7 @@ func (s *Subscriber) handleUserUpdated(ctx context.Context, user models.User) er
 	if err != nil || cu.ProvisionedAt == nil {
 		return err
 	}
-	ctx = audit.WithSource(ctx, "comanage")
+	ctx = audit.WithSource(ctx, auditSource)
 	ctx, span := tracing.Start(ctx, "comanage.user_updated")
 	defer span.End()
 	return s.ops.ChangeClusterAccountStatus(ctx, cu)
@@ -139,7 +142,7 @@ func (s *Subscriber) handleUserUpdated(ctx context.Context, user models.User) er
 // A user provisioned before their first sign-in has none in the registry, so
 // the cluster cannot match the person to their ssh login.
 func (s *Subscriber) handleUserOnboarded(ctx context.Context, user models.User) error {
-	ctx = audit.WithSource(ctx, "comanage")
+	ctx = audit.WithSource(ctx, auditSource)
 	ctx, span := tracing.Start(ctx, "comanage.user_onboarded")
 	defer span.End()
 	span.SetAttributes(attribute.String("comanage.user_id", user.ID))
@@ -171,7 +174,7 @@ func (s *Subscriber) handleUserOnboarded(ctx context.Context, user models.User) 
 }
 
 func (s *Subscriber) handleClusterUserApproved(ctx context.Context, cu models.ComputeClusterUser) error {
-	ctx = audit.WithSource(ctx, "comanage")
+	ctx = audit.WithSource(ctx, auditSource)
 	ctx, span := tracing.Start(ctx, "comanage.cluster_user_approved")
 	defer span.End()
 

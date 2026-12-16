@@ -30,6 +30,12 @@ import (
 	"time"
 )
 
+// Request headers that identify the site to the AMIE API.
+const (
+	siteHeader   = "XA-SITE"
+	apiKeyHeader = "XA-API-KEY"
+)
+
 type Config struct {
 	BaseURL        string
 	SiteCode       string
@@ -74,8 +80,8 @@ func (c *Client) FetchInProgressPackets(ctx context.Context) ([]map[string]any, 
 		slog.WarnContext(ctx, "failed to create AMIE fetch request", "error", err)
 		return []map[string]any{}, nil
 	}
-	req.Header.Set("XA-SITE", c.siteCode)
-	req.Header.Set("XA-API-KEY", c.apiKey)
+	req.Header.Set(siteHeader, c.siteCode)
+	req.Header.Set(apiKeyHeader, c.apiKey)
 	req.Header.Set("Accept", "application/json")
 
 	resp, err := c.httpClient.Do(req)
@@ -157,8 +163,8 @@ func (c *Client) ReplyToPacket(ctx context.Context, packetRecID int64, reply map
 	if err != nil {
 		return fmt.Errorf("create reply request: %w", err)
 	}
-	req.Header.Set("XA-SITE", c.siteCode)
-	req.Header.Set("XA-API-KEY", c.apiKey)
+	req.Header.Set(siteHeader, c.siteCode)
+	req.Header.Set(apiKeyHeader, c.apiKey)
 	req.Header.Set("Content-Type", "application/json")
 
 	resp, err := c.httpClient.Do(req)

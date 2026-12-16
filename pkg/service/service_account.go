@@ -42,6 +42,7 @@ const (
 	serviceAccountAuditDeleted      = "SERVICE_ACCOUNT_DELETED"
 
 	serviceAccountEntity           = "service_account"
+	serviceAccountKeyMaxLength     = 50
 	serviceAccountNameMaxLength    = 100
 	serviceAccountSecretHintLength = 4
 )
@@ -62,8 +63,8 @@ func setNewServiceAccountSecret(a *models.ServiceAccount) string {
 }
 
 func validateServiceAccountKey(key string) error {
-	if len(key) > 50 || !serviceAccountKeyRegex.MatchString(key) {
-		return fmt.Errorf("%w: service account key must be lowercase letters, digits and hyphens, at most 50 characters", ErrInvalidInput)
+	if len(key) > serviceAccountKeyMaxLength || !serviceAccountKeyRegex.MatchString(key) {
+		return fmt.Errorf("%w: service account key must be lowercase letters, digits and hyphens, at most %d characters", ErrInvalidInput, serviceAccountKeyMaxLength)
 	}
 	return nil
 }

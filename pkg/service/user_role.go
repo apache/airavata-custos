@@ -74,7 +74,7 @@ func (s *Service) GrantRoleToUser(ctx context.Context, userID, roleID, granterID
 		if err := s.userRoles.Create(ctx, tx, assignment); err != nil {
 			return fmt.Errorf("insert role assignment: %w", err)
 		}
-		return s.writeAuditTx(ctx, tx, "role", userRoleAuditGranted, userID, map[string]any{
+		return s.writeAuditTx(ctx, tx, roleEntity, userRoleAuditGranted, userID, map[string]any{
 			"actor_id":  granterID,
 			"role_id":   roleID,
 			"role_name": role.Name,
@@ -122,7 +122,7 @@ func (s *Service) RevokeRoleFromUser(ctx context.Context, userID, roleID, revoke
 		if err := s.userRoles.Delete(ctx, tx, userID, roleID); err != nil {
 			return fmt.Errorf("delete role assignment: %w", err)
 		}
-		return s.writeAuditTx(ctx, tx, "role", userRoleAuditRevoked, userID, map[string]any{
+		return s.writeAuditTx(ctx, tx, roleEntity, userRoleAuditRevoked, userID, map[string]any{
 			"actor_id":  revokerID,
 			"role_id":   roleID,
 			"role_name": role.Name,
@@ -201,7 +201,7 @@ func (s *Service) BootstrapSuperAdmin(ctx context.Context, email, source string)
 		if err := s.userRoles.Create(ctx, tx, assignment); err != nil {
 			return fmt.Errorf("insert bootstrap assignment: %w", err)
 		}
-		if err := s.writeAuditTx(ctx, tx, "role", userRoleAuditBootstrap, user.ID, map[string]any{
+		if err := s.writeAuditTx(ctx, tx, roleEntity, userRoleAuditBootstrap, user.ID, map[string]any{
 			"role_id":   role.ID,
 			"role_name": role.Name,
 			"source":    source,
@@ -232,7 +232,7 @@ func (s *Service) createBootstrapUser(ctx context.Context, email, source string)
 		if err := s.users.Create(ctx, tx, created); err != nil {
 			return fmt.Errorf("insert bootstrap user: %w", err)
 		}
-		return s.writeAuditTx(ctx, tx, "user", userAuditBootstrapped, created.ID, map[string]any{
+		return s.writeAuditTx(ctx, tx, userEntity, userAuditBootstrapped, created.ID, map[string]any{
 			"email":  email,
 			"source": source,
 		})

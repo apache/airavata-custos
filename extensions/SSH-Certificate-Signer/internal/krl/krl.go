@@ -23,11 +23,19 @@ import (
 	"time"
 )
 
+// Wire constants from OpenSSH PROTOCOL.krl.
+const (
+	magic                 = "SSHKRL\n\x00"
+	formatVersion         = 1
+	sectionCertificates   = 1
+	certSectionSerialList = 0x20
+)
+
 // Build returns a KRL that revokes the given certificate serials, whichever CA signed them.
 // Serials never repeat across CA rotations, so one list covers every CA.
 func Build(version uint64, generated time.Time, serials []int64) []byte {
-	b := []byte("SSHKRL\n\x00")
-	b = binary.BigEndian.AppendUint32(b, 1)
+	b := []byte(magic)
+	b = binary.BigEndian.AppendUint32(b, formatVersion)
 	b = binary.BigEndian.AppendUint64(b, version)
 	b = binary.BigEndian.AppendUint64(b, uint64(generated.Unix()))
 	b = binary.BigEndian.AppendUint64(b, 0) // flags
@@ -44,10 +52,10 @@ func Build(version uint64, generated time.Time, serials []int64) []byte {
 	var section []byte
 	section = appendString(section, nil) // CA key, empty means any CA
 	section = appendString(section, nil) // reserved
-	section = append(section, 0x20)      // serial list
+	section = append(section, certSectionSerialList)
 	section = appendString(section, list)
 
-	b = append(b, 1) // certificates section
+	b = append(b, sectionCertificates)
 	return appendString(b, section)
 }
 

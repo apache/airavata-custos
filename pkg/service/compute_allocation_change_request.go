@@ -26,6 +26,17 @@ import (
 	"github.com/apache/airavata-custos/pkg/models"
 )
 
+const (
+	changeRequestPending  = "PENDING"
+	changeRequestApproved = "APPROVED"
+
+	changeRequestEventCreated = "CREATED"
+	changeRequestEventUpdated = "UPDATED"
+	changeRequestEventDeleted = "DELETED"
+
+	allocationDiffChangeRequestApproved = "CHANGE_REQUEST_APPROVED"
+)
+
 // ListChangeRequests returns change requests filtered by the supplied
 // criteria. Used by the portal's admin change-request queue.
 func (s *Service) ListChangeRequests(ctx context.Context, f store.ChangeRequestListFilter) ([]models.ComputeAllocationChangeRequest, error) {
@@ -62,7 +73,7 @@ func (s *Service) CreateComputeAllocationChangeRequest(ctx context.Context, req 
 		req.ID = newID()
 	}
 	if req.ChangeStatus == "" {
-		req.ChangeStatus = "PENDING"
+		req.ChangeStatus = changeRequestPending
 	}
 	if req.Timestamp.IsZero() {
 		req.Timestamp = nowUTC()
@@ -75,7 +86,7 @@ func (s *Service) CreateComputeAllocationChangeRequest(ctx context.Context, req 
 		return s.changeRequestEvents.Create(ctx, tx, &models.ComputeAllocationChangeRequestEvent{
 			ID:                               newID(),
 			ComputeAllocationChangeRequestID: req.ID,
-			EventType:                        "CREATED",
+			EventType:                        changeRequestEventCreated,
 			Description:                      "Change request created",
 			Timestamp:                        req.Timestamp,
 		})
@@ -140,7 +151,7 @@ func (s *Service) UpdateComputeAllocationChangeRequest(ctx context.Context, req 
 	if existing == nil {
 		return nil, ErrNotFound
 	}
-	if req.ChangeStatus != "" && existing.ChangeStatus != "PENDING" {
+	if req.ChangeStatus != "" && existing.ChangeStatus != changeRequestPending {
 		return nil, fmt.Errorf("%w: change request is already %s", ErrInvalidInput, existing.ChangeStatus)
 	}
 	req.ComputeAllocationID = existing.ComputeAllocationID
@@ -166,7 +177,7 @@ func (s *Service) UpdateComputeAllocationChangeRequest(ctx context.Context, req 
 		req.Timestamp = existing.Timestamp
 	}
 
-	eventType := "UPDATED"
+	eventType := changeRequestEventUpdated
 	eventDescription := "Change request updated"
 	if req.ChangeStatus != existing.ChangeStatus {
 		eventType = req.ChangeStatus
@@ -175,7 +186,7 @@ func (s *Service) UpdateComputeAllocationChangeRequest(ctx context.Context, req 
 
 	// When a change request transitions into APPROVED, apply the requested SU
 	// amount and status to the allocation and record the SU change as a diff.
-	approved := req.ChangeStatus == "APPROVED" && existing.ChangeStatus != "APPROVED"
+	approved := req.ChangeStatus == changeRequestApproved && existing.ChangeStatus != changeRequestApproved
 
 	if err := s.inTx(ctx, func(tx *sql.Tx) error {
 		locked, err := s.changeRequests.FindByIDTx(ctx, tx, req.ID)
@@ -213,7 +224,7 @@ func (s *Service) UpdateComputeAllocationChangeRequest(ctx context.Context, req 
 		}
 		if _, err := s.CreateComputeAllocationDiffTx(ctx, tx, &models.ComputeAllocationDiff{
 			ComputeAllocationID: req.ComputeAllocationID,
-			DiffType:            "CHANGE_REQUEST_APPROVED",
+			DiffType:            allocationDiffChangeRequestApproved,
 			NewSUAmount:         req.RequestedSUAmount - alloc.InitialSUAmount,
 			Status:              diffStatus,
 			Description:         fmt.Sprintf("Applied approved change request %s", req.ID),
@@ -246,7 +257,7 @@ func (s *Service) DeleteComputeAllocationChangeRequest(ctx context.Context, id s
 		if err := s.changeRequestEvents.Create(ctx, tx, &models.ComputeAllocationChangeRequestEvent{
 			ID:                               newID(),
 			ComputeAllocationChangeRequestID: id,
-			EventType:                        "DELETED",
+			EventType:                        changeRequestEventDeleted,
 			Description:                      "Change request deleted",
 			Timestamp:                        nowUTC(),
 		}); err != nil {

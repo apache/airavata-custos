@@ -32,6 +32,12 @@ import (
 	"github.com/apache/airavata-custos/pkg/service"
 )
 
+// Audit entity types of the records this package provisions.
+const (
+	clusterUserEntityType = "compute_cluster_user"
+	allocationEntityType  = "compute_allocation"
+)
+
 // CoreService is the subset of pkg/service.Service the orchestrator depends
 // on. Defined here so tests can stub without standing up a real DB.
 type CoreService interface {

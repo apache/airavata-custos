@@ -21,7 +21,6 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
-	"time"
 
 	"github.com/apache/airavata-custos/connectors/SLURM/Rest-Client/pkg/client"
 	"github.com/apache/airavata-custos/internal/audit"
@@ -42,7 +41,7 @@ func (a *AssociationSubscriber) handleComputeAllocationCreated(ctx context.Conte
 
 	slog.InfoContext(ctx, "Received compute allocation creation event", "account", computeAllocation)
 
-	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, coreCallTimeout)
 	defer cancel()
 
 	cluster, err := a.coreService.GetComputeCluster(ctx, computeAllocation.ComputeClusterID)
@@ -110,7 +109,7 @@ func (a *AssociationSubscriber) handleComputeAllocationDeleted(ctx context.Conte
 	defer span.End()
 	span.SetAttributes(attribute.String("slurm.allocation_id", computeAllocation.ID))
 
-	fetchCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	fetchCtx, cancel := context.WithTimeout(ctx, coreCallTimeout)
 	defer cancel()
 
 	if err := a.removeAssociationsForAllocation(fetchCtx, computeAllocation); err != nil {
@@ -133,7 +132,7 @@ func (a *AssociationSubscriber) handleComputeAllocationUpdated(ctx context.Conte
 	defer span.End()
 	span.SetAttributes(attribute.String("slurm.allocation_id", computeAllocation.ID))
 
-	fetchCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	fetchCtx, cancel := context.WithTimeout(ctx, coreCallTimeout)
 	defer cancel()
 
 	if activeAllocation(computeAllocation) {
@@ -180,7 +179,7 @@ func (a *AssociationSubscriber) setAccountLimits(ctx context.Context, mapping mo
 
 	slog.InfoContext(ctx, "Received compute allocation resource mapping creation event", "mapping", mapping)
 
-	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, coreCallTimeout)
 	defer cancel()
 
 	allocation, err := a.coreService.GetComputeAllocation(ctx, mapping.ComputeAllocationID)

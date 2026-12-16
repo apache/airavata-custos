@@ -24,6 +24,12 @@ import (
 	"github.com/apache/airavata-custos/signer/internal/vault"
 )
 
+const (
+	defaultCredentialCacheTTL = 5 * time.Minute
+	// A failed fetch is cached briefly so a Vault outage is not hit on every request.
+	failedCredentialCacheTTL = 30 * time.Second
+)
+
 // CredentialFetcher abstracts Vault credential reads for validating.
 type CredentialFetcher interface {
 	GetValidationCredentials(ctx context.Context) (*vault.ValidationCredentials, error)
@@ -56,14 +62,14 @@ func NewValidatorDispatcher(
 	logger *slog.Logger,
 ) *ValidatorDispatcher {
 	if cacheTTL <= 0 {
-		cacheTTL = 5 * time.Minute
+		cacheTTL = defaultCredentialCacheTTL
 	}
 	return &ValidatorDispatcher{
 		credFetcher:   credFetcher,
 		ldapConnector: ldapConnector,
 		source:        source,
 		cacheTTL:      cacheTTL,
-		negativeTTL:   30 * time.Second,
+		negativeTTL:   failedCredentialCacheTTL,
 		logger:        logger,
 	}
 }

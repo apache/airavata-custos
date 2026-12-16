@@ -29,6 +29,12 @@ import (
 	"github.com/apache/airavata-custos/pkg/service"
 )
 
+// Values of the acceptances report's status query parameter.
+const (
+	acceptanceStatusAccepted = "accepted"
+	acceptanceStatusPending  = "pending"
+)
+
 type actorView struct {
 	ID    string `json:"id"`
 	Name  string `json:"name"`
@@ -329,9 +335,9 @@ func (s *Server) listUserAgreementAcceptances(w http.ResponseWriter, r *http.Req
 	ctx, id, q := r.Context(), r.PathValue("id"), r.URL.Query()
 	status := q.Get("status")
 	if status == "" {
-		status = "accepted"
+		status = acceptanceStatusAccepted
 	}
-	if status != "accepted" && status != "pending" {
+	if status != acceptanceStatusAccepted && status != acceptanceStatusPending {
 		common.WriteError(w, http.StatusBadRequest, errors.New("status must be accepted or pending"))
 		return
 	}
@@ -341,7 +347,7 @@ func (s *Server) listUserAgreementAcceptances(w http.ResponseWriter, r *http.Req
 	}
 	limit, offset := common.Paged(q)
 	rep := acceptanceReport{Status: status, Accepted: []acceptanceRow{}, Pending: []pendingRow{}}
-	if status == "accepted" {
+	if status == acceptanceStatusAccepted {
 		rows, err := s.svc.ListUserAgreementAcceptances(ctx, id, limit, offset)
 		if err != nil {
 			common.WriteServiceError(w, err)

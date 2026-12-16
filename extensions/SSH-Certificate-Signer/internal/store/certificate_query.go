@@ -23,6 +23,12 @@ import (
 	"time"
 )
 
+// Certificate list page limits.
+const (
+	DefaultListLimit = 20
+	MaxListLimit     = 100
+)
+
 type CertificateWithStatus struct {
 	ID                   int64
 	SerialNumber         int64
@@ -95,10 +101,10 @@ const certificateSelect = `SELECT
 
 func (d *DB) ListCertificates(ctx context.Context, limit int, cursor *CertificateCursor, filter CertificateFilter) (*CertificatePageResult, error) {
 	if limit <= 0 {
-		limit = 20
+		limit = DefaultListLimit
 	}
-	if limit > 100 {
-		limit = 100
+	if limit > MaxListLimit {
+		limit = MaxListLimit
 	}
 
 	var conditions []string

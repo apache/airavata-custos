@@ -507,7 +507,7 @@ func (o *Orchestrator) audit(ctx context.Context, cu *models.ComputeClusterUser,
 	_, _ = o.core.CreateAuditEvent(ctx, &models.AuditEvent{
 		EventType:  eventType,
 		EntityID:   cu.ID,
-		EntityType: "compute_cluster_user",
+		EntityType: clusterUserEntityType,
 		Details:    details,
 	})
 }
@@ -523,7 +523,7 @@ func (o *Orchestrator) dlq(ctx context.Context, cu *models.ComputeClusterUser, s
 	_, _ = o.core.CreateAuditEvent(ctx, &models.AuditEvent{
 		EventType:  "ComanageProvisioningFailed",
 		EntityID:   cu.ID,
-		EntityType: "compute_cluster_user",
+		EntityType: clusterUserEntityType,
 		Details:    details,
 	})
 	// TODO: admin endpoint + CLI to re-fire ComputeClusterUserCreateEvent for a

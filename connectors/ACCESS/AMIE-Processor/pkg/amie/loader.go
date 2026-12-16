@@ -54,6 +54,14 @@ const connectorName = "amie"
 // Type is the connector type in the config file.
 const Type = "amie-processor"
 
+// Defaults when neither the config nor the AMIE_* environment sets them.
+const (
+	defaultPollInterval   = 30 * time.Second
+	defaultWorkerInterval = 5 * time.Second
+	defaultConnectTimeout = 5 * time.Second
+	defaultReadTimeout    = 60 * time.Second
+)
+
 // LoadConnector skips silently when AMIE_BASE_URL / AMIE_SITE_CODE /
 // AMIE_API_KEY are not all set. When enabled, it attaches /connectors/amie/*
 // endpoints to mux.
@@ -214,16 +222,16 @@ func loadConfig(connectorConfig *custosconfig.ConnectorConfig) amieclient.Config
 		cfg.APIKey = os.Getenv("AMIE_API_KEY")
 	}
 	if cfg.PollInterval == 0 {
-		cfg.PollInterval = durationEnv("AMIE_POLL_INTERVAL", 30*time.Second)
+		cfg.PollInterval = durationEnv("AMIE_POLL_INTERVAL", defaultPollInterval)
 	}
 	if cfg.WorkerInterval == 0 {
-		cfg.WorkerInterval = durationEnv("AMIE_WORKER_INTERVAL", 5*time.Second)
+		cfg.WorkerInterval = durationEnv("AMIE_WORKER_INTERVAL", defaultWorkerInterval)
 	}
 	if cfg.ConnectTimeout == 0 {
-		cfg.ConnectTimeout = durationEnv("AMIE_CONNECT_TIMEOUT", 5*time.Second)
+		cfg.ConnectTimeout = durationEnv("AMIE_CONNECT_TIMEOUT", defaultConnectTimeout)
 	}
 	if cfg.ReadTimeout == 0 {
-		cfg.ReadTimeout = durationEnv("AMIE_READ_TIMEOUT", 60*time.Second)
+		cfg.ReadTimeout = durationEnv("AMIE_READ_TIMEOUT", defaultReadTimeout)
 	}
 	if !pollerEnabledSet {
 		cfg.PollerEnabled = boolEnv("AMIE_POLLER_ENABLED", true)

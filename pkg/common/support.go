@@ -29,6 +29,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgconn"
 
+	"github.com/apache/airavata-custos/internal/db"
 	"github.com/apache/airavata-custos/pkg/identity"
 	"github.com/apache/airavata-custos/pkg/service"
 )
@@ -41,14 +42,20 @@ func AtoiOr(s string, def int) int {
 	return n
 }
 
+// Page limits shared by the list endpoints.
+const (
+	defaultPageLimit = 50
+	maxPageLimit     = 200
+)
+
 // Paged reads a page from q: a limit of 1..200 (50 when unset or invalid) and a non-negative offset.
 func Paged(q url.Values) (limit, offset int) {
 	limit, _ = strconv.Atoi(q.Get("limit"))
 	offset, _ = strconv.Atoi(q.Get("offset"))
 	if limit <= 0 {
-		limit = 50
+		limit = defaultPageLimit
 	}
-	return min(limit, 200), max(offset, 0)
+	return min(limit, maxPageLimit), max(offset, 0)
 }
 
 // RequireCaller pulls the verified caller off the request context. Returns
@@ -94,9 +101,9 @@ func WriteServiceError(w http.ResponseWriter, err error) {
 		WriteError(w, http.StatusConflict, err)
 	case errors.Is(err, service.ErrInvalidInput):
 		WriteError(w, http.StatusBadRequest, err)
-	case errors.As(err, &pgErr) && pgErr.Code == "23505":
+	case errors.As(err, &pgErr) && pgErr.Code == db.PgUniqueViolation:
 		WriteError(w, http.StatusConflict, service.ErrAlreadyExists)
-	case errors.As(err, &pgErr) && (pgErr.Code == "23503" || pgErr.Code == "22001"):
+	case errors.As(err, &pgErr) && (pgErr.Code == db.PgForeignKeyViolation || pgErr.Code == db.PgStringDataRightTruncation):
 		WriteError(w, http.StatusBadRequest, service.ErrInvalidInput)
 	default:
 		// Avoid leaking driver messages to clients; log the full error.

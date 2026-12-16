@@ -24,6 +24,13 @@ import (
 	"github.com/jmoiron/sqlx"
 )
 
+// PostgreSQL error codes the API maps to client errors.
+const (
+	PgUniqueViolation           = "23505"
+	PgForeignKeyViolation       = "23503"
+	PgStringDataRightTruncation = "22001"
+)
+
 // Config holds configuration for opening a database connection.
 type Config struct {
 	DSN          string

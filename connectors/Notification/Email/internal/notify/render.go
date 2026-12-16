@@ -35,6 +35,13 @@ const (
 	RequestApproved = "request-approved"
 )
 
+// Template file names: one layout, and a text and an HTML body per template name.
+const (
+	layoutTemplateFile = "layout.html.tmpl"
+	textTemplateSuffix = ".txt.tmpl"
+	htmlTemplateSuffix = ".html.tmpl"
+)
+
 //go:embed templates/*.tmpl
 var templateFS embed.FS
 
@@ -87,28 +94,28 @@ func LoadTemplates(dir string) error {
 		b, err := fs.ReadFile(templateFS, "templates/"+name)
 		return string(b), err
 	}
-	layout, err := read("layout.html.tmpl")
+	layout, err := read(layoutTemplateFile)
 	if err != nil {
 		return err
 	}
 	loaded := map[string]emailTemplate{}
 	for _, name := range []string{RequestReceived, AccountReady, RequestDenied, RequestApproved} {
-		text, err := read(name + ".txt.tmpl")
+		text, err := read(name + textTemplateSuffix)
 		if err != nil {
 			return err
 		}
-		html, err := read(name + ".html.tmpl")
+		html, err := read(name + htmlTemplateSuffix)
 		if err != nil {
 			return err
 		}
 		var t emailTemplate
-		if t.text, err = texttemplate.New(name + ".txt.tmpl").Parse(text); err != nil {
+		if t.text, err = texttemplate.New(name + textTemplateSuffix).Parse(text); err != nil {
 			return err
 		}
-		if t.html, err = htmltemplate.New("layout.html.tmpl").Parse(layout); err != nil {
+		if t.html, err = htmltemplate.New(layoutTemplateFile).Parse(layout); err != nil {
 			return err
 		}
-		if t.html, err = t.html.New(name + ".html.tmpl").Parse(html); err != nil {
+		if t.html, err = t.html.New(name + htmlTemplateSuffix).Parse(html); err != nil {
 			return err
 		}
 		loaded[name] = t

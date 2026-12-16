@@ -32,6 +32,12 @@ import (
 	"github.com/apache/airavata-custos/pkg/models"
 )
 
+// Connection pool sizes of the shared test database handle.
+const (
+	maxOpenConns = 5
+	maxIdleConns = 2
+)
+
 type Migrations struct {
 	FS   fs.FS
 	Dir  string
@@ -61,7 +67,7 @@ func CoreDSN(t *testing.T) string {
 func Open(t *testing.T, dsn string, connectors ...Migrations) *sqlx.DB {
 	t.Helper()
 	once.Do(func() {
-		database, err := db.Open(db.Config{DSN: dsn, MaxOpenConns: 5, MaxIdleConns: 2})
+		database, err := db.Open(db.Config{DSN: dsn, MaxOpenConns: maxOpenConns, MaxIdleConns: maxIdleConns})
 		if err == nil {
 			err = db.MigrateEmbedded(database)
 		}

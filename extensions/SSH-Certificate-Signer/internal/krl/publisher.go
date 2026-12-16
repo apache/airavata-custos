@@ -30,6 +30,9 @@ import (
 	"github.com/apache/airavata-custos/signer/internal/store"
 )
 
+// revokedSerialGrace keeps a serial in the KRL this long past its expiry, for safety.
+const revokedSerialGrace = time.Hour
+
 type Snapshot struct {
 	Bytes   []byte
 	Version uint64
@@ -84,8 +87,7 @@ func (p *Publisher) Run(ctx context.Context, refresh time.Duration) {
 // Nothing is written when the set is unchanged and the file is still there.
 func (p *Publisher) Publish(ctx context.Context) error {
 	now := time.Now().UTC()
-	// Keep serials an hour past expiry, for safety.
-	serials, err := p.db.ListRevokedSerialsValidAfter(ctx, now.Add(-time.Hour))
+	serials, err := p.db.ListRevokedSerialsValidAfter(ctx, now.Add(-revokedSerialGrace))
 	if err != nil {
 		return err
 	}

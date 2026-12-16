@@ -35,6 +35,13 @@ import (
 	"time"
 )
 
+const (
+	// defaultTimeout bounds one VMS request.
+	defaultTimeout = 10 * time.Second
+	// maxErrorBodyBytes caps the bytes of a refusal's body quoted in its error.
+	maxErrorBodyBytes = 300
+)
+
 type Client struct {
 	url, username, password string
 	tenantID                int
@@ -47,7 +54,7 @@ func New(vmsURL, username, password string, tenantID int) *Client {
 		username: username,
 		password: password,
 		tenantID: tenantID,
-		http:     &http.Client{Timeout: 10 * time.Second},
+		http:     &http.Client{Timeout: defaultTimeout},
 	}
 }
 
@@ -215,7 +222,7 @@ func (c *Client) do(ctx context.Context, token, method, path string, body, out a
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode >= 300 {
-		msg, _ := io.ReadAll(io.LimitReader(resp.Body, 300))
+		msg, _ := io.ReadAll(io.LimitReader(resp.Body, maxErrorBodyBytes))
 		err := fmt.Errorf("vast: %s %s: %d: %s", method, path, resp.StatusCode, msg)
 		if resp.StatusCode == http.StatusNotFound {
 			return errors.Join(err, errNotFound)

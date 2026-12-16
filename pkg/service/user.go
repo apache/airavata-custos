@@ -24,11 +24,14 @@ import (
 	"fmt"
 	"log/slog"
 
+	"github.com/apache/airavata-custos/internal/db"
 	"github.com/apache/airavata-custos/internal/store"
 	"github.com/apache/airavata-custos/pkg/events"
 	"github.com/apache/airavata-custos/pkg/models"
 	"github.com/jackc/pgx/v5/pgconn"
 )
+
+const userEntity = "user"
 
 // CreateUser persists a new user. If user.ID is empty a new UUID is generated.
 // The referenced organization must already exist.
@@ -244,7 +247,7 @@ func (s *Service) UpdatePendingUserEmail(ctx context.Context, actorID, id, email
 	}
 	auditCtx := context.WithoutCancel(ctx)
 	audit := func(eventType string, details map[string]any) error {
-		return s.inTx(auditCtx, func(tx *sql.Tx) error { return s.writeAuditTx(auditCtx, tx, "user", eventType, id, details) })
+		return s.inTx(auditCtx, func(tx *sql.Tx) error { return s.writeAuditTx(auditCtx, tx, userEntity, eventType, id, details) })
 	}
 	if err := audit(userAuditEmailChangeRequested, map[string]any{"actor_id": actorID, "email": email}); err != nil {
 		return nil, fmt.Errorf("audit email change request: %w", err)
@@ -260,7 +263,7 @@ func (s *Service) UpdatePendingUserEmail(ctx context.Context, actorID, id, email
 		if err := s.users.Update(ctx, tx, user); err != nil {
 			return err
 		}
-		if err := s.writeAuditTx(ctx, tx, "user", userAuditEmailChanged, id, map[string]any{
+		if err := s.writeAuditTx(ctx, tx, userEntity, userAuditEmailChanged, id, map[string]any{
 			"actor_id": actorID,
 			"from":     previous,
 			"to":       email,
@@ -298,7 +301,7 @@ func (s *Service) DeleteUser(ctx context.Context, id string) error {
 		}
 		return s.users.Delete(ctx, tx, id)
 	}); err != nil {
-		if pgErr := (*pgconn.PgError)(nil); errors.As(err, &pgErr) && pgErr.Code == "23503" {
+		if pgErr := (*pgconn.PgError)(nil); errors.As(err, &pgErr) && pgErr.Code == db.PgForeignKeyViolation {
 			return fmt.Errorf("%w: user %q is referenced by records that must stay", ErrInUse, id)
 		}
 		return fmt.Errorf("delete user: %w", err)

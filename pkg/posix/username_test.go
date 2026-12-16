@@ -86,8 +86,8 @@ func TestBuildBase(t *testing.T) {
 			if tc.wantBase != "" && got != tc.wantBase {
 				t.Errorf("base = %q, want %q", got, tc.wantBase)
 			}
-			if len(got) > 32 {
-				t.Errorf("base len %d > 32: %q", len(got), got)
+			if len(got) > MaxLoginLen {
+				t.Errorf("base len %d > %d: %q", len(got), MaxLoginLen, got)
 			}
 			if !strings.HasPrefix(got, tc.prefix+"-") {
 				t.Errorf("base %q does not start with prefix %q", got, tc.prefix+"-")
@@ -150,7 +150,7 @@ func TestValidChosen(t *testing.T) {
 			t.Errorf("ValidChosen(%q) = false, want true", s)
 		}
 	}
-	for _, s := range []string{"", "1abc", "John", "john.doe", strings.Repeat("a", 33), "jo hn"} {
+	for _, s := range []string{"", "1abc", "John", "john.doe", strings.Repeat("a", MaxLoginLen+1), "jo hn"} {
 		if ValidChosen(s) {
 			t.Errorf("ValidChosen(%q) = true, want false", s)
 		}

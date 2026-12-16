@@ -24,6 +24,14 @@ import (
 	"github.com/go-ldap/ldap/v3"
 )
 
+const (
+	defaultUsernameAttribute = "uid"
+	// Only the first matching entry is read.
+	searchSizeLimit = 1
+
+	searchTimeLimitSeconds = 10
+)
+
 // LDAPConnection abstracts LDAP operations for testability.
 type LDAPConnection interface {
 	Bind(username, password string) error
@@ -83,7 +91,7 @@ type LDAPValidator struct {
 func NewLDAPValidator(config LDAPConfig, connector LDAPConnector) *LDAPValidator {
 	usernameAttr := config.UsernameAttribute
 	if usernameAttr == "" {
-		usernameAttr = "uid"
+		usernameAttr = defaultUsernameAttribute
 	}
 	config.UsernameAttribute = usernameAttr
 	return &LDAPValidator{
@@ -173,8 +181,8 @@ func (v *LDAPValidator) searchLDAP(identitySubject string) (*ldap.SearchResult, 
 		v.config.BaseDN,
 		ldap.ScopeWholeSubtree,
 		ldap.NeverDerefAliases,
-		1,  // SizeLimit
-		10, // TimeLimit (seconds)
+		searchSizeLimit,
+		searchTimeLimitSeconds,
 		false,
 		filter,
 		[]string{v.config.UsernameAttribute},

@@ -39,6 +39,9 @@ import (
 
 const rootEventMaxBytes = 64 * 1024
 
+// maxErrorDetailLen caps the error detail stored with a failure.
+const maxErrorDetailLen = 8000
+
 const (
 	// MaxAttempts is the maximum number of processing attempts before an
 	// event is marked as permanently failed.
@@ -338,8 +341,8 @@ func (p *Processor) recordFailureInNewTransaction(ctx context.Context, eventID s
 		}
 
 		detail := cause.Error()
-		if len(detail) > 8000 {
-			detail = detail[:8000]
+		if len(detail) > maxErrorDetailLen {
+			detail = detail[:maxErrorDetailLen]
 		}
 		summary := fmt.Sprintf("%s", cause.Error())
 		pErr := &model.ProcessingError{

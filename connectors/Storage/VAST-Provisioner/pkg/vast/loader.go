@@ -41,6 +41,9 @@ import (
 // Type is the connector type in the config file and the subscriber name on the bus.
 const Type = "vast-storage-provisioner"
 
+// defaultReconcileInterval applies when reconcile_interval is unset.
+const defaultReconcileInterval = 5 * time.Minute
+
 func LoadConnector(ctx context.Context, _ *sqlx.DB, eventBus *events.Bus, coreService *service.Service, wg *sync.WaitGroup, _ *identity.Router, connectorConfig *config.ConnectorConfig) error {
 	entries, _ := connectorConfig.Config["clusters"].([]interface{})
 	clusters := map[string]subscribers.Cluster{}
@@ -92,7 +95,7 @@ func LoadConnector(ctx context.Context, _ *sqlx.DB, eventBus *events.Bus, coreSe
 	if len(clusters) == 0 {
 		return fmt.Errorf("vast provisioner: enabled with no clusters")
 	}
-	interval := 5 * time.Minute
+	interval := defaultReconcileInterval
 	if s := setting(connectorConfig.Config, "reconcile_interval"); s != "" {
 		d, err := time.ParseDuration(s)
 		if err != nil || d <= 0 {

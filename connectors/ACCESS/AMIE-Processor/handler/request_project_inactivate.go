@@ -103,7 +103,7 @@ func (h *RequestProjectInactivateHandler) deactivateAllocations(ctx context.Cont
 		}
 		if _, err := h.svc.CreateComputeAllocationDiffTx(ctx, tx, &models.ComputeAllocationDiff{
 			ComputeAllocationID: a.ID,
-			DiffType:            "ALLOCATION_STATUS_CHANGE",
+			DiffType:            allocationStatusChangeDiff,
 			Status:              models.ComputeAllocationInactive,
 			Description:         describeStatusChange("Inactivated by AMIE request_project_inactivate", comment),
 		}); err != nil {

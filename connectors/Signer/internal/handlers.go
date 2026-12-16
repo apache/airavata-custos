@@ -47,6 +47,8 @@ const (
 
 const maxRequestBytes = 16 << 10
 
+const certificatesPath = "/api/v1/certificates"
+
 var errServiceTokenRefused = errors.New("signer refused the service token")
 
 // CoreAccounts is what the connector needs from core, who can generate, and the audit log.
@@ -98,7 +100,7 @@ func signerUnavailable(w http.ResponseWriter) {
 }
 
 func certificatePath(r *http.Request) string {
-	return "/api/v1/certificates/" + url.PathEscape(r.PathValue("serial"))
+	return certificatesPath + "/" + url.PathEscape(r.PathValue("serial"))
 }
 
 // requireClaims writes the refusal and returns nil if the token does not say who the caller is.
@@ -192,7 +194,7 @@ func (h *Handlers) relayAndAudit(w http.ResponseWriter, r *http.Request, path st
 }
 
 func (h *Handlers) listAllCertificates(w http.ResponseWriter, r *http.Request) {
-	h.relay(w, r, http.MethodGet, "/api/v1/certificates?"+r.URL.RawQuery, nil)
+	h.relay(w, r, http.MethodGet, certificatesPath+"?"+r.URL.RawQuery, nil)
 }
 
 func (h *Handlers) getAnyCertificate(w http.ResponseWriter, r *http.Request) {
@@ -219,7 +221,7 @@ func (h *Handlers) listOwnCertificates(w http.ResponseWriter, r *http.Request) {
 	}
 	query := r.URL.Query()
 	query.Set("user_sub", claims.Sub)
-	h.relay(w, r, http.MethodGet, "/api/v1/certificates?"+query.Encode(), nil)
+	h.relay(w, r, http.MethodGet, certificatesPath+"?"+query.Encode(), nil)
 }
 
 // fetchUsersCertificate gets the certificate from the signer and answers 404 when it is not the caller's.

@@ -112,5 +112,5 @@ func (o *Orchestrator) EnsureAllocationGroup(ctx context.Context, a *models.Comp
 }
 
 func (o *Orchestrator) auditAllocation(ctx context.Context, a *models.ComputeAllocation, eventType, details string) {
-	_, _ = o.core.CreateAuditEvent(ctx, &models.AuditEvent{EventType: eventType, EntityID: a.ID, EntityType: "compute_allocation", Details: details})
+	_, _ = o.core.CreateAuditEvent(ctx, &models.AuditEvent{EventType: eventType, EntityID: a.ID, EntityType: allocationEntityType, Details: details})
 }
