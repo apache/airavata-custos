@@ -370,6 +370,37 @@ func TestRequestUserModify_ReplaceWithDifferentDNs(t *testing.T) {
 	}
 }
 
+// TestRequestUserModify_ReplaceWithEmptyDnListClearsDNs: an empty DnList is
+// the complete desired set, so replace removes every local DN.
+func TestRequestUserModify_ReplaceWithEmptyDnListClearsDNs(t *testing.T) {
+	database := setupTestDB(t)
+
+	const userGlobalID = "amie-user-1004"
+	userID, _, _ := seedUser(t, database,
+		userGlobalID, "Empty", "List", "user1004@example.edu",
+		[]string{"/C=US/O=Org/CN=Old"},
+	)
+
+	body := baseUserModifyBody("replace", userGlobalID)
+	body["UserFirstName"] = "Empty"
+	body["UserLastName"] = "List"
+	body["UserEmail"] = "user1004@example.edu"
+	body["DnList"] = []any{}
+
+	pkt := insertPacket(t, database, "request_user_modify", body)
+	h := newRequestUserModifyHandlerForTest(database, &fakeAmieClient{})
+
+	if err := runHandlerInTx(t, database, func(ctx context.Context, tx *sql.Tx) error {
+		return h.Handle(ctx, tx, map[string]any{"type": pkt.Type, "body": body}, pkt, "")
+	}); err != nil {
+		t.Fatalf("Handle returned error: %v", err)
+	}
+
+	if got := listUserDNs(t, database, userID); len(got) != 0 {
+		t.Errorf("DN set after empty replace: got %v, want none", got)
+	}
+}
+
 // TestRequestUserModify_DeleteHappyPath: ActionType=delete with a DnList of
 // DNs to inactivate. The protocol's guidance: "If delete: reads
 // inactive_dn_list = packet.DnList. Inactivate the specified DNs for the
