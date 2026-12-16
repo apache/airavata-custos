@@ -53,20 +53,20 @@ const markInherited = (folders: Storage[]): Folder[] =>
 // Rows an admin may remove.
 const DISPOSABLE_ROW_CLASS = "bg-[color:var(--tone-warn-bg)]/40";
 
-const formatDay = (iso: string) => new Date(iso).toLocaleDateString();
+const day = (iso: string) => new Date(iso).toLocaleDateString();
 
 const mono = (text: string) => <span className="font-mono text-xs">{text}</span>;
 
 const inheritedNote = <span className="text-xs text-muted-foreground">Inherited</span>;
 
-const formatBytes = (n: number) => {
+const bytes = (n: number) => {
   const i = n > 0 ? Math.min(5, Math.floor(Math.log2(n) / 10)) : 0;
   return `${(n / 1024 ** i).toFixed(i ? 1 : 0)} ${["B", "KiB", "MiB", "GiB", "TiB", "PiB"][i]}`;
 };
 
 // An admin's row button that deletes target's path, toasts the outcome and refreshes the list.
 function useDeleteColumn<T>(
-  listKey: string,
+  list: string,
   variant: "destructive" | "outline",
   label: string,
   target: (row: T) => { path: string; done: string } | false,
@@ -77,7 +77,7 @@ function useDeleteColumn<T>(
     mutationFn: ({ path }: { path: string; done: string }) => apiFetch(path, { method: "DELETE" }),
     onSuccess: (_, { done }) => {
       toast.success(done);
-      return client.invalidateQueries({ queryKey: [listKey] });
+      return client.invalidateQueries({ queryKey: [list] });
     },
     onError: (err) => toast.error(err.message),
   });
@@ -99,19 +99,19 @@ function useDeleteColumn<T>(
 }
 
 function Listing<T>({
-  listKey,
+  list,
   path,
   parse,
   keep = () => true,
   ...table
 }: Omit<DataTableProps<T>, "rows"> & {
-  listKey: string;
+  list: string;
   path: string;
   parse: (data: unknown) => T[];
   keep?: (row: T) => boolean;
 }) {
   const query = useQuery({
-    queryKey: [listKey, path],
+    queryKey: [list, path],
     queryFn: async () => parse(await apiFetch(path)),
   });
   if (query.isLoading) return <TableSkeleton rows={6} columns={table.columns.length} />;
@@ -128,7 +128,7 @@ function QuotaDialog({ folder, onClose }: { folder: Folder; onClose: () => void 
   const [gib, setGib] = React.useState(String(folder.quota_bytes / GIB));
   const [until, setUntil] = React.useState("");
   const [reason, setReason] = React.useState("");
-  const latestUntil = new Date(Date.now() + 90 * 864e5).toISOString().slice(0, 10);
+  const latest = new Date(Date.now() + 90 * 864e5).toISOString().slice(0, 10);
   const save = useMutation({
     mutationFn: () =>
       apiFetch(`/storages/${folder.id}`, {
@@ -176,7 +176,7 @@ function QuotaDialog({ folder, onClose }: { folder: Folder; onClose: () => void 
             <Input
               id="quota-until"
               type="date"
-              max={latestUntil}
+              max={latest}
               value={until}
               onChange={(e) => setUntil(e.target.value)}
               required
@@ -275,7 +275,7 @@ export function StorageFoldersTab({ clusterId }: { clusterId: string | undefined
       cell: (row) =>
         row.start_time && row.end_time ? (
           <span className="whitespace-nowrap">
-            {formatDay(row.start_time)} – {formatDay(row.end_time)}
+            {day(row.start_time)} – {day(row.end_time)}
           </span>
         ) : (
           "—"
@@ -289,11 +289,9 @@ export function StorageFoldersTab({ clusterId }: { clusterId: string | undefined
       cell: (row) =>
         row.quota_bytes ? (
           <span className="flex items-center gap-1 whitespace-nowrap">
-            {formatBytes(row.quota_bytes)}
+            {bytes(row.quota_bytes)}
             {row.quota_until && new Date(row.quota_until) > new Date() ? (
-              <span className="text-xs text-muted-foreground">
-                until {formatDay(row.quota_until)}
-              </span>
+              <span className="text-xs text-muted-foreground">until {day(row.quota_until)}</span>
             ) : null}
             {canManage ? (
               <button type="button" aria-label="Edit quota" onClick={() => setEditing(row)}>
@@ -320,7 +318,7 @@ export function StorageFoldersTab({ clusterId }: { clusterId: string | undefined
             size="sm"
             value={row.used_bytes}
             max={row.quota_bytes}
-            label={formatBytes(row.used_bytes)}
+            label={bytes(row.used_bytes)}
             className="min-w-32"
           />
         ) : row.inherited ? (
@@ -332,7 +330,7 @@ export function StorageFoldersTab({ clusterId }: { clusterId: string | undefined
   return (
     <>
       <Listing
-        listKey="storages"
+        list="storages"
         path="/storages"
         parse={(data) => markInherited(zGetStoragesResponse.parse(data))}
         columns={columns}

@@ -122,7 +122,7 @@ func (s *Service) UpdateUserAgreementDraft(ctx context.Context, id string, in Us
 		if err := s.assertHasPrivilegeTx(ctx, tx, actorID, models.AgreementsManage); err != nil {
 			return err
 		}
-		if a, err = s.findUserAgreementDraftTx(ctx, tx, id); err != nil {
+		if a, err = s.draftTx(ctx, tx, id); err != nil {
 			return err
 		}
 		if err := in.validate(); err != nil {
@@ -146,7 +146,7 @@ func (s *Service) DeleteUserAgreementDraft(ctx context.Context, id, actorID stri
 		if err := s.assertHasPrivilegeTx(ctx, tx, actorID, models.AgreementsManage); err != nil {
 			return err
 		}
-		a, err := s.findUserAgreementDraftTx(ctx, tx, id)
+		a, err := s.draftTx(ctx, tx, id)
 		if err != nil {
 			return err
 		}
@@ -167,7 +167,7 @@ func (s *Service) PublishUserAgreement(ctx context.Context, id, actorID string) 
 		if err := s.assertHasPrivilegeTx(ctx, tx, actorID, models.AgreementsManage); err != nil {
 			return err
 		}
-		if a, err = s.findUserAgreementDraftTx(ctx, tx, id); err != nil {
+		if a, err = s.draftTx(ctx, tx, id); err != nil {
 			return err
 		}
 		now := nowUTC()
@@ -254,7 +254,7 @@ func (s *Service) ListUserAgreementPendingUsers(ctx context.Context, id string, 
 	return s.acceptances.ListPendingUsers(ctx, id, limit, offset)
 }
 
-func (s *Service) findUserAgreementDraftTx(ctx context.Context, tx *sql.Tx, id string) (*models.UserAgreement, error) {
+func (s *Service) draftTx(ctx context.Context, tx *sql.Tx, id string) (*models.UserAgreement, error) {
 	a, err := s.agreements.FindByIDTx(ctx, tx, id)
 	if err != nil {
 		return nil, fmt.Errorf("lookup user agreement: %w", err)

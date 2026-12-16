@@ -51,7 +51,7 @@ const font = (key: keyof typeof SIZE): React.CSSProperties => ({
   fontWeight: key === "label" ? 400 : 600,
 });
 
-type View = { scale: number; x: number; y: number };
+type View = { k: number; x: number; y: number };
 
 // A pointer must move this far before a press becomes a pan.
 const DRAG_THRESHOLD_PX = 3;
@@ -65,9 +65,9 @@ const MAX_FIT_SCALE = 1.5;
 // Fills the canvas height and starts at the left; the rest pans into view.
 function fitView(layout: Layout, el: SVGSVGElement): View {
   const { clientWidth: w, clientHeight: h } = el;
-  const scale = Math.min(MAX_FIT_SCALE, (h - 8) / layout.height);
-  const x = scale * layout.width > w - 8 ? 4 : (w - scale * layout.width) / 2;
-  return { scale, x, y: (h - scale * layout.height) / 2 };
+  const k = Math.min(MAX_FIT_SCALE, (h - 8) / layout.height);
+  const x = k * layout.width > w - 8 ? 4 : (w - k * layout.width) / 2;
+  return { k, x, y: (h - k * layout.height) / 2 };
 }
 
 const groupOf = (n: LaidNode) => entityOf(n.kind === "end" ? n.from : n.id);
@@ -97,7 +97,7 @@ export function EventGraphCanvas({
   onClear: () => void;
 }) {
   const svg = React.useRef<SVGSVGElement>(null);
-  const [view, setView] = React.useState<View>({ scale: 1, x: 0, y: 0 });
+  const [view, setView] = React.useState<View>({ k: 1, x: 0, y: 0 });
   const drag = React.useRef<{ x: number; y: number; moved: boolean } | null>(null);
 
   // Pans stop where the content's edge meets the canvas margin; content that fits stays centred.
@@ -108,9 +108,9 @@ export function EventGraphCanvas({
       const axis = (at: number, content: number, size: number) =>
         content + 8 <= size ? (size - content) / 2 : Math.min(4, Math.max(size - 4 - content, at));
       setView((v) => ({
-        scale: v.scale,
-        x: axis(v.x + dx, v.scale * layout.width, el.clientWidth),
-        y: axis(v.y + dy, v.scale * layout.height, el.clientHeight),
+        k: v.k,
+        x: axis(v.x + dx, v.k * layout.width, el.clientWidth),
+        y: axis(v.y + dy, v.k * layout.height, el.clientHeight),
       }));
     },
     [layout],
@@ -193,7 +193,7 @@ export function EventGraphCanvas({
           </marker>
         ))}
       </defs>
-      <g transform={`translate(${view.x},${view.y}) scale(${view.scale})`}>
+      <g transform={`translate(${view.x},${view.y}) scale(${view.k})`}>
         {layout.groups.map((g) => (
           <g key={g.id} className={dim(litGroups, g.label)}>
             <rect
@@ -207,7 +207,7 @@ export function EventGraphCanvas({
             <text
               x={g.x + 12}
               y={g.y + 21}
-              visibility={view.scale < ZOOMED_OUT ? "hidden" : undefined}
+              visibility={view.k < ZOOMED_OUT ? "hidden" : undefined}
               style={{ ...font("group"), fill: tint(hue(g.label), 85) }}
             >
               {g.label}
@@ -239,19 +239,19 @@ export function EventGraphCanvas({
             <EdgeLabel key={`${e.id}:label`} edge={e} className={dim(lit.edges, e.id)} />
           ) : null,
         )}
-        {view.scale < ZOOMED_OUT
+        {view.k < ZOOMED_OUT
           ? // Zoomed out, block names keep a readable on-screen size above their blocks.
             layout.groups.map((g) => (
               <text
                 key={`${g.id}:title`}
                 x={g.x}
-                y={g.y - 4 / view.scale}
+                y={g.y - 4 / view.k}
                 className={cn("pointer-events-none stroke-background", dim(litGroups, g.label))}
                 style={{
                   ...font("group"),
                   fill: tint(hue(g.label), 85),
-                  fontSize: 12 / view.scale,
-                  strokeWidth: 4 / view.scale,
+                  fontSize: 12 / view.k,
+                  strokeWidth: 4 / view.k,
                   paintOrder: "stroke",
                 }}
               >

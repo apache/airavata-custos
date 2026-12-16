@@ -30,53 +30,53 @@ import (
 // quota of the SU amount granted to the membership. The referenced
 // membership and resource must exist, and the (membership, resource) pair
 // must not already have a quota.
-func (s *Service) CreateComputeAllocationMembershipResourceQuota(ctx context.Context, quota *models.ComputeAllocationMembershipResourceQuota) (*models.ComputeAllocationMembershipResourceQuota, error) {
-	if quota == nil {
+func (s *Service) CreateComputeAllocationMembershipResourceQuota(ctx context.Context, o *models.ComputeAllocationMembershipResourceQuota) (*models.ComputeAllocationMembershipResourceQuota, error) {
+	if o == nil {
 		return nil, fmt.Errorf("%w: membership resource quota is nil", ErrInvalidInput)
 	}
-	if quota.ComputeAllocationMembershipID == "" {
+	if o.ComputeAllocationMembershipID == "" {
 		return nil, fmt.Errorf("%w: compute_allocation_membership_id is required", ErrInvalidInput)
 	}
-	if quota.ComputeClusterResourceID == "" {
+	if o.ComputeClusterResourceID == "" {
 		return nil, fmt.Errorf("%w: compute_cluster_resource_id is required", ErrInvalidInput)
 	}
-	if quota.SUAmount < 0 {
+	if o.SUAmount < 0 {
 		return nil, fmt.Errorf("%w: su_amount must be non-negative", ErrInvalidInput)
 	}
 
-	if m, err := s.allocMemberships.FindByID(ctx, quota.ComputeAllocationMembershipID); err != nil {
+	if m, err := s.allocMemberships.FindByID(ctx, o.ComputeAllocationMembershipID); err != nil {
 		return nil, fmt.Errorf("lookup compute allocation membership: %w", err)
 	} else if m == nil {
 		return nil, fmt.Errorf("%w: compute allocation membership %q not found",
-			ErrInvalidInput, quota.ComputeAllocationMembershipID)
+			ErrInvalidInput, o.ComputeAllocationMembershipID)
 	}
-	if r, err := s.resources.FindByID(ctx, quota.ComputeClusterResourceID); err != nil {
+	if r, err := s.resources.FindByID(ctx, o.ComputeClusterResourceID); err != nil {
 		return nil, fmt.Errorf("lookup compute cluster resource: %w", err)
 	} else if r == nil {
 		return nil, fmt.Errorf("%w: compute cluster resource %q not found",
-			ErrInvalidInput, quota.ComputeClusterResourceID)
+			ErrInvalidInput, o.ComputeClusterResourceID)
 	}
 
-	if existing, err := s.membershipQuotas.FindByPair(ctx, quota.ComputeAllocationMembershipID, quota.ComputeClusterResourceID); err != nil {
+	if existing, err := s.membershipQuotas.FindByPair(ctx, o.ComputeAllocationMembershipID, o.ComputeClusterResourceID); err != nil {
 		return nil, fmt.Errorf("lookup membership resource quota: %w", err)
 	} else if existing != nil {
 		return nil, fmt.Errorf("%w: quota already exists for membership %q resource %q",
-			ErrAlreadyExists, quota.ComputeAllocationMembershipID, quota.ComputeClusterResourceID)
+			ErrAlreadyExists, o.ComputeAllocationMembershipID, o.ComputeClusterResourceID)
 	}
 
-	if quota.ID == "" {
-		quota.ID = newID()
+	if o.ID == "" {
+		o.ID = newID()
 	}
 
 	if err := s.inTx(ctx, func(tx *sql.Tx) error {
-		if err := s.membershipQuotas.Create(ctx, tx, quota); err != nil {
+		if err := s.membershipQuotas.Create(ctx, tx, o); err != nil {
 			return err
 		}
-		return s.eventBus.Publish(ctx, tx, events.ComputeAllocationMembershipResourceQuotaCreateEvent, quota)
+		return s.eventBus.Publish(ctx, tx, events.ComputeAllocationMembershipResourceQuotaCreateEvent, o)
 	}); err != nil {
 		return nil, fmt.Errorf("create membership resource quota: %w", err)
 	}
-	return quota, nil
+	return o, nil
 }
 
 // GetComputeAllocationMembershipResourceQuotaByPair retrieves the quota
@@ -88,14 +88,14 @@ func (s *Service) GetComputeAllocationMembershipResourceQuotaByPair(ctx context.
 	if resourceID == "" {
 		return nil, fmt.Errorf("%w: compute_cluster_resource_id is required", ErrInvalidInput)
 	}
-	quota, err := s.membershipQuotas.FindByPair(ctx, membershipID, resourceID)
+	o, err := s.membershipQuotas.FindByPair(ctx, membershipID, resourceID)
 	if err != nil {
 		return nil, fmt.Errorf("get membership resource quota by pair: %w", err)
 	}
-	if quota == nil {
+	if o == nil {
 		return nil, ErrNotFound
 	}
-	return quota, nil
+	return o, nil
 }
 
 // ListQuotasForComputeAllocationMembership returns every resource quota recorded
@@ -112,29 +112,29 @@ func (s *Service) ListQuotasForComputeAllocationMembership(ctx context.Context, 
 }
 
 // UpdateComputeAllocationMembershipResourceQuota replaces the SU amount of
-// the quota on the (membership, resource) pair of quota.
-func (s *Service) UpdateComputeAllocationMembershipResourceQuota(ctx context.Context, quota *models.ComputeAllocationMembershipResourceQuota) (*models.ComputeAllocationMembershipResourceQuota, error) {
-	if quota == nil {
+// the quota on the (membership, resource) pair of o.
+func (s *Service) UpdateComputeAllocationMembershipResourceQuota(ctx context.Context, o *models.ComputeAllocationMembershipResourceQuota) (*models.ComputeAllocationMembershipResourceQuota, error) {
+	if o == nil {
 		return nil, fmt.Errorf("%w: membership resource quota is nil", ErrInvalidInput)
 	}
-	if quota.SUAmount < 0 {
+	if o.SUAmount < 0 {
 		return nil, fmt.Errorf("%w: su_amount must be non-negative", ErrInvalidInput)
 	}
-	existing, err := s.GetComputeAllocationMembershipResourceQuotaByPair(ctx, quota.ComputeAllocationMembershipID, quota.ComputeClusterResourceID)
+	existing, err := s.GetComputeAllocationMembershipResourceQuotaByPair(ctx, o.ComputeAllocationMembershipID, o.ComputeClusterResourceID)
 	if err != nil {
 		return nil, err
 	}
-	quota.ID = existing.ID
+	o.ID = existing.ID
 
 	if err := s.inTx(ctx, func(tx *sql.Tx) error {
-		if err := s.membershipQuotas.Update(ctx, tx, quota); err != nil {
+		if err := s.membershipQuotas.Update(ctx, tx, o); err != nil {
 			return err
 		}
-		return s.eventBus.Publish(ctx, tx, events.ComputeAllocationMembershipResourceQuotaUpdateEvent, quota)
+		return s.eventBus.Publish(ctx, tx, events.ComputeAllocationMembershipResourceQuotaUpdateEvent, o)
 	}); err != nil {
 		return nil, fmt.Errorf("update membership resource quota: %w", err)
 	}
-	return quota, nil
+	return o, nil
 }
 
 // DeleteComputeAllocationMembershipResourceQuota removes the quota on the

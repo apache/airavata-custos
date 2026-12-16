@@ -144,7 +144,7 @@ func (s *Service) ListComputeClusterUsersByApproval(ctx context.Context, status 
 func (s *Service) ApproveComputeClusterUser(ctx context.Context, id, reviewerID string) (*models.ComputeClusterUser, error) {
 	var cu *models.ComputeClusterUser
 	if err := s.inTx(ctx, func(tx *sql.Tx) (err error) {
-		if cu, err = s.findClusterUserForReviewTx(ctx, tx, id, reviewerID); err != nil {
+		if cu, err = s.clusterUserForReviewTx(ctx, tx, id, reviewerID); err != nil {
 			return err
 		}
 		// Only a denied or pending cluster account can be approved
@@ -184,7 +184,7 @@ func (s *Service) DenyComputeClusterUser(ctx context.Context, id, reviewerID, no
 	}
 	var cu *models.ComputeClusterUser
 	if err := s.inTx(ctx, func(tx *sql.Tx) (err error) {
-		if cu, err = s.findClusterUserForReviewTx(ctx, tx, id, reviewerID); err != nil {
+		if cu, err = s.clusterUserForReviewTx(ctx, tx, id, reviewerID); err != nil {
 			return err
 		}
 		switch cu.ApprovalStatus {
@@ -217,7 +217,7 @@ func (s *Service) DenyComputeClusterUser(ctx context.Context, id, reviewerID, no
 	return cu, nil
 }
 
-func (s *Service) findClusterUserForReviewTx(ctx context.Context, tx *sql.Tx, id, reviewerID string) (*models.ComputeClusterUser, error) {
+func (s *Service) clusterUserForReviewTx(ctx context.Context, tx *sql.Tx, id, reviewerID string) (*models.ComputeClusterUser, error) {
 	if id == "" {
 		return nil, fmt.Errorf("%w: compute cluster user id is required", ErrInvalidInput)
 	}

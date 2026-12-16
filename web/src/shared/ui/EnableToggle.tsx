@@ -78,8 +78,8 @@ export function EnableToggle({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const nextEnabled = !enabled;
-  const actionLabel = nextEnabled ? "Enable" : "Disable";
+  const next = !enabled;
+  const actionLabel = next ? "Enable" : "Disable";
   const actionLabelWithKind = `${actionLabel} ${resource.kind}`;
   const stateLabel = enabled ? "Enabled" : "Disabled";
 
@@ -87,8 +87,8 @@ export function EnableToggle({
     setError(null);
     setSubmitting(true);
     try {
-      await onConfirm(nextEnabled);
-      toast.success(`${resource.label} ${nextEnabled ? "enabled" : "disabled"}`);
+      await onConfirm(next);
+      toast.success(`${resource.label} ${next ? "enabled" : "disabled"}`);
       setOpen(false);
     } catch (err) {
       // Surface the underlying message but never the full Error object — the
@@ -154,7 +154,7 @@ export function EnableToggle({
               {actionLabel} {resource.label}?
             </DialogTitle>
             <DialogDescription>
-              {nextEnabled
+              {next
                 ? `Re-enabling will allow new allocations to target ${resource.label}.`
                 : `Disabling hides ${resource.label} from new allocation flows. Existing allocations and in-flight jobs continue.`}
             </DialogDescription>

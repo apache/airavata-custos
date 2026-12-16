@@ -25,7 +25,7 @@ import (
 
 // ComputeAllocationMembershipResourceQuotaHandler handles lifecycle
 // events for membership resource quotas with a typed payload.
-type ComputeAllocationMembershipResourceQuotaHandler func(ctx context.Context, quota models.ComputeAllocationMembershipResourceQuota) error
+type ComputeAllocationMembershipResourceQuotaHandler func(ctx context.Context, o models.ComputeAllocationMembershipResourceQuota) error
 
 // SubscribeComputeAllocationMembershipResourceQuotaCreated registers a
 // typed handler invoked whenever a
