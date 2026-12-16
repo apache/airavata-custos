@@ -228,8 +228,10 @@ func unhandledModifyTags(body map[string]any) []string {
 // DNs are added, DNs missing from the packet are removed. AMIE's
 // request_user_modify with ActionType=replace is the authoritative source.
 func (h *RequestUserModifyHandler) syncDNs(ctx context.Context, tx *sql.Tx, packet *model.Packet, eventID string, body map[string]any, userID string) error {
+	// An absent DnList, or one with no string DN, leaves DNs alone; an empty one clears them.
+	raw, ok := body["DnList"].([]any)
 	incoming := getDNList(body)
-	if incoming == nil {
+	if !ok || (len(incoming) == 0 && len(raw) > 0) {
 		return nil
 	}
 	desired := make(map[string]struct{}, len(incoming))
