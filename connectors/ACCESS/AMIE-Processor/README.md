@@ -116,7 +116,8 @@ on the renewal. Only mappings active now count toward the allocation's SUs:
 | `extension` | set the end date of the current mapping                                                                |
 | any other   | add the SUs to the current mapping, never below 0, else create it with the packet's dates              |
 
-A renewal also moves the end of the allocation's active memberships out to its end. A created mapping without packet
+A renewal, or an extension that moves a mapping, also moves the allocation's active memberships to end with it.
+A created mapping without packet
 dates takes the allocation's current period. A renewal needs `StartDate` and `EndDate`, and an extension `EndDate`. A
 renewal starting within a resource's previous period fails and is retried, as a resource's periods must not overlap.
 Each mapping change leaves a diff, typed by the packet. A packet with no resource in the catalog fails and is

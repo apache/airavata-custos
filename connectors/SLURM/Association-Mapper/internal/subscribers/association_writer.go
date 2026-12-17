@@ -43,7 +43,7 @@ func suCap(sus int64) []client.TRES {
 // and reject the user's jobs. The account's provision event writes these.
 var errNotProvisioned = errors.New("cluster account not provisioned yet")
 
-// errConflict means the cluster holds associations or limits set outside Custos.
+// errConflict means the cluster holds associations set outside Custos.
 // The flow writes and removes nothing until an admin resolves them on the cluster and retries it.
 var errConflict = fmt.Errorf("%w: conflict with what was set outside Custos", events.ErrPermanent)
 

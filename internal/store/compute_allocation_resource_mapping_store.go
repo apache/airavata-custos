@@ -59,13 +59,13 @@ func (s *pgComputeAllocationResourceMappingStore) FindByAllocation(ctx context.C
 	return mappings, err
 }
 
-func (s *pgComputeAllocationResourceMappingStore) FindByAllocationTx(ctx context.Context, tx *sql.Tx, allocationID string) ([]models.ComputeAllocationResourceMapping, error) {
+func (s *pgComputeAllocationResourceMappingStore) FindByAllocationTx(ctx context.Context, tx *sql.Tx, allocationID string, lock RowLock) ([]models.ComputeAllocationResourceMapping, error) {
 	var mappings []models.ComputeAllocationResourceMapping
 	err := (&sqlx.Tx{Tx: tx, Mapper: s.db.Mapper}).SelectContext(ctx, &mappings,
 		`SELECT `+computeAllocationResourceMappingColumns+`
 		 FROM compute_allocation_resource_mappings
 		 WHERE compute_allocation_id = $1
-		 ORDER BY compute_cluster_resource_id, start_time FOR UPDATE`, allocationID)
+		 ORDER BY compute_cluster_resource_id, start_time `+string(lock), allocationID)
 	return mappings, err
 }
 

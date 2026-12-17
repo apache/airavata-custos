@@ -30,8 +30,9 @@ export type AllocationDetailHeaderProps = {
 
 function isExpired(endTime: string | null, now = new Date()): boolean {
   if (!endTime) return false;
-  const t = new Date(endTime).getTime();
-  return Number.isFinite(t) && t < now.getTime();
+  // A period runs through its end date.
+  const t = new Date(endTime).getTime() + 86_400_000;
+  return Number.isFinite(t) && t <= now.getTime();
 }
 
 export function AllocationDetailHeader({ allocation, memberCount }: AllocationDetailHeaderProps) {

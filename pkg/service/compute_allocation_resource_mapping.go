@@ -21,7 +21,6 @@ import (
 	"cmp"
 	"context"
 	"database/sql"
-	"errors"
 	"fmt"
 	"time"
 
@@ -59,7 +58,8 @@ func (s *Service) AttachResourceToAllocationTx(ctx context.Context, tx *sql.Tx, 
 		return nil, err
 	}
 
-	if alloc, err := s.allocs.FindByIDTx(ctx, tx, allocationID, store.NoLock); err != nil {
+	// The lock serializes attaches, as the overlap check locks no row on a first attach.
+	if alloc, err := s.allocs.FindByIDTx(ctx, tx, allocationID, store.NoKeyUpdateLock); err != nil {
 		return nil, fmt.Errorf("lookup compute allocation: %w", err)
 	} else if alloc == nil {
 		return nil, fmt.Errorf("%w: compute allocation %q not found", ErrInvalidInput, allocationID)
@@ -266,13 +266,27 @@ func (s *Service) SetAllocationResources(ctx context.Context, allocationID strin
 			return err
 		}
 	}
+	now := time.Now()
 	for id := range dropped {
-		// A detach removes one mapping, so it repeats until the resource has none.
-		for err = nil; err == nil; {
-			err = s.DetachResourceFromAllocation(ctx, allocationID, id)
-		}
-		if !errors.Is(err, ErrNotFound) {
-			return err
+		if err := s.inTx(ctx, func(tx *sql.Tx) error {
+			mappings, err := s.resourceMappings.FindByPairTx(ctx, tx, allocationID, id)
+			if err != nil {
+				return err
+			}
+			for _, m := range mappings {
+				if !now.Before(m.EndTime.AddDate(0, 0, 1)) {
+					continue // Ended periods stay.
+				}
+				if err := s.resourceMappings.DeleteByID(ctx, tx, m.ID); err != nil {
+					return err
+				}
+				if err := s.eventBus.Publish(ctx, tx, events.ComputeAllocationResourceMappingDeleteEvent, &m); err != nil {
+					return err
+				}
+			}
+			return nil
+		}); err != nil {
+			return fmt.Errorf("detach resource from allocation: %w", err)
 		}
 	}
 	for id := range want {
@@ -289,7 +303,7 @@ func (s *Service) setActiveSUsTx(ctx context.Context, tx *sql.Tx, allocationID s
 	if target < 0 {
 		return fmt.Errorf("%w: su_amount must be non-negative", ErrInvalidInput)
 	}
-	mappings, err := s.resourceMappings.FindByAllocationTx(ctx, tx, allocationID)
+	mappings, err := s.resourceMappings.FindByAllocationTx(ctx, tx, allocationID, store.UpdateLock)
 	if err != nil {
 		return fmt.Errorf("lookup mappings: %w", err)
 	}

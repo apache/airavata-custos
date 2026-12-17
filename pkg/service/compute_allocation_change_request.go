@@ -227,8 +227,11 @@ func (s *Service) UpdateComputeAllocationChangeRequest(ctx context.Context, req 
 			return ErrNotFound
 		}
 		target := int64(math.Round(req.RequestedSUAmount))
-		if err := s.setActiveSUsTx(ctx, tx, alloc.ID, target, allocationDiffChangeRequestApproved); err != nil {
-			return fmt.Errorf("apply approved change request: %w", err)
+		// An unchanged amount needs no active mapping, so a status change also applies between periods.
+		if target != alloc.SUAmount {
+			if err := s.setActiveSUsTx(ctx, tx, alloc.ID, target, allocationDiffChangeRequestApproved); err != nil {
+				return fmt.Errorf("apply approved change request: %w", err)
+			}
 		}
 		alloc.SUAmount, alloc.Status = target, diffStatus
 		return s.UpdateComputeAllocationTx(ctx, tx, alloc)

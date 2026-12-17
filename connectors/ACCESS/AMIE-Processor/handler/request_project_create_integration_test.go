@@ -25,6 +25,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/apache/airavata-custos/connectors/ACCESS/AMIE-Processor/model"
 	"github.com/apache/airavata-custos/internal/tracing/tracingtest"
@@ -36,9 +37,10 @@ import (
 // baseRPCBody returns a fully populated request_project_create body with
 // every required field present.
 func baseRPCBody() map[string]any {
+	now := time.Now().UTC()
 	return map[string]any{
 		"AllocationType":        "new",
-		"EndDate":               "2027-01-01",
+		"EndDate":               now.AddDate(1, 0, 0).Format(time.DateOnly),
 		"GrantNumber":           "TG-BL-001",
 		"ProjectTitle":          "Baseline project",
 		"PfosNumber":            "PFOS-1",
@@ -46,7 +48,7 @@ func baseRPCBody() map[string]any {
 		"PiLastName":            "First",
 		"PiOrganization":        "Baseline Org",
 		"PiOrgCode":             "BASELINE",
-		"StartDate":             "2026-01-01",
+		"StartDate":             now.AddDate(0, 0, -1).Format(time.DateOnly),
 		"ResourceList":          []any{"compute.access-ci.org"},
 		"RecordID":              "rec-bl-001",
 		"ServiceUnitsAllocated": "1000",

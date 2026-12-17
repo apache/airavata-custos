@@ -49,7 +49,6 @@ must name the allocation it charges.
 A membership write checks the member's associations first. A partition association, which Custos does
 not write, is a conflict: the event fails, changes nothing, and names what it found in the audit row. Resolve a
 conflict on the cluster, then retry the failed event. A removal checks nothing and also removes partition associations.
-A mapping deletion fails the same way when the account's SU cap differs from the mappings.
 
 An association needs the member's cluster account on the cluster. The membership event writes it only if the account is
 already provisioned, such as by the COmanage Identity-Provisioner. Otherwise the provision event does. An account never

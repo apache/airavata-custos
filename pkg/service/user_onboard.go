@@ -291,7 +291,7 @@ func (s *Service) OnboardUser(ctx context.Context, in OnboardUserInput) (*models
 				UserID:              created.ID,
 				MembershipStatus:    models.ComputeAllocationMembershipActive,
 			}
-			if err := s.defaultMembershipPeriod(ctx, membership); err != nil {
+			if err := s.defaultMembershipPeriod(ctx, tx, membership); err != nil {
 				return err
 			}
 			if err := s.allocMemberships.Create(ctx, tx, membership); err != nil {

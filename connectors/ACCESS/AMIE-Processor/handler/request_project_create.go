@@ -344,12 +344,17 @@ func (h *RequestProjectCreateHandler) ensureResourceMappings(ctx context.Context
 		if _, err := h.svc.UpdateAllocationResourceMappingTx(ctx, tx, current, &next, allocationType); err != nil {
 			return fmt.Errorf("change resource %q: %w", resource.Name, err)
 		}
+		if allocationType == "EXTENSION" {
+			if err := h.extendMemberships(ctx, tx, allocation, end); err != nil {
+				return fmt.Errorf("extend memberships: %w", err)
+			}
+		}
 	}
 	return nil
 }
 
-// extendMemberships moves the allocation's active, dated memberships to end at a renewal's end, so members keep access
-// through it.
+// extendMemberships moves the allocation's active, dated memberships to end at a renewal's or extension's end, so
+// members keep access through it.
 func (h *RequestProjectCreateHandler) extendMemberships(ctx context.Context, tx *sql.Tx, allocation *models.ComputeAllocation, end time.Time) error {
 	memberships, err := h.svc.ListComputeAllocationMembershipsForAllocation(ctx, allocation.ID)
 	if err != nil {

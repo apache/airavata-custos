@@ -73,7 +73,7 @@ func (s *Service) CreateComputeAllocationMembershipTx(ctx context.Context, tx *s
 	if m.MembershipStatus == "" {
 		m.MembershipStatus = models.ComputeAllocationMembershipActive
 	}
-	if err := s.defaultMembershipPeriod(ctx, m); err != nil {
+	if err := s.defaultMembershipPeriod(ctx, tx, m); err != nil {
 		return nil, err
 	}
 
@@ -93,14 +93,14 @@ func (s *Service) CreateComputeAllocationMembershipTx(ctx context.Context, tx *s
 
 // defaultMembershipPeriod starts an unstarted membership now and ends an unended one with the allocation's last mapping,
 // upcoming ones included. Without mappings the end stays unset, which never expires.
-func (s *Service) defaultMembershipPeriod(ctx context.Context, m *models.ComputeAllocationMembership) error {
+func (s *Service) defaultMembershipPeriod(ctx context.Context, tx *sql.Tx, m *models.ComputeAllocationMembership) error {
 	if m.StartTime.IsZero() {
 		m.StartTime = nowUTC()
 	}
 	if !m.EndTime.IsZero() {
 		return nil
 	}
-	mappings, err := s.resourceMappings.FindByAllocation(ctx, m.ComputeAllocationID)
+	mappings, err := s.resourceMappings.FindByAllocationTx(ctx, tx, m.ComputeAllocationID, store.NoLock)
 	if err != nil {
 		return fmt.Errorf("lookup mappings: %w", err)
 	}

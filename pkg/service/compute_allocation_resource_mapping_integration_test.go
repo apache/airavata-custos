@@ -23,6 +23,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 	"testing"
 	"time"
 
@@ -31,7 +32,8 @@ import (
 	"github.com/apache/airavata-custos/pkg/models"
 )
 
-// Make sure setting resources attaches the new ones, detaches the dropped ones, and refuses another cluster's resource.
+// Make sure setting resources attaches the new ones, detaches the dropped ones but keeps their ended periods, and refuses
+// another cluster's resource.
 func TestSetAllocationResources_ReplacesTheSet(t *testing.T) {
 	database := setupTestDB(t)
 	svc := newTestService(database)
@@ -50,6 +52,10 @@ func TestSetAllocationResources_ReplacesTheSet(t *testing.T) {
 	}
 	a, b, c, foreign := resource(clusterID), resource(clusterID), resource(clusterID), resource(otherCluster)
 	start, end := time.Now(), time.Now().AddDate(1, 0, 0)
+	ended, err := svc.AttachResourceToAllocation(ctx(), allocID, a, 10, start.AddDate(0, 0, -30), start.AddDate(0, 0, -10))
+	if err != nil {
+		t.Fatalf("attach ended period: %v", err)
+	}
 
 	if err := svc.SetAllocationResources(ctx(), allocID, []string{a, b}, nil, start, end); err != nil {
 		t.Fatalf("first set: %v", err)
@@ -70,6 +76,13 @@ func TestSetAllocationResources_ReplacesTheSet(t *testing.T) {
 	}
 	if len(got) != 2 || !got[b] || !got[c] {
 		t.Errorf("attached: got %v, want %s and %s", got, b, c)
+	}
+	mappings, err := svc.ListResourceMappingsForAllocation(ctx(), allocID)
+	if err != nil {
+		t.Fatalf("list mappings: %v", err)
+	}
+	if !slices.ContainsFunc(mappings, func(m models.ComputeAllocationResourceMapping) bool { return m.ID == ended.ID }) {
+		t.Errorf("ended period %s of the dropped resource was deleted", ended.ID)
 	}
 }
 
