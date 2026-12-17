@@ -159,6 +159,56 @@ func TestDataAccountCreate_HappyPath(t *testing.T) {
 	}
 }
 
+// TestDataAccountCreate_GlobalIDFallback asserts that an unknown or merged
+// PersonID falls back to GlobalID and persists DNs on the identity's owner.
+func TestDataAccountCreate_GlobalIDFallback(t *testing.T) {
+	for _, merged := range []bool{false, true} {
+		database := setupTestDB(t)
+
+		userID := seedUserWithIdentity(t, database, "bl-user-001")
+		body := baseDataAccountCreateBody()
+		if merged {
+			body["PersonID"] = seedMergedUser(t, database, userID)
+		}
+		pkt := insertPacket(t, database, "data_account_create", body)
+
+		h := newDataAccountCreateHandlerForTest(database, &fakeAmieClient{})
+
+		if err := runHandlerInTx(t, database, func(ctx context.Context, tx *sql.Tx) error {
+			return h.Handle(ctx, tx, map[string]any{"type": pkt.Type, "body": body}, pkt, "")
+		}); err != nil {
+			t.Fatalf("merged=%v: Handle returned error: %v", merged, err)
+		}
+
+		if got, want := countDNsForUser(t, database, userID), 3; got != want {
+			t.Errorf("merged=%v: amie_user_dns for identity owner: got %d, want %d", merged, got, want)
+		}
+	}
+}
+
+// seedMergedUser creates a MERGED user in the survivor's organization.
+func seedMergedUser(t *testing.T, database *sqlx.DB, survivorID string) string {
+	t.Helper()
+	svc := newTestCoreService(database)
+	survivor, err := svc.GetUser(context.Background(), survivorID)
+	if err != nil {
+		t.Fatalf("get survivor: %v", err)
+	}
+	retired, err := svc.CreateUser(context.Background(), &models.User{
+		OrganizationID: survivor.OrganizationID,
+		FirstName:      "User",
+		LastName:       "Retired",
+		Email:          "user.retired@baseline.example.edu",
+	})
+	if err != nil {
+		t.Fatalf("seed retired user: %v", err)
+	}
+	if _, err := database.Exec(`UPDATE users SET status = $1 WHERE id = $2`, string(models.UserMerged), retired.ID); err != nil {
+		t.Fatalf("mark user merged: %v", err)
+	}
+	return retired.ID
+}
+
 // TestDataAccountCreate_MergedPersonID asserts that a PersonID naming a
 // merged (retired) user is skipped, so no DNs land on the retired account.
 func TestDataAccountCreate_MergedPersonID(t *testing.T) {
