@@ -70,6 +70,9 @@ func TestListJobsFiltersEachUser(t *testing.T) {
 		if got := r.URL.Query()["users"]; !slices.Equal(got, []string{"alice", "bob"}) {
 			t.Fatalf("users = %q", got)
 		}
+		if got := r.URL.Query().Get("skip_steps"); got != "true" {
+			t.Fatalf("skip_steps = %q", got)
+		}
 		_, _ = w.Write([]byte(`{"jobs":[]}`))
 	}))
 	defer srv.Close()
