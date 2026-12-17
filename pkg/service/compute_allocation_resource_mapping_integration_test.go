@@ -20,6 +20,7 @@
 package service
 
 import (
+	"database/sql"
 	"errors"
 	"fmt"
 	"testing"
@@ -69,5 +70,37 @@ func TestSetAllocationResources_ReplacesTheSet(t *testing.T) {
 	}
 	if len(got) != 2 || !got[b] || !got[c] {
 		t.Errorf("attached: got %v, want %s and %s", got, b, c)
+	}
+}
+
+// Make sure an update that moves a period into the pair's next period is refused.
+func TestUpdateAllocationResourceMappingTx_RefusesOverlap(t *testing.T) {
+	database := setupTestDB(t)
+	svc := newTestService(database)
+	pi := seedUser(t, database, fmt.Sprintf("overlap-%s@example.edu", uuid.NewString()))
+	clusterID, allocID := newClusterAllocation(t, svc, pi)
+	res, err := svc.CreateComputeClusterResource(ctx(), &models.ComputeClusterResource{
+		Name: "r-" + uuid.NewString()[:8], ResourceType: "slurm", ComputeClusterID: clusterID,
+	})
+	if err != nil {
+		t.Fatalf("create resource: %v", err)
+	}
+	day := time.Now().Truncate(24 * time.Hour)
+	first, err := svc.AttachResourceToAllocation(ctx(), allocID, res.ID, 10, day.AddDate(0, 0, -10), day.AddDate(0, 0, 10))
+	if err != nil {
+		t.Fatalf("attach first: %v", err)
+	}
+	if _, err := svc.AttachResourceToAllocation(ctx(), allocID, res.ID, 10, day.AddDate(0, 0, 11), day.AddDate(0, 0, 30)); err != nil {
+		t.Fatalf("attach second: %v", err)
+	}
+
+	err = svc.inTx(ctx(), func(tx *sql.Tx) error {
+		next := *first
+		next.EndTime = day.AddDate(0, 0, 20)
+		_, err := svc.UpdateAllocationResourceMappingTx(ctx(), tx, first, &next, mappingAdjustment)
+		return err
+	})
+	if !errors.Is(err, ErrInvalidInput) {
+		t.Errorf("overlapping update: got %v, want ErrInvalidInput", err)
 	}
 }

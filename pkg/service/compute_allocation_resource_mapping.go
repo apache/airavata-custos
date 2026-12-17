@@ -71,15 +71,8 @@ func (s *Service) AttachResourceToAllocationTx(ctx context.Context, tx *sql.Tx, 
 		return nil, fmt.Errorf("%w: compute cluster resource %q not found", ErrInvalidInput, resourceID)
 	}
 
-	existing, err := s.resourceMappings.FindByPairTx(ctx, tx, allocationID, resourceID)
-	if err != nil {
-		return nil, fmt.Errorf("lookup mappings: %w", err)
-	}
-	for _, m := range existing {
-		// Each period runs through its end date.
-		if m.StartTime.Before(end.AddDate(0, 0, 1)) && start.Before(m.EndTime.AddDate(0, 0, 1)) {
-			return nil, fmt.Errorf("%w: resource %q on allocation %q already has a period from %s to %s", ErrInvalidInput, resourceID, allocationID, m.StartTime, m.EndTime)
-		}
+	if err := s.checkMappingOverlapTx(ctx, tx, allocationID, resourceID, "", start, end); err != nil {
+		return nil, err
 	}
 
 	mapping := &models.ComputeAllocationResourceMapping{
@@ -114,6 +107,21 @@ func checkMappingPeriod(start, end time.Time) error {
 	return nil
 }
 
+// checkMappingOverlapTx rejects a period of the pair that overlaps any of its other mappings than exceptID.
+func (s *Service) checkMappingOverlapTx(ctx context.Context, tx *sql.Tx, allocationID, resourceID, exceptID string, start, end time.Time) error {
+	existing, err := s.resourceMappings.FindByPairTx(ctx, tx, allocationID, resourceID)
+	if err != nil {
+		return fmt.Errorf("lookup mappings: %w", err)
+	}
+	for _, m := range existing {
+		// Each period runs through its end date.
+		if m.ID != exceptID && m.StartTime.Before(end.AddDate(0, 0, 1)) && start.Before(m.EndTime.AddDate(0, 0, 1)) {
+			return fmt.Errorf("%w: resource %q on allocation %q already has a period from %s to %s", ErrInvalidInput, resourceID, allocationID, m.StartTime, m.EndTime)
+		}
+	}
+	return nil
+}
+
 // UpdateAllocationResourceMapping updates the su_amount recorded
 // against the current mapping of an (allocation, resource) pair.
 func (s *Service) UpdateAllocationResourceMapping(ctx context.Context, allocationID, resourceID string, suAmount int64) (mapping *models.ComputeAllocationResourceMapping, err error) {
@@ -142,6 +150,9 @@ func (s *Service) UpdateAllocationResourceMappingTx(ctx context.Context, tx *sql
 		return nil, fmt.Errorf("%w: su_amount must be non-negative", ErrInvalidInput)
 	}
 	if err := checkMappingPeriod(next.StartTime, next.EndTime); err != nil {
+		return nil, err
+	}
+	if err := s.checkMappingOverlapTx(ctx, tx, next.ComputeAllocationID, next.ComputeClusterResourceID, next.ID, next.StartTime, next.EndTime); err != nil {
 		return nil, err
 	}
 	if err := func() error {
