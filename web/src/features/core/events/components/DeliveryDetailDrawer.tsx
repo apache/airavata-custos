@@ -263,7 +263,7 @@ export function DeliveryDetailDrawer({
             </div>
           ) : null}
 
-          {delivery.conflict?.length ? (
+          {delivery.status === "FAILED" && delivery.conflict?.length ? (
             <section aria-label="Conflict" className="space-y-3">
               <p className="text-sm">
                 The endpoint changed since Custos last wrote it. Pick whose values win, or fix the

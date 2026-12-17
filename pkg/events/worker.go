@@ -24,6 +24,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -41,6 +42,7 @@ var (
 
 	ErrDeliveryNotFound  = errors.New("event delivery not found")
 	ErrDeliveryNotFailed = errors.New("event delivery has not failed")
+	ErrConflictChanged   = errors.New("event delivery conflict changed since it was shown")
 )
 
 // ConflictError pauses a delivery because the endpoint differs from Custos. It is permanent, so the delivery fails at once and keeps the diffs until an admin retries it.
@@ -54,21 +56,26 @@ func (e *ConflictError) Unwrap() error { return ErrPermanent }
 
 type conflictResolutionKey struct{}
 
-// TakeConflictResolution returns how an admin resolved this run's conflict, empty if none, and clears it: a run stops at
-// its first conflict, so the admin saw only that one.
-func TakeConflictResolution(ctx context.Context) models.ConflictResolution {
-	resolution, _ := ctx.Value(conflictResolutionKey{}).(*models.ConflictResolution)
-	if resolution == nil {
-		return ""
-	}
-	taken := *resolution
-	*resolution = ""
-	return taken
+type resolvedConflict struct {
+	resolution models.ConflictResolution
+	shown      models.ConflictDiffs
 }
 
-// WithConflictResolution marks ctx as a run whose conflict an admin resolved.
-func WithConflictResolution(ctx context.Context, resolution models.ConflictResolution) context.Context {
-	return context.WithValue(ctx, conflictResolutionKey{}, &resolution)
+// ConflictResolutionFor returns how an admin resolved the conflict they saw if it holds every one of diffs, and empty
+// otherwise, so a conflict the admin did not see pauses the delivery again.
+func ConflictResolutionFor(ctx context.Context, diffs models.ConflictDiffs) models.ConflictResolution {
+	resolved, _ := ctx.Value(conflictResolutionKey{}).(resolvedConflict)
+	for _, d := range diffs {
+		if !slices.Contains(resolved.shown, d) {
+			return ""
+		}
+	}
+	return resolved.resolution
+}
+
+// WithConflictResolution marks ctx as a run whose shown conflict an admin resolved.
+func WithConflictResolution(ctx context.Context, resolution models.ConflictResolution, shown models.ConflictDiffs) context.Context {
+	return context.WithValue(ctx, conflictResolutionKey{}, resolvedConflict{resolution, shown})
 }
 
 const (
@@ -202,7 +209,7 @@ func (b *Bus) deliver(ctx context.Context, row models.PendingDelivery) {
 	handlerCtx := context.WithoutCancel(ctx)
 	handlerCtx = tracing.ContextWithSpanContext(handlerCtx, row.Event.TraceID, row.Event.SpanID)
 	handlerCtx = audit.WithSource(handlerCtx, row.Event.Source)
-	handlerCtx = WithConflictResolution(handlerCtx, row.Resolution)
+	handlerCtx = WithConflictResolution(handlerCtx, row.Resolution, row.Conflict)
 	handlerCtx, cancel := context.WithTimeout(handlerCtx, handlerTimeout)
 	defer cancel()
 	handlerCtx, span := tracing.Start(handlerCtx, "bus.deliver:"+row.Event.EventType)
@@ -272,7 +279,7 @@ func (b *Bus) GetDelivery(ctx context.Context, id string) (*models.DeliveryHisto
 
 // RetryDelivery puts a failed delivery back to pending with the attempt count reset, so the worker delivers it again.
 // The audit row keeps who retried it and the attempts before the reset.
-func (b *Bus) RetryDelivery(ctx context.Context, id, actorID string, resolution models.ConflictResolution) error {
+func (b *Bus) RetryDelivery(ctx context.Context, id, actorID string, resolution models.ConflictResolution, shown models.ConflictDiffs) error {
 	row, err := b.store.FindDeliveryByID(ctx, id)
 	if err != nil {
 		return err
@@ -285,8 +292,11 @@ func (b *Bus) RetryDelivery(ctx context.Context, id, actorID string, resolution 
 	}
 	now := time.Now().UTC()
 	return db.TxFn(ctx, b.db, func(tx *sql.Tx) error {
-		if err := b.store.ResetDeliveryToPending(ctx, tx, id, now, resolution); errors.Is(err, sql.ErrNoRows) {
-			return ErrDeliveryNotFailed // Another retry got there first.
+		if err := b.store.ResetDeliveryToPending(ctx, tx, id, now, resolution, shown); errors.Is(err, sql.ErrNoRows) {
+			if resolution == "" {
+				return ErrDeliveryNotFailed // Another retry got there first.
+			}
+			return ErrConflictChanged // Another retry got there first, or the shown conflict changed.
 		} else if err != nil {
 			return err
 		}

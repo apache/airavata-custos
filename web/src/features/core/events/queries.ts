@@ -28,6 +28,7 @@ import {
   listSubscriptions,
   retryDelivery,
 } from "./api";
+import type { DeliveryDetail } from "./types";
 
 export const eventKeys = {
   all: ["events"] as const,
@@ -75,8 +76,15 @@ export function useSubscriptions() {
 export function useRetryDelivery() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, resolve }: { id: string; resolve?: ConflictResolution | undefined }) =>
-      retryDelivery(id, resolve),
+    mutationFn: ({
+      id,
+      resolve,
+      conflict,
+    }: {
+      id: string;
+      resolve?: ConflictResolution | undefined;
+      conflict?: DeliveryDetail["conflict"];
+    }) => retryDelivery(id, resolve, conflict),
     onSettled: () => client.invalidateQueries({ queryKey: eventKeys.all }),
   });
 }

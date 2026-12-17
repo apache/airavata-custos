@@ -154,9 +154,7 @@ func (a *AssociationSubscriber) restoreAssociationsForAllocation(ctx context.Con
 			slog.ErrorContext(ctx, "Failed to restore association for member",
 				"membership_id", member.ID, "allocation_id", allocation.ID, "error", err)
 			if conflict, ok := errors.AsType[*events.ConflictError](err); ok {
-				for _, d := range conflict.Diffs {
-					conflicts = append(conflicts, models.ConflictDiff{Property: member.LocalUsername + " " + d.Property, Custos: d.Custos, Endpoint: d.Endpoint})
-				}
+				conflicts = append(conflicts, conflict.Diffs...)
 				continue
 			}
 			failed++

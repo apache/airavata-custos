@@ -3814,6 +3814,16 @@ paths:
         in: query
         name: resolve
         type: string
+      - description: The conflict the admin saw; required with resolve
+        in: body
+        name: body
+        schema:
+          properties:
+            conflict:
+              items:
+                $ref: '#/definitions/ConflictDiff'
+              type: array
+          type: object
       produces:
       - application/json
       responses:
@@ -3834,7 +3844,7 @@ paths:
                 type: string
             type: object
         "409":
-          description: Delivery has not failed
+          description: Delivery has not failed, or its conflict changed
           schema:
             properties:
               error:

@@ -50,6 +50,11 @@ func assocProps(a client.Association) map[string]string {
 	return p
 }
 
+// conflictPrefix names the association before each conflicting property, so a resolution binds to the associations the admin saw.
+func conflictPrefix(a client.Association) string {
+	return strings.TrimSuffix(a.Cluster+"/"+a.Account+"/"+a.User, "/") + " "
+}
+
 // upsertAssociation writes assoc, after prepare if set, unless SLURM changed it since Custos last applied it, then records it as applied. An association Custos never applied, or missing from SLURM, has no conflict.
 func (a *AssociationSubscriber) upsertAssociation(ctx context.Context, assoc client.Association, sc limits.Scope, ownerID string, prepare func() error) error {
 	applied, err := a.limits.AppliedAssociation(ctx, assoc.Cluster, assoc.Account, assoc.User)
@@ -71,11 +76,11 @@ func (a *AssociationSubscriber) upsertAssociation(ctx context.Context, assoc cli
 		var diffs models.ConflictDiffs
 		for _, property := range slices.Sorted(maps.Keys(properties)) {
 			if live[property] != applied[property] && live[property] != want[property] {
-				diffs = append(diffs, models.ConflictDiff{Property: property, Custos: want[property], Endpoint: live[property]})
+				diffs = append(diffs, models.ConflictDiff{Property: conflictPrefix(assoc) + property, Custos: want[property], Endpoint: live[property]})
 			}
 		}
 		if len(diffs) > 0 {
-			switch events.TakeConflictResolution(ctx) {
+			switch events.ConflictResolutionFor(ctx, diffs) {
 			case models.CustosWins:
 			case models.EndpointWins:
 				if assoc, err = a.adoptEndpoint(ctx, assoc, current[i], sc, ownerID, diffs); err != nil {
@@ -99,7 +104,8 @@ func (a *AssociationSubscriber) upsertAssociation(ctx context.Context, assoc cli
 
 // adoptEndpoint copies SLURM's conflicting GrpTRES and QoS into the owner's limits and QoS grant, and into assoc. SU caps come from core, so a conflict on one stays paused until Custos wins.
 func (a *AssociationSubscriber) adoptEndpoint(ctx context.Context, assoc, live client.Association, sc limits.Scope, ownerID string, diffs models.ConflictDiffs) (client.Association, error) {
-	if slices.ContainsFunc(diffs, func(d models.ConflictDiff) bool { return strings.HasPrefix(d.Property, "GrpTRESMins ") }) {
+	prefix := conflictPrefix(assoc)
+	if slices.ContainsFunc(diffs, func(d models.ConflictDiff) bool { return strings.HasPrefix(d.Property, prefix+"GrpTRESMins ") }) {
 		return assoc, fmt.Errorf("only Custos can win an SU cap: %w", &events.ConflictError{Diffs: diffs})
 	}
 	stored, err := a.limits.Limits(ctx, sc, ownerID)
@@ -108,7 +114,7 @@ func (a *AssociationSubscriber) adoptEndpoint(ctx context.Context, assoc, live c
 	}
 	adoptsLimits := false
 	for _, d := range diffs {
-		switch limit, tres, _ := strings.Cut(d.Property, " "); limit {
+		switch limit, tres, _ := strings.Cut(strings.TrimPrefix(d.Property, prefix), " "); limit {
 		case "QoS":
 			assoc.QoS, assoc.DefaultQoS = live.QoS, ""
 			// The grant's first QoS is the default.

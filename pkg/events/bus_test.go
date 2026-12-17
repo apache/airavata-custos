@@ -266,13 +266,13 @@ func TestPermanentErrorFailsWithoutRetry(t *testing.T) {
 	}
 }
 
-// Make sure a conflict fails the delivery at once with its diffs, and a retry with a resolution clears them, hands the resolution to the next run, and audits it.
+// Make sure a conflict fails the delivery at once with its diffs, and a retry with a resolution for the conflict shown hands it and the diffs to the next run, audits it, and success clears the diffs.
 func TestConflictPausesDeliveryUntilResolved(t *testing.T) {
 	database := setupTestDB(t)
 	bus := newBus(t, database)
 	diff := models.ConflictDiff{Property: "quota", Custos: "10", Endpoint: "20"}
 	bus.SubscribeComputeClusterUserCreated(subscriberTest, func(ctx context.Context, _ models.ComputeClusterUser) error {
-		if TakeConflictResolution(ctx) == models.EndpointWins {
+		if ConflictResolutionFor(ctx, models.ConflictDiffs{diff}) == models.EndpointWins {
 			return nil
 		}
 		return fmt.Errorf("upsert: %w", &ConflictError{Diffs: models.ConflictDiffs{diff}})
@@ -286,7 +286,11 @@ func TestConflictPausesDeliveryUntilResolved(t *testing.T) {
 		t.Fatalf("expected 1 attempt with the diff, got %d attempts and %+v", failed.Attempts, failed.Conflict)
 	}
 
-	if err := bus.RetryDelivery(tracingtest.Context(), failed.ID, "admin-1", models.EndpointWins); err != nil {
+	stale := models.ConflictDiffs{{Property: "quota", Custos: "10", Endpoint: "15"}}
+	if err := bus.RetryDelivery(tracingtest.Context(), failed.ID, "admin-1", models.EndpointWins, stale); !errors.Is(err, ErrConflictChanged) {
+		t.Fatalf("retry with a stale conflict: got %v, want ErrConflictChanged", err)
+	}
+	if err := bus.RetryDelivery(tracingtest.Context(), failed.ID, "admin-1", models.EndpointWins, failed.Conflict); err != nil {
 		t.Fatalf("retry: %v", err)
 	}
 	bus.deliverDue(context.Background())

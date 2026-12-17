@@ -117,7 +117,7 @@ export function EventsPage() {
   async function handleRetry(resolve?: ConflictResolution) {
     if (!openId) return;
     try {
-      await retry.mutateAsync({ id: openId, resolve });
+      await retry.mutateAsync({ id: openId, resolve, conflict: detail.data?.conflict });
       toast.success("Retry started", { description: "The delivery will run again shortly." });
       setConfirmRetryOnOpen(false);
     } catch (err) {

@@ -160,7 +160,7 @@ func (s *pgEventDeliveryStore) CountDeliveriesBySubscriber(ctx context.Context, 
 func (s *pgEventDeliveryStore) MarkDeliverySucceeded(ctx context.Context, tx *sql.Tx, id string, attempts int, finishedAt time.Time) error {
 	_, err := tx.ExecContext(ctx,
 		`UPDATE event_deliveries
-		 SET status = $1, attempts = $2, finished_at = $3
+		 SET status = $1, attempts = $2, finished_at = $3, conflict = NULL
 		 WHERE id = $4`,
 		models.EventDeliverySucceeded, attempts, finishedAt, id)
 	return err
@@ -169,7 +169,7 @@ func (s *pgEventDeliveryStore) MarkDeliverySucceeded(ctx context.Context, tx *sq
 func (s *pgEventDeliveryStore) MarkDeliveryRetry(ctx context.Context, tx *sql.Tx, id string, attempts int, nextRunAt time.Time, lastError string) error {
 	_, err := tx.ExecContext(ctx,
 		`UPDATE event_deliveries
-		 SET attempts = $1, next_run_at = $2, last_error = $3, resolution = ''
+		 SET attempts = $1, next_run_at = $2, last_error = $3
 		 WHERE id = $4`,
 		attempts, nextRunAt, lastError, id)
 	return err
@@ -184,12 +184,12 @@ func (s *pgEventDeliveryStore) MarkDeliveryFailed(ctx context.Context, tx *sql.T
 	return err
 }
 
-func (s *pgEventDeliveryStore) ResetDeliveryToPending(ctx context.Context, tx *sql.Tx, id string, nextRunAt time.Time, resolution models.ConflictResolution) error {
+func (s *pgEventDeliveryStore) ResetDeliveryToPending(ctx context.Context, tx *sql.Tx, id string, nextRunAt time.Time, resolution models.ConflictResolution, shown models.ConflictDiffs) error {
 	res, err := tx.ExecContext(ctx,
 		`UPDATE event_deliveries
-		 SET status = $1, attempts = 0, next_run_at = $2, finished_at = NULL, conflict = NULL, resolution = $3
-		 WHERE id = $4 AND status = $5`,
-		models.EventDeliveryPending, nextRunAt, resolution, id, models.EventDeliveryFailed)
+		 SET status = $1, attempts = 0, next_run_at = $2, finished_at = NULL, resolution = $3
+		 WHERE id = $4 AND status = $5 AND ($3 = '' OR conflict = $6::jsonb)`,
+		models.EventDeliveryPending, nextRunAt, resolution, id, models.EventDeliveryFailed, shown)
 	if err != nil {
 		return err
 	}
