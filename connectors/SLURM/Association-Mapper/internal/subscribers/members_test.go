@@ -150,9 +150,6 @@ func coreMock(o mockOpts) *service.CoreServiceMock {
 			}
 			return nil, service.ErrNotFound
 		},
-		ListResourceMappingsForAllocationFunc: func(ctx context.Context, allocationID string) ([]models.ComputeAllocationResourceMapping, error) {
-			return o.mappings, nil
-		},
 		ListQuotasForComputeAllocationMembershipFunc: func(ctx context.Context, membershipID string) ([]models.ComputeAllocationMembershipResourceQuota, error) {
 			return o.quotas, nil
 		},
