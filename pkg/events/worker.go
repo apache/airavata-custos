@@ -22,7 +22,9 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -40,7 +42,41 @@ var (
 
 	ErrDeliveryNotFound  = errors.New("event delivery not found")
 	ErrDeliveryNotFailed = errors.New("event delivery has not failed")
+	ErrConflictChanged   = errors.New("event delivery conflict changed since it was shown")
 )
+
+// ConflictError pauses a delivery because the endpoint differs from Custos. It is permanent, so the delivery fails at once and keeps the diffs until an admin retries it.
+type ConflictError struct{ Diffs models.ConflictDiffs }
+
+func (e *ConflictError) Error() string {
+	return fmt.Sprintf("endpoint differs from Custos in %d properties", len(e.Diffs))
+}
+
+func (e *ConflictError) Unwrap() error { return ErrPermanent }
+
+type conflictResolutionKey struct{}
+
+type resolvedConflict struct {
+	resolution models.ConflictResolution
+	shown      models.ConflictDiffs
+}
+
+// ConflictResolutionFor returns how an admin resolved the conflict they saw if it holds every one of diffs, and empty
+// otherwise, so a conflict the admin did not see pauses the delivery again.
+func ConflictResolutionFor(ctx context.Context, diffs models.ConflictDiffs) models.ConflictResolution {
+	resolved, _ := ctx.Value(conflictResolutionKey{}).(resolvedConflict)
+	for _, d := range diffs {
+		if !slices.Contains(resolved.shown, d) {
+			return ""
+		}
+	}
+	return resolved.resolution
+}
+
+// WithConflictResolution marks ctx as a run whose shown conflict an admin resolved.
+func WithConflictResolution(ctx context.Context, resolution models.ConflictResolution, shown models.ConflictDiffs) context.Context {
+	return context.WithValue(ctx, conflictResolutionKey{}, resolvedConflict{resolution, shown})
+}
 
 const (
 	pollInterval   = 10 * time.Second
@@ -173,6 +209,7 @@ func (b *Bus) deliver(ctx context.Context, row models.PendingDelivery) {
 	handlerCtx := context.WithoutCancel(ctx)
 	handlerCtx = tracing.ContextWithSpanContext(handlerCtx, row.Event.TraceID, row.Event.SpanID)
 	handlerCtx = audit.WithSource(handlerCtx, row.Event.Source)
+	handlerCtx = WithConflictResolution(handlerCtx, row.Resolution, row.Conflict)
 	handlerCtx, cancel := context.WithTimeout(handlerCtx, handlerTimeout)
 	defer cancel()
 	handlerCtx, span := tracing.Start(handlerCtx, "bus.deliver:"+row.Event.EventType)
@@ -194,7 +231,9 @@ func (b *Bus) deliver(ctx context.Context, row models.PendingDelivery) {
 			updateErr = b.store.MarkDeliverySucceeded(ctx, tx, row.ID, attempts, now)
 		case errors.Is(err, ErrPermanent) || attempts >= maxAttempts:
 			slog.ErrorContext(handlerCtx, "event delivery failed, no more retries", "subscriber", row.Subscriber, "topic", row.Event.EventType, "attempts", attempts, "error", err)
-			updateErr = b.store.MarkDeliveryFailed(ctx, tx, row.ID, attempts, err.Error(), now)
+			conflict := &ConflictError{}
+			errors.As(err, &conflict)
+			updateErr = b.store.MarkDeliveryFailed(ctx, tx, row.ID, attempts, err.Error(), conflict.Diffs, now)
 		default:
 			next := now.Add(NextRetryDelay(attempts, retryBase, retryMax))
 			slog.WarnContext(handlerCtx, "event delivery failed, will retry", "subscriber", row.Subscriber, "topic", row.Event.EventType, "attempt", attempts, "next_run_at", next, "error", err)
@@ -240,7 +279,7 @@ func (b *Bus) GetDelivery(ctx context.Context, id string) (*models.DeliveryHisto
 
 // RetryDelivery puts a failed delivery back to pending with the attempt count reset, so the worker delivers it again.
 // The audit row keeps who retried it and the attempts before the reset.
-func (b *Bus) RetryDelivery(ctx context.Context, id, actorID string) error {
+func (b *Bus) RetryDelivery(ctx context.Context, id, actorID string, resolution models.ConflictResolution, shown models.ConflictDiffs) error {
 	row, err := b.store.FindDeliveryByID(ctx, id)
 	if err != nil {
 		return err
@@ -253,21 +292,27 @@ func (b *Bus) RetryDelivery(ctx context.Context, id, actorID string) error {
 	}
 	now := time.Now().UTC()
 	return db.TxFn(ctx, b.db, func(tx *sql.Tx) error {
-		if err := b.store.ResetDeliveryToPending(ctx, tx, id, now); err != nil {
+		if err := b.store.ResetDeliveryToPending(ctx, tx, id, now, resolution, shown); errors.Is(err, sql.ErrNoRows) {
+			if resolution == "" {
+				return ErrDeliveryNotFailed // Another retry got there first.
+			}
+			return ErrConflictChanged // Another retry got there first, or the shown conflict changed.
+		} else if err != nil {
 			return err
 		}
-		return b.auditEvents.Create(ctx, tx, retryAudit(ctx, *row, actorID, now))
+		return b.auditEvents.Create(ctx, tx, retryAudit(ctx, *row, actorID, resolution, now))
 	})
 }
 
 // retryAudit builds the audit row for an admin retry. The trace id is the admin's request.
-func retryAudit(ctx context.Context, row models.PendingDelivery, actorID string, now time.Time) *models.AuditEvent {
+func retryAudit(ctx context.Context, row models.PendingDelivery, actorID string, resolution models.ConflictResolution, now time.Time) *models.AuditEvent {
 	body, _ := json.Marshal(map[string]any{
 		"subscriber":        row.Subscriber,
 		"event_type":        row.Event.EventType,
 		"actor_id":          actorID,
 		"previous_attempts": row.Attempts,
 		"last_error":        row.LastError,
+		"resolution":        resolution,
 	})
 	// Without a span the ids stay empty and the audit store rejects the row.
 	traceID, spanID, _ := tracing.IDsFromContext(ctx)

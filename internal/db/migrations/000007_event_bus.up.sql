@@ -56,6 +56,8 @@ CREATE TABLE IF NOT EXISTS event_deliveries
     attempts    INT            NOT NULL DEFAULT 0,
     next_run_at TIMESTAMPTZ(6) NOT NULL,
     last_error  TEXT           NULL,
+    conflict    JSONB          NULL,
+    resolution  VARCHAR(16)    NOT NULL DEFAULT '',
     created_at  TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     finished_at TIMESTAMPTZ(6) NULL,
     PRIMARY KEY (id),

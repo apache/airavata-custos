@@ -50,6 +50,10 @@ type SlurmClient interface {
 type Limits interface {
 	Limits(ctx context.Context, sc limits.Scope, id string) ([]limits.ResourceLimit, error)
 	QoSGrant(ctx context.Context, allocationID string) ([]string, error)
+	SetLimits(ctx context.Context, sc limits.Scope, id string, limits []limits.ResourceLimit) error
+	SetQoSGrant(ctx context.Context, allocationID string, qos []string) error
+	AppliedAssociation(ctx context.Context, cluster, account, user string) (map[string]string, error)
+	SetAppliedAssociation(ctx context.Context, cluster, account, user string, state map[string]string) error
 	ReplaceClusterQoS(ctx context.Context, clusterID string, qos []limits.QoS) error
 	ReplaceClusterPartitions(ctx context.Context, clusterID string, partitions []limits.Partition) error
 }

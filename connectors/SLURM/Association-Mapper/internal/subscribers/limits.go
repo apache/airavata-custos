@@ -92,7 +92,7 @@ func (a *AssociationSubscriber) writeAccount(ctx context.Context, allocation mod
 	if len(qos) > 0 {
 		account.DefaultQoS = qos[0] // SLURM refuses a QoS list that leaves out the default QoS.
 	}
-	return a.slurmClient.UpsertAssociation(account)
+	return a.upsertAssociation(ctx, account, limits.AllocationScope, allocation.ID, nil)
 }
 
 // assocLimits maps GrpTRES limits and SU caps to SLURM association limits; a GRES like "gres/gpu" splits into type and name.
