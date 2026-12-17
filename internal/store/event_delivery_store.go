@@ -18,6 +18,7 @@
 package store
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
@@ -168,7 +169,7 @@ func (s *pgEventDeliveryStore) MarkDeliverySucceeded(ctx context.Context, tx *sq
 func (s *pgEventDeliveryStore) MarkDeliveryRetry(ctx context.Context, tx *sql.Tx, id string, attempts int, nextRunAt time.Time, lastError string) error {
 	_, err := tx.ExecContext(ctx,
 		`UPDATE event_deliveries
-		 SET attempts = $1, next_run_at = $2, last_error = $3
+		 SET attempts = $1, next_run_at = $2, last_error = $3, resolution = ''
 		 WHERE id = $4`,
 		attempts, nextRunAt, lastError, id)
 	return err
@@ -184,10 +185,16 @@ func (s *pgEventDeliveryStore) MarkDeliveryFailed(ctx context.Context, tx *sql.T
 }
 
 func (s *pgEventDeliveryStore) ResetDeliveryToPending(ctx context.Context, tx *sql.Tx, id string, nextRunAt time.Time, resolution models.ConflictResolution) error {
-	_, err := tx.ExecContext(ctx,
+	res, err := tx.ExecContext(ctx,
 		`UPDATE event_deliveries
 		 SET status = $1, attempts = 0, next_run_at = $2, finished_at = NULL, conflict = NULL, resolution = $3
-		 WHERE id = $4`,
-		models.EventDeliveryPending, nextRunAt, resolution, id)
-	return err
+		 WHERE id = $4 AND status = $5`,
+		models.EventDeliveryPending, nextRunAt, resolution, id, models.EventDeliveryFailed)
+	if err != nil {
+		return err
+	}
+	if n, err := res.RowsAffected(); err != nil || n == 0 {
+		return cmp.Or(err, sql.ErrNoRows)
+	}
+	return nil
 }

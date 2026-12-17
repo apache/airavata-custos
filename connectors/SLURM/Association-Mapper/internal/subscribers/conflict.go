@@ -38,6 +38,9 @@ func assocProps(a client.Association) map[string]string {
 	p := map[string]string{}
 	if len(a.QoS) > 0 {
 		p["QoS"] = strings.Join(slices.Sorted(slices.Values(a.QoS)), ", ")
+		if a.DefaultQoS != "" {
+			p["QoS"] += " (default " + a.DefaultQoS + ")"
+		}
 	}
 	for limit, list := range map[string][]client.TRES{"GrpTRES": a.Limits.GrpTRES, "GrpTRESMins": a.Limits.GrpTRESMins} {
 		for _, t := range list {
@@ -47,8 +50,8 @@ func assocProps(a client.Association) map[string]string {
 	return p
 }
 
-// upsertAssociation writes assoc unless SLURM changed it since Custos last applied it, then records it as applied. An association Custos never applied, or missing from SLURM, has no conflict.
-func (a *AssociationSubscriber) upsertAssociation(ctx context.Context, assoc client.Association, sc limits.Scope, ownerID string) error {
+// upsertAssociation writes assoc, after prepare if set, unless SLURM changed it since Custos last applied it, then records it as applied. An association Custos never applied, or missing from SLURM, has no conflict.
+func (a *AssociationSubscriber) upsertAssociation(ctx context.Context, assoc client.Association, sc limits.Scope, ownerID string, prepare func() error) error {
 	applied, err := a.limits.AppliedAssociation(ctx, assoc.Cluster, assoc.Account, assoc.User)
 	if err != nil {
 		return fmt.Errorf("get applied association: %w", err)
@@ -60,7 +63,7 @@ func (a *AssociationSubscriber) upsertAssociation(ctx context.Context, assoc cli
 	i := slices.IndexFunc(current, func(c client.Association) bool { return keyOf(c) == keyOf(assoc) })
 	if applied != nil && i >= 0 {
 		live, want := assocProps(current[i]), assocProps(assoc)
-		if len(assoc.QoS) == 0 || applied["QoS"] == "" {
+		if applied["QoS"] == "" {
 			delete(live, "QoS") // SLURM's QoS is Custos's only once it wrote a QoS grant.
 		}
 		properties := maps.Clone(live)
@@ -71,14 +74,21 @@ func (a *AssociationSubscriber) upsertAssociation(ctx context.Context, assoc cli
 				diffs = append(diffs, models.ConflictDiff{Property: property, Custos: want[property], Endpoint: live[property]})
 			}
 		}
-		switch resolution := events.ConflictResolutionFrom(ctx); {
-		case len(diffs) == 0 || resolution == models.CustosWins:
-		case resolution == models.EndpointWins:
-			if assoc, err = a.adoptEndpoint(ctx, assoc, current[i], sc, ownerID, diffs); err != nil {
-				return err
+		if len(diffs) > 0 {
+			switch events.TakeConflictResolution(ctx) {
+			case models.CustosWins:
+			case models.EndpointWins:
+				if assoc, err = a.adoptEndpoint(ctx, assoc, current[i], sc, ownerID, diffs); err != nil {
+					return err
+				}
+			default:
+				return &events.ConflictError{Diffs: diffs}
 			}
-		default:
-			return &events.ConflictError{Diffs: diffs}
+		}
+	}
+	if prepare != nil {
+		if err := prepare(); err != nil {
+			return err
 		}
 	}
 	if err := a.slurmClient.UpsertAssociation(assoc); err != nil {

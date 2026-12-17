@@ -281,7 +281,7 @@ func (a *AssociationSubscriber) syncAccountSUCaps(ctx context.Context, cluster m
 		if sameLimits(want, got) {
 			continue
 		}
-		if err := a.slurmClient.UpsertAssociation(want); err != nil {
+		if err := a.writeAccount(ctx, allocation); err != nil { // A conflict leaves the account alone.
 			slog.ErrorContext(ctx, "Association reconciler: failed to set the account SU cap", "account", got.Account, "error", err)
 			continue
 		}

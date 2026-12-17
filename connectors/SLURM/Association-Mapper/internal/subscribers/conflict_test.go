@@ -46,7 +46,7 @@ func TestAccountWriteChecksSlurmForConflicts(t *testing.T) {
 	changes := models.ConflictDiffs{
 		{Property: "GrpTRES cpu", Custos: "6", Endpoint: "8"},
 		{Property: "GrpTRES mem", Custos: "", Endpoint: "100"},
-		{Property: "QoS", Custos: "high, normal", Endpoint: "low, normal"},
+		{Property: "QoS", Custos: "high, normal (default high)", Endpoint: "low, normal (default low)"},
 	}
 	suCap := models.ConflictDiffs{{Property: "GrpTRESMins billing", Custos: "6000", Endpoint: "30"}}
 
@@ -118,5 +118,23 @@ func TestAllocationUpdatePausesOnMemberConflict(t *testing.T) {
 
 	if _, ok := errors.AsType[*events.ConflictError](err); !ok {
 		t.Fatalf("err = %v, want a conflict", err)
+	}
+}
+
+// Make sure a resolution wins only the first conflict, the one the admin saw, and a later one pauses the delivery again.
+func TestResolutionWinsOnlyTheFirstConflict(t *testing.T) {
+	core := coreMock(mockOpts{provisionedAt: ago(time.Minute), memberships: []models.ComputeAllocationMembership{testMembership()}})
+	stored := &fakeLimits{applied: map[string]map[string]string{"test-alloc/": {"GrpTRES cpu": "4"}, "test-alloc/testuser": {"GrpTRES cpu": "4"}}}
+	changed := client.AssocLimits{GrpTRES: []client.TRES{{Type: "cpu", Count: 8}}}
+	slurm := &fakeSlurmClient{existing: []client.Association{
+		{Account: "test-alloc", Cluster: "testcluster", Limits: changed},
+		{Account: "test-alloc", Cluster: "testcluster", User: "testuser", Limits: changed},
+	}}
+
+	ctx := events.WithConflictResolution(context.Background(), models.CustosWins)
+	err := NewAssociationSubscriber(slurm, nil, core, stored, 0, 0).handleComputeAllocationUpdated(ctx, models.ComputeAllocation{ID: "alloc-1", Name: "test-alloc", ComputeClusterID: "cluster-1", Status: models.ComputeAllocationActive})
+
+	if _, ok := errors.AsType[*events.ConflictError](err); !ok || len(slurm.all()) != 1 || slurm.all()[0].User != "" {
+		t.Fatalf("err = %v, writes = %+v, want the account written and the member's conflict", err, slurm.all())
 	}
 }

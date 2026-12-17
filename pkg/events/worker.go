@@ -54,15 +54,21 @@ func (e *ConflictError) Unwrap() error { return ErrPermanent }
 
 type conflictResolutionKey struct{}
 
-// ConflictResolutionFrom returns how an admin resolved this run's conflict, empty if none.
-func ConflictResolutionFrom(ctx context.Context) models.ConflictResolution {
-	resolution, _ := ctx.Value(conflictResolutionKey{}).(models.ConflictResolution)
-	return resolution
+// TakeConflictResolution returns how an admin resolved this run's conflict, empty if none, and clears it: a run stops at
+// its first conflict, so the admin saw only that one.
+func TakeConflictResolution(ctx context.Context) models.ConflictResolution {
+	resolution, _ := ctx.Value(conflictResolutionKey{}).(*models.ConflictResolution)
+	if resolution == nil {
+		return ""
+	}
+	taken := *resolution
+	*resolution = ""
+	return taken
 }
 
 // WithConflictResolution marks ctx as a run whose conflict an admin resolved.
 func WithConflictResolution(ctx context.Context, resolution models.ConflictResolution) context.Context {
-	return context.WithValue(ctx, conflictResolutionKey{}, resolution)
+	return context.WithValue(ctx, conflictResolutionKey{}, &resolution)
 }
 
 const (
@@ -279,7 +285,9 @@ func (b *Bus) RetryDelivery(ctx context.Context, id, actorID string, resolution 
 	}
 	now := time.Now().UTC()
 	return db.TxFn(ctx, b.db, func(tx *sql.Tx) error {
-		if err := b.store.ResetDeliveryToPending(ctx, tx, id, now, resolution); err != nil {
+		if err := b.store.ResetDeliveryToPending(ctx, tx, id, now, resolution); errors.Is(err, sql.ErrNoRows) {
+			return ErrDeliveryNotFailed // Another retry got there first.
+		} else if err != nil {
 			return err
 		}
 		return b.auditEvents.Create(ctx, tx, retryAudit(ctx, *row, actorID, resolution, now))

@@ -488,11 +488,12 @@ type EventDeliveryStore interface {
 	CountDeliveriesBySubscriber(ctx context.Context, status models.EventDeliveryStatus) (map[string]int, error)
 	// MarkDeliverySucceeded records a successful delivery within the provided transaction.
 	MarkDeliverySucceeded(ctx context.Context, tx *sql.Tx, id string, attempts int, finishedAt time.Time) error
-	// MarkDeliveryRetry records a failed attempt and when to try again, within the provided transaction.
+	// MarkDeliveryRetry records a failed attempt and when to try again, within the provided transaction. It clears the
+	// admin's resolution, which applies to one run only.
 	MarkDeliveryRetry(ctx context.Context, tx *sql.Tx, id string, attempts int, nextRunAt time.Time, lastError string) error
 	// MarkDeliveryFailed records that delivery has given up, within the provided transaction.
 	MarkDeliveryFailed(ctx context.Context, tx *sql.Tx, id string, attempts int, lastError string, conflict models.ConflictDiffs, finishedAt time.Time) error
-	// ResetDeliveryToPending makes a delivery due again with a fresh attempt count and the admin's resolution, within the provided transaction. The last error is kept; the conflict is cleared.
+	// ResetDeliveryToPending makes a delivery due again with a fresh attempt count and the admin's resolution, within the provided transaction. The last error is kept; the conflict is cleared. A delivery no longer failed is sql.ErrNoRows.
 	ResetDeliveryToPending(ctx context.Context, tx *sql.Tx, id string, nextRunAt time.Time, resolution models.ConflictResolution) error
 }
 

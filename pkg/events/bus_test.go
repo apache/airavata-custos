@@ -272,7 +272,7 @@ func TestConflictPausesDeliveryUntilResolved(t *testing.T) {
 	bus := newBus(t, database)
 	diff := models.ConflictDiff{Property: "quota", Custos: "10", Endpoint: "20"}
 	bus.SubscribeComputeClusterUserCreated(subscriberTest, func(ctx context.Context, _ models.ComputeClusterUser) error {
-		if ConflictResolutionFrom(ctx) == models.EndpointWins {
+		if TakeConflictResolution(ctx) == models.EndpointWins {
 			return nil
 		}
 		return fmt.Errorf("upsert: %w", &ConflictError{Diffs: models.ConflictDiffs{diff}})
