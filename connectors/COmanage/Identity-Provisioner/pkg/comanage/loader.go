@@ -164,6 +164,7 @@ func asInt(v interface{}) int {
 	return 0
 }
 
+// loadConfigFromEnv reads the required COMANAGE_* variables and CUSTOS_CLUSTER_ID; ok is false when a required variable is missing or invalid.
 func loadConfigFromEnv() (client.Config, bool) {
 	registryURL := os.Getenv("COMANAGE_REGISTRY_URL")
 	coIDStr := os.Getenv("COMANAGE_CO_ID")

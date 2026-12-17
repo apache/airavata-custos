@@ -17,22 +17,6 @@
 
 package client
 
-/*
-curl -s -X GET \
-  "http://localhost:6820/slurmdb/v0.0.41/jobs" \
-  -H "X-SLURM-USER-NAME: root" \
-  -H "X-SLURM-USER-TOKEN: $SLURM_JWT" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "users": ["root"],
-    "start_time": {
-      "set": true,
-      "infinite": false,
-      "number": 1746057600
-    }
-  }'
-*/
-
 import (
 	"fmt"
 	"net/url"

@@ -74,6 +74,7 @@ func BuildBase(u *models.User, prefix string) (string, bool, error) {
 	return prefix + "-" + local, truncated, nil
 }
 
+// Candidate returns the n-th username to try: base itself, then base2, base3 and so on.
 func Candidate(base string, n int) string {
 	if n == 0 {
 		return base

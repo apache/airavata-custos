@@ -180,6 +180,7 @@ func (c *Client) DeleteFolder(ctx context.Context, path string) error {
 	return err
 }
 
+// create posts body to path, and counts a refusal as success when exists finds the object.
 func (c *Client) create(ctx context.Context, path string, body map[string]any, exists func(token string) bool) error {
 	token, err := c.login(ctx)
 	if err != nil {

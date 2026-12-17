@@ -75,7 +75,7 @@ func (s *Service) GetComputeClusterResource(ctx context.Context, id string) (*mo
 	return r, nil
 }
 
-// GetComputeClusterResourceByNameAndCluster retrieves a compute allocation
+// GetComputeClusterResourceByNameAndCluster retrieves a compute cluster
 // resource by its name within a given compute cluster. Returns ErrNotFound
 // when no resource matches.
 func (s *Service) GetComputeClusterResourceByNameAndCluster(ctx context.Context, name, clusterID string) (*models.ComputeClusterResource, error) {

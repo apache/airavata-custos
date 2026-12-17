@@ -125,6 +125,7 @@ func (s *Service) CreateComputeClusterUser(ctx context.Context, cu *models.Compu
 	return cu, nil
 }
 
+// ListComputeClusterUsersByApproval returns a page of cluster users in the approval status, all when status is empty.
 func (s *Service) ListComputeClusterUsersByApproval(ctx context.Context, status models.ComputeClusterUserApproval, filter store.UserListFilter, limit, offset int) ([]store.ComputeClusterUserWithUser, int, error) {
 	switch status {
 	case "", models.ComputeClusterUserPending, models.ComputeClusterUserApproved, models.ComputeClusterUserDenied:

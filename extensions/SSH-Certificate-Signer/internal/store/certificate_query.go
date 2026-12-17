@@ -73,11 +73,13 @@ func IsCertificateStatus(status string) bool {
 	return ok
 }
 
+// CertificateCursor marks where the next page starts in issued_at, id order.
 type CertificateCursor struct {
 	IssuedAt time.Time
 	ID       int64
 }
 
+// CertificatePageResult is one page and the cursor to the next, nil on the last.
 type CertificatePageResult struct {
 	Certificates []CertificateWithStatus
 	NextCursor   *CertificateCursor

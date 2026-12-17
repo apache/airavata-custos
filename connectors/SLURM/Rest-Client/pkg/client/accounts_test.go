@@ -15,7 +15,6 @@
 // specific language governing permissions and limitations
 // under the License.
 
-// cli/internal/client/accounts_test.go
 package client
 
 import (

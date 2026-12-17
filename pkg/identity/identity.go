@@ -41,7 +41,7 @@ type Caller struct {
 // IsServiceAccount reports whether a service account made the call.
 func (c *Caller) IsServiceAccount() bool { return c.ServiceAccountKey != "" }
 
-// Requester is who made the call service account or a user.
+// Requester names who made the call: a service account or a user.
 func (c *Caller) Requester() string {
 	if c.IsServiceAccount() {
 		return "service-account/" + c.ServiceAccountKey

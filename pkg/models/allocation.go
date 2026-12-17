@@ -86,7 +86,7 @@ type ComputeAllocation struct {
 	GroupProvisionedAt *time.Time `json:"group_provisioned_at" db:"group_provisioned_at"` // When the group gained its first member and so reached the cluster; nil until then.
 }
 
-// Typically store the a paritition information
+// Typically store the partition information
 type ComputeClusterResource struct {
 	ID               string `json:"id"                 db:"id"`
 	Name             string `json:"name"               db:"name"`               // resource / partition name, e.g., "cpu-01", "gpu-01", "gpu-interactive", etc.
@@ -94,7 +94,7 @@ type ComputeClusterResource struct {
 	ComputeClusterID string `json:"compute_cluster_id" db:"compute_cluster_id"` // The ID of the compute cluster the resource (partition) belongs to.
 }
 
-// Store the association amount for a parition and allocation
+// Store the association amount for a partition and allocation
 type ComputeAllocationResourceMapping struct {
 	ID                       string `json:"id"                             db:"id"`
 	ComputeAllocationID      string `json:"compute_allocation_id"          db:"compute_allocation_id"`
@@ -110,7 +110,7 @@ type ComputeClusterResourceRate struct {
 	EndTime                  time.Time `json:"end_time"                       db:"end_time"`   // The time when this rate expires.
 }
 
-type ComputeAllocationDiff struct { // Diff will occur either through a change reqest or automated workflow like ACCESS AIME
+type ComputeAllocationDiff struct { // Diff will occur either through a change request or automated workflow like ACCESS AMIE
 	ID                  string                  `json:"id"                    db:"id"`
 	ComputeAllocationID string                  `json:"compute_allocation_id" db:"compute_allocation_id"`
 	DiffType            string                  `json:"diff_type"             db:"diff_type"`     // "USAGE_UPDATE", "ALLOCATION_STATUS_CHANGE", etc.

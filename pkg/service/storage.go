@@ -143,6 +143,7 @@ func (s *Service) UpdateStorage(ctx context.Context, id string, bytes int64, unt
 	})
 }
 
+// DeleteStorage deletes a pending storage with nothing active under it.
 func (s *Service) DeleteStorage(ctx context.Context, id string) error {
 	return s.inTx(ctx, func(tx *sql.Tx) error {
 		if err := s.storages.Lock(ctx, tx); err != nil {

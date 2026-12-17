@@ -119,7 +119,7 @@ func (s *Service) GetServiceAccount(ctx context.Context, id string) (*models.Ser
 	return a, nil
 }
 
-// CreateServiceAccount The returned token cannot be read again.
+// CreateServiceAccount creates an active service account. The returned token cannot be read again.
 func (s *Service) CreateServiceAccount(ctx context.Context, key, name, description string, privileges []models.PrivilegeKey, actorID string) (*models.ServiceAccount, string, error) {
 	if err := validateServiceAccountKey(key); err != nil {
 		return nil, "", err
