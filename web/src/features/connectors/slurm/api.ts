@@ -14,7 +14,7 @@
 // KIND, either express or implied.  See the License for the
 // specific language governing permissions and limitations
 // under the License.
-// SLURM connector limits and QoS grants, under /connectors/slurm.
+// SLURM connector limits, QoS grants, and each cluster's QoS and partitions, under /connectors/slurm.
 
 import { z } from "zod";
 import { apiFetch } from "@/shared/api/client";
@@ -48,4 +48,33 @@ export async function setQoSGrant(allocationId: string, qos: string[]) {
     method: "PUT",
     body: { qos },
   });
+}
+
+const qosSchema = z.object({
+  name: z.string(),
+  description: z.string(),
+  flags: z.array(z.string()),
+  max_wall_per_job: z.number().nullable(),
+});
+export type QoS = z.infer<typeof qosSchema>;
+
+const partitionSchema = z.object({
+  name: z.string(),
+  qos: z.string(),
+  state: z.array(z.string()),
+  total_nodes: z.number(),
+  total_cpus: z.number(),
+});
+export type Partition = z.infer<typeof partitionSchema>;
+
+export async function getClusterQoS(clusterId: string): Promise<QoS[]> {
+  return z
+    .object({ qos: z.array(qosSchema) })
+    .parse(await apiFetch(`/connectors/slurm/clusters/${clusterId}/qos`)).qos;
+}
+
+export async function getClusterPartitions(clusterId: string): Promise<Partition[]> {
+  return z
+    .object({ partitions: z.array(partitionSchema) })
+    .parse(await apiFetch(`/connectors/slurm/clusters/${clusterId}/partitions`)).partitions;
 }

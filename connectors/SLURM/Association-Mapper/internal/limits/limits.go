@@ -16,6 +16,7 @@
 // under the License.
 
 // Package limits keeps the TRES limits SLURM applies to an allocation's account and a member's user association, and the QoS grant of an allocation's account. A change is published as an event, which the association subscriber applies to SLURM.
+// It also keeps each cluster's QoS and partitions as SLURM last listed them.
 package limits
 
 import (
@@ -23,6 +24,8 @@ import (
 	"database/sql"
 	"fmt"
 	"slices"
+	"strings"
+	"time"
 
 	"github.com/jmoiron/sqlx"
 
@@ -51,6 +54,25 @@ type ResourceLimit struct {
 	GrpTRES *int64 `json:"grp_tres" db:"grp_tres"` // Held by all running jobs together
 }
 
+// QoS is a QoS a cluster admin defined in SLURM. MaxWallPerJob is in minutes, nil when unlimited.
+type QoS struct {
+	Name          string    `json:"name"             db:"name"`
+	Description   string    `json:"description"      db:"description"`
+	Flags         []string  `json:"flags"            db:"flags"`
+	MaxWallPerJob *int64    `json:"max_wall_per_job" db:"max_wall_per_job"`
+	RefreshedAt   time.Time `json:"refreshed_at"     db:"refreshed_at"`
+}
+
+// Partition is a partition of a cluster. QoS is the partition QoS, empty when it has none.
+type Partition struct {
+	Name        string    `json:"name"         db:"name"`
+	QoS         string    `json:"qos"          db:"qos"`
+	State       []string  `json:"state"        db:"state"`
+	TotalNodes  int64     `json:"total_nodes"  db:"total_nodes"`
+	TotalCPUs   int64     `json:"total_cpus"   db:"total_cpus"`
+	RefreshedAt time.Time `json:"refreshed_at" db:"refreshed_at"`
+}
+
 // Service manages limits and QoS grants.
 type Service struct {
 	db    *sqlx.DB
@@ -73,6 +95,26 @@ func (s *Service) QoSGrant(ctx context.Context, allocationID string) ([]string, 
 	return s.store.grant(ctx, allocationID)
 }
 
+// ClusterQoS returns the cluster's QoS, ordered by name.
+func (s *Service) ClusterQoS(ctx context.Context, clusterID string) ([]QoS, error) {
+	return s.store.qos(ctx, clusterID)
+}
+
+// ClusterPartitions returns the cluster's partitions, ordered by name.
+func (s *Service) ClusterPartitions(ctx context.Context, clusterID string) ([]Partition, error) {
+	return s.store.partitions(ctx, clusterID)
+}
+
+// ReplaceClusterQoS replaces the cluster's QoS with those SLURM lists.
+func (s *Service) ReplaceClusterQoS(ctx context.Context, clusterID string, qos []QoS) error {
+	return db.TxFn(ctx, s.db, func(tx *sql.Tx) error { return s.store.replaceQoS(ctx, tx, clusterID, qos) })
+}
+
+// ReplaceClusterPartitions replaces the cluster's partitions with those SLURM lists.
+func (s *Service) ReplaceClusterPartitions(ctx context.Context, clusterID string, partitions []Partition) error {
+	return db.TxFn(ctx, s.db, func(tx *sql.Tx) error { return s.store.replacePartitions(ctx, tx, clusterID, partitions) })
+}
+
 // SetLimits replaces the owner's limits. SLURM clears those left out.
 func (s *Service) SetLimits(ctx context.Context, sc Scope, id string, limits []ResourceLimit) error {
 	seen := map[string]bool{}
@@ -88,12 +130,21 @@ func (s *Service) SetLimits(ctx context.Context, sc Scope, id string, limits []R
 	return s.change(ctx, sc, id, func(tx *sql.Tx) error { return s.store.replaceLimits(ctx, tx, sc, id, limits) })
 }
 
-// SetQoSGrant replaces the QoS names an allocation is granted. An empty list removes the grant.
+// SetQoSGrant replaces the QoS names an allocation is granted, each one SLURM defines on its cluster. An empty list removes the grant.
 func (s *Service) SetQoSGrant(ctx context.Context, allocationID string, qos []string) error {
 	if slices.Contains(qos, "") || len(slices.Compact(slices.Sorted(slices.Values(qos)))) != len(qos) {
 		return fmt.Errorf("%w: qos names must be distinct and non-empty", service.ErrInvalidInput)
 	}
-	return s.change(ctx, AllocationScope, allocationID, func(tx *sql.Tx) error { return s.store.replaceGrant(ctx, tx, allocationID, qos) })
+	return s.change(ctx, AllocationScope, allocationID, func(tx *sql.Tx) error {
+		unknown, err := s.store.unknownQoS(ctx, tx, allocationID, qos)
+		if err != nil {
+			return err
+		}
+		if len(unknown) > 0 {
+			return fmt.Errorf("%w: SLURM defines no QoS %s on the allocation's cluster", service.ErrInvalidInput, strings.Join(unknown, ", "))
+		}
+		return s.store.replaceGrant(ctx, tx, allocationID, qos)
+	})
 }
 
 // change looks up the owner, a missing one being ErrNotFound, then writes and publishes the change in one transaction.

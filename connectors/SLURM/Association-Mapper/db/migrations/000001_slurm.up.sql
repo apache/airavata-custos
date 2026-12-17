@@ -35,3 +35,30 @@ CREATE TABLE IF NOT EXISTS slurm_qos_grants
     qos                   TEXT[]       NOT NULL,
     CONSTRAINT fk_slurm_qos_grants_allocation FOREIGN KEY (compute_allocation_id) REFERENCES compute_allocations (id) ON DELETE CASCADE
 );
+
+-- The QoS cluster admins defined in SLURM, as the sweep last read them. A grant may name only these.
+CREATE TABLE IF NOT EXISTS slurm_qos
+(
+    compute_cluster_id VARCHAR(255) NOT NULL,
+    name               VARCHAR(255) NOT NULL,
+    description        TEXT         NOT NULL,
+    flags              TEXT[]       NOT NULL,
+    max_wall_per_job   BIGINT       NULL,
+    refreshed_at       TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (compute_cluster_id, name),
+    CONSTRAINT fk_slurm_qos_cluster FOREIGN KEY (compute_cluster_id) REFERENCES compute_clusters (id) ON DELETE CASCADE
+);
+
+-- The cluster's partitions, as the sweep last read them.
+CREATE TABLE IF NOT EXISTS slurm_partitions
+(
+    compute_cluster_id VARCHAR(255) NOT NULL,
+    name               VARCHAR(255) NOT NULL,
+    qos                VARCHAR(255) NOT NULL,
+    state              TEXT[]       NOT NULL,
+    total_nodes        INTEGER      NOT NULL,
+    total_cpus         INTEGER      NOT NULL,
+    refreshed_at       TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (compute_cluster_id, name),
+    CONSTRAINT fk_slurm_partitions_cluster FOREIGN KEY (compute_cluster_id) REFERENCES compute_clusters (id) ON DELETE CASCADE
+);

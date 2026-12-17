@@ -52,6 +52,10 @@ The connector keeps its own tables, migrated on load, and publishes the `slurm_*
 |---|---|
 | `slurm_limits` | Per-TRES `grp_tres` of an allocation or a member |
 | `slurm_qos_grants` | QoS names granted to an allocation's account; the first is its default QoS. Members inherit them. An account without a grant inherits its parent's. |
+| `slurm_qos` | QoS SLURM defines, per cluster, from `GET /slurmdb/v0.0.<version>/qos`. A grant may name only these. |
+| `slurm_partitions` | Partitions and their partition QoS, per cluster, from `GET /slurm/v0.0.<version>/partitions` |
+
+The sweep replaces a cluster's `slurm_qos` and `slurm_partitions` rows with what SLURM lists. If SLURM cannot list them, it keeps the last rows.
 
 | Association | `GrpTRESMins` on `billing` |
 |---|---|
@@ -64,6 +68,7 @@ One SU is one `billing` hour; the partitions' `TRESBillingWeights` set the rate.
 |---|---|
 | `GET`, `PUT /connectors/slurm/{allocations,memberships}/{id}/limits` | `core:allocations:read`, `core:allocations:write` |
 | `GET`, `PUT /connectors/slurm/allocations/{id}/qos` | `core:allocations:read`, `core:allocations:write` |
+| `GET /connectors/slurm/clusters/{id}/{qos,partitions}` | `core:clusters:read` |
 
 Before writing an association, the connector makes `none` the user's default account. `none` runs no jobs, so each job
 must name the allocation it charges.

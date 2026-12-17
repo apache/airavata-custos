@@ -27,12 +27,14 @@ import (
 	"github.com/apache/airavata-custos/pkg/models"
 )
 
-// RegisterRoutes mounts the limit and QoS grant routes under /connectors/slurm.
+// RegisterRoutes mounts the limit, QoS grant, QoS and partition routes under /connectors/slurm.
 func (s *Service) RegisterRoutes(router *identity.Router) {
 	router.RequirePrivilege("GET /connectors/slurm/allocations/{id}/limits", models.AllocationsRead, s.getLimits(AllocationScope))
 	router.RequirePrivilege("PUT /connectors/slurm/allocations/{id}/limits", models.AllocationsWrite, s.setLimits(AllocationScope))
 	router.RequirePrivilege("GET /connectors/slurm/allocations/{id}/qos", models.AllocationsRead, s.getQoSGrant)
 	router.RequirePrivilege("PUT /connectors/slurm/allocations/{id}/qos", models.AllocationsWrite, s.setQoSGrant)
+	router.RequirePrivilege("GET /connectors/slurm/clusters/{id}/qos", models.ClustersRead, s.getClusterQoS)
+	router.RequirePrivilege("GET /connectors/slurm/clusters/{id}/partitions", models.ClustersRead, s.getClusterPartitions)
 	router.RequirePrivilege("GET /connectors/slurm/memberships/{id}/limits", models.AllocationsRead, s.getLimits(MembershipScope))
 	router.RequirePrivilege("PUT /connectors/slurm/memberships/{id}/limits", models.AllocationsWrite, s.setLimits(MembershipScope))
 }
@@ -77,6 +79,16 @@ func (s *Service) setQoSGrant(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeResult(w, body, s.SetQoSGrant(r.Context(), r.PathValue("id"), body.QoS))
+}
+
+func (s *Service) getClusterQoS(w http.ResponseWriter, r *http.Request) {
+	qos, err := s.ClusterQoS(r.Context(), r.PathValue("id"))
+	writeResult(w, map[string][]QoS{"qos": qos}, err)
+}
+
+func (s *Service) getClusterPartitions(w http.ResponseWriter, r *http.Request) {
+	partitions, err := s.ClusterPartitions(r.Context(), r.PathValue("id"))
+	writeResult(w, map[string][]Partition{"partitions": partitions}, err)
 }
 
 func writeResult(w http.ResponseWriter, body any, err error) {

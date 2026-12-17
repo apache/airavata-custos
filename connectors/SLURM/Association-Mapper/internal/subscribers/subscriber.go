@@ -42,12 +42,16 @@ type SlurmClient interface {
 	ListAssociations(f client.AssocFilter) ([]client.Association, error)
 	DeleteAssociation(f client.AssocFilter) error
 	DeleteUser(name string) error
+	ListQoS() (string, []client.QoS, error)
+	ListPartitions() (string, []client.Partition, error)
 }
 
-// Limits reads the TRES limits and allocation QoS grants the connector stores.
+// Limits reads the TRES limits and allocation QoS grants the connector stores, and replaces each cluster's QoS and partitions.
 type Limits interface {
 	Limits(ctx context.Context, sc limits.Scope, id string) ([]limits.ResourceLimit, error)
 	QoSGrant(ctx context.Context, allocationID string) ([]string, error)
+	ReplaceClusterQoS(ctx context.Context, clusterID string, qos []limits.QoS) error
+	ReplaceClusterPartitions(ctx context.Context, clusterID string, partitions []limits.Partition) error
 }
 
 type AssociationSubscriber struct {

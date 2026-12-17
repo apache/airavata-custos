@@ -17,7 +17,10 @@
 
 package client
 
-import "encoding/json"
+import (
+	"encoding/json"
+	"fmt"
+)
 
 type ErrorResponse struct {
 	Errors []struct {
@@ -30,6 +33,29 @@ type ErrorResponse struct {
 		Description string `json:"description"`
 		Source      string `json:"source"`
 	} `json:"warnings"`
+}
+
+// listResponse is what a list response carries besides its list: errors reported on a 200, and the cluster slurmrestd serves.
+type listResponse struct {
+	ErrorResponse
+	Meta struct {
+		Slurm struct {
+			Cluster string `json:"cluster"`
+		} `json:"slurm"`
+	} `json:"meta"`
+}
+
+// cluster returns the cluster slurmrestd serves. Reported errors, a missing list and a missing cluster fail.
+func (r listResponse) cluster(path string, listed bool) (string, error) {
+	switch {
+	case len(r.Errors) > 0:
+		return "", fmt.Errorf("slurmrestd %s: %s", path, r.Errors[0].Description)
+	case !listed:
+		return "", fmt.Errorf("slurmrestd %s: no list in the response", path)
+	case r.Meta.Slurm.Cluster == "":
+		return "", fmt.Errorf("slurmrestd %s: no cluster in the response", path)
+	}
+	return r.Meta.Slurm.Cluster, nil
 }
 
 // Billing weights scale a count down to the share of a node the job held, so

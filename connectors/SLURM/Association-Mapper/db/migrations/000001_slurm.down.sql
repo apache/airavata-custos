@@ -15,5 +15,7 @@
 -- specific language governing permissions and limitations
 -- under the License.
 
+DROP TABLE IF EXISTS slurm_partitions;
+DROP TABLE IF EXISTS slurm_qos;
 DROP TABLE IF EXISTS slurm_qos_grants;
 DROP TABLE IF EXISTS slurm_limits;

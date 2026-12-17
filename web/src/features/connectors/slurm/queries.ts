@@ -16,8 +16,10 @@
 // under the License.
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { skipToken, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  getClusterPartitions,
+  getClusterQoS,
   getLimits,
   getQoSGrant,
   type ResourceLimit,
@@ -30,6 +32,8 @@ export const slurmKeys = {
   all: ["slurm"] as const,
   limits: (owner: SlurmOwner, id: string) => [...slurmKeys.all, owner, id, "limits"] as const,
   qos: (allocationId: string) => [...slurmKeys.all, "allocations", allocationId, "qos"] as const,
+  cluster: (clusterId: string, catalog: "qos" | "partitions") =>
+    [...slurmKeys.all, "clusters", clusterId, catalog] as const,
 };
 
 export function useLimits(owner: SlurmOwner, id: string) {
@@ -56,5 +60,20 @@ export function useSetQoSGrant(allocationId: string) {
   return useMutation({
     mutationFn: (qos: string[]) => setQoSGrant(allocationId, qos),
     onSuccess: () => client.invalidateQueries({ queryKey: slurmKeys.all }),
+  });
+}
+
+// useClusterQoS skips the fetch without a cluster, for a user who cannot read clusters.
+export function useClusterQoS(clusterId: string | undefined) {
+  return useQuery({
+    queryKey: slurmKeys.cluster(clusterId ?? "none", "qos"),
+    queryFn: clusterId ? () => getClusterQoS(clusterId) : skipToken,
+  });
+}
+
+export function useClusterPartitions(clusterId: string) {
+  return useQuery({
+    queryKey: slurmKeys.cluster(clusterId, "partitions"),
+    queryFn: () => getClusterPartitions(clusterId),
   });
 }

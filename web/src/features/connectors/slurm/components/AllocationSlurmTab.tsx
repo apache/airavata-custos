@@ -18,21 +18,32 @@
 "use client";
 
 import * as React from "react";
-import { useAllocationMembers } from "@/features/core/allocations/queries";
+import { useAllocation, useAllocationMembers } from "@/features/core/allocations/queries";
 import { usePermissions } from "@/shared/casl/permissions";
+import { ErrorState } from "@/shared/ui/ErrorState";
+import { useClusterPartitions } from "../queries";
 import { LimitsEditor } from "./LimitsEditor";
 import { QoSGrantEditor } from "./QoSGrantEditor";
 
-// AllocationSlurmTab edits an allocation's SLURM limits and QoS, and the limits of one member at a time.
+// AllocationSlurmTab edits an allocation's SLURM limits and QoS, and the limits of one member at a time. It shows the
+// cluster's partitions as SLURM lists them.
 export function AllocationSlurmTab({ allocationId }: { allocationId: string }) {
-  const canEdit = usePermissions().allocationsWrite;
+  const can = usePermissions();
+  const canEdit = can.allocationsWrite;
+  const allocation = useAllocation(allocationId);
+  // The cluster's QoS and partitions need core:clusters:read.
+  const clusterId = can.clustersRead ? allocation.data?.compute_cluster_id : undefined;
   const members = useAllocationMembers(allocationId).data ?? [];
   const [memberId, setMemberId] = React.useState<string>();
+  if (allocation.error)
+    return <ErrorState message={allocation.error.message} onRetry={() => allocation.refetch()} />;
   return (
     <div className="space-y-6">
       <section className="space-y-2">
         <h2 className="font-semibold">Allocation</h2>
-        <QoSGrantEditor allocationId={allocationId} canEdit={canEdit} />
+        {allocation.data ? (
+          <QoSGrantEditor allocationId={allocationId} clusterId={clusterId} canEdit={canEdit} />
+        ) : null}
         <LimitsEditor owner="allocations" id={allocationId} canEdit={canEdit} />
       </section>
       <section className="space-y-2">
@@ -54,6 +65,42 @@ export function AllocationSlurmTab({ allocationId }: { allocationId: string }) {
           <LimitsEditor key={memberId} owner="memberships" id={memberId} canEdit={canEdit} />
         ) : null}
       </section>
+      {clusterId ? (
+        <section className="space-y-2">
+          <h2 className="font-semibold">Partitions</h2>
+          <ClusterPartitions clusterId={clusterId} />
+        </section>
+      ) : null}
     </div>
+  );
+}
+
+function ClusterPartitions({ clusterId }: { clusterId: string }) {
+  const query = useClusterPartitions(clusterId);
+  if (query.error)
+    return <ErrorState message={query.error.message} onRetry={() => query.refetch()} />;
+  return (
+    <table className="w-full text-sm">
+      <thead className="text-left text-muted-foreground">
+        <tr>
+          <th className="font-normal">Partition</th>
+          <th className="font-normal">Partition QoS</th>
+          <th className="font-normal">State</th>
+          <th className="font-normal">Nodes</th>
+          <th className="font-normal">CPUs</th>
+        </tr>
+      </thead>
+      <tbody>
+        {(query.data ?? []).map((p) => (
+          <tr key={p.name}>
+            <td className="py-1">{p.name}</td>
+            <td>{p.qos || "None"}</td>
+            <td>{p.state.join(", ")}</td>
+            <td>{p.total_nodes}</td>
+            <td>{p.total_cpus}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }

@@ -23,6 +23,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"slices"
 	"testing"
 
 	"github.com/google/uuid"
@@ -71,5 +72,56 @@ func TestLimitsReplaceOneScopeOnly(t *testing.T) {
 	}
 	if got, err := s.limits(ctx, MembershipScope, membershipID); err != nil || len(got) != 1 || *got[0].GrpTRES != 4 {
 		t.Fatalf("member limits = %+v, %v; want cpu=4", got, err)
+	}
+}
+
+func TestCatalogReplaceDropsWhatSLURMNoLongerLists(t *testing.T) {
+	database, allocationID, _ := seed(t)
+	s, ctx, clusterID := &store{db: database}, context.Background(), "c-"+allocationID[2:]
+	replace := func(qos []QoS, partitions []Partition) {
+		if err := db.TxFn(ctx, database, func(tx *sql.Tx) error {
+			return errors.Join(s.replaceQoS(ctx, tx, clusterID, qos), s.replacePartitions(ctx, tx, clusterID, partitions))
+		}); err != nil {
+			t.Fatalf("replace: %v", err)
+		}
+	}
+	replace([]QoS{{Name: "gpu"}, {Name: "long", MaxWallPerJob: new(int64(2880))}}, []Partition{{Name: "cpu"}, {Name: "gpu", QoS: "gpu"}})
+	replace([]QoS{{Name: "long", Flags: []string{"DENY_LIMIT"}}}, []Partition{{Name: "gpu", QoS: "long", State: []string{"UP"}, TotalNodes: 2, TotalCPUs: 8}})
+	if got, err := s.qos(ctx, clusterID); err != nil || len(got) != 1 || got[0].Name != "long" || got[0].MaxWallPerJob != nil || !slices.Equal(got[0].Flags, []string{"DENY_LIMIT"}) {
+		t.Fatalf("qos = %+v, %v; want only long, as last listed", got, err)
+	}
+	if got, err := s.partitions(ctx, clusterID); err != nil || len(got) != 1 || got[0].Name != "gpu" || got[0].QoS != "long" || !slices.Equal(got[0].State, []string{"UP"}) || got[0].TotalCPUs != 8 {
+		t.Fatalf("partitions = %+v, %v; want only gpu, as last listed", got, err)
+	}
+}
+
+func TestQoSGrantNamesOnlyTheClustersQoS(t *testing.T) {
+	database, allocationID, _ := seed(t)
+	s, ctx := &store{db: database}, context.Background()
+	if _, err := database.Exec(`INSERT INTO compute_clusters (id, name) VALUES ('other-'||$1, 'other-'||$1)`, allocationID); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.TxFn(ctx, database, func(tx *sql.Tx) error {
+		return errors.Join(
+			s.replaceQoS(ctx, tx, "c-"+allocationID[2:], []QoS{{Name: "gpu"}, {Name: "long"}}),
+			s.replaceQoS(ctx, tx, "other-"+allocationID, []QoS{{Name: "debug"}}),
+		)
+	}); err != nil {
+		t.Fatalf("replace: %v", err)
+	}
+	for _, c := range []struct {
+		qos, unknown []string
+	}{
+		{[]string{}, nil},
+		{[]string{"long", "gpu"}, nil},
+		{[]string{"gpu", "debug", "missing"}, []string{"debug", "missing"}},
+	} {
+		var got []string
+		if err := db.TxFn(ctx, database, func(tx *sql.Tx) (err error) {
+			got, err = s.unknownQoS(ctx, tx, allocationID, c.qos)
+			return err
+		}); err != nil || !slices.Equal(got, c.unknown) {
+			t.Errorf("unknownQoS(%v) = %v, %v; want %v", c.qos, got, err, c.unknown)
+		}
 	}
 }

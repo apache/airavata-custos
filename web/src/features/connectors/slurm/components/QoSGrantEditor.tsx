@@ -21,51 +21,83 @@ import * as React from "react";
 import { toast } from "sonner";
 import { Button } from "@/shared/ui/button";
 import { ErrorState } from "@/shared/ui/ErrorState";
-import { Input } from "@/shared/ui/input";
-import { useQoSGrant, useSetQoSGrant } from "../queries";
+import { useClusterQoS, useQoSGrant, useSetQoSGrant } from "../queries";
 
-// QoSGrantEditor sets the QoS an allocation is granted, as names separated by commas. Its members inherit them.
+// QoSGrantEditor picks the QoS an allocation is granted from those SLURM defines on its cluster. The first picked is
+// the default QoS. Its members inherit them. Without the cluster, it shows the grant read-only.
 export function QoSGrantEditor({
   allocationId,
+  clusterId,
   canEdit,
 }: {
   allocationId: string;
+  clusterId: string | undefined;
   canEdit: boolean;
 }) {
   const query = useQoSGrant(allocationId);
+  const catalog = useClusterQoS(clusterId);
   const save = useSetQoSGrant(allocationId);
-  const [text, setText] = React.useState<string>();
-  if (query.error)
-    return <ErrorState message={query.error.message} onRetry={() => query.refetch()} />;
-  const shown = text ?? (query.data ?? []).join(", ");
+  const [picked, setPicked] = React.useState<string[]>();
+  const error = query.error ?? catalog.error;
+  if (error)
+    return (
+      <ErrorState
+        message={error.message}
+        onRetry={() => {
+          query.refetch();
+          if (clusterId) catalog.refetch();
+        }}
+      />
+    );
+  const shown = picked ?? query.data ?? [];
+  if (!clusterId)
+    return (
+      <p className="text-sm">
+        QoS: {shown.join(", ") || "Inherited"}
+        <span className="text-muted-foreground"> (picking QoS needs core:clusters:read)</span>
+      </p>
+    );
+  // A granted QoS SLURM no longer lists stays visible, so it can be removed.
+  const names = [...new Set([...(catalog.data ?? []).map((q) => q.name), ...shown])];
   return (
     <form
-      className="flex flex-wrap items-center gap-2"
+      className="space-y-2"
       onSubmit={(e) => {
         e.preventDefault();
-        const qos = shown
-          .split(",")
-          .map((name) => name.trim())
-          .filter(Boolean);
-        save.mutate(qos, {
+        save.mutate(shown, {
           onSuccess: () => {
-            setText(undefined);
+            setPicked(undefined);
             toast.success("QoS saved.");
           },
           onError: (err) => toast.error(err.message),
         });
       }}
     >
-      <Input
-        aria-label="QoS"
-        className="w-80"
-        placeholder="Inherited"
-        value={shown}
-        disabled={!canEdit || query.isLoading}
-        onChange={(e) => setText(e.target.value)}
-      />
+      <fieldset className="flex flex-wrap gap-4 text-sm" aria-label="QoS">
+        {names.length === 0 && !catalog.isLoading ? (
+          <span className="text-muted-foreground">SLURM lists no QoS on this cluster.</span>
+        ) : null}
+        {names.map((name) => (
+          <label
+            key={name}
+            className="flex items-center gap-1"
+            title={catalog.data?.find((q) => q.name === name)?.description}
+          >
+            <input
+              type="checkbox"
+              checked={shown.includes(name)}
+              disabled={!canEdit || query.isLoading}
+              onChange={(e) =>
+                setPicked(e.target.checked ? [...shown, name] : shown.filter((n) => n !== name))
+              }
+            />
+            {name}
+            {shown[0] === name ? <span className="text-muted-foreground">(default)</span> : null}
+          </label>
+        ))}
+      </fieldset>
       {canEdit ? (
-        <Button type="submit" size="sm" disabled={save.isPending || text === undefined}>
+        <Button type="submit" size="sm" disabled={save.isPending || picked === undefined}>
           Save QoS
         </Button>
       ) : null}

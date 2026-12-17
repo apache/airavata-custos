@@ -67,6 +67,10 @@ func (f *fakeSlurmClient) ListAssociations(client.AssocFilter) ([]client.Associa
 
 func (f *fakeSlurmClient) CreateAccount(client.Account, string) error { return nil }
 
+func (f *fakeSlurmClient) ListQoS() (string, []client.QoS, error) { return "", nil, nil }
+
+func (f *fakeSlurmClient) ListPartitions() (string, []client.Partition, error) { return "", nil, nil }
+
 func (f *fakeSlurmClient) SetDefaultAccount(_, user, account string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -93,6 +97,12 @@ func (f *fakeLimits) Limits(_ context.Context, _ limits.Scope, id string) ([]lim
 
 func (f *fakeLimits) QoSGrant(_ context.Context, allocationID string) ([]string, error) {
 	return f.grants[allocationID], nil
+}
+
+func (f *fakeLimits) ReplaceClusterQoS(context.Context, string, []limits.QoS) error { return nil }
+
+func (f *fakeLimits) ReplaceClusterPartitions(context.Context, string, []limits.Partition) error {
+	return nil
 }
 
 func (f *fakeSlurmClient) all() []client.Association {
