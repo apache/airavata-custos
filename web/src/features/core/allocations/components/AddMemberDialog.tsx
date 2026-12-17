@@ -40,7 +40,6 @@ export type AddMemberDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   allocationId: string;
-  defaultEndTime: string | null;
   onSubmit: (payload: CreateMembershipPayload, role: Role) => void;
   isPending: boolean;
   canSetRole: boolean;
@@ -50,7 +49,6 @@ export function AddMemberDialog({
   open,
   onOpenChange,
   allocationId,
-  defaultEndTime,
   onSubmit,
   isPending,
   canSetRole,
@@ -84,7 +82,6 @@ export function AddMemberDialog({
                 compute_allocation_id: allocationId,
                 user_id: match.id,
                 start_time: new Date().toISOString(),
-                end_time: defaultEndTime ?? undefined,
                 membership_status: "ACTIVE",
               },
               role,

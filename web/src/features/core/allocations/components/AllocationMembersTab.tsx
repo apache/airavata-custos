@@ -220,7 +220,6 @@ export function AllocationMembersTab({
         open={adding}
         onOpenChange={setAdding}
         allocationId={allocation.id}
-        defaultEndTime={allocation.end_time}
         onSubmit={handleAdd}
         isPending={addMutation.isPending}
         canSetRole={canEditRoles}

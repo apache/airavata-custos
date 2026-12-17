@@ -246,7 +246,6 @@ export function useToggleAllocationAccess() {
             compute_allocation_id: allocation.id,
             user_id: userId,
             start_time: new Date().toISOString(),
-            end_time: allocation.end_time ?? undefined,
             membership_status: "ACTIVE",
           }),
     onSuccess: (_data, { allocation }) => invalidateMembers(client, allocation.id),
