@@ -17,7 +17,7 @@
 
 # Baseline scenario expectations. Packets are defined in
 # mock-server.py::gen_baseline_scenario. Portal dev rows that AMIE cannot
-# produce (resources, rates, usage) come from
+# produce (resources, rates, usage, change requests) come from
 # dev_portal_data.sql, applied after this scenario drains.
 #
 # request_account_create packets use ProjectID="__GRANT__<GN>" placeholders.

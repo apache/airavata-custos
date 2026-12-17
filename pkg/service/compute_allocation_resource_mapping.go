@@ -169,9 +169,9 @@ func (s *Service) UpdateAllocationResourceMappingTx(ctx context.Context, tx *sql
 	return next, nil
 }
 
-// DetachResourceFromAllocation removes the current mapping of a compute
-// allocation and a compute cluster resource. Returns ErrNotFound when no such
-// mapping exists.
+// DetachResourceFromAllocation removes the current mapping of a compute allocation
+// and a compute cluster resource. Returns ErrNotFound when no such mapping
+// exists.
 func (s *Service) DetachResourceFromAllocation(ctx context.Context, allocationID, resourceID string) error {
 	if allocationID == "" || resourceID == "" {
 		return fmt.Errorf("%w: allocation and resource ids are required", ErrInvalidInput)

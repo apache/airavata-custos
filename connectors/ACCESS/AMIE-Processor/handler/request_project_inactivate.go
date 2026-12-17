@@ -89,7 +89,8 @@ func (h *RequestProjectInactivateHandler) Handle(ctx context.Context, tx *sql.Tx
 }
 
 // deactivateAllocations flips every ComputeAllocation under the project to
-// INACTIVE, and every ComputeAllocationMembership under those allocations.
+// INACTIVE, and flips every
+// ComputeAllocationMembership under those allocations to INACTIVE.
 func (h *RequestProjectInactivateHandler) deactivateAllocations(ctx context.Context, tx *sql.Tx, packet *model.Packet, eventID, projectID string) error {
 	allocations, err := h.svc.ListComputeAllocationsByProject(ctx, projectID)
 	if err != nil {

@@ -219,7 +219,7 @@ func (s *Service) UpdateComputeAllocationChangeRequest(ctx context.Context, req 
 		if diffStatus == "" {
 			diffStatus = models.ComputeAllocationActive
 		}
-		alloc, err := s.allocs.FindByIDTx(ctx, tx, req.ComputeAllocationID, store.NoKeyUpdateLock)
+		alloc, err := s.allocs.FindByIDTx(ctx, tx, req.ComputeAllocationID, store.UpdateLock)
 		if err != nil {
 			return err
 		}

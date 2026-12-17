@@ -92,8 +92,9 @@ func (h *RequestProjectReactivateHandler) Handle(ctx context.Context, tx *sql.Tx
 }
 
 // reactivateAllocationsAndPI flips every ComputeAllocation under the project
-// back to ACTIVE, and reactivates only the PI's membership on each allocation.
-// Other members stay INACTIVE until their own request_account_reactivate arrives.
+// back to ACTIVE, and reactivates
+// only the PI's membership on each allocation. Other members stay INACTIVE
+// until their own request_account_reactivate arrives.
 func (h *RequestProjectReactivateHandler) reactivateAllocationsAndPI(ctx context.Context, tx *sql.Tx, packet *model.Packet, eventID string, project *models.Project) error {
 	allocations, err := h.svc.ListComputeAllocationsByProject(ctx, project.ID)
 	if err != nil {

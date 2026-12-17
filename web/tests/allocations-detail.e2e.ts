@@ -31,6 +31,9 @@ test.describe("allocation detail", () => {
     await page.getByRole("tab", { name: /^members$/i }).click();
     await expect(page.getByText(/Ada Lovelace/i).first()).toBeVisible({ timeout: 15_000 });
 
+    await page.getByRole("tab", { name: /^change requests$/i }).click();
+    await expect(page.getByText(/user-pi-001/i).first()).toBeVisible({ timeout: 15_000 });
+
     await page.getByRole("tab", { name: /^usage$/i }).click();
     await expect(page.getByRole("heading", { name: /no usage recorded/i })).toBeVisible({
       timeout: 15_000,
