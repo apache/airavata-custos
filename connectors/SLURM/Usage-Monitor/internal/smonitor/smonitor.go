@@ -141,14 +141,12 @@ func (m *SlurmMonitor) poll(ctx context.Context) {
 	}
 	m.lastMonitorTime = jobFilter.EndTime
 
-	recordCtx, recordCancel := context.WithTimeout(ctx, coreCallTimeout)
-	defer recordCancel()
 	for _, job := range jobs {
 		// Recording a job ending past this window would move the restart cursor over unread time.
 		if job.Time.End > jobFilter.EndTime {
 			continue
 		}
-		m.recordJob(recordCtx, job, cluster, allocations)
+		m.recordJob(ctx, job, cluster, allocations)
 	}
 
 	slog.InfoContext(ctx, "successfully polled SLURM usage", "num_allocations", len(allocations), "num_jobs", len(jobs))
@@ -157,6 +155,8 @@ func (m *SlurmMonitor) poll(ctx context.Context) {
 // recordJob writes one usage row for a matched job; returning skips only this
 // job so one bad lookup cannot abort the rest of the poll cycle.
 func (m *SlurmMonitor) recordJob(ctx context.Context, job client.JobInfo, cluster *models.ComputeCluster, allocations []models.ComputeAllocation) {
+	ctx, cancel := context.WithTimeout(ctx, coreCallTimeout)
+	defer cancel()
 	slog.InfoContext(ctx, "Job object", "job", job)
 	// Accounts are created in lowercase
 	for _, alloc := range allocations {
