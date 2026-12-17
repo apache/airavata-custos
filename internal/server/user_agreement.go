@@ -84,7 +84,7 @@ func (r userAgreementRequest) input() service.UserAgreementInput {
 	return service.UserAgreementInput{Title: r.Title, VersionLabel: r.VersionLabel, Summary: r.Summary, BodyMD: r.BodyMD, ChangeNote: r.ChangeNote}
 }
 
-func userView(u *models.User) actorView {
+func actorViewFrom(u *models.User) actorView {
 	return actorView{ID: u.ID, Name: strings.TrimSpace(u.FirstName + " " + u.LastName), Email: u.Email}
 }
 
@@ -100,7 +100,7 @@ func (s *Server) actor(ctx context.Context, id string) (*actorView, error) {
 	if err != nil {
 		return nil, err
 	}
-	v := userView(u)
+	v := actorViewFrom(u)
 	return &v, nil
 }
 
@@ -376,7 +376,7 @@ func (s *Server) listUserAgreementAcceptances(w http.ResponseWriter, r *http.Req
 				common.WriteServiceError(w, err)
 				return
 			}
-			row := pendingRow{User: userView(&users[i])}
+			row := pendingRow{User: actorViewFrom(&users[i])}
 			if ident != nil {
 				row.FirstSignInAt = &ident.CreatedAt
 			}

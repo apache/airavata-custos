@@ -470,22 +470,22 @@ export function buildFlow(detail: TraceDetail): FlowModel {
     }
     return undefined;
   };
-  const everything = new Set<string>();
-  for (const g of groups) everything.add(g.key);
-  for (const d of detail.deliveries) everything.add(deliveryKey(d.id));
-  for (const d of detail.deliveries) everything.add(foldKey(d.id));
-  const display = flattenFlow(model, everything);
+  const allExpanded = new Set<string>();
+  for (const g of groups) allExpanded.add(g.key);
+  for (const d of detail.deliveries) allExpanded.add(deliveryKey(d.id));
+  for (const d of detail.deliveries) allExpanded.add(foldKey(d.id));
+  const display = flattenFlow(model, allExpanded);
   const candidates = display.flatMap((row) => {
     if (row.kind !== "step" || row.step.status !== "error") return [];
     const deliveryId = deliveryOf(row.node);
     if (deliveryId && deliveriesById.get(deliveryId)?.status === "SUCCEEDED") return [];
     return [row];
   });
-  const nonTry = new Set(
+  const deliveriesWithNonTryErrors = new Set(
     candidates.filter((r) => !tryOf.has(r.step.id)).map((r) => deliveryOf(r.node)),
   );
   model.errorStepIds = candidates
-    .filter((r) => !tryOf.has(r.step.id) || !nonTry.has(deliveryOf(r.node)))
+    .filter((r) => !tryOf.has(r.step.id) || !deliveriesWithNonTryErrors.has(deliveryOf(r.node)))
     .map((r) => r.step.id);
   model.failingStepId = model.errorStepIds[0] ?? null;
 

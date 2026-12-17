@@ -92,7 +92,7 @@ func (s *Service) planUserMergeTx(ctx context.Context, tx *sql.Tx, survivingID, 
 			ErrInvalidInput, retiringID, retiring.Status)
 	}
 
-	held, err := s.listHeldByEither(ctx, tx, survivingID, retiringID)
+	held, err := s.listHeldByEitherTx(ctx, tx, survivingID, retiringID)
 	if err != nil {
 		return nil, err
 	}
@@ -311,7 +311,7 @@ type userMergeHeld struct {
 	usages       []store.UserAllocationUsage
 }
 
-func (s *Service) listHeldByEither(ctx context.Context, tx *sql.Tx, survivingID, retiringID string) (held userMergeHeld, err error) {
+func (s *Service) listHeldByEitherTx(ctx context.Context, tx *sql.Tx, survivingID, retiringID string) (held userMergeHeld, err error) {
 	for _, userID := range []string{survivingID, retiringID} {
 		identities, err := s.userIdentities.FindByUser(ctx, userID)
 		if err != nil {

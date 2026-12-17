@@ -37,27 +37,27 @@ import { UsageBar } from "@/shared/ui/UsageBar";
 type Folder = Storage & { inherited: boolean };
 
 // Marks a folder without a quota inside a folder with one, whose quota it counts against.
-const nest = (folders: Storage[]): Folder[] =>
-  folders.map((f) => ({
-    ...f,
+const markInherited = (folders: Storage[]): Folder[] =>
+  folders.map((folder) => ({
+    ...folder,
     inherited:
-      !f.quota_bytes &&
+      !folder.quota_bytes &&
       folders.some(
-        (g) =>
-          g.quota_bytes &&
-          g.compute_cluster_id === f.compute_cluster_id &&
-          f.path.startsWith(`${g.path}/`),
+        (parent) =>
+          parent.quota_bytes &&
+          parent.compute_cluster_id === folder.compute_cluster_id &&
+          folder.path.startsWith(`${parent.path}/`),
       ),
   }));
 
 // Rows an admin may remove.
-const DISPOSABLE = "bg-[color:var(--tone-warn-bg)]/40";
+const DISPOSABLE_ROW_CLASS = "bg-[color:var(--tone-warn-bg)]/40";
 
 const day = (iso: string) => new Date(iso).toLocaleDateString();
 
 const mono = (text: string) => <span className="font-mono text-xs">{text}</span>;
 
-const inherited = <span className="text-xs text-muted-foreground">Inherited</span>;
+const inheritedNote = <span className="text-xs text-muted-foreground">Inherited</span>;
 
 const bytes = (n: number) => {
   const i = n > 0 ? Math.min(5, Math.floor(Math.log2(n) / 10)) : 0;
@@ -210,7 +210,7 @@ function QuotaDialog({ folder, onClose }: { folder: Folder; onClose: () => void 
 export function StorageFoldersTab({ clusterId }: { clusterId: string | undefined }) {
   const canManage = useAbility().can("manage", "Cluster");
   const [editing, setEditing] = React.useState<Folder | null>(null);
-  const del = useDeleteColumn<Folder>(
+  const deleteColumn = useDeleteColumn<Folder>(
     "storages",
     "destructive",
     "Delete",
@@ -303,7 +303,7 @@ export function StorageFoldersTab({ clusterId }: { clusterId: string | undefined
             ) : null}
           </span>
         ) : row.inherited ? (
-          inherited
+          inheritedNote
         ) : (
           "—"
         ),
@@ -322,20 +322,20 @@ export function StorageFoldersTab({ clusterId }: { clusterId: string | undefined
             className="min-w-32"
           />
         ) : row.inherited ? (
-          inherited
+          inheritedNote
         ) : null,
     },
-    del,
+    deleteColumn,
   ];
   return (
     <>
       <Listing
         list="storages"
         path="/storages"
-        parse={(data) => nest(zGetStoragesResponse.parse(data))}
+        parse={(data) => markInherited(zGetStoragesResponse.parse(data))}
         columns={columns}
         rowKey={(row) => row.id}
-        rowClassName={(row) => (row.status === "active" ? undefined : DISPOSABLE)}
+        rowClassName={(row) => (row.status === "active" ? undefined : DISPOSABLE_ROW_CLASS)}
         keep={(row) => row.compute_cluster_id === clusterId}
         empty="No folders recorded."
       />

@@ -44,7 +44,7 @@ func (s *Service) AcceptUserAgreement(ctx context.Context, userID, agreementID s
 	}
 	var acc *models.UserAgreementAcceptance
 	if err := s.inTx(ctx, func(tx *sql.Tx) (err error) {
-		acc, err = s.acceptTx(ctx, tx, userID, a)
+		acc, err = s.acceptUserAgreementTx(ctx, tx, userID, a)
 		return err
 	}); err != nil {
 		return nil, err
@@ -52,7 +52,7 @@ func (s *Service) AcceptUserAgreement(ctx context.Context, userID, agreementID s
 	return acc, nil
 }
 
-func (s *Service) acceptTx(ctx context.Context, tx *sql.Tx, userID string, a *models.UserAgreement) (*models.UserAgreementAcceptance, error) {
+func (s *Service) acceptUserAgreementTx(ctx context.Context, tx *sql.Tx, userID string, a *models.UserAgreement) (*models.UserAgreementAcceptance, error) {
 	acc := &models.UserAgreementAcceptance{
 		ID:          newID(),
 		UserID:      userID,

@@ -20,12 +20,12 @@ package events
 import "time"
 
 // NextRetryDelay calculates the delay before the next retry using exponential backoff.
-// The delay starts at base, doubles per attempt, and is capped at max.
-func NextRetryDelay(attempt int, base, max time.Duration) time.Duration {
+// The delay starts at base, doubles per attempt, and is capped at maxDelay.
+func NextRetryDelay(attempt int, base, maxDelay time.Duration) time.Duration {
 	delay := base
 	// Stops doubling at the cap
-	for i := 1; i < attempt && delay < max; i++ {
+	for i := 1; i < attempt && delay < maxDelay; i++ {
 		delay *= 2
 	}
-	return min(delay, max)
+	return min(delay, maxDelay)
 }

@@ -433,7 +433,7 @@ func (s *Service) CompleteOnboarding(ctx context.Context, claims *identity.Claim
 			return err
 		}
 		if current != nil {
-			if _, err := s.acceptTx(ctx, tx, user.ID, current); err != nil {
+			if _, err := s.acceptUserAgreementTx(ctx, tx, user.ID, current); err != nil {
 				return err
 			}
 		}

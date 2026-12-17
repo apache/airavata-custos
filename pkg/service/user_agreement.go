@@ -55,7 +55,7 @@ func (in UserAgreementInput) validate() error {
 	return nil
 }
 
-func bodyHash(md string) string {
+func hashUserAgreementBody(md string) string {
 	sum := sha256.Sum256([]byte(md))
 	return hex.EncodeToString(sum[:])
 }
@@ -93,7 +93,7 @@ func (s *Service) CreateUserAgreementDraft(ctx context.Context, in UserAgreement
 		VersionLabel: in.VersionLabel,
 		Summary:      in.Summary,
 		BodyMD:       in.BodyMD,
-		BodyHash:     bodyHash(in.BodyMD),
+		BodyHash:     hashUserAgreementBody(in.BodyMD),
 		Status:       models.UserAgreementDraft,
 		ChangeNote:   in.ChangeNote,
 		CreatedBy:    actorID,
@@ -129,7 +129,7 @@ func (s *Service) UpdateUserAgreementDraft(ctx context.Context, id string, in Us
 			return err
 		}
 		a.Title, a.VersionLabel = in.Title, in.VersionLabel
-		a.Summary, a.BodyMD, a.BodyHash, a.ChangeNote = in.Summary, in.BodyMD, bodyHash(in.BodyMD), in.ChangeNote
+		a.Summary, a.BodyMD, a.BodyHash, a.ChangeNote = in.Summary, in.BodyMD, hashUserAgreementBody(in.BodyMD), in.ChangeNote
 		if err := s.agreements.Update(ctx, tx, a); err != nil {
 			return agreementWriteErr("update user agreement", err)
 		}
