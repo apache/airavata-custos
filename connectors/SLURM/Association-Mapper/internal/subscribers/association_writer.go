@@ -24,6 +24,7 @@ import (
 	"log/slog"
 	"strings"
 
+	"github.com/apache/airavata-custos/connectors/SLURM/Association-Mapper/internal/limits"
 	"github.com/apache/airavata-custos/connectors/SLURM/Rest-Client/pkg/client"
 	"github.com/apache/airavata-custos/pkg/events"
 	"github.com/apache/airavata-custos/pkg/models"
@@ -90,10 +91,10 @@ func sameTRES(want, got []client.TRES) bool {
 	}
 	counts := make(map[string]float64, len(want))
 	for _, t := range want {
-		counts[t.Type] = t.Count
+		counts[t.Type+"/"+t.Name] = t.Count
 	}
 	for _, t := range got {
-		if c, ok := counts[t.Type]; !ok || c != t.Count {
+		if c, ok := counts[t.Type+"/"+t.Name]; !ok || c != t.Count {
 			return false
 		}
 	}
@@ -161,6 +162,10 @@ func (a *AssociationSubscriber) desiredAssociationForMembership(ctx context.Cont
 		return nil, errNotProvisioned
 	}
 
+	resourceLimits, err := a.limits.Limits(ctx, limits.MembershipScope, membership.ID)
+	if err != nil {
+		return nil, fmt.Errorf("get membership limits: %w", err)
+	}
 	quotas, err := a.coreService.ListQuotasForComputeAllocationMembership(ctx, membership.ID)
 	if err != nil {
 		return nil, fmt.Errorf("list quotas for membership: %w", err)
@@ -173,6 +178,6 @@ func (a *AssociationSubscriber) desiredAssociationForMembership(ctx context.Cont
 		Account: slurmAccount(allocation.Name),
 		Cluster: cluster.Name,
 		User:    csu.LocalUsername,
-		Limits:  client.AssocLimits{GrpTRESMins: suCap(sus)}, // The association covers every partition, so the quotas add up to one SU cap.
+		Limits:  assocLimits(resourceLimits, suCap(sus)),
 	}, nil
 }

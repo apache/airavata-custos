@@ -17,7 +17,10 @@
 
 package client
 
-import "encoding/json"
+import (
+	"encoding/json"
+	"fmt"
+)
 
 type ErrorResponse struct {
 	Errors []struct {
@@ -30,6 +33,29 @@ type ErrorResponse struct {
 		Description string `json:"description"`
 		Source      string `json:"source"`
 	} `json:"warnings"`
+}
+
+// listResponse is what a list response carries besides its list: errors reported on a 200, and the cluster slurmrestd serves.
+type listResponse struct {
+	ErrorResponse
+	Meta struct {
+		Slurm struct {
+			Cluster string `json:"cluster"`
+		} `json:"slurm"`
+	} `json:"meta"`
+}
+
+// cluster returns the cluster slurmrestd serves. Reported errors, a missing list and a missing cluster fail.
+func (r listResponse) cluster(path string, listed bool) (string, error) {
+	switch {
+	case len(r.Errors) > 0:
+		return "", fmt.Errorf("slurmrestd %s: %s", path, r.Errors[0].Description)
+	case !listed:
+		return "", fmt.Errorf("slurmrestd %s: no list in the response", path)
+	case r.Meta.Slurm.Cluster == "":
+		return "", fmt.Errorf("slurmrestd %s: no cluster in the response", path)
+	}
+	return r.Meta.Slurm.Cluster, nil
 }
 
 // Billing weights scale a count down to the share of a node the job held, so
@@ -66,6 +92,8 @@ type Association struct {
 	// QoS is the list of QoS names permitted for this association
 	// (e.g. ["normal"]). Marshaled to the top-level `qos` field on the wire.
 	QoS []string `json:"-"`
+	// DefaultQoS is the QoS of a job that names none; it must be one of QoS.
+	DefaultQoS string `json:"-"`
 	// Limits is a logical grouping — slurmrestd v0.0.41 actually encodes limits
 	// in a nested `max` object per-association. We translate between the two
 	// shapes in Marshal/UnmarshalJSON below.
@@ -131,8 +159,13 @@ type assocWire struct {
 	ParentAccount string    `json:"parent_account,omitempty"`
 	IsDefault     *bool     `json:"is_default,omitempty"`
 	ID            int64     `json:"id_association,omitempty"`
-	QoS           []string  `json:"qos,omitempty"`
+	QoS           []string  `json:"qos,omitzero"` // nil is left out; an empty list is sent as [].
+	Default       *assocQoS `json:"default,omitempty"`
 	Max           *assocMax `json:"max,omitempty"`
+}
+
+type assocQoS struct {
+	QoS string `json:"qos"`
 }
 
 func (a Association) MarshalJSON() ([]byte, error) {
@@ -145,6 +178,9 @@ func (a Association) MarshalJSON() ([]byte, error) {
 		IsDefault:     a.IsDefault,
 		ID:            a.ID,
 		QoS:           a.QoS,
+	}
+	if a.DefaultQoS != "" {
+		w.Default = &assocQoS{QoS: a.DefaultQoS}
 	}
 	m := &assocMax{}
 	touched := false

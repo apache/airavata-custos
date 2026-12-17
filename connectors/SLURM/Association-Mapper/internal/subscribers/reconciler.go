@@ -23,6 +23,7 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/apache/airavata-custos/connectors/SLURM/Association-Mapper/internal/limits"
 	"github.com/apache/airavata-custos/connectors/SLURM/Rest-Client/pkg/client"
 	"github.com/apache/airavata-custos/internal/connectors/health"
 	"github.com/apache/airavata-custos/internal/tracing"
@@ -86,8 +87,44 @@ func (a *AssociationSubscriber) reconcile(ctx context.Context) {
 		return
 	}
 
+	a.refreshCatalog(sweepCtx, clusters)
 	for _, cluster := range clusters {
 		a.reconcileCluster(sweepCtx, cluster)
+	}
+}
+
+// refreshCatalog replaces the stored QoS and partitions of the cluster slurmrestd serves, the one whose name it reports,
+// with those it lists. Each keeps its last rows if slurmrestd cannot list it.
+func (a *AssociationSubscriber) refreshCatalog(ctx context.Context, clusters []models.ComputeCluster) {
+	clusterIDs := make(map[string]string, len(clusters))
+	for _, cluster := range clusters {
+		clusterIDs[cluster.Name] = cluster.ID
+	}
+	if name, slurmQoS, err := a.slurmClient.ListQoS(); err != nil {
+		slog.WarnContext(ctx, "Association reconciler: could not list QoS, keeping the last ones", "error", err)
+	} else if clusterID, ok := clusterIDs[name]; ok {
+		qos := make([]limits.QoS, 0, len(slurmQoS))
+		for _, q := range slurmQoS {
+			qos = append(qos, limits.QoS{Name: q.Name, Description: q.Description, Flags: q.Flags, MaxWallPerJob: q.MaxWallPerJob})
+		}
+		if err := a.limits.ReplaceClusterQoS(ctx, clusterID, qos); err != nil {
+			slog.ErrorContext(ctx, "Association reconciler: could not store QoS", "cluster", name, "error", err)
+		}
+	} else {
+		slog.WarnContext(ctx, "Association reconciler: slurmrestd serves no Custos cluster, not storing QoS", "cluster", name)
+	}
+	if name, slurmPartitions, err := a.slurmClient.ListPartitions(); err != nil {
+		slog.WarnContext(ctx, "Association reconciler: could not list partitions, keeping the last ones", "error", err)
+	} else if clusterID, ok := clusterIDs[name]; ok {
+		partitions := make([]limits.Partition, 0, len(slurmPartitions))
+		for _, p := range slurmPartitions {
+			partitions = append(partitions, limits.Partition{Name: p.Name, QoS: p.QoS, State: p.State, TotalNodes: p.TotalNodes, TotalCPUs: p.TotalCPUs})
+		}
+		if err := a.limits.ReplaceClusterPartitions(ctx, clusterID, partitions); err != nil {
+			slog.ErrorContext(ctx, "Association reconciler: could not store partitions", "cluster", name, "error", err)
+		}
+	} else {
+		slog.WarnContext(ctx, "Association reconciler: slurmrestd serves no Custos cluster, not storing partitions", "cluster", name)
 	}
 }
 

@@ -15,11 +15,30 @@
 // specific language governing permissions and limitations
 // under the License.
 
-import { AllocationDetail } from "@/features/core/allocations/components/AllocationDetail";
+"use client";
 
-export default async function AllocationDetailPage(props: {
-  params: Promise<{ allocationId: string }>;
-}) {
-  const { allocationId } = await props.params;
-  return <AllocationDetail allocationId={allocationId} />;
+import { AllocationSlurmTab } from "@/features/connectors/slurm/components/AllocationSlurmTab";
+import { AllocationDetail } from "@/features/core/allocations/components/AllocationDetail";
+import { usePortalSettings } from "@/features/core/settings/queries";
+import * as React from "react";
+
+export default function AllocationDetailPage(props: { params: Promise<{ allocationId: string }> }) {
+  const { allocationId } = React.use(props.params);
+  const connectors = usePortalSettings().data?.connectors ?? {};
+  return (
+    <AllocationDetail
+      allocationId={allocationId}
+      extraTabs={
+        "slurm-association-mapper" in connectors
+          ? [
+              {
+                value: "slurm",
+                label: "SLURM",
+                content: <AllocationSlurmTab allocationId={allocationId} />,
+              },
+            ]
+          : []
+      }
+    />
+  );
 }

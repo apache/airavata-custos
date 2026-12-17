@@ -30,18 +30,45 @@ Events apply each change as it happens. A periodic sweep applies any change an e
 | Event | Action |
 |---|---|
 | `compute_allocation::create` | Create the SLURM account, named after the allocation in lowercase, under its organization |
-| `compute_allocation::update` | Remove all members' associations when the allocation leaves `ACTIVE`, restore them when it returns |
+| `compute_allocation::update` | Remove all members' associations when the allocation leaves `ACTIVE`, restore them and write the account's limits and QoS when it is `ACTIVE` |
 | `compute_allocation::delete` | Remove all members' associations. The account stays, so its job history remains attributable. |
-| `compute_allocation_resource_mapping::create`, `::update` | Set the account's `GrpTRESMins` on `billing` from the allocation's mapped SUs |
-| `compute_allocation_resource_mapping::delete` | Drop the mapping's SUs from the account's `GrpTRESMins` |
+| `compute_allocation_resource_mapping::create`, `::update`, `::delete` | Write the account's limits and QoS, so its cap follows the mapped SUs |
 | `compute_allocation_membership::create` | Write the member's association |
 | `compute_allocation_membership::update` | Remove the association when the membership leaves `ACTIVE`, write it again when it returns |
 | `compute_allocation_membership::delete` | Remove the member's association on that allocation only |
 | `compute_cluster_user::provision` | Write the associations of the user's memberships that were waiting for the account |
 | `compute_allocation_membership_resource_quota::create`, `::update`, `::delete` | Rewrite the member's association with limits from all of their quotas |
+| `slurm_allocation::update` | Write the account's limits and QoS when the allocation is `ACTIVE` |
+| `slurm_membership::update` | As `compute_allocation_membership::update`, for the membership as it is now |
 
-An association sets no QoS or partition, so the cluster's partition settings decide where jobs run. Quotas
+An association sets no partition, so the cluster's partition settings decide where jobs run. Quotas
 on two resources become one `GrpTRESMins` limit on `billing`, their sum.
+
+## Limits and QoS
+
+The connector keeps its own tables, migrated on load, and publishes the `slurm_*` events above on each change.
+
+| Table | Holds |
+|---|---|
+| `slurm_limits` | Per-TRES `grp_tres` of an allocation or a member |
+| `slurm_qos_grants` | QoS names granted to an allocation's account; the first is its default QoS. Members inherit them. An account without a grant inherits its parent's. |
+| `slurm_qos` | QoS SLURM defines, per cluster, from `GET /slurmdb/v0.0.<version>/qos`. A grant may name only these. |
+| `slurm_partitions` | Partitions and their partition QoS, per cluster, from `GET /slurm/v0.0.<version>/partitions` |
+
+The sweep replaces a cluster's `slurm_qos` and `slurm_partitions` rows with what SLURM lists. If SLURM cannot list them, it keeps the last rows.
+
+| Association | `GrpTRESMins` on `billing` |
+|---|---|
+| Account | The allocation's active mapped SUs × 60; 0, which runs no jobs, without an active mapping |
+| Member | Member quota SUs × 60; none without quota SUs |
+
+One SU is one `billing` hour; the partitions' `TRESBillingWeights` set the rate. Set `PriorityDecayHalfLife=0` so SLURM keeps the usage it counts against the cap.
+
+| Route | Privilege |
+|---|---|
+| `GET`, `PUT /connectors/slurm/{allocations,memberships}/{id}/limits` | `core:allocations:read`, `core:allocations:write` |
+| `GET`, `PUT /connectors/slurm/allocations/{id}/qos` | `core:allocations:read`, `core:allocations:write` |
+| `GET /connectors/slurm/clusters/{id}/{qos,partitions}` | `core:clusters:read` |
 
 Before writing an association, the connector makes `none` the user's default account. `none` runs no jobs, so each job
 must name the allocation it charges.
@@ -118,6 +145,8 @@ The [event bus](../../../docs/architecture.md#event-bus) retries failed handlers
 | A new member gets `Invalid account` right after being added | The association was written before the cluster could resolve the user | Raise `association_provision_grace` |
 | A member waits for access after being added | The account was not provisioned yet, so its provision event writes the association after `association_provision_grace` | Expected |
 | All calls return 401 | The JWT expired | Issue a new token with `scontrol token` |
+| A member keeps its old QoS after a grant change | An earlier version set QoS on member associations | `sacctmgr -i modify user where account=<account> cluster=<cluster> set qos= defaultqos=-1` |
+| An account keeps its QoS after its grant is removed | `slurmrestd` before 26.05.7 and 26.11.1 cannot reset a QoS list to inherited | `sacctmgr -i modify account where name=<account> cluster=<cluster> set qos= defaultqos=-1` |
 
 ## Development
 
