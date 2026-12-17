@@ -141,7 +141,7 @@ The [event bus](../../../docs/architecture.md#event-bus) retries failed handlers
 | A member waits for access after being added | The account was not provisioned yet, so its provision event writes the association after `association_provision_grace` | Expected |
 | All calls return 401 | The JWT expired | Issue a new token with `scontrol token` |
 | A member keeps its old QoS after a grant change | An earlier version set QoS on member associations | `sacctmgr -i modify user where account=<account> cluster=<cluster> set qos= defaultqos=-1` |
-| An account keeps its QoS after its grant is removed | `slurmrestd` cannot reset a QoS list to inherited | `sacctmgr -i modify account where name=<account> cluster=<cluster> set qos= defaultqos=-1` |
+| An account keeps its QoS after its grant is removed | `slurmrestd` before 26.05.7 and 26.11.1 cannot reset a QoS list to inherited | `sacctmgr -i modify account where name=<account> cluster=<cluster> set qos= defaultqos=-1` |
 
 ## Development
 

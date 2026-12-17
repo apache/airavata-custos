@@ -65,6 +65,7 @@ func TestAssociationMarshalsDefaultQoSOnlyWhenSet(t *testing.T) {
 	}{
 		{Association{Account: "eng", QoS: []string{"high", "normal"}, DefaultQoS: "high"}, `"qos":["high","normal"],"default":{"qos":"high"}`},
 		{Association{Account: "eng", User: "alice"}, `"user":"alice"}`},
+		{Association{Account: "eng", QoS: []string{}}, `"qos":[]`},
 	} {
 		b, err := json.Marshal(tc.assoc)
 		if err != nil || !strings.Contains(string(b), tc.want) {

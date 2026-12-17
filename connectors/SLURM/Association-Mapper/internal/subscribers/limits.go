@@ -82,7 +82,13 @@ func (a *AssociationSubscriber) writeAccount(ctx context.Context, allocation mod
 		return fmt.Errorf("list account associations: %w", err)
 	}
 	suLimits := accountWithSUCap(cluster.Name, slurmAccount(allocation.Name), assocs, current.SUAmount).Limits.GrpTRESMins // Keeps non-billing caps.
+	// TODO: an empty grant sends "qos":[], which slurmrestd and slurmdbd ignore, so the account keeps its old QoS.
+	// Clearing it needs "qos":[""], which crashes slurmrestd before slurm commit 25f4656890 (26.05.7, 26.11.1); until
+	// then a cluster admin runs: sacctmgr -i modify account where name=<account> cluster=<cluster> set qos= defaultqos=-1
 	account := client.Association{Account: slurmAccount(allocation.Name), Cluster: cluster.Name, QoS: qos, Limits: assocLimits(resourceLimits, suLimits)}
+	if qos == nil {
+		account.QoS = []string{}
+	}
 	if len(qos) > 0 {
 		account.DefaultQoS = qos[0] // SLURM refuses a QoS list that leaves out the default QoS.
 	}

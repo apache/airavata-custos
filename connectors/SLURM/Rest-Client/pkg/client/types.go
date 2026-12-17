@@ -133,7 +133,7 @@ type assocWire struct {
 	ParentAccount string    `json:"parent_account,omitempty"`
 	IsDefault     *bool     `json:"is_default,omitempty"`
 	ID            int64     `json:"id_association,omitempty"`
-	QoS           []string  `json:"qos,omitempty"`
+	QoS           []string  `json:"qos,omitzero"` // nil is left out; an empty list is sent as [].
 	Default       *assocQoS `json:"default,omitempty"`
 	Max           *assocMax `json:"max,omitempty"`
 }
