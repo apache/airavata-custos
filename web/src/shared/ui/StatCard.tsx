@@ -21,7 +21,7 @@ import type { ElementType, ReactNode } from "react";
 
 // Card chrome shared by both variants. Bigger radius + softer shadow keeps the
 // 3-up row from competing with the page title.
-const cardChrome = "rounded-lg border border-border bg-card p-5 shadow-sm";
+export const cardChrome = "rounded-lg border border-border bg-card p-5 shadow-sm";
 
 // Title row: tight uppercase muted label + optional inline lucide icon.
 function StatCardTitle({

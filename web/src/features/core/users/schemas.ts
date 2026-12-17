@@ -23,3 +23,12 @@ export const createUserPayloadSchema = zPostUsersBody.required({ email: true });
 
 export type RoleDetail = z.infer<typeof roleDetailResponseSchema>;
 export type CreateUserPayload = z.infer<typeof createUserPayloadSchema>;
+
+// The present first and last names joined by a space, else the email.
+export function firstLastNameOrEmail(user: {
+  first_name?: string | null;
+  last_name?: string | null;
+  email: string;
+}): string {
+  return [user.first_name, user.last_name].filter(Boolean).join(" ") || user.email;
+}

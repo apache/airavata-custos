@@ -18,8 +18,8 @@
 "use client";
 
 import Link from "next/link";
+import { formatDate } from "@/lib/format";
 import { Button, buttonVariants } from "@/shared/ui/button";
-import { formatDate } from "../format";
 import type { Actor, AgreementDetail } from "../schemas";
 import type { AgreementAction } from "./AgreementActionDialog";
 import { AgreementStatusBadge } from "./AgreementStatusBadge";

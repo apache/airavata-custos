@@ -22,6 +22,7 @@ import { ProjectPI } from "@/features/core/projects/components/ProjectPI";
 import { useProject } from "@/features/core/projects/queries";
 import { useEffectiveRate } from "@/features/core/resources/queries";
 import type { ComputeAllocation, ComputeClusterResource } from "@/generated/core/zod.gen";
+import { formatDate, formatNumber } from "@/lib/format";
 import { requires, usePermissions } from "@/shared/casl/permissions";
 import { ErrorState } from "@/shared/ui/ErrorState";
 import { GuardedButton } from "@/shared/ui/GuardedButton";
@@ -34,22 +35,6 @@ export type AllocationOverviewTabProps = {
   allocation: ComputeAllocation;
   canEdit: boolean;
 };
-
-function formatDate(iso: string): string {
-  try {
-    return new Date(iso).toLocaleDateString(undefined, {
-      year: "numeric",
-      month: "short",
-      day: "numeric",
-    });
-  } catch {
-    return iso;
-  }
-}
-
-function formatNumber(n: number): string {
-  return new Intl.NumberFormat().format(n);
-}
 
 function AllocationResourceRow({ resource }: { resource: ComputeClusterResource }) {
   const rateQuery = useEffectiveRate(resource.id);

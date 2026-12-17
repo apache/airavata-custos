@@ -276,9 +276,7 @@ func (h *SignHandler) Handle(w http.ResponseWriter, r *http.Request) {
 		GrantedExtensions: grantedExtNames,
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusOK)
-	json.NewEncoder(w).Encode(resp)
+	writeJSON(w, http.StatusOK, resp)
 }
 
 // logRefusal records a turned-down request. Issued certificates are stored, refusals are not.

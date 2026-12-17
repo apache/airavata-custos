@@ -18,10 +18,8 @@
  */
 
 import { z } from "zod";
+import { MAX_ATTEMPTS } from "@/features/core/events/utils";
 import type { ListStatus, Step, StepNode, TraceDelivery, TraceDetail, TraceSummary } from "./types";
-
-// Must match the backend's retry limit.
-export const MAX_DELIVERY_TRIES = 10;
 
 // Rows the event worker writes for a delivery try carry this entity type.
 export const DELIVERY_ENTITY = "event_delivery";
@@ -96,7 +94,7 @@ export function listStatus(t: TraceSummary): ListStatus {
 
 export function listStatusLabel(t: TraceSummary): string {
   const s = listStatus(t);
-  if (s === "retrying") return `Retrying ${t.deliveries.attempts} of ${MAX_DELIVERY_TRIES}`;
+  if (s === "retrying") return `Retrying ${t.deliveries.attempts} of ${MAX_ATTEMPTS}`;
   return STATUS_WORDS[s];
 }
 
@@ -118,7 +116,7 @@ export function deliveryLabel(d: TraceDelivery): string {
     case "failed":
       return `Failed after ${d.attempts} ${d.attempts === 1 ? "try" : "tries"}`;
     case "retrying":
-      return `Retrying, try ${d.attempts} of ${MAX_DELIVERY_TRIES}`;
+      return `Retrying, try ${d.attempts} of ${MAX_ATTEMPTS}`;
     case "waiting":
       return "Waiting";
     default:
@@ -633,7 +631,7 @@ export function flattenFlow(
           ? tries.length === 0
             ? `Waiting for the first try, ${formatUntil(delivery.next_run_at, now)}`
             : "Waiting"
-          : `Next try ${formatUntil(delivery.next_run_at, now)}, ${MAX_DELIVERY_TRIES - delivery.attempts} left`;
+          : `Next try ${formatUntil(delivery.next_run_at, now)}, ${MAX_ATTEMPTS - delivery.attempts} left`;
       rows.push({ kind: "ghost", key: `w:${delivery.id}`, depth: depth + 1, text });
     }
   };

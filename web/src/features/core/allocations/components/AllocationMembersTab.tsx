@@ -18,6 +18,7 @@
 "use client";
 
 import { useUpdateProjectMember } from "@/features/core/projects/queries";
+import { PROJECT_ROLE_LABELS } from "@/features/core/projects/schemas";
 import { UserDetailsDrawer } from "@/features/core/users/components/UserDetailsDrawer";
 import type { ComputeAllocation } from "@/generated/core/zod.gen";
 import { requires } from "@/shared/casl/permissions";
@@ -32,7 +33,6 @@ import { toast } from "sonner";
 import { useAddMember, useAllocationMembers, useSetMemberStatus } from "../queries";
 import {
   type AllocationMembership,
-  type AllocationMembershipRole,
   type CreateMembershipPayload,
   isActiveMembership,
 } from "../schemas";
@@ -44,13 +44,6 @@ export type AllocationMembersTabProps = {
   canEditAccess: boolean;
   canEditRoles: boolean;
   canSearchUsers: boolean;
-};
-
-const ROLE_LABELS: Record<AllocationMembershipRole, string> = {
-  PI: "PI",
-  CO_PI: "Co-PI",
-  ALLOCATION_MANAGER: "Allocation Manager",
-  MEMBER: "Member",
 };
 
 function initialsFrom(name: string): string {
@@ -132,7 +125,7 @@ export function AllocationMembersTab({
       key: "role",
       header: "Role",
       width: "11rem",
-      cell: (row) => <span className="text-sm">{ROLE_LABELS[row.role]}</span>,
+      cell: (row) => <span className="text-sm">{PROJECT_ROLE_LABELS[row.role]}</span>,
     },
     {
       key: "status",

@@ -16,7 +16,6 @@
 package handler
 
 import (
-	"encoding/json"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -70,9 +69,7 @@ func (h *CAPublicKeyHandler) Handle(w http.ResponseWriter, r *http.Request) {
 			Algorithm:   cert.NormalizeKeyType(caPublicKey.Type()),
 		}
 
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusOK)
-		json.NewEncoder(w).Encode(resp)
+		writeJSON(w, http.StatusOK, resp)
 		return
 	}
 

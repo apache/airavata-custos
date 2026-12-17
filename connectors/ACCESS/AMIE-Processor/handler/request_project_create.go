@@ -147,7 +147,7 @@ func (h *RequestProjectCreateHandler) Handle(ctx context.Context, tx *sql.Tx, pa
 		"GrantNumber":       grantNumber,
 		"PiPersonID":        pi.ID,
 		"PiRemoteSiteLogin": piClusterUser.LocalUsername,
-		"ResourceList":      getResourceList(body),
+		"ResourceList":      getStringList(body, "ResourceList"),
 	}
 
 	// NOTE - Not held for the PI's cluster account approval. This reply gives ACCESS the
@@ -243,7 +243,7 @@ func (h *RequestProjectCreateHandler) ensureAllocation(ctx context.Context, tx *
 // already stored on the allocation, so mappings carry no native caps;
 // unregistered names are skipped rather than failing the packet.
 func (h *RequestProjectCreateHandler) ensureResourceMappings(ctx context.Context, tx *sql.Tx, body map[string]any, allocation *models.ComputeAllocation, packet *model.Packet, eventID string) error {
-	for _, packetName := range getResourceList(body) {
+	for _, packetName := range getStringList(body, "ResourceList") {
 		// One packet resource can stand for several catalog resources, such as two GPU partitions with their own rates.
 		names, ok := h.resourceAliases[packetName]
 		if !ok {

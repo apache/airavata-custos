@@ -23,6 +23,7 @@ import {
 } from "@/features/core/cluster-accounts/components/ClusterAccountBadge";
 import { PermissionsDrawer } from "@/features/core/users/components/PermissionsDrawer";
 import { userStatusLabel } from "@/features/core/users/components/UserStatusBadge";
+import { firstLastNameOrEmail } from "@/features/core/users/schemas";
 import {
   IDENTITY_SOURCE_LABELS,
   identitySourceLabel,
@@ -73,11 +74,6 @@ function createdAgo(iso: string): string {
   if (minutes < 1440) return AGO.format(-Math.floor(minutes / 60), "hour");
   if (minutes < 10080) return AGO.format(-Math.floor(minutes / 1440), "day");
   return new Date(iso).toLocaleDateString(undefined, { dateStyle: "medium" });
-}
-
-function fullNameFor(user: UserManagementRow): string {
-  const name = [user.first_name, user.last_name].filter(Boolean).join(" ");
-  return name || user.email;
 }
 
 function useExpandableRow() {
@@ -178,7 +174,7 @@ export function UsersTable({
           />
           <span>
             <span className="block font-medium text-foreground">
-              {fullNameFor(row)}
+              {firstLastNameOrEmail(row)}
               {isCurrentUser(row) ? (
                 <span className="ml-1.5 font-normal text-muted-foreground">(You)</span>
               ) : null}

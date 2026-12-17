@@ -19,6 +19,7 @@
 
 import { useResourceSummaries } from "@/features/core/resources/queries";
 import type { ComputeAllocation } from "@/generated/core/zod.gen";
+import { formatNumber } from "@/lib/format";
 import { EmptyState } from "@/shared/ui/EmptyState";
 import { ErrorState } from "@/shared/ui/ErrorState";
 import { TableSkeleton } from "@/shared/ui/Loading";
@@ -28,10 +29,6 @@ import { useAllocationUsage } from "../queries";
 export type AllocationUsageTabProps = {
   allocation: ComputeAllocation;
 };
-
-function formatNumber(n: number): string {
-  return new Intl.NumberFormat().format(n);
-}
 
 export function AllocationUsageTab({ allocation }: AllocationUsageTabProps) {
   const query = useAllocationUsage(allocation.id);

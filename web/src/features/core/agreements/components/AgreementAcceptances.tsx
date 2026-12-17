@@ -18,11 +18,11 @@
 "use client";
 
 import * as React from "react";
+import { formatDateTime } from "@/lib/format";
 import { Button } from "@/shared/ui/button";
 import { DataTable, type DataTableColumn } from "@/shared/ui/DataTable";
 import { ErrorState } from "@/shared/ui/ErrorState";
 import { CardSkeleton } from "@/shared/ui/Loading";
-import { formatDateTime } from "../format";
 import { useAgreementAcceptances } from "../queries";
 import type { AcceptanceStatus, Actor, AgreementDetail } from "../schemas";
 

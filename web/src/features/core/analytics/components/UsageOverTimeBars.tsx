@@ -18,6 +18,7 @@
 "use client";
 
 import type { UsageSummary } from "@/generated/analytics/zod.gen";
+import { formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import * as React from "react";
 import {
@@ -27,7 +28,6 @@ import {
   buildResourceSeries,
   formatCredits,
   formatCreditsFull,
-  formatDate,
 } from "../lib";
 
 const PLOT_HEIGHT = 160;

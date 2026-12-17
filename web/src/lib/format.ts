@@ -15,6 +15,7 @@
 // specific language governing permissions and limitations
 // under the License.
 
+// "Aug 1, 2026"
 export function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString(undefined, {
     year: "numeric",
@@ -31,4 +32,14 @@ export function formatDateTime(iso: string): string {
     hour: "2-digit",
     minute: "2-digit",
   });
+}
+
+// formatDate, or null when iso is absent or not a date.
+export function formatOptionalDate(iso?: string): string | null {
+  if (!iso || Number.isNaN(new Date(iso).getTime())) return null;
+  return formatDate(iso);
+}
+
+export function formatNumber(n: number): string {
+  return new Intl.NumberFormat().format(n);
 }

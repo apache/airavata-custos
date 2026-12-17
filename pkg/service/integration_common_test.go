@@ -111,17 +111,15 @@ func seedNamedUser(t *testing.T, database *sqlx.DB, name string) string {
 	return seedUser(t, database, name+"-"+uuid.NewString()+"@example.edu")
 }
 
-// seedPrivilegesGrant directly inserts an active grant of privileges:grant for
-// userID. Bypasses the service guards so tests can stand up a granter without
-// a chicken-and-egg dependency.
-func seedPrivilegesGrant(t *testing.T, database *sqlx.DB, userID string) {
+// seedPrivilege directly inserts an active grant for any privilege key.
+func seedPrivilege(t *testing.T, database *sqlx.DB, userID string, p models.PrivilegeKey) {
 	t.Helper()
 	if _, err := database.Exec(
 		`INSERT INTO user_privileges (id, user_id, privilege, granted_at, reason)
 		 VALUES ($1, $2, $3, NOW(), 'seed')`,
-		uuid.NewString(), userID, string(models.PrivilegesGrant),
+		uuid.NewString(), userID, string(p),
 	); err != nil {
-		t.Fatalf("seed privileges:grant for %s: %v", userID, err)
+		t.Fatalf("seed privilege %s for %s: %v", p, userID, err)
 	}
 }
 

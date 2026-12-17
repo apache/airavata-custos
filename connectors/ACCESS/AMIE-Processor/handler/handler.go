@@ -91,12 +91,12 @@ func normalizeRole(raw string) string {
 	case "ALLOCATIONMANAGER":
 		return "ALLOCATION_MANAGER"
 	default:
-		return "USER"
+		return "MEMBER"
 	}
 }
 
-func getResourceList(body map[string]any) []string {
-	v, ok := body["ResourceList"]
+func getStringList(body map[string]any, key string) []string {
+	v, ok := body[key]
 	if !ok {
 		return nil
 	}
@@ -316,22 +316,4 @@ func getDate(body map[string]any, key string) (time.Time, error) {
 		return time.Time{}, fmt.Errorf("'%s' is not a YYYY-MM-DD date: %w", key, err)
 	}
 	return t, nil
-}
-
-func getDNList(body map[string]any) []string {
-	v, ok := body["DnList"]
-	if !ok {
-		return nil
-	}
-	arr, ok := v.([]any)
-	if !ok {
-		return nil
-	}
-	var out []string
-	for _, item := range arr {
-		if s, ok := item.(string); ok {
-			out = append(out, s)
-		}
-	}
-	return out
 }

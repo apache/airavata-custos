@@ -25,7 +25,8 @@ import {
 import { type AllocationMembership, isActiveMembership } from "@/features/core/allocations/schemas";
 import { UserDetailsDrawer } from "@/features/core/users/components/UserDetailsDrawer";
 import { useUserEmailSearch } from "@/features/core/users/queries";
-import type { ComputeAllocation, User } from "@/generated/core/zod.gen";
+import { firstLastNameOrEmail } from "@/features/core/users/schemas";
+import type { ComputeAllocation } from "@/generated/core/zod.gen";
 import { cn } from "@/lib/utils";
 import { requires, requiresAny } from "@/shared/casl/permissions";
 import { CheckMark } from "@/shared/ui/CheckMark";
@@ -58,7 +59,12 @@ import Link from "next/link";
 import * as React from "react";
 import { toast } from "sonner";
 import { useProjectMembers, useUpdateProjectMember } from "../queries";
-import { type ProjectMemberRole, projectMemberRoleSchema } from "../schemas";
+import {
+  ASSIGNABLE_PROJECT_ROLES,
+  PROJECT_ROLE_LABELS,
+  type ProjectMemberRole,
+  projectMemberRoleSchema,
+} from "../schemas";
 
 export type ProjectMembersTabProps = {
   projectId: string;
@@ -66,15 +72,6 @@ export type ProjectMembersTabProps = {
   canEditAccess: boolean;
   canSearchUsers: boolean;
 };
-
-const ROLE_LABELS: Record<ProjectMemberRole, string> = {
-  PI: "PI",
-  CO_PI: "Co-PI",
-  ALLOCATION_MANAGER: "Allocation Manager",
-  MEMBER: "Member",
-};
-
-const ASSIGNABLE_ROLES: ProjectMemberRole[] = ["CO_PI", "ALLOCATION_MANAGER", "MEMBER"];
 
 type GridRow = {
   userId: string;
@@ -106,10 +103,6 @@ function initialsFrom(name: string): string {
   const parts = name.trim().split(/\s+/);
   if (parts.length >= 2) return `${parts[0]?.[0] ?? ""}${parts[1]?.[0] ?? ""}`.toUpperCase();
   return name.slice(0, 2).toUpperCase();
-}
-
-function displayName(u: User): string {
-  return [u.first_name, u.last_name].filter(Boolean).join(" ") || u.email;
 }
 
 // The name truncates first so the email always stays visible at the right end.
@@ -161,9 +154,9 @@ function RoleSelect({
           Select role
         </option>
       ) : null}
-      {ASSIGNABLE_ROLES.map((r) => (
+      {ASSIGNABLE_PROJECT_ROLES.map((r) => (
         <option key={r} value={r}>
-          {ROLE_LABELS[r]}
+          {PROJECT_ROLE_LABELS[r]}
         </option>
       ))}
     </select>
@@ -173,11 +166,11 @@ function RoleSelect({
 function describe(change: Change, changes: Change[]): string {
   if (change.kind === "role" && change.isNew) {
     const ticked = changes.some((c) => c.kind === "access" && c.row.userId === change.row.userId);
-    return `${change.row.name}: add as ${ROLE_LABELS[change.to]}${
+    return `${change.row.name}: add as ${PROJECT_ROLE_LABELS[change.to]}${
       change.to === "MEMBER" && !ticked ? " (no allocation ticked, so nothing is saved)" : ""
     }`;
   }
-  if (change.kind === "role") return `${change.row.name}: role → ${ROLE_LABELS[change.to]}`;
+  if (change.kind === "role") return `${change.row.name}: role → ${PROJECT_ROLE_LABELS[change.to]}`;
   return `${change.row.name}: ${isActiveMembership(change.membership) ? "remove from" : "add to"} ${change.allocation.name}`;
 }
 
@@ -278,7 +271,7 @@ export function ProjectMembersTab({
         ...d,
         added: [
           ...d.added,
-          { userId: user.id, name: displayName(user), email: user.email, role: "MEMBER" },
+          { userId: user.id, name: firstLastNameOrEmail(user), email: user.email, role: "MEMBER" },
         ],
         roles: { ...d.roles, [user.id]: newRole },
       }));
@@ -385,7 +378,7 @@ export function ProjectMembersTab({
                         }
                       />
                     ) : (
-                      <span className="text-sm">{ROLE_LABELS[role]}</span>
+                      <span className="text-sm">{PROJECT_ROLE_LABELS[role]}</span>
                     )}
                   </TableCell>
                   {allocations.map((a) => {
@@ -444,7 +437,10 @@ export function ProjectMembersTab({
               <TableRow className="hover:bg-transparent">
                 <TableCell>
                   {search.match ? (
-                    <MemberCell name={displayName(search.match)} email={search.match.email}>
+                    <MemberCell
+                      name={firstLastNameOrEmail(search.match)}
+                      email={search.match.email}
+                    >
                       <Button
                         variant="ghost"
                         size="icon-xs"

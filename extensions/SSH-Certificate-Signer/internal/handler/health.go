@@ -17,7 +17,6 @@ package handler
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"time"
 
@@ -88,9 +87,7 @@ func (h *HealthHandler) Handle(w http.ResponseWriter, r *http.Request) {
 		KRL:    KRLStatus{Version: s.Version, PublishedAt: s.At.Format(time.RFC3339), Serials: s.Serials},
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(httpStatus)
-	json.NewEncoder(w).Encode(resp)
+	writeJSON(w, httpStatus, resp)
 }
 
 func (h *HealthHandler) checkDatabase(ctx context.Context) *HealthCheckResult {

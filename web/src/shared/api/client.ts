@@ -42,6 +42,12 @@ function buildUrl(path: string): string {
   return `${PORTAL_API_PREFIX}${normalized}`;
 }
 
+// Appends `?search` to the path only when the search has any params.
+export function withQuery(path: string, search: URLSearchParams): string {
+  const query = search.toString();
+  return query ? `${path}?${query}` : path;
+}
+
 async function parseBody(response: Response): Promise<unknown> {
   const contentType = response.headers.get("content-type") ?? "";
   if (response.status === 204) return null;

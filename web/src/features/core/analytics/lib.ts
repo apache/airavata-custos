@@ -154,15 +154,6 @@ export function formatPercent(n: number): string {
   return `${Math.round(n)}%`;
 }
 
-// "Aug 1, 2026"
-export function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString(undefined, {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-  });
-}
-
 // "Jul 14, 09:12"
 export function formatDateTime(iso: string): string {
   return new Date(iso).toLocaleString(undefined, {

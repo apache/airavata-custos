@@ -44,7 +44,7 @@ export const DEFAULT_FILTERS: ListFilters = {
 
 export const STATUS_FILTERS: ReadonlyArray<ListStatus> = ["failed", "retrying", "waiting", "done"];
 const VALID_WINDOWS: ReadonlyArray<WindowPreset> = ["24h", "7d", "30d"];
-const VALID_PAGE_SIZES: ReadonlyArray<number> = [25, 50, 100];
+export const VALID_PAGE_SIZES: ReadonlyArray<number> = [25, 50, 100];
 
 type SearchParamsLike = {
   getAll: (key: string) => string[];
