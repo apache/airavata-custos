@@ -32,8 +32,8 @@ import (
 	"github.com/apache/airavata-custos/pkg/service"
 )
 
-// reconcileSweepTimeout bounds one cluster's sweep.
-const reconcileSweepTimeout = 5 * time.Minute
+// reconcileStepTimeout bounds one sweep step, the core read or one storage, so a slow step cannot starve the rest.
+const reconcileStepTimeout = 2 * time.Minute
 
 type Cluster struct {
 	VMS           *client.Client
@@ -110,11 +110,13 @@ func (s *StorageSubscriber) StartReconciler(ctx context.Context, interval time.D
 func (s *StorageSubscriber) reconcile(ctx context.Context, id string) {
 	ctx, span := tracing.Start(ctx, "vast.reconcile")
 	defer span.End()
-	ctx, cancel := context.WithTimeout(ctx, reconcileSweepTimeout)
-	defer cancel()
-	desired, err := s.core.EnsureStorages(ctx, id)
+	ensureCtx, cancel := context.WithTimeout(ctx, reconcileStepTimeout)
+	desired, err := s.core.EnsureStorages(ensureCtx, id)
+	cancel()
 	for _, st := range desired {
-		err = errors.Join(err, s.createStorage(ctx, st))
+		storageCtx, cancel := context.WithTimeout(ctx, reconcileStepTimeout)
+		err = errors.Join(err, s.createStorage(storageCtx, st))
+		cancel()
 	}
 	if err != nil {
 		slog.ErrorContext(ctx, "VAST reconciler", "cluster_id", id, "err", err)
