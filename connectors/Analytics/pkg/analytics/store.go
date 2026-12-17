@@ -194,7 +194,6 @@ func (s *pgStore) TotalUsed(ctx context.Context, allocationID string) (float64, 
 	err := s.db.GetContext(ctx, &total,
 		`SELECT COALESCE(SUM(u.used_su_amount), 0)
 		   FROM compute_allocation_usages u
-		   JOIN compute_allocations ca ON ca.id = u.compute_allocation_id
 		  WHERE u.compute_allocation_id = $1 AND `+inAllocationPeriod, allocationID)
 	if err != nil {
 		return 0, err
@@ -209,7 +208,6 @@ func (s *pgStore) DailyUsage(ctx context.Context, allocationID string) ([]DailyR
 		        u.compute_cluster_resource_id AS resource_id,
 		        SUM(u.used_su_amount) AS credits
 		   FROM compute_allocation_usages u
-		   JOIN compute_allocations ca ON ca.id = u.compute_allocation_id
 		  WHERE u.compute_allocation_id = $1 AND `+inAllocationPeriod+`
 		  GROUP BY day, resource_id
 		  ORDER BY day`, allocationID)
@@ -229,7 +227,6 @@ func (s *pgStore) ResourceUsage(ctx context.Context, allocationID, callerID stri
 		   FROM compute_allocation_usages u
 		   JOIN compute_cluster_resources r
 		     ON r.id = u.compute_cluster_resource_id
-		   JOIN compute_allocations ca ON ca.id = u.compute_allocation_id
 		  WHERE u.compute_allocation_id = $2 AND `+inAllocationPeriod+`
 		  GROUP BY r.id, r.name, r.resource_type
 		  ORDER BY r.name`, callerID, allocationID)
@@ -249,7 +246,7 @@ func (s *pgStore) Jobs(ctx context.Context, allocationID string, userID *string,
 
 	var total int
 	if err := s.db.GetContext(ctx, &total,
-		s.db.Rebind("SELECT COUNT(*) FROM compute_allocation_usages u JOIN compute_allocations ca ON ca.id = u.compute_allocation_id WHERE "+where), args...); err != nil {
+		s.db.Rebind("SELECT COUNT(*) FROM compute_allocation_usages u WHERE "+where), args...); err != nil {
 		return nil, 0, err
 	}
 
@@ -263,7 +260,6 @@ func (s *pgStore) Jobs(ctx context.Context, allocationID string, userID *string,
 		        u.used_raw_amount,
 		        u.used_su_amount AS used_su_amount
 		   FROM compute_allocation_usages u
-		   JOIN compute_allocations ca ON ca.id = u.compute_allocation_id
 		   LEFT JOIN users usr ON usr.id = u.user_id
 		   LEFT JOIN compute_cluster_resources r ON r.id = u.compute_cluster_resource_id
 		  WHERE `+where+`
@@ -283,7 +279,6 @@ func (s *pgStore) MemberUsage(ctx context.Context, allocationID string) ([]Membe
 		        SUM(u.used_su_amount) AS used
 		   FROM compute_allocation_usages u
 		   JOIN users usr ON usr.id = u.user_id
-		   JOIN compute_allocations ca ON ca.id = u.compute_allocation_id
 		  WHERE u.compute_allocation_id = $1 AND `+inAllocationPeriod+`
 		  GROUP BY u.user_id, usr.first_name, usr.last_name, usr.email
 		  ORDER BY used DESC`, allocationID)

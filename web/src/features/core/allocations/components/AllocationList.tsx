@@ -18,6 +18,7 @@
 "use client";
 
 import type { ComputeAllocation, ProjectResponse } from "@/generated/core/zod.gen";
+import { formatDate } from "@/lib/format";
 import { StatusIcon } from "@/shared/ui/StatusIcon";
 import { Server } from "lucide-react";
 import Link from "next/link";
@@ -58,12 +59,7 @@ export function AllocationList({
           </Link>
           <span className="text-xs text-muted-foreground">
             <RemainingSU allocation={row} /> SUs left · ends{" "}
-            {row.end_time
-              ? new Date(row.end_time).toLocaleDateString(undefined, {
-                  dateStyle: "medium",
-                  timeZone: "UTC",
-                })
-              : "—"}
+            {row.end_time ? formatDate(row.end_time, "UTC") : "—"}
           </span>
         </li>
       ))}

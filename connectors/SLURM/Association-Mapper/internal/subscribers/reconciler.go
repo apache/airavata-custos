@@ -168,8 +168,14 @@ func (a *AssociationSubscriber) reconcileCluster(ctx context.Context, cluster mo
 		}
 	}
 
-	a.syncAccountSUCaps(ctx, cluster, existing)
-	removed := a.pruneStaleAssociations(ctx, cluster, existing, desired)
+	managed, err := a.managedAccounts(ctx, cluster.ID)
+	if err != nil {
+		slog.ErrorContext(ctx, "Association reconciler: could not list allocations, skipping SU caps and removal",
+			"cluster", cluster.Name, "error", err)
+		return
+	}
+	a.syncAccountSUCaps(ctx, cluster, existing, managed)
+	removed := a.pruneStaleAssociations(ctx, cluster, existing, desired, managed)
 	slog.DebugContext(ctx, "Association reconciler pass complete",
 		"cluster", cluster.Name, "written", written, "removed", removed)
 }
@@ -179,7 +185,7 @@ func (a *AssociationSubscriber) reconcileCluster(ctx context.Context, cluster mo
 // not manage, and the account-level records that carry an allocation's own
 // limits rather than a member's access. An active member's partition
 // association is a conflict, left for an admin.
-func (a *AssociationSubscriber) pruneStaleAssociations(ctx context.Context, cluster models.ComputeCluster, existing map[assocKey]client.Association, desired map[assocKey]struct{}) int {
+func (a *AssociationSubscriber) pruneStaleAssociations(ctx context.Context, cluster models.ComputeCluster, existing map[assocKey]client.Association, desired map[assocKey]struct{}, managed map[string]models.ComputeAllocation) int {
 	if len(existing) == 0 {
 		return 0
 	}
@@ -189,13 +195,6 @@ func (a *AssociationSubscriber) pruneStaleAssociations(ctx context.Context, clus
 	if len(desired) == 0 {
 		slog.WarnContext(ctx, "Association reconciler: nothing is desired on this cluster, skipping removal",
 			"cluster", cluster.Name, "existing", len(existing))
-		return 0
-	}
-
-	managed, err := a.managedAccounts(ctx, cluster.ID)
-	if err != nil {
-		slog.ErrorContext(ctx, "Association reconciler: could not list allocations, skipping removal",
-			"cluster", cluster.Name, "error", err)
 		return 0
 	}
 
@@ -235,12 +234,7 @@ func (a *AssociationSubscriber) pruneStaleAssociations(ctx context.Context, clus
 
 // syncAccountSUCaps sets each existing account's SU cap to its allocation's active mappings' SUs, writing only on a
 // change, so the cap switches to a renewal's SUs once it starts and to 0 during a gap.
-func (a *AssociationSubscriber) syncAccountSUCaps(ctx context.Context, cluster models.ComputeCluster, existing map[assocKey]client.Association) {
-	managed, err := a.managedAccounts(ctx, cluster.ID)
-	if err != nil {
-		slog.ErrorContext(ctx, "Association reconciler: could not list allocations, skipping SU caps", "cluster", cluster.Name, "error", err)
-		return
-	}
+func (a *AssociationSubscriber) syncAccountSUCaps(ctx context.Context, cluster models.ComputeCluster, existing map[assocKey]client.Association, managed map[string]models.ComputeAllocation) {
 	for account, allocation := range managed {
 		got, ok := existing[assocKey{account: account}]
 		if !ok {

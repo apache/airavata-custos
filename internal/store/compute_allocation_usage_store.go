@@ -64,7 +64,6 @@ func (s *pgComputeAllocationUsageStore) FindByAllocation(ctx context.Context, al
 		`SELECT u.id, u.compute_allocation_id, u.used_raw_amount, u.used_su_amount,
 		        u.calculated_time, u.user_id, u.job_id, u.compute_cluster_resource_id
 		 FROM compute_allocation_usages u
-		 JOIN compute_allocations a ON a.id = u.compute_allocation_id
 		 WHERE u.compute_allocation_id = $1 AND `+inAllocationPeriod+`
 		 ORDER BY u.calculated_time`, allocationID)
 	if err != nil {
@@ -104,7 +103,6 @@ func (s *pgComputeAllocationUsageStore) SumSUForAllocation(ctx context.Context, 
 	err := s.db.GetContext(ctx, &total,
 		`SELECT COALESCE(SUM(u.used_su_amount), 0)
 		 FROM compute_allocation_usages u
-		 JOIN compute_allocations a ON a.id = u.compute_allocation_id
 		 WHERE u.compute_allocation_id = $1 AND `+inAllocationPeriod, allocationID)
 	return total, err
 }
@@ -114,7 +112,6 @@ func (s *pgComputeAllocationUsageStore) SumSUForUserInAllocation(ctx context.Con
 	err := s.db.GetContext(ctx, &total,
 		`SELECT COALESCE(SUM(u.used_su_amount), 0)
 		 FROM compute_allocation_usages u
-		 JOIN compute_allocations a ON a.id = u.compute_allocation_id
 		 WHERE u.compute_allocation_id = $1 AND u.user_id = $2 AND `+inAllocationPeriod, allocationID, userID)
 	return total, err
 }
