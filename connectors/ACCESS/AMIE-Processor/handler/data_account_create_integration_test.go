@@ -39,8 +39,8 @@ const (
 )
 
 // baseDataAccountCreateBody returns a fully populated data_account_create
-// body. AMIE ships GlobalID and DnList in this packet, the handler reads
-// GlobalID (not PersonID) to find the local user.
+// body. PersonID is not a Custos user id here, so the handler falls back to
+// GlobalID to find the local user.
 func baseDataAccountCreateBody() map[string]any {
 	return map[string]any{
 		"PersonID":  "site-user-001",
@@ -107,10 +107,12 @@ func newDataAccountCreateHandlerForTest(database *sqlx.DB, amie *fakeAmieClient)
 func TestDataAccountCreate_HappyPath(t *testing.T) {
 	database := setupTestDB(t)
 
+	userID := seedUserWithIdentity(t, database, "bl-user-001")
 	body := baseDataAccountCreateBody()
+	delete(body, "GlobalID") // ACCESS sends PersonID (the Custos user id) only
+	body["PersonID"] = userID
 	pkt := insertPacket(t, database, "data_account_create", body)
 
-	userID := seedUserWithIdentity(t, database, "bl-user-001")
 	seedExistingDN(t, database, userID, dacExistingDN)
 
 	amie := &fakeAmieClient{}
@@ -154,6 +156,84 @@ func TestDataAccountCreate_HappyPath(t *testing.T) {
 	}
 	if _, ok := reply["Message"]; !ok {
 		t.Errorf("reply.Message: missing; required by reply contract")
+	}
+}
+
+// TestDataAccountCreate_GlobalIDFallback asserts that an unknown or merged
+// PersonID falls back to GlobalID and persists DNs on the identity's owner.
+func TestDataAccountCreate_GlobalIDFallback(t *testing.T) {
+	for _, merged := range []bool{false, true} {
+		database := setupTestDB(t)
+
+		userID := seedUserWithIdentity(t, database, "bl-user-001")
+		body := baseDataAccountCreateBody()
+		if merged {
+			body["PersonID"] = seedMergedUser(t, database, userID)
+		}
+		pkt := insertPacket(t, database, "data_account_create", body)
+
+		h := newDataAccountCreateHandlerForTest(database, &fakeAmieClient{})
+
+		if err := runHandlerInTx(t, database, func(ctx context.Context, tx *sql.Tx) error {
+			return h.Handle(ctx, tx, map[string]any{"type": pkt.Type, "body": body}, pkt, "")
+		}); err != nil {
+			t.Fatalf("merged=%v: Handle returned error: %v", merged, err)
+		}
+
+		if got, want := countDNsForUser(t, database, userID), 3; got != want {
+			t.Errorf("merged=%v: amie_user_dns for identity owner: got %d, want %d", merged, got, want)
+		}
+	}
+}
+
+// seedMergedUser creates a MERGED user in the survivor's organization.
+func seedMergedUser(t *testing.T, database *sqlx.DB, survivorID string) string {
+	t.Helper()
+	svc := newTestCoreService(database)
+	survivor, err := svc.GetUser(context.Background(), survivorID)
+	if err != nil {
+		t.Fatalf("get survivor: %v", err)
+	}
+	retired, err := svc.CreateUser(context.Background(), &models.User{
+		OrganizationID: survivor.OrganizationID,
+		FirstName:      "User",
+		LastName:       "Retired",
+		Email:          "user.retired@baseline.example.edu",
+	})
+	if err != nil {
+		t.Fatalf("seed retired user: %v", err)
+	}
+	if _, err := database.Exec(`UPDATE users SET status = $1 WHERE id = $2`, string(models.UserMerged), retired.ID); err != nil {
+		t.Fatalf("mark user merged: %v", err)
+	}
+	return retired.ID
+}
+
+// TestDataAccountCreate_MergedPersonID asserts that a PersonID naming a
+// merged (retired) user is skipped, so no DNs land on the retired account.
+func TestDataAccountCreate_MergedPersonID(t *testing.T) {
+	database := setupTestDB(t)
+
+	userID := seedUserWithIdentity(t, database, "bl-user-001")
+	if _, err := database.Exec(`UPDATE users SET status = $1 WHERE id = $2`, string(models.UserMerged), userID); err != nil {
+		t.Fatalf("mark user merged: %v", err)
+	}
+	body := baseDataAccountCreateBody()
+	delete(body, "GlobalID")
+	body["PersonID"] = userID
+	pkt := insertPacket(t, database, "data_account_create", body)
+
+	amie := &fakeAmieClient{}
+	h := newDataAccountCreateHandlerForTest(database, amie)
+
+	if err := runHandlerInTx(t, database, func(ctx context.Context, tx *sql.Tx) error {
+		return h.Handle(ctx, tx, map[string]any{"type": pkt.Type, "body": body}, pkt, "")
+	}); err != nil {
+		t.Fatalf("Handle returned error: %v", err)
+	}
+
+	if got := countDNsForUser(t, database, userID); got != 0 {
+		t.Errorf("amie_user_dns for merged user: got %d, want 0", got)
 	}
 }
 

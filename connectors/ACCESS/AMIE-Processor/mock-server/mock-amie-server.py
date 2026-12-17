@@ -175,12 +175,11 @@ def gen_valid_user_modify_delete():
 
 
 def gen_valid_data_account_create():
-    """data_account_create — pass DNs for an existing user (looked up by GlobalID)."""
+    """data_account_create — pass DNs for an existing user (looked up by PersonID)."""
     gid = str(random.randint(100000, 999999))
     return make_packet("data_account_create", {
         "ProjectID": f"PRJ-MOCK{random.randint(1000, 9999)}",
         "PersonID": f"person-{uuid.uuid4().hex[:8]}",
-        "GlobalID": gid,
         "DnList": [
             f"/C=US/O=Mock Institute/CN=User {gid}",
             f"/DC=EDU/CN=user{gid}",
@@ -189,12 +188,11 @@ def gen_valid_data_account_create():
 
 
 def gen_valid_data_project_create():
-    """data_project_create — pass DNs for an existing PI (looked up by GlobalID)."""
+    """data_project_create — pass DNs for an existing PI (looked up by PersonID)."""
     gid = str(random.randint(100000, 999999))
     return make_packet("data_project_create", {
         "ProjectID": f"PRJ-MOCK{random.randint(1000, 9999)}",
         "PersonID": f"person-{uuid.uuid4().hex[:8]}",
-        "GlobalID": gid,
         "DnList": [
             f"/C=US/O=Mock University/CN=PI {gid}",
         ],

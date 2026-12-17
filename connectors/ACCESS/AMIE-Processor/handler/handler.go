@@ -113,12 +113,30 @@ func getResourceList(body map[string]any) []string {
 	return result
 }
 
+// resolvePerson finds a user by PersonID (the Custos user id sent in
+// notify_account_create and notify_project_create), else by GlobalID.
+// A merged user counts as not found; its identities moved to the survivor.
+func resolvePerson(ctx context.Context, svc *service.Service, personID, globalID string) (*models.User, error) {
+	user, err := svc.GetUser(ctx, personID)
+	merged := err == nil && user.Status == models.UserMerged
+	if (merged || errors.Is(err, service.ErrNotFound)) && globalID != "" {
+		user, err = svc.GetUserByUserIdentity(ctx, amieIdentitySource, globalID)
+	}
+	if err == nil && user.Status == models.UserMerged {
+		return nil, service.ErrNotFound
+	}
+	return user, err
+}
+
 // ensureUserIdentity is the idempotent upsert used by data_project_create
 // and data_account_create. It is a no-op when the user already has an AMIE
 // UserIdentity row for this globalID; creates one otherwise. Pre-existing
 // rows are NOT touched here, attribute updates (org / orgCode / nsfStatus)
 // are owned by request_user_modify.
 func ensureUserIdentity(ctx context.Context, svc *service.Service, userID, globalID string) error {
+	if globalID == "" {
+		return nil
+	}
 	if existing, err := svc.GetUserIdentityBySourceAndExternalID(ctx, amieIdentitySource, globalID); err == nil {
 		if existing.UserID == userID {
 			return nil

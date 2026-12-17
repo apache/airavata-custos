@@ -62,16 +62,17 @@ func (h *DataProjectCreateHandler) Handle(ctx context.Context, tx *sql.Tx, packe
 	if err := requireText(getString(body, "ProjectID"), "ProjectID"); err != nil {
 		return err
 	}
-	piGlobalID := getString(body, "GlobalID")
-	if err := requireText(piGlobalID, "GlobalID"); err != nil {
+	piPersonID := getString(body, "PersonID")
+	if err := requireText(piPersonID, "PersonID"); err != nil {
 		return err
 	}
+	piGlobalID := getString(body, "GlobalID")
 
-	user, err := h.svc.GetUserByUserIdentity(ctx, amieIdentitySource, piGlobalID)
+	user, err := resolvePerson(ctx, h.svc, piPersonID, piGlobalID)
 	if err != nil {
 		if errors.Is(err, service.ErrNotFound) {
 			slog.WarnContext(ctx, "data_project_create: PI user not found; skipping DN persistence and UserIdentity upsert",
-				"piGlobalID", piGlobalID)
+				"piPersonID", piPersonID, "piGlobalID", piGlobalID)
 		} else {
 			return fmt.Errorf("data_project_create: resolve PI user: %w", err)
 		}

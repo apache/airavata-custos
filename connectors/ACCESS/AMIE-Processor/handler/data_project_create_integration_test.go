@@ -40,8 +40,8 @@ const (
 )
 
 // baseDataProjectCreateBody returns a fully populated data_project_create
-// body. AMIE ships GlobalID and DnList in this packet; the handler reads
-// GlobalID (not PersonID) to find the local user.
+// body. PersonID is not a Custos user id here, so the handler falls back to
+// GlobalID to find the local user.
 func baseDataProjectCreateBody() map[string]any {
 	return map[string]any{
 		"PersonID":  "site-pi-001",
@@ -137,10 +137,12 @@ func newDataProjectCreateHandlerForTest(database *sqlx.DB, amie *fakeAmieClient)
 func TestDataProjectCreate_HappyPath(t *testing.T) {
 	database := setupTestDB(t)
 
+	userID := seedPIWithIdentity(t, database, "bl-pi-001")
 	body := baseDataProjectCreateBody()
+	delete(body, "GlobalID") // ACCESS sends PersonID (the Custos user id) only
+	body["PersonID"] = userID
 	pkt := insertPacket(t, database, "data_project_create", body)
 
-	userID := seedPIWithIdentity(t, database, "bl-pi-001")
 	seedExistingDN(t, database, userID, dpcExistingDN)
 
 	amie := &fakeAmieClient{}
