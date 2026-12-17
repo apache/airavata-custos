@@ -104,3 +104,32 @@ func TestUpdateAllocationResourceMappingTx_RefusesOverlap(t *testing.T) {
 		t.Errorf("overlapping update: got %v, want ErrInvalidInput", err)
 	}
 }
+
+// Make sure setting a resource whose only period has ended attaches a new period with its SUs.
+func TestSetAllocationResources_RenewsAnEndedResource(t *testing.T) {
+	database := setupTestDB(t)
+	svc := newTestService(database)
+	pi := seedUser(t, database, fmt.Sprintf("renew-%s@example.edu", uuid.NewString()))
+	clusterID, allocID := newClusterAllocation(t, svc, pi)
+	res, err := svc.CreateComputeClusterResource(ctx(), &models.ComputeClusterResource{
+		Name: "r-" + uuid.NewString()[:8], ResourceType: "slurm", ComputeClusterID: clusterID,
+	})
+	if err != nil {
+		t.Fatalf("create resource: %v", err)
+	}
+	day := time.Now().Truncate(24 * time.Hour)
+	if _, err := svc.AttachResourceToAllocation(ctx(), allocID, res.ID, 10, day.AddDate(0, 0, -30), day.AddDate(0, 0, -10)); err != nil {
+		t.Fatalf("attach ended period: %v", err)
+	}
+
+	if err := svc.SetAllocationResources(ctx(), allocID, []string{res.ID}, map[string]int64{res.ID: 500}, day, day.AddDate(1, 0, 0)); err != nil {
+		t.Fatalf("set resources: %v", err)
+	}
+	alloc, err := svc.GetComputeAllocation(ctx(), allocID)
+	if err != nil {
+		t.Fatalf("get allocation: %v", err)
+	}
+	if alloc.SUAmount != 500 {
+		t.Errorf("su_amount: got %d, want 500", alloc.SUAmount)
+	}
+}

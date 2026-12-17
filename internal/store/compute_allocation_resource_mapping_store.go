@@ -76,7 +76,7 @@ func (s *pgComputeAllocationResourceMappingStore) FindResourcesByAllocation(ctx 
 		 FROM compute_cluster_resources r
 		 JOIN compute_allocation_resource_mappings m
 		     ON m.compute_cluster_resource_id = r.id
-		 WHERE m.compute_allocation_id = $1
+		 WHERE m.compute_allocation_id = $1 AND now() < m.end_time + INTERVAL '1 day'
 		 ORDER BY r.name`, allocationID)
 	if err != nil {
 		return nil, err

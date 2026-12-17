@@ -195,8 +195,8 @@ func (s *Service) DetachResourceFromAllocation(ctx context.Context, allocationID
 	return nil
 }
 
-// ListResourcesForAllocation returns every compute cluster resource
-// attached to the given compute allocation.
+// ListResourcesForAllocation returns every compute cluster resource with an
+// active or future mapping on the given compute allocation.
 func (s *Service) ListResourcesForAllocation(ctx context.Context, allocationID string) ([]models.ComputeClusterResource, error) {
 	if allocationID == "" {
 		return nil, fmt.Errorf("%w: compute_allocation_id is required", ErrInvalidInput)
@@ -230,8 +230,8 @@ func (s *Service) ListResourceMappingsForPairTx(ctx context.Context, tx *sql.Tx,
 }
 
 // SetAllocationResources makes resourceIDs the allocation's only resources,
-// detaching every mapping of the others and attaching the new ones with their
-// suAmounts for start to end. Usage on any of them is charged to the
+// detaching the others' active and future mappings, keeping ended ones, and
+// attaching the new ones with their suAmounts for start to end. Usage on any of them is charged to the
 // allocation's SUs at the resource's rate.
 func (s *Service) SetAllocationResources(ctx context.Context, allocationID string, resourceIDs []string, suAmounts map[string]int64, start, end time.Time) error {
 	alloc, err := s.GetComputeAllocation(ctx, allocationID)

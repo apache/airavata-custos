@@ -284,7 +284,7 @@ type ComputeAllocationResourceMappingStore interface {
 	FindByAllocation(ctx context.Context, allocationID string) ([]models.ComputeAllocationResourceMapping, error)
 	// FindByAllocationTx is FindByAllocation locked FOR UPDATE in tx.
 	FindByAllocationTx(ctx context.Context, tx *sql.Tx, allocationID string) ([]models.ComputeAllocationResourceMapping, error)
-	// FindResourcesByAllocation returns every resource attached to the given allocation.
+	// FindResourcesByAllocation returns every resource with an active or future mapping on the given allocation.
 	FindResourcesByAllocation(ctx context.Context, allocationID string) ([]models.ComputeClusterResource, error)
 	// FindAllocationsByResource returns every allocation that has the given resource attached.
 	FindAllocationsByResource(ctx context.Context, resourceID string) ([]models.ComputeAllocation, error)
