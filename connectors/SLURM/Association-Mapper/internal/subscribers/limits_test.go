@@ -69,16 +69,17 @@ func TestAllocationChangeWritesAccountLimitsAndQoS(t *testing.T) {
 	}
 }
 
-// Make sure the mapped SUs add up to one cap on billing in minutes.
+// Make sure the mapped SUs add up to one cap on billing in minutes, and the account's other caps are kept.
 func TestAccountCapsBillingAtTheMappedSUs(t *testing.T) {
 	core := coreMock(mockOpts{mappings: []models.ComputeAllocationResourceMapping{{SUAmount: 100}, {SUAmount: 10}, {SUAmount: 5}, {}}})
-	slurm := &fakeSlurmClient{}
+	slurm := &fakeSlurmClient{existing: []client.Association{{Account: "test-alloc", Cluster: "testcluster",
+		Limits: client.AssocLimits{GrpTRESMins: []client.TRES{{Type: "billing", Count: 600}, {Type: "cpu", Count: 5}}}}}}
 
 	if err := NewAssociationSubscriber(slurm, nil, core, &fakeLimits{}, 0, 0).handleComputeAllocationResourceMappingDeleted(context.Background(), models.ComputeAllocationResourceMapping{ComputeAllocationID: "alloc-1"}); err != nil {
 		t.Fatalf("mapping: %v", err)
 	}
 
-	want := []client.TRES{{Type: "billing", Count: 6900}}
+	want := []client.TRES{{Type: "billing", Count: 6900}, {Type: "cpu", Count: 5}}
 	if got := slurm.all(); len(got) != 1 || !reflect.DeepEqual(got[0].Limits.GrpTRESMins, want) {
 		t.Fatalf("associations = %+v, want GrpTRESMins %+v", got, want)
 	}

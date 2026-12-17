@@ -44,7 +44,7 @@ func seed(t *testing.T) (database *sqlx.DB, allocationID, membershipID string) {
 		`INSERT INTO users (id, organization_id, first_name, last_name, middle_name, email, status) VALUES ('u-'||$1, 'o-'||$1, 'A', 'B', '', $1||'@example.org', 'ACTIVE')`,
 		`INSERT INTO compute_clusters (id, name) VALUES ('c-'||$1, 'c-'||$1)`,
 		`INSERT INTO projects (id, originated_id, title, origination, project_pi_id, status, created_time) VALUES ('p-'||$1, 'p-'||$1, 'P', 'TEST', 'u-'||$1, 'ACTIVE', NOW())`,
-		`INSERT INTO compute_allocations (id, project_id, name, status, compute_cluster_id, initial_su_amount, start_time, end_time) VALUES ('a-'||$1, 'p-'||$1, 'a-'||$1, 'ACTIVE', 'c-'||$1, 0, NOW(), NOW())`,
+		`INSERT INTO compute_allocations (id, project_id, name, status, compute_cluster_id) VALUES ('a-'||$1, 'p-'||$1, 'a-'||$1, 'ACTIVE', 'c-'||$1)`,
 		`INSERT INTO compute_allocation_memberships (id, compute_allocation_id, user_id, start_time, end_time, membership_status) VALUES ('m-'||$1, 'a-'||$1, 'u-'||$1, NOW(), NOW(), 'ACTIVE')`,
 	} {
 		if _, err := database.Exec(stmt, id); err != nil {

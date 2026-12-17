@@ -109,6 +109,10 @@ func (s *Service) change(ctx context.Context, sc Scope, id string, write func(tx
 		return err
 	}
 	return db.TxFn(ctx, s.db, func(tx *sql.Tx) error {
+		// Serializes replaces of one owner's rows, as concurrent DELETE+INSERTs would collide or merge.
+		if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(hashtext($1))`, id); err != nil {
+			return err
+		}
 		if err := write(tx); err != nil {
 			return err
 		}

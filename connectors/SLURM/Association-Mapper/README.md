@@ -38,8 +38,8 @@ Events apply each change as it happens. A periodic sweep applies any change an e
 | `compute_allocation_membership::delete` | Remove the member's association on that allocation only |
 | `compute_cluster_user::provision` | Write the associations of the user's memberships that were waiting for the account |
 | `compute_allocation_membership_resource_quota::create`, `::update`, `::delete` | Rewrite the member's association with limits from all of their quotas |
-| `slurm_allocation::update` | As `compute_allocation::update` |
-| `slurm_membership::update` | As `compute_allocation_membership::update` |
+| `slurm_allocation::update` | Write the account's limits and QoS when the allocation is `ACTIVE` |
+| `slurm_membership::update` | As `compute_allocation_membership::update`, for the membership as it is now |
 
 An association sets no partition, so the cluster's partition settings decide where jobs run. Quotas
 on two resources become one `GrpTRESMins` limit on `billing`, their sum.
@@ -55,10 +55,10 @@ The connector keeps its own tables, migrated on load, and publishes the `slurm_*
 
 | Association | `GrpTRESMins` on `billing` |
 |---|---|
-| Account | The allocation's mapped SUs × 60; none without a mapping |
-| Member | Member quota SUs × 60; none without a quota |
+| Account | The allocation's active mapped SUs × 60; 0, which runs no jobs, without an active mapping |
+| Member | Member quota SUs × 60; none without quota SUs |
 
-0 SUs is a cap of 0. One SU is one `billing` hour; the partitions' `TRESBillingWeights` set the rate. Set `PriorityDecayHalfLife=0` so SLURM keeps the usage it counts against the cap.
+One SU is one `billing` hour; the partitions' `TRESBillingWeights` set the rate. Set `PriorityDecayHalfLife=0` so SLURM keeps the usage it counts against the cap.
 
 | Route | Privilege |
 |---|---|

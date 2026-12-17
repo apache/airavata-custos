@@ -19,13 +19,44 @@ package subscribers
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 
 	"github.com/apache/airavata-custos/connectors/SLURM/Association-Mapper/internal/limits"
 	"github.com/apache/airavata-custos/connectors/SLURM/Rest-Client/pkg/client"
 	"github.com/apache/airavata-custos/pkg/models"
+	"github.com/apache/airavata-custos/pkg/service"
 )
+
+// handleAllocationLimitsUpdated writes the account of an active allocation whose limits or QoS changed, as it is now.
+func (a *AssociationSubscriber) handleAllocationLimitsUpdated(ctx context.Context, allocation models.ComputeAllocation) error {
+	ctx, cancel := context.WithTimeout(ctx, coreCallTimeout)
+	defer cancel()
+	current, err := a.coreService.GetComputeAllocation(ctx, allocation.ID)
+	if errors.Is(err, service.ErrNotFound) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("get compute allocation: %w", err)
+	}
+	if !activeAllocation(*current) {
+		return nil
+	}
+	return a.writeAccount(ctx, *current)
+}
+
+// handleMembershipLimitsUpdated handles the membership as it is now, as a delayed event may predate a status change.
+func (a *AssociationSubscriber) handleMembershipLimitsUpdated(ctx context.Context, membership models.ComputeAllocationMembership) error {
+	current, err := a.coreService.GetComputeAllocationMembership(ctx, membership.ID)
+	if errors.Is(err, service.ErrNotFound) {
+		return nil // Its deletion removed the association.
+	}
+	if err != nil {
+		return fmt.Errorf("get compute allocation membership: %w", err)
+	}
+	return a.handleComputeAllocationMembershipUpdated(ctx, *current)
+}
 
 // writeAccount sets the allocation's limits and QoS grant on its account association.
 func (a *AssociationSubscriber) writeAccount(ctx context.Context, allocation models.ComputeAllocation) error {
@@ -46,7 +77,12 @@ func (a *AssociationSubscriber) writeAccount(ctx context.Context, allocation mod
 	if err != nil {
 		return fmt.Errorf("get qos grant: %w", err)
 	}
-	account := client.Association{Account: slurmAccount(allocation.Name), Cluster: cluster.Name, QoS: qos, Limits: assocLimits(resourceLimits, []client.TRES{{Type: "billing", Count: float64(current.SUAmount * 60)}})}
+	assocs, err := a.slurmClient.ListAssociations(client.AssocFilter{Cluster: cluster.Name, Account: slurmAccount(allocation.Name)})
+	if err != nil {
+		return fmt.Errorf("list account associations: %w", err)
+	}
+	suLimits := accountWithSUCap(cluster.Name, slurmAccount(allocation.Name), assocs, current.SUAmount).Limits.GrpTRESMins // Keeps non-billing caps.
+	account := client.Association{Account: slurmAccount(allocation.Name), Cluster: cluster.Name, QoS: qos, Limits: assocLimits(resourceLimits, suLimits)}
 	if len(qos) > 0 {
 		account.DefaultQoS = qos[0] // SLURM refuses a QoS list that leaves out the default QoS.
 	}

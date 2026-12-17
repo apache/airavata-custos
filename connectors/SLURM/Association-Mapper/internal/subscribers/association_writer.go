@@ -31,9 +31,9 @@ import (
 	"github.com/apache/airavata-custos/pkg/service"
 )
 
-// suCap caps the billing TRES at the SUs of n amounts, as GrpTRESMins at one SU per billing-hour. No amounts is no cap.
-func suCap(sus int64, n int) []client.TRES {
-	if n == 0 {
+// suCap caps the billing TRES at the SUs, as GrpTRESMins at one SU per billing-hour. No SUs is no cap.
+func suCap(sus int64) []client.TRES {
+	if sus <= 0 {
 		return nil
 	}
 	return []client.TRES{{Type: "billing", Count: float64(sus * 60)}}
@@ -178,6 +178,6 @@ func (a *AssociationSubscriber) desiredAssociationForMembership(ctx context.Cont
 		Account: slurmAccount(allocation.Name),
 		Cluster: cluster.Name,
 		User:    csu.LocalUsername,
-		Limits:  assocLimits(resourceLimits, suCap(sus, len(quotas))),
+		Limits:  assocLimits(resourceLimits, suCap(sus)),
 	}, nil
 }

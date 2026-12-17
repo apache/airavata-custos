@@ -87,8 +87,8 @@ func (a *AssociationSubscriber) RegisterSubscribers(subscriber string) {
 	a.eventBus.SubscribeComputeAllocationResourceMappingUpdated(subscriber, a.handleComputeAllocationResourceMappingUpdated)
 	a.eventBus.SubscribeComputeAllocationResourceMappingDeleted(subscriber, a.handleComputeAllocationResourceMappingDeleted)
 	a.eventBus.SubscribeComputeClusterUserProvisioned(subscriber, a.handleComputeClusterUserProvisioned)
-	events.SubscribeTyped(a.eventBus, subscriber, limits.AllocationEvent, a.handleComputeAllocationUpdated)
-	events.SubscribeTyped(a.eventBus, subscriber, limits.MembershipEvent, a.handleComputeAllocationMembershipUpdated)
+	events.SubscribeTyped(a.eventBus, subscriber, limits.AllocationEvent, a.handleAllocationLimitsUpdated)
+	events.SubscribeTyped(a.eventBus, subscriber, limits.MembershipEvent, a.handleMembershipLimitsUpdated)
 	a.eventBus.SubscribeComputeClusterUserDeleted(subscriber, a.handleComputeClusterUserDeleted)
 }
 

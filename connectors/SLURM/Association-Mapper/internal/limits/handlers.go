@@ -18,6 +18,8 @@
 package limits
 
 import (
+	"cmp"
+	"errors"
 	"net/http"
 
 	"github.com/apache/airavata-custos/pkg/common"
@@ -53,7 +55,8 @@ func (s *Service) getLimits(sc Scope) http.HandlerFunc {
 func (s *Service) setLimits(sc Scope) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		var body limitsBody
-		if err := common.DecodeJSON(r, &body); err != nil {
+		if err := common.DecodeJSON(r, &body); err != nil || body.Limits == nil {
+			err = cmp.Or(err, errors.New("limits is required; [] clears them"))
 			common.WriteError(w, http.StatusBadRequest, err)
 			return
 		}
@@ -68,7 +71,8 @@ func (s *Service) getQoSGrant(w http.ResponseWriter, r *http.Request) {
 
 func (s *Service) setQoSGrant(w http.ResponseWriter, r *http.Request) {
 	var body qosGrantBody
-	if err := common.DecodeJSON(r, &body); err != nil {
+	if err := common.DecodeJSON(r, &body); err != nil || body.QoS == nil {
+		err = cmp.Or(err, errors.New("qos is required; [] clears it"))
 		common.WriteError(w, http.StatusBadRequest, err)
 		return
 	}
