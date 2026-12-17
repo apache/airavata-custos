@@ -114,6 +114,9 @@ func TestPollFirstQueryAfterAStartCoversOneStep(t *testing.T) {
 
 	m.poll(context.Background())
 
+	if len(lister.filters) != 1 {
+		t.Fatalf("first poll sent %d queries, want 1", len(lister.filters))
+	}
 	if seconds := lister.filters[0].EndTime - lister.filters[0].StartTime; seconds > maxQuerySeconds {
 		t.Errorf("first poll covers %d seconds, want at most %d", seconds, maxQuerySeconds)
 	}
@@ -182,7 +185,7 @@ func TestPollWalksALongGapInSteps(t *testing.T) {
 	}
 }
 
-// Make sure a job ending past the polled range is not recorded yet.
+// Make sure a job ending past the polled range is recorded by the poll that reaches its end.
 func TestPollDefersJobEndingPastThePolledRange(t *testing.T) {
 	core := newMockCore(map[string]float64{"res-debug": 8.0}, map[string]bool{"alice": true})
 	job := fixtureJob(42, "alice", "debug")
@@ -194,6 +197,12 @@ func TestPollDefersJobEndingPastThePolledRange(t *testing.T) {
 
 	if n := len(core.CreateComputeAllocationUsageCalls()); n != 0 {
 		t.Errorf("got %d usage rows, want the job deferred", n)
+	}
+
+	m.poll(context.Background())
+
+	if n := len(core.CreateComputeAllocationUsageCalls()); n != 1 {
+		t.Errorf("got %d usage rows after the window reached the job's end, want 1", n)
 	}
 }
 
