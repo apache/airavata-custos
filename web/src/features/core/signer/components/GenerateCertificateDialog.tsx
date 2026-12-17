@@ -36,7 +36,12 @@ import { Label } from "@/shared/ui/label";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/shared/ui/tooltip";
 import { useGenerateCertificate } from "../queries";
 import type { GeneratedCertificate } from "../schemas";
-import { CERTIFICATE_OPTIONS, formatUnixSeconds, lifetimeChoices } from "../status";
+import {
+  CERTIFICATE_OPTIONS,
+  DEFAULT_SSH_PORT,
+  formatUnixSeconds,
+  lifetimeChoices,
+} from "../status";
 
 const REFUSAL_MESSAGES: Record<string, string> = {
     user_not_active: "Your account is not active. Contact your site admin.",
@@ -107,7 +112,7 @@ function keyFile(certificate: string): string {
 }
 
 function sshCommand(result: GeneratedCertificate): string {
-  const port = result.login_port === 22 ? "" : `-p ${result.login_port} `;
+  const port = result.login_port === DEFAULT_SSH_PORT ? "" : `-p ${result.login_port} `;
   return `ssh -i ${keyFile(result.certificate)} ${port}${result.principal}@${result.login_host}`;
 }
 

@@ -25,6 +25,7 @@ import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
 import * as React from "react";
+import { MIN_REASON_LENGTH } from "../schemas";
 import type { Packet } from "../types";
 import { formatDate } from "../utils";
 
@@ -111,7 +112,7 @@ export function ReconciliationQueue({
           onSubmit={(e) => {
             e.preventDefault();
             const reason = (skipDraft[r.id] ?? "").trim();
-            if (reason.length < 3) return;
+            if (reason.length < MIN_REASON_LENGTH) return;
             onSkip(r, reason);
             setSkipDraft((prev) => ({ ...prev, [r.id]: "" }));
           }}
@@ -128,7 +129,7 @@ export function ReconciliationQueue({
             type="submit"
             variant="ghost"
             size="sm"
-            disabled={(skipDraft[r.id] ?? "").trim().length < 3}
+            disabled={(skipDraft[r.id] ?? "").trim().length < MIN_REASON_LENGTH}
           >
             Skip
           </Button>

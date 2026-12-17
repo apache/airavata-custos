@@ -30,6 +30,7 @@ import {
   useResolvePacket,
   useRetryPacket,
 } from "@/features/connectors/amie/queries";
+import { MIN_REASON_LENGTH } from "@/features/connectors/amie/schemas";
 import type { Packet } from "@/features/connectors/amie/types";
 import { pluralize } from "@/features/connectors/amie/utils";
 import { Button } from "@/shared/ui/button";
@@ -137,7 +138,7 @@ export function PacketInboxContainer({ initialPacketId }: { initialPacketId?: st
 
   async function handleBulkMarkProcessedConfirm() {
     const reason = markProcessedReason.trim();
-    if (reason.length < 3) return;
+    if (reason.length < MIN_REASON_LENGTH) return;
     const ids = Array.from(selected);
     if (ids.length === 0) return;
     let resolved = 0;
@@ -240,7 +241,7 @@ export function PacketInboxContainer({ initialPacketId }: { initialPacketId?: st
             </Button>
             <Button
               onClick={handleBulkMarkProcessedConfirm}
-              disabled={markProcessedReason.trim().length < 3}
+              disabled={markProcessedReason.trim().length < MIN_REASON_LENGTH}
             >
               Mark processed
             </Button>

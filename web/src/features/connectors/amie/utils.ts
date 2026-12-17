@@ -15,6 +15,9 @@
 // specific language governing permissions and limitations
 // under the License.
 
+// A failed packet older than this needs attention.
+export const STALE_FAILURE_HOURS = 24;
+
 export function ageHoursOf(iso: string | undefined): number {
   if (!iso) return 0;
   const t = Date.parse(iso);

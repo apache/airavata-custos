@@ -26,6 +26,7 @@ import { Tabs as TabsPrimitive } from "@base-ui/react/tabs";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import * as React from "react";
+import { MIN_REASON_LENGTH } from "../schemas";
 import type { Packet, PacketEvent } from "../types";
 import { ageHoursOf, formatDate } from "../utils";
 import { PacketEventsTable } from "./PacketEventsTable";
@@ -313,7 +314,7 @@ export function PacketDetailDrawer({
                   className="flex flex-1 items-end gap-2"
                   onSubmit={(e) => {
                     e.preventDefault();
-                    if (reason.trim().length < 3) return;
+                    if (reason.trim().length < MIN_REASON_LENGTH) return;
                     onResolve(reason);
                     setResolveOpen(false);
                     setReason("");
@@ -327,10 +328,10 @@ export function PacketDetailDrawer({
                       value={reason}
                       onChange={(e) => setReason(e.currentTarget.value)}
                       required
-                      minLength={3}
+                      minLength={MIN_REASON_LENGTH}
                     />
                   </label>
-                  <Button type="submit" disabled={reason.trim().length < 3}>
+                  <Button type="submit" disabled={reason.trim().length < MIN_REASON_LENGTH}>
                     Confirm resolve
                   </Button>
                   <Button type="button" variant="ghost" onClick={() => setResolveOpen(false)}>

@@ -21,6 +21,7 @@
 
 import { cn } from "@/lib/utils";
 import { useDebounce } from "@/shared/hooks/useDebounce";
+import { SEARCH_DEBOUNCE_MS } from "@/shared/hooks/useUrlSearch";
 import { Card } from "@/shared/ui/card";
 import { Search } from "lucide-react";
 import * as React from "react";
@@ -106,7 +107,7 @@ export function TraceFilterStrip({ value, onChange, sourceOptions }: TraceFilter
       setSearch(value.q);
     }
   }, [value.q]);
-  const debounced = useDebounce(search, 300);
+  const debounced = useDebounce(search, SEARCH_DEBOUNCE_MS);
   React.useEffect(() => {
     if (debounced === valueRef.current.q) return;
     lastRemote.current = debounced;

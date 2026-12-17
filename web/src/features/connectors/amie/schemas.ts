@@ -99,8 +99,11 @@ export const packetStatsSchema = zPacketStatsResponse.extend({
   byDay: z.array(packetStatBucketSchema),
 });
 
+// Shortest reason an operator may give for a manual packet action.
+export const MIN_REASON_LENGTH = 3;
+
 export const resolvePacketPayloadSchema = z.object({
-  reason: z.string().min(3).max(500),
+  reason: z.string().min(MIN_REASON_LENGTH).max(500),
 });
 
 export const linkUnmappedPayloadSchema = z.object({

@@ -89,8 +89,10 @@ export function lifetimeChoices(longest: number): Array<{ seconds: number; label
   return seconds.map((s) => ({ seconds: s, label: formatLifetime(s) }));
 }
 
+export const DEFAULT_SSH_PORT = 22;
+
 export function sshLoginCommand(principal: string, host: string, port: number): string {
-  return `ssh ${port === 22 ? "" : `-p ${port} `}${principal}@${host}`;
+  return `ssh ${port === DEFAULT_SSH_PORT ? "" : `-p ${port} `}${principal}@${host}`;
 }
 
 export function formatCertificateLifetime(cert: Certificate): string {

@@ -137,13 +137,17 @@ export function wrap(name: string, max = 16): string[] {
 }
 
 export const SIZE = { event: 12.5, entry: 12, group: 13, label: 11 } as const;
+// Width of one monospace character, as a share of the font size.
+const CHAR_WIDTH_EM = 0.61;
 const textWidth = (lines: string[], size: number) =>
-  Math.max(0, ...lines.map((l) => l.length)) * size * 0.61;
+  Math.max(0, ...lines.map((l) => l.length)) * size * CHAR_WIDTH_EM;
 
 export const LINE = 14;
 // Gap between handlers on an end card.
 export const END_GAP = 4;
 const PAD = 8;
+const NODE_HEIGHT = 28;
+const GROUP_ID_PREFIX = "grp:";
 
 type Point = { x: number; y: number };
 type Box = { x: number; y: number; width: number; height: number };
@@ -232,7 +236,7 @@ export async function layoutGraph(sel: Selected): Promise<Layout> {
       root.children?.push(elkNode);
       return;
     }
-    const gid = `grp:${entity}`;
+    const gid = `${GROUP_ID_PREFIX}${entity}`;
     let g = groups.get(gid);
     if (!g) {
       g = {
@@ -258,7 +262,10 @@ export async function layoutGraph(sel: Selected): Promise<Layout> {
   const box = { x: 0, y: 0 };
   for (const event of sel.events) {
     const width = textWidth([verbOf(event.id)], SIZE.event) + 2 * PAD + 6;
-    place({ ...box, kind: "event", id: event.id, event, width, height: 28 }, entityOf(event.id));
+    place(
+      { ...box, kind: "event", id: event.id, event, width, height: NODE_HEIGHT },
+      entityOf(event.id),
+    );
   }
 
   const specs: Spec[] = [];
@@ -274,7 +281,7 @@ export async function layoutGraph(sel: Selected): Promise<Layout> {
           id,
           label: kind,
           width: textWidth([kind], SIZE.entry) + 2 * PAD + 8,
-          height: 28,
+          height: NODE_HEIGHT,
         });
       }
       // A connector loop's root is a function, the same for every event it starts; only routes are worth a label.
@@ -372,7 +379,7 @@ export async function layoutGraph(sel: Selected): Promise<Layout> {
     height: out.height ?? 0,
     groups: [...groups.keys()].map((id) => ({
       id,
-      label: id.slice(4),
+      label: id.slice(GROUP_ID_PREFIX.length),
       ...(absolute.get(id) as Box),
     })),
     nodes,

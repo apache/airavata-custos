@@ -17,6 +17,7 @@
 
 import { cn } from "@/lib/utils";
 import { type PacketStatus, type ReplyStatus, packetStatusLabel } from "../types";
+import { STALE_FAILURE_HOURS } from "../utils";
 
 const packetStyles: Record<PacketStatus, string> = {
   NEW: "bg-[color:var(--custos-blue-50)] text-[color:var(--custos-blue-700)]",
@@ -45,7 +46,7 @@ export function PacketStatusBadge({
   className?: string;
 }) {
   // Aged-FAILED packets stay louder via weight + trailing "!" — no ring needed.
-  const loud = status === "FAILED" && ageHours !== undefined && ageHours > 24;
+  const loud = status === "FAILED" && ageHours !== undefined && ageHours > STALE_FAILURE_HOURS;
   return (
     <span
       className={cn(
