@@ -271,6 +271,13 @@ func envDefault(key, fallback string) string {
 	return fallback
 }
 
+func requirePositive[T int | time.Duration](key string, v T) error {
+	if v > 0 {
+		return nil
+	}
+	return fmt.Errorf("%s must be set to a positive value", key)
+}
+
 func applyLogLevel(level string) error {
 	var lvl slog.Level
 	switch strings.ToLower(strings.TrimSpace(level)) {
@@ -287,11 +294,4 @@ func applyLogLevel(level string) error {
 	}
 	slog.SetDefault(slog.New(tracing.SlogHandler(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: lvl}))))
 	return nil
-}
-
-func requirePositive[T int | time.Duration](key string, v T) error {
-	if v > 0 {
-		return nil
-	}
-	return fmt.Errorf("%s must be set to a positive value", key)
 }

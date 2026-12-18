@@ -41,7 +41,8 @@ func LoadConnector(ctx context.Context, _ *sqlx.DB, eventBus *events.Bus, coreSe
 
 	// Read url, username, and password from config or environment variables
 	var apiUrl, user, token, apiVersion, clusterID string
-	var pollOverlap, pollInterval, pollStep, catchUp time.Duration
+	var pollOverlap, pollInterval, pollStep, catchUp, requestTimeout time.Duration
+	var cfgErr error
 
 	if connectorConfig != nil {
 		slurmAPI, err := connectorConfig.GetNestedConfig("slurm_api")
@@ -62,6 +63,12 @@ func LoadConnector(ctx context.Context, _ *sqlx.DB, eventBus *events.Bus, coreSe
 		if id, ok := connectorConfig.Config["cluster_id"].(string); ok {
 			clusterID = id
 		}
+		requestTimeout, cfgErr = config.DurationIn(slurmAPI, "request_timeout")
+		for key, d := range map[string]*time.Duration{"usage_lookback": &pollOverlap, "poll_interval": &pollInterval, "poll_window": &pollStep, "initial_backfill": &catchUp} {
+			if cfgErr == nil {
+				*d, cfgErr = config.DurationIn(connectorConfig.Config, key)
+			}
+		}
 	}
 
 	if apiUrl == "" || user == "" || token == "" || apiVersion == "" {
@@ -71,25 +78,18 @@ func LoadConnector(ctx context.Context, _ *sqlx.DB, eventBus *events.Bus, coreSe
 		return nil
 	}
 
-	slurmAPI, _ := connectorConfig.GetNestedConfig("slurm_api")
-	requestTimeout, err := config.DurationIn(slurmAPI, "request_timeout")
-	for key, d := range map[string]*time.Duration{"usage_lookback": &pollOverlap, "poll_interval": &pollInterval, "poll_window": &pollStep, "initial_backfill": &catchUp} {
-		if err == nil {
-			*d, err = config.DurationIn(connectorConfig.Config, key)
-		}
+	if cfgErr == nil && pollOverlap < time.Second {
+		cfgErr = errors.New("usage_lookback must be at least one second")
 	}
-	if err == nil && pollOverlap < time.Second {
-		err = errors.New("usage_lookback must be at least one second")
+	if cfgErr == nil && pollStep.Truncate(time.Second) <= pollInterval {
+		cfgErr = errors.New("poll_window must exceed poll_interval and one second")
 	}
-	if err == nil && pollStep.Truncate(time.Second) <= pollInterval {
-		err = errors.New("poll_window must exceed poll_interval and one second")
+	if cfgErr == nil && clusterID == "" {
+		cfgErr = errors.New("required setting cluster_id not set")
 	}
-	if err == nil && clusterID == "" {
-		err = errors.New("required setting cluster_id not set")
-	}
-	if err != nil {
-		slog.Warn("skipping SLURM Usage Monitor connector", "error", err)
-		health.Record(Type, "config", err)
+	if cfgErr != nil {
+		slog.Warn("skipping SLURM Usage Monitor connector", "error", cfgErr)
+		health.Record(Type, "config", cfgErr)
 		return nil
 	}
 

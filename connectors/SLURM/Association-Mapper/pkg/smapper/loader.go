@@ -42,7 +42,8 @@ func LoadConnector(ctx context.Context, _ *sqlx.DB, eventBus *events.Bus, coreSe
 
 	// Read url, username, and password from config or environment variables
 	var apiUrl, user, token, apiVersion string
-	var provisionGrace time.Duration
+	var provisionGrace, requestTimeout time.Duration
+	var cfgErr error
 
 	if connectorConfig != nil {
 		slurmAPI, err := connectorConfig.GetNestedConfig("slurm_api")
@@ -60,6 +61,10 @@ func LoadConnector(ctx context.Context, _ *sqlx.DB, eventBus *events.Bus, coreSe
 				apiVersion = v
 			}
 		}
+		requestTimeout, cfgErr = config.DurationIn(slurmAPI, "request_timeout")
+		if cfgErr == nil {
+			provisionGrace, cfgErr = config.DurationIn(connectorConfig.Config, "association_provision_grace")
+		}
 	}
 
 	if apiUrl == "" || user == "" || token == "" || apiVersion == "" {
@@ -69,14 +74,9 @@ func LoadConnector(ctx context.Context, _ *sqlx.DB, eventBus *events.Bus, coreSe
 		return nil
 	}
 
-	slurmAPI, _ := connectorConfig.GetNestedConfig("slurm_api")
-	requestTimeout, err := config.DurationIn(slurmAPI, "request_timeout")
-	if err == nil {
-		provisionGrace, err = config.DurationIn(connectorConfig.Config, "association_provision_grace")
-	}
-	if err != nil {
-		slog.Info("skipping SLURM Association Mapper connector", "error", err)
-		health.Record(Type, "config", err)
+	if cfgErr != nil {
+		slog.Info("skipping SLURM Association Mapper connector", "error", cfgErr)
+		health.Record(Type, "config", cfgErr)
 		return nil
 	}
 
