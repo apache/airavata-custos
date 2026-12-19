@@ -148,7 +148,7 @@ func TestOnboardUser_ResearcherWithAllocation(t *testing.T) {
 		ProjectID:        project.ID,
 		Name:             "onb-alloc-" + uuid.NewString()[:8],
 		ComputeClusterID: cluster.ID,
-		InitialSUAmount:  1000,
+		SUAmount:         1000,
 		StartTime:        time.Now().UTC(),
 		EndTime:          time.Now().UTC().Add(24 * time.Hour),
 	})
@@ -337,7 +337,7 @@ func TestOnboardUser_RefusesInactiveAllocation(t *testing.T) {
 		Name:             "onb-alloc-" + uuid.NewString()[:8],
 		ComputeClusterID: cluster.ID,
 		Status:           models.ComputeAllocationInactive,
-		InitialSUAmount:  1000,
+		SUAmount:         1000,
 		StartTime:        time.Now().UTC().Add(-48 * time.Hour),
 		EndTime:          time.Now().UTC().Add(-24 * time.Hour),
 	})

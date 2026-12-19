@@ -78,7 +78,7 @@ type ComputeAllocation struct {
 	Name             string                  `json:"name"               db:"name"`
 	Status           ComputeAllocationStatus `json:"status"             db:"status"`             // ACTIVE, INACTIVE, DELETED, etc.
 	ComputeClusterID string                  `json:"compute_cluster_id" db:"compute_cluster_id"` // The ID of the compute cluster where the allocation is provisioned.
-	InitialSUAmount  float64                 `json:"initial_su_amount"  db:"initial_su_amount"`  // The allocation's SU budget, exactly as the source granted it.
+	SUAmount         float64                 `json:"su_amount"          db:"su_amount"`          // The allocation's SU budget, exactly as the source granted it.
 	StartTime        time.Time               `json:"start_time"         db:"start_time"`
 	EndTime          time.Time               `json:"end_time"           db:"end_time"`
 

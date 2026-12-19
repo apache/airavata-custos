@@ -36,7 +36,7 @@ function alloc(overrides: Partial<Allocation> = {}): Allocation {
     id: "a1",
     name: "Alloc One",
     status: "ACTIVE",
-    initial_su_amount: 1000,
+    su_amount: 1000,
     used_su_amount: 200,
     start_time: "2026-06-14T12:00:00Z",
     end_time: "2026-08-14T12:00:00Z",
@@ -70,7 +70,7 @@ describe("HeroTiles", () => {
   it("renders the tiles and a critical pill when credits are nearly gone", () => {
     render(
       <HeroTiles
-        allocation={alloc({ initial_su_amount: 1000, used_su_amount: 970 })}
+        allocation={alloc({ su_amount: 1000, used_su_amount: 970 })}
         callerUsed={30}
         now={NOW}
       />,
@@ -84,7 +84,7 @@ describe("HeroTiles", () => {
   it("shows the project total used with the caller's own share on the subline", () => {
     render(
       <HeroTiles
-        allocation={alloc({ initial_su_amount: 1000, used_su_amount: 800 })}
+        allocation={alloc({ su_amount: 1000, used_su_amount: 800 })}
         callerUsed={120}
         now={NOW}
       />,

@@ -55,7 +55,7 @@ A **ComputeCluster** represents a physical or logical cluster where resources ar
 A **ComputeAllocation** is the primary record linking a project to a cluster. It captures:
 
 - The cluster where resources live (`ComputeClusterID`).
-- An initial SU budget (`InitialSUAmount`) that covers all resource types within the allocation, exactly as the source granted it.
+- An SU budget (`SUAmount`) that covers all resource types within the allocation, exactly as the source granted it.
 - A validity window (`StartTime` / `EndTime`).
 - A lifecycle status (`ACTIVE`, `INACTIVE`, `DELETED`).
 - The POSIX group the allocation's members share on the cluster (`PosixGroup`).

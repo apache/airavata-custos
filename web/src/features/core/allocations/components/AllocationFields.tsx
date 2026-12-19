@@ -52,7 +52,7 @@ export const draftPayload = (projectId: string, d: AllocationDraft) => ({
   project_id: projectId,
   name: d.name.trim(),
   compute_cluster_id: d.clusterId,
-  initial_su_amount: Number(d.sus),
+  su_amount: Number(d.sus),
   start_time: startOfDay(d.start),
   end_time: startOfDay(d.end),
   resourceIds: d.resourceIds,

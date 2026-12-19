@@ -88,7 +88,7 @@ func seedMembership(t *testing.T, database *sqlx.DB) *seededMembership {
 		Name:             "Seed Allocation",
 		Status:           models.ComputeAllocationActive,
 		ComputeClusterID: testClusterID,
-		InitialSUAmount:  1000,
+		SUAmount:         1000,
 		StartTime:        now,
 		EndTime:          now.Add(365 * 24 * time.Hour),
 	})

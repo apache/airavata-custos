@@ -137,9 +137,6 @@ definitions:
         type: string
       id:
         type: string
-      initial_su_amount:
-        description: The allocation's SU budget, exactly as the source granted it.
-        type: number
       name:
         type: string
       posix_group:
@@ -153,6 +150,9 @@ definitions:
         allOf:
         - $ref: '#/definitions/ComputeAllocationStatus'
         description: ACTIVE, INACTIVE, DELETED, etc.
+      su_amount:
+        description: The allocation's SU budget, exactly as the source granted it.
+        type: number
     type: object
   ComputeAllocationChangeRequest:
     properties:
