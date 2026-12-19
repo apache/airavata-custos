@@ -639,8 +639,15 @@ definitions:
         additionalProperties: {}
         description: Each enabled connector's settings, by type
         type: object
+      event_max_attempts:
+        description: Tries before an event delivery fails
+        type: integer
       login_host:
+        description: The only cluster's login host; unset with several
         type: string
+      max_quota_days:
+        description: How far ahead a storage quota may lapse
+        type: integer
     type: object
   PrivilegeKey:
     enum:
@@ -5416,8 +5423,8 @@ paths:
     put:
       consumes:
       - application/json
-      description: Sets its temporary quota, which lasts until a date at most 90 days
-        ahead.
+      description: Sets a temporary quota valid for at most core.storage.max_quota_days
+        days.
       parameters:
       - description: Storage ID
         in: path

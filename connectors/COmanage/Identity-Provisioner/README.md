@@ -87,8 +87,8 @@ The username comes from core onboarding or the [AMIE Processor](../../ACCESS/AMI
 ## Configuration
 
 The connector reads the `connectors.comanage-provisioner` block of [`config/custos.yaml`](../../../config/custos.yaml).
-An incomplete block is ignored whole, and every setting is read from the variables. A variable never fills a single
-missing key. If neither is complete, the connector skips loading and the rest of Custos runs. It logs
+The sample reads each value from the variable in the same row. If a required key is empty, the connector skips loading
+and the rest of Custos runs. It logs
 `comanage provisioner: required config not set; skipping` and reports the gap on `GET /connectors`.
 
 | YAML key | Variable | Required | Purpose |
@@ -101,9 +101,9 @@ missing key. If neither is complete, the connector skips loading and the rest of
 | `unix_cluster.person_id_type` | `COMANAGE_PERSON_ID_TYPE` | yes | The CoPerson Identifier Type, as named on the registry's Identifier Types screen |
 | `unix_cluster.admin_group` | `COMANAGE_CLUSTER_ADMIN_GROUP` | for `ADMIN` accounts | CoGroup that grants sudo |
 | `provisioning.custos_cluster_id` | `CUSTOS_CLUSTER_ID` | yes | ID of the `compute_clusters` row this connector serves |
-| `provisioning.default_shell` | `COMANAGE_DEFAULT_SHELL` | no | Login shell, default `/bin/bash` |
-| `provisioning.homedir_prefix` | `COMANAGE_HOMEDIR_PREFIX` | no | Home directory prefix, default `/home/` |
-| `provisioning.http_timeout` | `COMANAGE_HTTP_TIMEOUT` | no | HTTP timeout, default `30s` |
+| `provisioning.default_shell` | `COMANAGE_DEFAULT_SHELL` | yes | Login shell, sample `/bin/bash` |
+| `provisioning.homedir_prefix` | `COMANAGE_HOMEDIR_PREFIX` | yes | Home directory prefix, sample `/home/` |
+| `provisioning.http_timeout` | `COMANAGE_HTTP_TIMEOUT` | yes | HTTP timeout, sample `30s` |
 
 [`config.example.yaml`](config.example.yaml) lists the variables with example values.
 

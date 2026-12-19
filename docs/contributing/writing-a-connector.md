@@ -219,13 +219,9 @@ if api, err := connectorConfig.GetNestedConfig("api"); err == nil {
 `connectors/Notification/Email/pkg/email/loader.go` uses the first two. An unset `${VAR}` reads as the empty string
 ([substitution](../../CONFIG.md#environment-variable-substitution)).
 
-Two patterns, pick one:
-
-- **YAML-only.** Simplest. Recommended for new connectors. TempAccount is the example.
-- **YAML with env fallback.** Read YAML, fall back to env vars if any required field is missing. The COmanage loader is
-  the canonical reference: see `LoadConnector` for the orchestration, `loadConfigFromConnectorConfig` for the YAML
-  reader, and `loadConfigFromEnv` for the env fallback in
-  `connectors/COmanage/Identity-Provisioner/pkg/comanage/loader.go`.
+Read every setting from YAML; never read an environment variable in the loader. A value from the environment is a
+`${VAR:-default}` in the YAML. Keep no default in code: the sample YAML carries it, and a missing or invalid tunable
+counts as missing config. `config.DurationIn` reads a required duration. TempAccount is the example.
 
 If required config is missing, log and `return nil` so the connector skips
 without failing the whole server. Do not panic. Do not return an error unless
@@ -600,7 +596,7 @@ including the AMIE-specific isolated stack on `:5433`.
 ## Common pitfalls
 
 - **Returning an error for "config missing".** If your connector's required config (API URL, credentials, etc.) isn't
-  set in `config/custos.yaml` or the environment, do NOT return an error from `LoadConnector`. Any error here fails the
+  set in `config/custos.yaml`, do NOT return an error from `LoadConnector`. Any error here fails the
   **whole server startup** — core and every other connector are blocked, not just yours. Instead, log a warning and
   `return nil`. Your connector silently does nothing; the rest of the server boots cleanly.
 

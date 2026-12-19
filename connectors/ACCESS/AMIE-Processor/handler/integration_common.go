@@ -40,6 +40,7 @@ import (
 	corestore "github.com/apache/airavata-custos/internal/store"
 	"github.com/apache/airavata-custos/internal/tracing/tracingtest"
 	"github.com/apache/airavata-custos/pkg/events"
+	"github.com/apache/airavata-custos/pkg/posix"
 	coreservice "github.com/apache/airavata-custos/pkg/service"
 )
 
@@ -124,6 +125,7 @@ func seedDefaultCluster(t *testing.T, database *sqlx.DB) {
 }
 
 func newTestCoreService(database *sqlx.DB) *coreservice.Service {
+	posix.UsernamePrefix = "custos"
 	bus, err := events.New(context.Background(), database)
 	if err != nil {
 		panic("event bus: " + err.Error())

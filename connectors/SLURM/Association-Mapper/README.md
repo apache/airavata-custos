@@ -59,7 +59,7 @@ The sweep waits `association_provision_grace` after provisioning, until the acco
 cache. An association written earlier makes `slurmctld` cache a failed uid lookup and reject the user's jobs.
 The provision event waits the same.
 
-The sweep runs at startup, then every `association_reconcile_interval`. Per cluster, it compares SLURM's associations
+The sweep runs at startup, then every `core.reconcile_interval`. Per cluster, it compares SLURM's associations
 with those the allocations call for. It writes what is missing or drifted and removes stale member associations. It
 skips associations on accounts Custos does not manage and the account-level records that carry an allocation's limits.
 It skips a cluster whose associations it cannot read.
@@ -72,17 +72,17 @@ Settings are in the `connectors.slurm-mapper` block of [`config/custos.yaml`](..
 
 | YAML key | Variable | Purpose |
 |---|---|---|
-| `slurm_api.url` | `SLURM_API` | `slurmrestd` base URL, such as `https://slurm.example.org:6820` |
-| `slurm_api.username` | `SLURM_USER` | SLURM user, sent as `X-SLURM-USER-NAME` |
+| `slurm_api.url` | `SLURM_API_URL` | `slurmrestd` base URL, such as `https://slurm.example.org:6820` |
+| `slurm_api.username` | `SLURM_API_USERNAME` | SLURM user, sent as `X-SLURM-USER-NAME` |
 | `slurm_api.token` | `SLURM_TOKEN` | JWT for that user, sent as `X-SLURM-USER-TOKEN` |
 | `slurm_api.version` | `SLURM_API_VERSION` | Minor version only, such as `40` for `v0.0.40`. `slurmrestd -d list` shows supported versions. |
-| `association_reconcile_interval` | | Sweep interval, default `5m`. It bounds the wait after a lost event. |
-| `association_provision_grace` | | How long the sweep holds back a just-provisioned account, default `30s` |
+| `association_provision_grace` | | How long the sweep holds back a just-provisioned account, sample `30s` |
+| `slurm_api.request_timeout` | | Deadline for one slurmrestd request, sample `30s` |
 
-A missing or empty YAML value falls back to the variable in the second column. If any `slurm_api` setting is still
+The sample reads each value from the variable in the second column. If any `slurm_api` setting is
 empty, the connector skips loading. It logs
 `SLURM API credentials not fully provided, skipping SLURM Association Mapper connector` and reports the gap on
-`GET /connectors`.
+`GET /connectors`. A missing or non-positive duration skips it the same way.
 
 Check the endpoint and token with a ping:
 

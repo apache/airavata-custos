@@ -19,8 +19,8 @@ package config
 import (
 	"fmt"
 	"os"
+	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 
 	"gopkg.in/yaml.v3"
@@ -49,6 +49,7 @@ type DatabaseConfig struct {
 	Name                   string `yaml:"name"`
 	Username               string `yaml:"username"`
 	Password               string `yaml:"password"`
+	SSLMode                string `yaml:"sslmode"`
 	MaxOpenConns           int    `yaml:"max_open_conns"`
 	MaxIdleConns           int    `yaml:"max_idle_conns"`
 	ConnMaxLifetimeSeconds int    `yaml:"conn_max_lifetime_seconds"`
@@ -105,71 +106,74 @@ type LoggingConfig struct {
 	Format string `yaml:"format"`
 }
 
-func DefaultConfig() *Config {
-	return &Config{
-		Server: ServerConfig{
-			Port:                   8084,
-			ReadTimeoutSeconds:     30,
-			WriteTimeoutSeconds:    30,
-			ShutdownTimeoutSeconds: 30,
-		},
-		Database: DatabaseConfig{
-			Host:                   "localhost",
-			Port:                   5432,
-			Name:                   "custos_signer",
-			Username:               "admin",
-			Password:               "admin",
-			MaxOpenConns:           25,
-			MaxIdleConns:           5,
-			ConnMaxLifetimeSeconds: 300,
-		},
-		Vault: VaultConfig{
-			Address:        "http://localhost:8200",
-			Token:          "",
-			MountPath:      "ssh-ca",
-			CAKeyPath:      "ca/current",
-			TimeoutSeconds: 10,
-		},
-		Signer: SignerConfig{
-			ReservedUsernames: []string{"root"},
-			LoginPort:         22,
-			Policy: PolicyConfig{
-				AllowedKeyTypes:  []string{"ed25519", "rsa", "ecdsa"},
-				CertificateLimit: CertificateLimitConfig{MaxPerUser: 5, WindowSeconds: 3600},
-			},
-			Validation: ValidationConfig{
-				PrincipalValidator: "none",
-				CacheTTLSeconds:    300, // 5 minutes cache
-			},
-			KRL: KRLConfig{RefreshSeconds: 300},
-		},
-		Logging: LoggingConfig{
-			Level:  "info",
-			Format: "json",
-		},
-	}
-}
-
-// Load reads configuration from a YAML file, then applies environment variable overrides.
+// Load reads configuration from a YAML file after expanding its ${VAR:-default} references.
 func Load(path string) (*Config, error) {
-	cfg := DefaultConfig()
+	cfg := &Config{}
 
 	if path != "" {
 		data, err := os.ReadFile(path)
 		if err != nil {
 			return nil, err
 		}
-		if err := yaml.Unmarshal(data, cfg); err != nil {
+		var root yaml.Node
+		if err := yaml.Unmarshal(data, &root); err != nil {
+			return nil, err
+		}
+		expandNode(&root)
+		if err := root.Decode(cfg); err != nil {
 			return nil, err
 		}
 	}
-
-	applyEnvOverrides(cfg)
 	return cfg, nil
+}
+
+// ValidateDatabase checks the connection settings migrate needs.
+func (c *Config) ValidateDatabase() error {
+	for key, set := range map[string]bool{
+		"database.host":     c.Database.Host != "",
+		"database.port":     c.Database.Port > 0,
+		"database.name":     c.Database.Name != "",
+		"database.username": c.Database.Username != "",
+		"database.password": c.Database.Password != "",
+		"database.sslmode":  c.Database.SSLMode != "",
+	} {
+		if !set {
+			return fmt.Errorf("%s is missing or invalid", key)
+		}
+	}
+	return nil
 }
 
 // Validate stops startup on unsafe settings. Whoever holds the service token can get a certificate for any user that is not reserved.
 func (c *Config) Validate() error {
+	if err := c.ValidateDatabase(); err != nil {
+		return err
+	}
+	for _, setting := range []struct {
+		key string
+		set bool
+	}{
+		{"server.port", c.Server.Port > 0},
+		{"server.read_timeout_seconds", c.Server.ReadTimeoutSeconds > 0},
+		{"server.write_timeout_seconds", c.Server.WriteTimeoutSeconds > 0},
+		{"server.shutdown_timeout_seconds", c.Server.ShutdownTimeoutSeconds > 0},
+		{"database.max_open_conns", c.Database.MaxOpenConns > 0},
+		{"database.max_idle_conns", c.Database.MaxIdleConns > 0},
+		{"database.conn_max_lifetime_seconds", c.Database.ConnMaxLifetimeSeconds > 0},
+		{"vault.address", c.Vault.Address != ""},
+		{"vault.mount_path", c.Vault.MountPath != ""},
+		{"vault.ca_key_path", c.Vault.CAKeyPath != ""},
+		{"vault.timeout_seconds", c.Vault.TimeoutSeconds > 0},
+		{"signer.login_port", c.Signer.LoginPort > 0},
+		{"signer.policy.allowed_key_types", len(c.Signer.Policy.AllowedKeyTypes) > 0},
+		{"signer.validation.cache_ttl_seconds", c.Signer.Validation.CacheTTLSeconds > 0},
+		{"logging.level", slices.Contains([]string{"debug", "info", "warn", "error"}, strings.ToLower(c.Logging.Level))},
+		{"logging.format", slices.Contains([]string{"json", "text"}, strings.ToLower(c.Logging.Format))},
+	} {
+		if !setting.set {
+			return fmt.Errorf("%s is missing or invalid", setting.key)
+		}
+	}
 	if len(c.Signer.ServiceToken) < minServiceTokenLength {
 		return fmt.Errorf("service_token must be at least %d characters", minServiceTokenLength)
 	}
@@ -197,39 +201,30 @@ func (c *Config) Validate() error {
 	return nil
 }
 
-func applyEnvOverrides(cfg *Config) {
-	if v := os.Getenv("DB_HOST"); v != "" {
-		cfg.Database.Host = v
-	}
-	if v := os.Getenv("DB_PORT"); v != "" {
-		if p, err := strconv.Atoi(v); err == nil {
-			cfg.Database.Port = p
+// expandNode expands env references in each scalar, so a value's quotes or newlines never reach the YAML parser.
+func expandNode(n *yaml.Node) {
+	if n.Kind == yaml.ScalarNode {
+		if v := expandEnvVars(n.Value); v != n.Value {
+			n.Value = v
+			if n.Style == 0 {
+				n.Tag = "" // a plain scalar retypes from its expanded value, such as an int
+			}
 		}
 	}
-	if v := os.Getenv("DB_NAME"); v != "" {
-		cfg.Database.Name = v
-	}
-	if v := os.Getenv("DB_USERNAME"); v != "" {
-		cfg.Database.Username = v
-	}
-	if v := os.Getenv("DB_PASSWORD"); v != "" {
-		cfg.Database.Password = v
-	}
-	if v := os.Getenv("VAULT_ADDRESS"); v != "" {
-		cfg.Vault.Address = v
-	}
-	if v := os.Getenv("VAULT_TOKEN"); v != "" {
-		cfg.Vault.Token = v
-	}
-	if v := os.Getenv("SIGNER_SERVICE_TOKEN"); v != "" {
-		cfg.Signer.ServiceToken = v
-	}
-	if v := os.Getenv("SIGNER_MAX_TTL_SECONDS"); v != "" {
-		if ttl, err := strconv.Atoi(v); err == nil && ttl > 0 {
-			cfg.Signer.Policy.MaxTTLSeconds = ttl
-		}
-	}
-	if v := os.Getenv("LOG_LEVEL"); v != "" {
-		cfg.Logging.Level = v
+	for _, c := range n.Content {
+		expandNode(c)
 	}
 }
+
+// expandEnvVars replaces each ${VAR} or ${VAR:-default} with the variable's value, or the default when it is empty.
+func expandEnvVars(input string) string {
+	return envVarRef.ReplaceAllStringFunc(input, func(match string) string {
+		name, fallback, _ := strings.Cut(match[2:len(match)-1], ":-")
+		if value := os.Getenv(name); value != "" {
+			return value
+		}
+		return fallback
+	})
+}
+
+var envVarRef = regexp.MustCompile(`\$\{([^}]+)\}`)

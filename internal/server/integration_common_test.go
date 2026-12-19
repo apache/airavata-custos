@@ -24,6 +24,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
@@ -32,6 +33,7 @@ import (
 	"github.com/apache/airavata-custos/pkg/events"
 	"github.com/apache/airavata-custos/pkg/identity"
 	"github.com/apache/airavata-custos/pkg/models"
+	"github.com/apache/airavata-custos/pkg/posix"
 	"github.com/apache/airavata-custos/pkg/service"
 )
 
@@ -39,6 +41,8 @@ func setupTestStack(t *testing.T) (*sqlx.DB, *service.Service, *Server) {
 	t.Helper()
 	sharedDB := dbtest.Open(t, dbtest.CoreDSN(t))
 	truncateAll(t, sharedDB)
+	events.HandlerTimeout, events.MaxAttempts, events.RetryBase, events.RetryMax = 2*time.Minute, 10, 30*time.Second, time.Hour
+	posix.UsernamePrefix = "custos"
 	bus, err := events.New(context.Background(), sharedDB)
 	if err != nil {
 		t.Fatalf("event bus: %v", err)

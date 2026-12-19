@@ -29,6 +29,8 @@ vi.mock("@/lib/env", () => ({
     NEXTAUTH_SECRET: "s".repeat(32),
     OIDC_ISSUER_URL: "https://idp.example.org",
     OIDC_CLIENT_ID: "client-123",
+    OIDC_SCOPES: "openid email profile",
+    PORTAL_SESSION_MAX_AGE_SECONDS: 43200,
     OIDC_CLIENT_SECRET: "secret",
   },
 }));

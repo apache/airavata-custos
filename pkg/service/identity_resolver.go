@@ -36,11 +36,6 @@ const (
 	identitySourceComanage = "comanage"
 )
 
-// identityCacheDefaultTTL is the fallback TTL when SetIdentityCacheTTL is never
-// invoked or receives a non-positive value. The config loader applies the
-// same default and enforces a 60s ceiling before the value reaches the cache.
-const identityCacheDefaultTTL = 30 * time.Second
-
 type identityCacheEntry struct {
 	caller  *identity.Caller
 	privs   []models.PrivilegeKey
@@ -56,7 +51,7 @@ type identityCache struct {
 }
 
 func newIdentityCache() *identityCache {
-	return &identityCache{entries: map[string]identityCacheEntry{}, ttl: identityCacheDefaultTTL}
+	return &identityCache{entries: map[string]identityCacheEntry{}}
 }
 
 func (c *identityCache) get(sub string, now time.Time) (identityCacheEntry, bool) {
@@ -94,9 +89,6 @@ func (c *identityCache) invalidateAll() {
 func (c *identityCache) setTTL(d time.Duration) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if d <= 0 {
-		d = identityCacheDefaultTTL
-	}
 	c.ttl = d
 }
 

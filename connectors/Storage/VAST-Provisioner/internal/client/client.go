@@ -36,8 +36,6 @@ import (
 )
 
 const (
-	// defaultTimeout bounds one VMS request.
-	defaultTimeout = 10 * time.Second
 	// maxErrorBodyBytes caps the bytes of a refusal's body quoted in its error.
 	maxErrorBodyBytes = 300
 )
@@ -54,8 +52,13 @@ func New(vmsURL, username, password string, tenantID int) *Client {
 		username: username,
 		password: password,
 		tenantID: tenantID,
-		http:     &http.Client{Timeout: defaultTimeout},
+		http:     &http.Client{},
 	}
+}
+
+// SetTimeout bounds each request.
+func (c *Client) SetTimeout(d time.Duration) {
+	c.http.Timeout = d
 }
 
 // CreateFolder creates path owned by user:group unless it exists.

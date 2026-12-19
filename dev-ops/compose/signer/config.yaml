@@ -26,7 +26,8 @@ database:
   port: 5432
   name: custos_signer
   username: admin
-  password: admin
+  password: "${DB_PASSWORD:-admin}"
+  sslmode: disable
   max_open_conns: 25
   max_idle_conns: 5
   conn_max_lifetime_seconds: 300
@@ -35,9 +36,11 @@ vault:
   address: http://openbao:8200
   token: 00000000-0000-0000-0000-000000000000
   mount_path: ssh-ca
+  ca_key_path: ca/current
   timeout_seconds: 10
 
 signer:
+  service_token: "${SIGNER_SERVICE_TOKEN}"
   reserved_usernames:
     - root
   login_host: localhost
@@ -45,15 +48,20 @@ signer:
   ca:
     create_if_missing: true
   policy:
+    max_ttl_seconds: ${SIGNER_MAX_TTL_SECONDS:-14400}
     allowed_key_types:
       - ed25519
       - rsa
       - ecdsa
+    certificate_limit:
+      max_per_user: 5
+      window_seconds: 3600
   validation:
     principal_validator: none
     cache_ttl_seconds: 300
   krl:
     path: /var/lib/custos-signer/revoked_keys
+    refresh_seconds: 300
 
 logging:
   level: info

@@ -43,12 +43,16 @@ var (
 )
 
 const (
-	pollInterval   = 10 * time.Second
-	batchSize      = 50
-	handlerTimeout = 2 * time.Minute
-	maxAttempts    = 10
-	retryBase      = 30 * time.Second
-	retryMax       = time.Hour
+	pollInterval = 10 * time.Second
+	batchSize    = 50
+)
+
+// Delivery tuning; core config sets these at startup.
+var (
+	HandlerTimeout time.Duration
+	MaxAttempts    int
+	RetryBase      time.Duration
+	RetryMax       time.Duration
 )
 
 // Audit event types written by the event worker, one row per delivery attempt.
@@ -173,7 +177,7 @@ func (b *Bus) deliver(ctx context.Context, row models.PendingDelivery) {
 	handlerCtx := context.WithoutCancel(ctx)
 	handlerCtx = tracing.ContextWithSpanContext(handlerCtx, row.Event.TraceID, row.Event.SpanID)
 	handlerCtx = audit.WithSource(handlerCtx, row.Event.Source)
-	handlerCtx, cancel := context.WithTimeout(handlerCtx, handlerTimeout)
+	handlerCtx, cancel := context.WithTimeout(handlerCtx, HandlerTimeout)
 	defer cancel()
 	handlerCtx, span := tracing.Start(handlerCtx, "bus.deliver:"+row.Event.EventType)
 	defer span.End()
@@ -192,11 +196,11 @@ func (b *Bus) deliver(ctx context.Context, row models.PendingDelivery) {
 		switch {
 		case err == nil:
 			updateErr = b.store.MarkDeliverySucceeded(ctx, tx, row.ID, attempts, now)
-		case errors.Is(err, ErrPermanent) || attempts >= maxAttempts:
+		case errors.Is(err, ErrPermanent) || attempts >= MaxAttempts:
 			slog.ErrorContext(handlerCtx, "event delivery failed, no more retries", "subscriber", row.Subscriber, "topic", row.Event.EventType, "attempts", attempts, "error", err)
 			updateErr = b.store.MarkDeliveryFailed(ctx, tx, row.ID, attempts, err.Error(), now)
 		default:
-			next := now.Add(NextRetryDelay(attempts, retryBase, retryMax))
+			next := now.Add(NextRetryDelay(attempts, RetryBase, RetryMax))
 			slog.WarnContext(handlerCtx, "event delivery failed, will retry", "subscriber", row.Subscriber, "topic", row.Event.EventType, "attempt", attempts, "next_run_at", next, "error", err)
 			updateErr = b.store.MarkDeliveryRetry(ctx, tx, row.ID, attempts, next, err.Error())
 		}

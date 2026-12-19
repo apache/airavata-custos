@@ -27,6 +27,8 @@ export const serverSchema = z.object({
   OIDC_ISSUER_URL: z.string().url(),
   OIDC_CLIENT_ID: z.string().min(1),
   OIDC_CLIENT_SECRET: z.string().min(1),
+  OIDC_SCOPES: z.string().trim().min(1),
+  PORTAL_SESSION_MAX_AGE_SECONDS: z.coerce.number().int().positive(),
 });
 
 const clientSchema = z.object({

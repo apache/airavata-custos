@@ -46,7 +46,7 @@ type updateStorageRequest struct {
 }
 
 // @Summary	Update a storage
-// @Description	Sets its temporary quota, which lasts until a date at most 90 days ahead.
+// @Description	Sets a temporary quota valid for at most core.storage.max_quota_days days.
 // @Tags	Storages
 // @Security	BearerAuth
 // @Accept	json

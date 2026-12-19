@@ -45,21 +45,23 @@ func LoadConnector(_ context.Context, _ *sqlx.DB, eventBus *events.Bus, coreServ
 		v, _ := cfg.GetStringField(key)
 		return v
 	}
-	port, err := cfg.GetIntField("smtp_port")
-	if err != nil {
-		port = 587
+	port, _ := cfg.GetIntField("smtp_port")
+	if port <= 0 {
+		slog.Info("email notifications: required setting not set; skipping", "setting", "smtp_port")
+		health.Record(Type, "config", errors.New("required setting smtp_port not set"))
+		return nil
 	}
 	host, username, password, from := get("smtp_host"), get("username"), get("password"), get("from")
 	site := notify.Site{
 		SiteName:     get("site_name"),
 		PortalURL:    get("portal_url"),
-		ClusterHost:  get("cluster_host"),
+		ClusterHost:  coreService.LoginHost(get("cluster_id")),
 		SupportEmail: get("support_email"),
 		LogoURL:      get("logo_url"),
 	}
 	for key, v := range map[string]string{
 		"smtp_host": host, "from": from,
-		"site_name": site.SiteName, "portal_url": site.PortalURL, "cluster_host": site.ClusterHost, "support_email": site.SupportEmail,
+		"site_name": site.SiteName, "portal_url": site.PortalURL, "cluster_id": get("cluster_id"), "core.clusters login_host": site.ClusterHost, "support_email": site.SupportEmail,
 	} {
 		if v == "" {
 			slog.Info("email notifications: required setting not set; skipping", "setting", key)

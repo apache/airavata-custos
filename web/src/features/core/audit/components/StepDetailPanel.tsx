@@ -240,7 +240,7 @@ function DeliveryBody({ delivery, traceId }: { delivery: TraceDelivery; traceId:
         </Fact>
         <Fact label="Tries">
           <span className="tabular-nums">
-            {delivery.attempts} of {MAX_ATTEMPTS}
+            {delivery.attempts} of {MAX_ATTEMPTS ?? "…"}
           </span>
         </Fact>
         {delivery.status === "PENDING" && (

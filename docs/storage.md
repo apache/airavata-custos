@@ -70,7 +70,7 @@ sweep restores them.
 |---|---|---|
 | `GET /storages` | `core:clusters:read` | List storages with each one's quota and use, read from the storage connector |
 | `DELETE /storages/{id}` | `core:clusters:write` | Remove a pending storage and those under it, once all of them are pending |
-| `PUT /storages/{id}` | `core:clusters:write` | Update a storage: set its temporary quota with `quota_bytes`, `quota_until` (at most 90 days ahead) and `reason` |
+| `PUT /storages/{id}` | `core:clusters:write` | Update a storage: set its temporary quota with `quota_bytes`, `quota_until` (at most `core.storage.max_quota_days` days ahead) and `reason` |
 
 A temporary quota is audited under `<cluster>:<path>`, so the record outlives the storage. After `quota_until`, the
 next sweep restores the target's quota. A storage without a quota of its own counts against the one above it.

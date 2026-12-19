@@ -41,7 +41,7 @@ func TestLiveSend(t *testing.T) {
 		t.Fatal(err)
 	}
 	d := Data{
-		Site:          Site{SiteName: os.Getenv("EMAIL_SITE_NAME"), PortalURL: os.Getenv("EMAIL_PORTAL_URL"), ClusterHost: os.Getenv("EMAIL_CLUSTER_HOST"), SupportEmail: os.Getenv("EMAIL_SUPPORT"), LogoURL: os.Getenv("EMAIL_LOGO_URL")},
+		Site:          Site{SiteName: os.Getenv("EMAIL_SITE_NAME"), PortalURL: os.Getenv("EMAIL_PORTAL_URL"), ClusterHost: os.Getenv("CLUSTER_LOGIN_HOST"), SupportEmail: os.Getenv("EMAIL_SUPPORT"), LogoURL: os.Getenv("EMAIL_LOGO_URL")},
 		FirstName:     "John",
 		Username:      "jdoe",
 		Source:        "ACCESS",

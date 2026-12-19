@@ -26,6 +26,8 @@ vi.mock("@/lib/env", () => ({
     NODE_ENV: "test",
     OIDC_ISSUER_URL: "https://idp.example.org",
     OIDC_CLIENT_ID: "client-123",
+    OIDC_SCOPES: "openid email profile",
+    PORTAL_SESSION_MAX_AGE_SECONDS: 43200,
     OIDC_CLIENT_SECRET: "secret",
     CUSTOS_CORE_API_BASE_URL: "https://core.example.org",
   },

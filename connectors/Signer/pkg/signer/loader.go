@@ -36,13 +36,6 @@ import (
 
 const Type = internal.Type
 
-const (
-	// defaultCertificateTTLSeconds is the certificate lifetime when certificate_ttl_seconds is unset.
-	defaultCertificateTTLSeconds = 14400
-	// defaultTimeoutSeconds bounds one signer call when timeout_seconds is unset.
-	defaultTimeoutSeconds = 10
-)
-
 func LoadConnector(ctx context.Context, _ *sqlx.DB, _ *events.Bus, core *service.Service, _ *sync.WaitGroup, router *identity.Router, cfg *config.ConnectorConfig) error {
 	settings := make(map[string]string, 3)
 	for _, key := range []string{"base_url", "service_token", "cluster_id"} {
@@ -54,20 +47,22 @@ func LoadConnector(ctx context.Context, _ *sqlx.DB, _ *events.Bus, core *service
 		}
 		settings[key] = value
 	}
-	timeout, err := cfg.GetIntField("timeout_seconds")
-	if err != nil {
-		timeout = defaultTimeoutSeconds
-	}
-	ttl, err := cfg.GetIntField("certificate_ttl_seconds")
-	if err != nil {
-		ttl = defaultCertificateTTLSeconds
+	seconds := make(map[string]int, 2)
+	for _, key := range []string{"timeout_seconds", "certificate_ttl_seconds"} {
+		value, _ := cfg.GetIntField(key)
+		if value <= 0 {
+			slog.Info("signer: required setting not set; skipping", "setting", key)
+			health.Record(Type, "config", fmt.Errorf("required setting %s not set", key))
+			return nil
+		}
+		seconds[key] = value
 	}
 	handlers := internal.NewHandlers(internal.Config{
 		BaseURL:      settings["base_url"],
 		ServiceToken: settings["service_token"],
 		ClusterID:    settings["cluster_id"],
-		TTLSeconds:   ttl,
-		Timeout:      time.Duration(timeout) * time.Second,
+		TTLSeconds:   seconds["certificate_ttl_seconds"],
+		Timeout:      time.Duration(seconds["timeout_seconds"]) * time.Second,
 	}, core)
 	handlers.RegisterRoutes(router)
 	// In the background so a down signer does not hold up startup.

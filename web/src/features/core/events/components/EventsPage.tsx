@@ -17,6 +17,7 @@
 
 "use client";
 
+import { usePortalSettings } from "@/features/core/settings/queries";
 import { cn } from "@/lib/utils";
 import { useAbility } from "@/shared/casl/AbilityProvider";
 import {
@@ -65,6 +66,7 @@ function setParam(params: URLSearchParams, key: string, value: string | undefine
 }
 
 export function EventsPage() {
+  usePortalSettings(); // re-renders once the configured attempt limit loads
   const params = useShallowSearchParams();
   const view = parseView(params.get("view"));
   const connector = params.get("connector") ?? "";

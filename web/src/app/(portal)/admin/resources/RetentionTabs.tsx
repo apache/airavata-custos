@@ -22,6 +22,7 @@ import { CornerDownRight, HardDrive, Pencil, Server, User } from "lucide-react";
 import Link from "next/link";
 import * as React from "react";
 import { toast } from "sonner";
+import { usePortalSettings } from "@/features/core/settings/queries";
 import { type Storage, zGetStoragesResponse } from "@/generated/core/zod.gen";
 import { apiFetch } from "@/shared/api/client";
 import { useAbility } from "@/shared/casl/AbilityProvider";
@@ -122,13 +123,23 @@ function Listing<T>({
 
 const GIB = 1024 ** 3;
 
+// The last local day whose 23:59:59, as the dialog submits it, falls within maxDays of elapsed time.
+function lastQuotaDay(maxDays: number) {
+  const limit = new Date(Date.now() + maxDays * 864e5);
+  const day = new Date(limit);
+  day.setHours(23, 59, 59, 0);
+  if (day > limit) day.setDate(day.getDate() - 1);
+  return day.toLocaleDateString("en-CA");
+}
+
 // Sets a temporary hard limit on a folder's own quota; the change and its history are audited under cluster:path.
 function QuotaDialog({ folder, onClose }: { folder: Folder; onClose: () => void }) {
   const client = useQueryClient();
   const [gib, setGib] = React.useState(String(folder.quota_bytes / GIB));
   const [until, setUntil] = React.useState("");
   const [reason, setReason] = React.useState("");
-  const latest = new Date(Date.now() + 90 * 864e5).toISOString().slice(0, 10);
+  const maxDays = usePortalSettings().data?.max_quota_days;
+  const latest = maxDays ? lastQuotaDay(maxDays) : undefined;
   const save = useMutation({
     mutationFn: () =>
       apiFetch(`/storages/${folder.id}`, {

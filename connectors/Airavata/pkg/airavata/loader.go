@@ -30,7 +30,6 @@ import (
 	"net/http"
 	"strings"
 	"sync"
-	"time"
 
 	"github.com/jmoiron/sqlx"
 
@@ -46,8 +45,6 @@ import (
 const Type = "airavata"
 
 const (
-	// httpTimeout bounds one Airavata call.
-	httpTimeout = 30 * time.Second
 	// maxErrorBodyBytes caps the bytes of a refusal's body quoted in its error.
 	maxErrorBodyBytes = 1024
 )
@@ -64,12 +61,19 @@ func LoadConnector(_ context.Context, _ *sqlx.DB, eventBus *events.Bus, coreServ
 		}
 		settings[key] = value
 	}
+	timeout, err := config.DurationIn(cfg.Config, "request_timeout")
+	if err != nil {
+		slog.Info("airavata: required setting not set; skipping", "setting", "request_timeout")
+		health.Record(Type, "config", err)
+		return nil
+	}
+	httpClient.Timeout = timeout
 	r := &registrar{core: coreService, baseURL: strings.TrimSuffix(settings["base_url"], "/"), token: settings["service_token"], virtualUsersGroupID: settings["virtual_users_group_id"]}
 	eventBus.SubscribeUserIdentityCreated(Type, r.register)
 	return nil
 }
 
-var httpClient = &http.Client{Timeout: httpTimeout}
+var httpClient = &http.Client{}
 
 type registrar struct {
 	core                                *service.Service

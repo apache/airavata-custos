@@ -25,7 +25,6 @@ import (
 )
 
 const (
-	defaultCredentialCacheTTL = 5 * time.Minute
 	// A failed fetch is cached briefly so a Vault outage is not hit on every request.
 	failedCredentialCacheTTL = 30 * time.Second
 )
@@ -61,9 +60,6 @@ func NewValidatorDispatcher(
 	cacheTTL time.Duration,
 	logger *slog.Logger,
 ) *ValidatorDispatcher {
-	if cacheTTL <= 0 {
-		cacheTTL = defaultCredentialCacheTTL
-	}
 	return &ValidatorDispatcher{
 		credFetcher:   credFetcher,
 		ldapConnector: ldapConnector,

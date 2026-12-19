@@ -119,7 +119,7 @@ Two roles are created by the server and marked `is_system`.
 
 | Role          | Privileges                                                                                     | Created                                                                                                                          |
 |---------------|------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------|
-| `super_admin` | All keys registered at startup, core and connector alike                                       | At startup, for the user named by `CUSTOS_BOOTSTRAP_ADMIN_EMAIL` ([CONFIG.md](../CONFIG.md#environment-variables-read-directly)) |
+| `super_admin` | All keys registered at startup, core and connector alike                                       | At startup, for the user named by `core.bootstrap_admin_email` ([CONFIG.md](../CONFIG.md#core-keys)) |
 | `admin`       | All registered keys except `core:privileges:grant`, `core:roles:manage` and `core:service-accounts:manage` | The first time `POST /users` onboards a portal admin. Its keys are set only then                                                 |
 
 Two revoke paths guard against locking every administrator out:

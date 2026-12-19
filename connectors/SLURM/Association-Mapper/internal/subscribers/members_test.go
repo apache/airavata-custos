@@ -32,6 +32,9 @@ import (
 	"github.com/apache/airavata-custos/pkg/service"
 )
 
+// init pins the deadlines the server sets from core.call_timeout and core.reconcile_timeout.
+func init() { service.CallTimeout, service.ReconcileTimeout = time.Minute, time.Minute }
+
 type fakeSlurmClient struct {
 	mu           sync.Mutex
 	upserts      []client.Association
@@ -67,7 +70,7 @@ func (f *fakeSlurmClient) ListAssociations(client.AssocFilter) ([]client.Associa
 
 func (f *fakeSlurmClient) CreateAccount(client.Account, string) error { return nil }
 
-func (f *fakeSlurmClient) SetDefaultAccount(_, user, account string) error {
+func (f *fakeSlurmClient) SetDefaultAccount(_ context.Context, _, user, account string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.defaults = append(f.defaults, user+"="+account)
@@ -211,7 +214,7 @@ func TestProvisionEventWritesWaitingAssociations(t *testing.T) {
 		core := coreMock(mockOpts{provisionedAt: ago(c.provisioned), memberships: []models.ComputeAllocationMembership{testMembership()}})
 		slurm := &fakeSlurmClient{}
 		csu := models.ComputeClusterUser{ID: "csu-1", ComputeClusterID: "cluster-1", UserID: "user-1", ProvisionedAt: ago(c.provisioned)}
-		err := NewAssociationSubscriber(slurm, nil, core, 0, 0).handleComputeClusterUserProvisioned(context.Background(), csu)
+		err := NewAssociationSubscriber(slurm, nil, core, 0, 30*time.Second).handleComputeClusterUserProvisioned(context.Background(), csu)
 		if (err == nil) != (c.writes == 1) || len(slurm.all()) != c.writes {
 			t.Errorf("provisioned %v ago: err = %v, upserts %+v; want %d writes", c.provisioned, err, slurm.all(), c.writes)
 		}
@@ -462,7 +465,7 @@ func TestReconcilerSkipsUnprovisionedAndTooFreshAccounts(t *testing.T) {
 				memberships:   []models.ComputeAllocationMembership{testMembership()},
 			})
 			slurm := &fakeSlurmClient{}
-			NewAssociationSubscriber(slurm, nil, core, 0, 0).reconcile(context.Background())
+			NewAssociationSubscriber(slurm, nil, core, 0, 30*time.Second).reconcile(context.Background())
 
 			if n := len(slurm.all()); n != 0 {
 				t.Fatalf("expected no association, got %d", n)

@@ -70,14 +70,11 @@ reads them as numbers.
 
 ## Environment variables read directly
 
-The server reads these from the environment, not the YAML file.
+The server reads only this from the environment, not the YAML file.
 
 | Variable                       | Default              | Purpose                                                                                                                                                                                                        |
 |--------------------------------|----------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `CONFIG_PATH`                  | `config/custos.yaml` | Location of the config file.                                                                                                                                                                                   |
-| `DB_MAX_OPEN_CONNS`            | `25`                 | Maximum open database connections.                                                                                                                                                                             |
-| `DB_MAX_IDLE_CONNS`            | `5`                  | Maximum idle database connections.                                                                                                                                                                             |
-| `CUSTOS_BOOTSTRAP_ADMIN_EMAIL` | unset                | Grants super_admin to the user with this email at startup. Creates a PENDING user if none exists. Skipped when super_admin already has a holder. The first sign-in links the OIDC `sub` to that user by email. |
 
 ## Core keys
 
@@ -99,16 +96,34 @@ core:
     reserved_usernames: [ root, daemon, slurm, ... ]
 ```
 
+The Default column gives the sample's value; the server has no defaults of its own. A number or duration key that is
+unset, zero or negative stops startup with an error that names the key.
+
 | Key                             | Default  | Notes                                                                                                                                                                                          |
 |---------------------------------|----------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `core.database.url`             | required | PostgreSQL DSN, opened with the `pgx` driver. Empty → the server exits with `database.url in config is required`.                                                                              |
+| `core.database.max_open_conns`  | `25`     | Maximum open database connections. The sample reads `DB_MAX_OPEN_CONNS`.                                                                                                                       |
+| `core.database.max_idle_conns`  | `5`      | Maximum idle database connections. The sample reads `DB_MAX_IDLE_CONNS`.                                                                                                                       |
 | `core.api.port`                 | `8080`   | HTTP port of the API.                                                                                                                                                                          |
-| `core.log_level`                | `info`   | `debug`, `info`, `warn` or `error`. Any other value means `info`.                                                                                                                              |
+| `core.api.read_timeout`         | `30s`    | Longest time to read a request.                                                                                                                                                                |
+| `core.api.write_timeout`        | `30s`    | Longest time to write a response.                                                                                                                                                              |
+| `core.log_level`                | `info`   | `debug`, `info`, `warn` or `error`. Any other value stops startup.                                                                                                                              |
+| `core.bootstrap_admin_email`    | unset    | Grants super_admin to the user with this email at startup. Creates a PENDING user if none exists. Skipped when super_admin already has a holder. The first sign-in links the OIDC `sub` to that user by email. The sample reads `CUSTOS_BOOTSTRAP_ADMIN_EMAIL`.|
 | `core.auth.oidc.issuer`         | required | OIDC issuer URL. The verifier discovers the JWKS from `<issuer>/.well-known/openid-configuration`. Empty → boot fails with `core.auth.oidc.issuer is required`.                                |
 | `core.auth.oidc.audience`       | required | Expected `aud` claim, usually the client ID registered with the provider. Empty → boot fails with `core.auth.oidc.audience is required`.                                                       |
-| `core.auth.cache_ttl`           | `30s`    | How long a resolved caller and its privileges stay cached. A Go duration such as `30s` or `1m`. Zero or negative → `30s`. Above `60s` → capped at `60s` with a warning.                        |
+| `core.auth.cache_ttl`           | `30s`    | How long a resolved caller and its privileges stay cached. A Go duration such as `30s` or `1m`. Above `60s` stops startup.                                                                  |
 | `core.users.reserved_usernames` | empty    | Names a user cannot choose as their cluster login. The sample lists system, service and distribution accounts.                                                                                 |
+| `core.users.username_prefix`    | `custos` | Prefix of generated logins. Required. The sample reads `POSIX_USERNAME_PREFIX`.                                                                                                                |
+| `core.clusters`                 | empty    | Per-cluster properties: `id` and `login_host`, the host users SSH to. Connectors name their cluster by `id`.                                                                                   |
+| `core.storage.max_quota_days`   | `90`     | How far ahead an administrator's quota may lapse.                                                                                                                                              |
 | `core.storage.clusters`         | empty    | Each cluster's storage targets, made by a storage connector. See [storage](docs/storage.md).                                                                                                   |
+| `core.call_timeout`             | `10s`    | Deadline for one SLURM connector call into the core service.                                                                                                                                   |
+| `core.reconcile_interval`       | `5m`     | How often reconcilers re-declare desired state.                                                                                                                                                |
+| `core.reconcile_timeout`        | `5m`     | Deadline for one SLURM association reconcile pass; no SLURM write starts after it, and `slurm_api.request_timeout` bounds each request.                                                     |
+| `core.events.handler_timeout`   | `2m`     | Deadline for one delivery.                                                                                                                                                                     |
+| `core.events.max_attempts`      | `10`     | Attempts before a delivery is marked failed.                                                                                                                                                   |
+| `core.events.retry_base`        | `30s`    | First retry delay; it doubles each attempt.                                                                                                                                                    |
+| `core.events.retry_max`         | `1h`     | Longest retry delay.                                                                                                                                                                           |
 
 ## Connectors
 
@@ -157,5 +172,6 @@ The `temp-account` and `analytics` connectors take no keys beyond `type` and `en
 | `base_url`               | The Airavata server                                                            |
 | `service_token`          | Token of an Airavata service account with `user:create` that manages the group |
 | `virtual_users_group_id` | The Airavata group `VIRTUAL` users join                                        |
+| `request_timeout`        | Deadline for one Airavata call, sample `30s`                                   |
 
-The connector is skipped when any key is empty.
+The connector is skipped when any key is empty or `request_timeout` is not a positive duration.

@@ -25,6 +25,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/jmoiron/sqlx"
 
@@ -55,6 +56,7 @@ func setupTestDB(t *testing.T) *sqlx.DB {
 	sharedDB := dbtest.Open(t, os.Getenv("DATABASE_DSN"),
 		dbtest.Migrations{FS: amiedb.MigrationFS(), Dir: "migrations", Name: "amie"})
 	truncateAMIETables(t, sharedDB)
+	MaxAttempts, BaseBackoff, MaxBackoff = 3, 30*time.Second, time.Hour
 	return sharedDB
 }
 

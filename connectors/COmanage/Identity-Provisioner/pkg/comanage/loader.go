@@ -23,8 +23,6 @@ import (
 	"context"
 	"errors"
 	"log/slog"
-	"os"
-	"strconv"
 	"sync"
 	"time"
 
@@ -42,24 +40,13 @@ import (
 // Type is the connector type in the config file and the subscriber name on the bus.
 const Type = "comanage-identity-provisioner"
 
-// fallbackShell and fallbackHomedirPrefix apply when the config leaves them unset.
-const (
-	fallbackShell         = "/bin/bash"
-	fallbackHomedirPrefix = "/home/"
-)
-
-// LoadConnector wires the subscriber to the event bus. Reads YAML config first
-// and falls back to environment variables. If neither yields a complete
-// config, it logs and returns nil without registering.
+// LoadConnector registers the subscriber, or logs and returns nil if the YAML config is incomplete.
 func LoadConnector(_ context.Context, _ *sqlx.DB, eventBus *events.Bus, coreService *service.Service, _ *sync.WaitGroup, _ *identity.Router, connectorConfig *config.ConnectorConfig) error {
 	cfg, ok := loadConfigFromConnectorConfig(connectorConfig)
 	if !ok {
-		cfg, ok = loadConfigFromEnv()
-		if !ok {
-			slog.Info("comanage provisioner: required config not set; skipping")
-			health.Record(Type, "config", errors.New("required config not set"))
-			return nil
-		}
+		slog.Info("comanage provisioner: required config not set; skipping")
+		health.Record(Type, "config", errors.New("required config not set"))
+		return nil
 	}
 	httpClient := client.New(cfg)
 	subscribers.NewSubscriber(httpClient, eventBus, coreService, cfg.CustosClusterID).RegisterSubscribers(Type)
@@ -80,7 +67,7 @@ func loadConfigFromConnectorConfig(connectorConfig *config.ConnectorConfig) (cli
 	var registryURL, apiUser, apiKey, personIDType, custosCluster, defaultShell, homedirPrefix string
 	var adminGroup string
 	var coID, unixClusterID int
-	timeout := client.DefaultHTTPTimeout
+	var timeout time.Duration
 
 	// Load registry config
 	if registry, err := connectorConfig.GetNestedConfig("registry"); err == nil {
@@ -125,15 +112,9 @@ func loadConfigFromConnectorConfig(connectorConfig *config.ConnectorConfig) (cli
 		}
 	}
 
-	if registryURL == "" || coID == 0 || apiUser == "" || apiKey == "" || personIDType == "" || unixClusterID == 0 || custosCluster == "" {
+	if registryURL == "" || coID == 0 || apiUser == "" || apiKey == "" || personIDType == "" || unixClusterID == 0 || custosCluster == "" ||
+		defaultShell == "" || homedirPrefix == "" || timeout <= 0 {
 		return client.Config{}, false
-	}
-
-	if defaultShell == "" {
-		defaultShell = fallbackShell
-	}
-	if homedirPrefix == "" {
-		homedirPrefix = fallbackHomedirPrefix
 	}
 
 	return client.Config{
@@ -162,60 +143,4 @@ func asInt(v interface{}) int {
 		return int(n)
 	}
 	return 0
-}
-
-// loadConfigFromEnv reads the required COMANAGE_* variables and CUSTOS_CLUSTER_ID; ok is false when a required variable is missing or invalid.
-func loadConfigFromEnv() (client.Config, bool) {
-	registryURL := os.Getenv("COMANAGE_REGISTRY_URL")
-	coIDStr := os.Getenv("COMANAGE_CO_ID")
-	apiUser := os.Getenv("COMANAGE_API_USER")
-	apiKey := os.Getenv("COMANAGE_API_KEY")
-	personIDType := os.Getenv("COMANAGE_PERSON_ID_TYPE")
-	unixClusterStr := os.Getenv("COMANAGE_UNIX_CLUSTER_ID")
-	adminGroup := os.Getenv("COMANAGE_CLUSTER_ADMIN_GROUP")
-	custosCluster := os.Getenv("CUSTOS_CLUSTER_ID")
-
-	if registryURL == "" || coIDStr == "" || apiUser == "" || apiKey == "" || personIDType == "" || unixClusterStr == "" || custosCluster == "" {
-		return client.Config{}, false
-	}
-	coID, err := strconv.Atoi(coIDStr)
-	if err != nil {
-		slog.Error("comanage provisioner: COMANAGE_CO_ID is not an int", "value", coIDStr, "err", err)
-		return client.Config{}, false
-	}
-	unixClusterID, err := strconv.Atoi(unixClusterStr)
-	if err != nil {
-		slog.Error("comanage provisioner: COMANAGE_UNIX_CLUSTER_ID is not an int", "value", unixClusterStr, "err", err)
-		return client.Config{}, false
-	}
-
-	timeout := client.DefaultHTTPTimeout
-	if v := os.Getenv("COMANAGE_HTTP_TIMEOUT"); v != "" {
-		if d, err := time.ParseDuration(v); err == nil {
-			timeout = d
-		}
-	}
-
-	defaultShell := os.Getenv("COMANAGE_DEFAULT_SHELL")
-	if defaultShell == "" {
-		defaultShell = fallbackShell
-	}
-	homedirPrefix := os.Getenv("COMANAGE_HOMEDIR_PREFIX")
-	if homedirPrefix == "" {
-		homedirPrefix = fallbackHomedirPrefix
-	}
-
-	return client.Config{
-		RegistryURL:       registryURL,
-		COID:              coID,
-		APIUser:           apiUser,
-		APIKey:            apiKey,
-		PersonIDType:      personIDType,
-		UnixClusterID:     unixClusterID,
-		ClusterAdminGroup: adminGroup,
-		CustosClusterID:   custosCluster,
-		DefaultShell:      defaultShell,
-		HomedirPrefix:     homedirPrefix,
-		HTTPTimeout:       timeout,
-	}, true
 }

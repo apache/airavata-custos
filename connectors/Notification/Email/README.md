@@ -46,13 +46,13 @@ setting's name and reports the gap on `GET /connectors`.
 | Key | Variable in `config/custos.yaml` | Required | Purpose |
 |---|---|---|---|
 | `smtp_host` | `EMAIL_SMTP_HOST` | yes | SMTP server |
-| `smtp_port` | | no | SMTP port, default `587` |
+| `smtp_port` | | yes | SMTP port, sample `587` |
 | `username`, `password` | `EMAIL_SMTP_USERNAME`, `EMAIL_SMTP_PASSWORD` | no | SMTP login. With a username, TLS is mandatory. Without one, TLS is opportunistic, for a relay that needs no login. |
 | `from` | `EMAIL_FROM` | yes | Sender address |
 | `support_email` | `EMAIL_SUPPORT` | yes | Contact address shown in the emails |
 | `site_name` | `EMAIL_SITE_NAME` | yes | Site name shown in the emails |
 | `portal_url` | `EMAIL_PORTAL_URL` | yes | Portal link |
-| `cluster_host` | `EMAIL_CLUSTER_HOST` | yes | Host users SSH to |
+| `cluster_id` | `CUSTOS_CLUSTER_ID` | yes | Cluster whose `core.clusters` `login_host` the emails show |
 | `logo_url` | `EMAIL_LOGO_URL` | no | A square PNG. Defaults to `<portal_url>/brand/logo/custos-mark.png`. |
 | `templates_dir` | `EMAIL_TEMPLATES_DIR` | no | Directory of custom templates |
 

@@ -63,12 +63,12 @@ Service accounts can't use these routes. A person generates a certificate and ha
 ## Configuration
 
 Settings are in the `connectors.signer` block of [`config/custos.yaml`](../../config/custos.yaml). When a required
-setting is empty the connector skips loading and reports the gap on `GET /connectors`.
+setting is empty or not positive the connector skips loading and reports the gap on `GET /connectors`.
 
 | Key                       | Variable in `config/custos.yaml` | Required | Purpose                                        |
 |---------------------------|----------------------------------|----------|------------------------------------------------|
 | `base_url`                | `SIGNER_BASE_URL`                | yes      | The signer's URL. Keep it off public networks. |
 | `service_token`           | `SIGNER_SERVICE_TOKEN`           | yes      | The same token set on the signer               |
 | `cluster_id`              | `CUSTOS_CLUSTER_ID`              | yes      | The cluster certificates log in to             |
-| `certificate_ttl_seconds` | `SIGNER_MAX_TTL_SECONDS`         | no       | Longest certificate lifetime, default `14400`  |
-| `timeout_seconds`         |                                  | no       | Request timeout, default `10`                  |
+| `certificate_ttl_seconds` | `SIGNER_MAX_TTL_SECONDS`         | yes      | Longest certificate lifetime, sample `14400`   |
+| `timeout_seconds`         |                                  | yes      | Request timeout, sample `30`                   |

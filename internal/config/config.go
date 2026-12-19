@@ -19,7 +19,6 @@ package config
 
 import (
 	"fmt"
-	"log/slog"
 	"os"
 	"regexp"
 	"strings"
@@ -34,10 +33,6 @@ import (
 // identity in process memory.
 const IdentityCacheMaxTTL = 60 * time.Second
 
-// IdentityCacheDefaultTTL is the TTL applied when core.auth.cache_ttl is unset
-// or non-positive.
-const IdentityCacheDefaultTTL = 30 * time.Second
-
 type Config struct {
 	Core       CoreConfig                  `yaml:"core"`
 	Connectors map[string]*ConnectorConfig `yaml:"connectors"`
@@ -50,6 +45,22 @@ type CoreConfig struct {
 	Auth     AuthConfig     `yaml:"auth"`
 	Users    UsersConfig    `yaml:"users"`
 	Storage  StorageConfig  `yaml:"storage"`
+
+	BootstrapAdminEmail string `yaml:"bootstrap_admin_email"`
+
+	Clusters          []ClusterConfig `yaml:"clusters"`
+	Events            EventsConfig    `yaml:"events"`
+	CallTimeout       time.Duration   `yaml:"call_timeout"`
+	ReconcileInterval time.Duration   `yaml:"reconcile_interval"`
+	ReconcileTimeout  time.Duration   `yaml:"reconcile_timeout"`
+}
+
+// EventsConfig tunes event delivery.
+type EventsConfig struct {
+	HandlerTimeout time.Duration `yaml:"handler_timeout"`
+	MaxAttempts    int           `yaml:"max_attempts"`
+	RetryBase      time.Duration `yaml:"retry_base"`
+	RetryMax       time.Duration `yaml:"retry_max"`
 }
 
 type StorageConfig struct {
@@ -57,19 +68,30 @@ type StorageConfig struct {
 		ID      string                                      `yaml:"id"`
 		Targets map[models.StorageType]models.StorageTarget `yaml:"targets"`
 	} `yaml:"clusters"`
+	MaxQuotaDays int `yaml:"max_quota_days"`
 }
 
 type UsersConfig struct {
 	ReservedUsernames []string `yaml:"reserved_usernames"`
-	LoginHost         string   `yaml:"login_host"`
+	UsernamePrefix    string   `yaml:"username_prefix"`
+}
+
+// ClusterConfig holds one cluster's properties; connectors name the cluster they serve by its id.
+type ClusterConfig struct {
+	ID        string `yaml:"id"`
+	LoginHost string `yaml:"login_host"`
 }
 
 type DatabaseConfig struct {
-	URL string `yaml:"url"`
+	URL          string `yaml:"url"`
+	MaxOpenConns int    `yaml:"max_open_conns"`
+	MaxIdleConns int    `yaml:"max_idle_conns"`
 }
 
 type APIConfig struct {
-	Port int `yaml:"port"`
+	Port         int           `yaml:"port"`
+	ReadTimeout  time.Duration `yaml:"read_timeout"`
+	WriteTimeout time.Duration `yaml:"write_timeout"`
 }
 
 type AuthConfig struct {
@@ -110,8 +132,8 @@ func LoadConfig(path string) (*Config, error) {
 
 // applyAuthDefaults enforces the auth invariants:
 //   - Issuer and Audience are required.
-//   - CacheTTL <= 0 collapses to IdentityCacheDefaultTTL.
-//   - CacheTTL > IdentityCacheMaxTTL caps at the ceiling and logs a warning.
+//   - CacheTTL must be positive.
+//   - CacheTTL > IdentityCacheMaxTTL is rejected.
 func applyAuthDefaults(a *AuthConfig) error {
 	if a.OIDC.Issuer == "" {
 		return fmt.Errorf("core.auth.oidc.issuer is required")
@@ -120,10 +142,10 @@ func applyAuthDefaults(a *AuthConfig) error {
 		return fmt.Errorf("core.auth.oidc.audience is required")
 	}
 	if a.CacheTTL <= 0 {
-		a.CacheTTL = IdentityCacheDefaultTTL
-	} else if a.CacheTTL > IdentityCacheMaxTTL {
-		slog.Warn("core.auth.cache_ttl above cap; capping", "configured", a.CacheTTL, "cap", IdentityCacheMaxTTL)
-		a.CacheTTL = IdentityCacheMaxTTL
+		return fmt.Errorf("core.auth.cache_ttl must be set to a positive value")
+	}
+	if a.CacheTTL > IdentityCacheMaxTTL {
+		return fmt.Errorf("core.auth.cache_ttl must be at most %s", IdentityCacheMaxTTL)
 	}
 	return nil
 }
@@ -167,6 +189,16 @@ func (c *ConnectorConfig) GetDurationField(key string) (time.Duration, error) {
 		return 0, fmt.Errorf("field %s is not a string", key)
 	}
 	return 0, fmt.Errorf("field %s not found", key)
+}
+
+// DurationIn reads a positive duration key from a config map.
+func DurationIn(values map[string]interface{}, key string) (time.Duration, error) {
+	s, _ := values[key].(string)
+	d, err := time.ParseDuration(s)
+	if err != nil || d <= 0 {
+		return 0, fmt.Errorf("%s must be set to a positive duration", key)
+	}
+	return d, nil
 }
 
 func (c *ConnectorConfig) GetNestedConfig(key string) (map[string]interface{}, error) {

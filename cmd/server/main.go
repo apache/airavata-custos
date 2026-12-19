@@ -25,7 +25,9 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
+	"math"
 	"net/http"
 	"os"
 	"os/signal"
@@ -43,17 +45,13 @@ import (
 	"github.com/apache/airavata-custos/pkg/events"
 	"github.com/apache/airavata-custos/pkg/identity"
 	"github.com/apache/airavata-custos/pkg/models"
+	"github.com/apache/airavata-custos/pkg/posix"
 	"github.com/apache/airavata-custos/pkg/service"
 )
 
 const (
 	defaultConfigPath   = "config/custos.yaml"
-	defaultPort         = 8080
-	defaultMaxOpenConns = 25
-	defaultMaxIdleConns = 5
 	readHeaderTimeout   = 10 * time.Second
-	readTimeout         = 30 * time.Second
-	writeTimeout        = 30 * time.Second
 	idleTimeout         = 120 * time.Second
 	shutdownTimeout     = 15 * time.Second
 	drainTimeout        = 30 * time.Second
@@ -85,7 +83,9 @@ func run() error {
 		return errors.New("failed to load config: " + err.Error())
 	}
 
-	applyLogLevel(cfg.Core.LogLevel)
+	if err := applyLogLevel(cfg.Core.LogLevel); err != nil {
+		return err
+	}
 	slog.Info("loaded config", "path", configPath)
 
 	dsn := cfg.Core.Database.URL
@@ -93,19 +93,36 @@ func run() error {
 		return errors.New("database.url in config is required")
 	}
 
-	port := cfg.Core.API.Port
-	if port == 0 {
-		port = defaultPort
+	ev := cfg.Core.Events
+	if err := errors.Join(
+		requirePositive("core.database.max_open_conns", cfg.Core.Database.MaxOpenConns),
+		requirePositive("core.database.max_idle_conns", cfg.Core.Database.MaxIdleConns),
+		requirePositive("core.api.port", cfg.Core.API.Port),
+		requirePositive("core.api.read_timeout", cfg.Core.API.ReadTimeout),
+		requirePositive("core.api.write_timeout", cfg.Core.API.WriteTimeout),
+		requirePositive("core.events.handler_timeout", ev.HandlerTimeout),
+		requirePositive("core.events.max_attempts", ev.MaxAttempts),
+		requirePositive("core.events.retry_base", ev.RetryBase),
+		requirePositive("core.events.retry_max", ev.RetryMax),
+		requirePositive("core.storage.max_quota_days", cfg.Core.Storage.MaxQuotaDays),
+		requirePositive("core.call_timeout", cfg.Core.CallTimeout),
+		requirePositive("core.reconcile_interval", cfg.Core.ReconcileInterval),
+		requirePositive("core.reconcile_timeout", cfg.Core.ReconcileTimeout),
+	); err != nil {
+		return err
 	}
-	addr := ":" + strconv.Itoa(port)
-
-	maxOpen := envInt("DB_MAX_OPEN_CONNS", defaultMaxOpenConns)
-	maxIdle := envInt("DB_MAX_IDLE_CONNS", defaultMaxIdleConns)
+	if maxDays := int(math.MaxInt64 / int64(24*time.Hour)); cfg.Core.Storage.MaxQuotaDays > maxDays { // the cutoff is a time.Duration
+		return fmt.Errorf("core.storage.max_quota_days must be at most %d", maxDays)
+	}
+	if p := cfg.Core.Users.UsernamePrefix; !posix.ValidChosen(p) || len(p) > posix.MaxLoginLen-5 { // leaves a separator, one name character and a three-digit suffix
+		return fmt.Errorf("core.users.username_prefix must be a valid login of at most %d characters", posix.MaxLoginLen-5)
+	}
+	addr := ":" + strconv.Itoa(cfg.Core.API.Port)
 
 	database, err := db.Open(db.Config{
 		DSN:          dsn,
-		MaxOpenConns: maxOpen,
-		MaxIdleConns: maxIdle,
+		MaxOpenConns: cfg.Core.Database.MaxOpenConns,
+		MaxIdleConns: cfg.Core.Database.MaxIdleConns,
 	})
 	if err != nil {
 		return err
@@ -138,11 +155,25 @@ func run() error {
 
 	// The bus carries events from the service to the connectors through the
 	// database, so nothing is lost across a restart or a failed handler.
+	events.HandlerTimeout = ev.HandlerTimeout
+	events.MaxAttempts = ev.MaxAttempts
+	events.RetryBase = ev.RetryBase
+	events.RetryMax = ev.RetryMax
 	eventBus, err := events.New(ctx, database)
 	if err != nil {
 		return err
 	}
 	svc := service.New(database, eventBus)
+	service.CallTimeout = cfg.Core.CallTimeout
+	service.ReconcileInterval = cfg.Core.ReconcileInterval
+	service.ReconcileTimeout = cfg.Core.ReconcileTimeout
+	service.MaxQuotaDays = cfg.Core.Storage.MaxQuotaDays
+	loginHosts := map[string]string{}
+	for _, c := range cfg.Core.Clusters {
+		loginHosts[c.ID] = c.LoginHost
+	}
+	svc.SetLoginHosts(loginHosts)
+	posix.UsernamePrefix = cfg.Core.Users.UsernamePrefix
 	targets := map[string]map[models.StorageType]models.StorageTarget{}
 	for _, c := range cfg.Core.Storage.Clusters {
 		targets[c.ID] = c.Targets
@@ -151,7 +182,7 @@ func run() error {
 		return err
 	}
 
-	tryBootstrap(ctx, svc)
+	tryBootstrap(ctx, svc, cfg.Core.BootstrapAdminEmail)
 
 	router := identity.NewRouter(http.NewServeMux())
 	srv := server.New(svc, router)
@@ -187,8 +218,8 @@ func run() error {
 		Addr:              addr,
 		Handler:           handler,
 		ReadHeaderTimeout: readHeaderTimeout,
-		ReadTimeout:       readTimeout,
-		WriteTimeout:      writeTimeout,
+		ReadTimeout:       cfg.Core.API.ReadTimeout,
+		WriteTimeout:      cfg.Core.API.WriteTimeout,
 		IdleTimeout:       idleTimeout,
 	}
 
@@ -240,20 +271,14 @@ func envDefault(key, fallback string) string {
 	return fallback
 }
 
-func envInt(key string, fallback int) int {
-	v := os.Getenv(key)
-	if v == "" {
-		return fallback
+func requirePositive[T int | time.Duration](key string, v T) error {
+	if v > 0 {
+		return nil
 	}
-	n, err := strconv.Atoi(v)
-	if err != nil {
-		slog.Warn("invalid integer env var, using default", "key", key, "value", v, "default", fallback)
-		return fallback
-	}
-	return n
+	return fmt.Errorf("%s must be set to a positive value", key)
 }
 
-func applyLogLevel(level string) {
+func applyLogLevel(level string) error {
 	var lvl slog.Level
 	switch strings.ToLower(strings.TrimSpace(level)) {
 	case "debug":
@@ -262,8 +287,11 @@ func applyLogLevel(level string) {
 		lvl = slog.LevelWarn
 	case "error":
 		lvl = slog.LevelError
-	default:
+	case "info":
 		lvl = slog.LevelInfo
+	default:
+		return fmt.Errorf("core.log_level must be debug, info, warn or error, not %q", level)
 	}
 	slog.SetDefault(slog.New(tracing.SlogHandler(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: lvl}))))
+	return nil
 }

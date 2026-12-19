@@ -66,6 +66,7 @@ func TestNotifier_SendsOneEmailPerAccountEvent(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx := tracingtest.Context()
+	events.HandlerTimeout, events.MaxAttempts, events.RetryBase, events.RetryMax = 2*time.Minute, 10, 30*time.Second, time.Hour
 	bus, err := events.New(ctx, database)
 	if err != nil {
 		t.Fatal(err)

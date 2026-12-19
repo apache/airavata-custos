@@ -54,9 +54,16 @@ Settings are in the `connectors.slurm-usage-monitor` block of [`config/custos.ya
 
 | Key | Sample value | Notes |
 |---|---|---|
-| `slurm_api.*` | `${SLURM_API}` and so on | The four keys and fallbacks of the [Association-Mapper](../Association-Mapper/README.md#configuration) |
-| `cluster_id` | `${CUSTOS_CLUSTER_ID}` | Custos cluster the usage belongs to. Falls back to `SLURM_MONITOR_CLUSTER_ID`, then to `slurm-cluster` with a warning. |
-| `usage_lookback` | `15m` | How far back each poll re-scans. Default `15m`. |
+| `slurm_api.*` | `${SLURM_API_URL}` and so on | The four keys and variables of the [Association-Mapper](../Association-Mapper/README.md#configuration) |
+| `cluster_id` | `${CUSTOS_CLUSTER_ID}` | Custos cluster the usage belongs to. |
+| `slurm_api.request_timeout` | `30s` | Deadline for one slurmrestd request. |
+| `poll_interval` | `5m` | Pause after each poll. |
+| `usage_lookback` | `15m` | How far back each poll re-scans. |
+| `poll_window` | `1h` | Furthest one poll advances while catching up. |
+| `initial_backfill` | `24h` | How far back to start when the cluster has no recorded usage. |
+
+Every key is required. A missing key, a non-positive duration or a `poll_window` not above `poll_interval` skips the
+connector and reports the gap on `GET /connectors`.
 
 ## Development
 

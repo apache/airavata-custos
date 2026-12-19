@@ -24,8 +24,8 @@ package amie
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
-	"os"
 	"strconv"
 	"sync"
 	"time"
@@ -54,14 +54,6 @@ const connectorName = "amie"
 // Type is the connector type in the config file.
 const Type = "amie-processor"
 
-// Defaults when neither the config nor the AMIE_* environment sets them.
-const (
-	defaultPollInterval   = 30 * time.Second
-	defaultWorkerInterval = 5 * time.Second
-	defaultConnectTimeout = 5 * time.Second
-	defaultReadTimeout    = 60 * time.Second
-)
-
 // LoadConnector skips silently when AMIE_BASE_URL / AMIE_SITE_CODE /
 // AMIE_API_KEY are not all set. When enabled, it attaches /connectors/amie/*
 // endpoints to mux.
@@ -76,10 +68,35 @@ const (
 // @name	Authorization
 // @description.BearerAuth	OIDC bearer token. Header value: `Bearer <jwt>`.
 func LoadConnector(ctx context.Context, database *sqlx.DB, eventBus *events.Bus, coreService *coreservice.Service, wg *sync.WaitGroup, router *identity.Router, connectorConfig *custosconfig.ConnectorConfig) error {
-	cfg := loadConfig(connectorConfig)
+	cfg, err := loadConfig(connectorConfig)
 	if cfg.APIKey == "" || cfg.BaseURL == "" || cfg.SiteCode == "" {
 		slog.Warn("AMIE credentials not fully provided, skipping AMIE connector")
 		health.Record(Type, "config", errors.New("AMIE credentials not fully provided"))
+		return nil
+	}
+	if err == nil {
+		if worker.MaxAttempts, _ = connectorConfig.GetIntField("max_attempts"); worker.MaxAttempts <= 0 {
+			err = errors.New("max_attempts must be set to a positive value")
+		}
+	}
+	if err == nil {
+		worker.BaseBackoff, err = custosconfig.DurationIn(connectorConfig.Config, "retry_base")
+	}
+	if err == nil {
+		worker.MaxBackoff, err = custosconfig.DurationIn(connectorConfig.Config, "retry_max")
+	}
+	if err != nil {
+		slog.Warn("skipping AMIE connector", "error", err)
+		health.Record(Type, "config", err)
+		return nil
+	}
+
+	// One AMIE site is tied to one downstream cluster by protocol, so cluster
+	// identity is per-deployment configuration rather than per-packet.
+	clusterID := loadClusterID(connectorConfig)
+	if clusterID == "" {
+		slog.Warn("skipping AMIE connector: required setting cluster.id not set")
+		health.Record(Type, "config", errors.New("required setting cluster.id not set"))
 		return nil
 	}
 
@@ -95,13 +112,6 @@ func LoadConnector(ctx context.Context, database *sqlx.DB, eventBus *events.Bus,
 	userDNStore := store.NewUserDNStore(database)
 	auditSvc := service.NewAuditService(corestore.NewAuditEventStore(database), auditExtras)
 	packetAuditStore := store.NewPacketAuditStore(database)
-
-	// One AMIE site is tied to one downstream cluster by protocol, so cluster
-	// identity is per-deployment configuration rather than per-packet.
-	clusterID := loadClusterID(connectorConfig)
-	if clusterID == "" {
-		slog.Warn("AMIE cluster id not set (cluster.id in YAML or AMIE_CLUSTER_ID env); account and project create handlers will fail")
-	}
 
 	amie := amieclient.New(cfg)
 
@@ -164,7 +174,8 @@ func reportHealth(ctx context.Context, amie *amieclient.Client, cfg amieclient.C
 	}
 }
 
-func loadConfig(connectorConfig *custosconfig.ConnectorConfig) amieclient.Config {
+// loadConfig reads the client settings; a missing or invalid tunable gives an error naming its key.
+func loadConfig(connectorConfig *custosconfig.ConnectorConfig) (amieclient.Config, error) {
 	cfg := amieclient.Config{}
 	pollerEnabledSet := false
 
@@ -192,9 +203,11 @@ func loadConfig(connectorConfig *custosconfig.ConnectorConfig) amieclient.Config
 					cfg.WorkerInterval = d
 				}
 			}
-			if enabled, ok := polling["poller_enabled"].(bool); ok {
-				cfg.PollerEnabled = enabled
-				pollerEnabledSet = true
+			if v, ok := polling["poller_enabled"]; ok { // YAML reads an env-set 0 or 1 as a number
+				if enabled, err := strconv.ParseBool(fmt.Sprint(v)); err == nil {
+					cfg.PollerEnabled = enabled
+					pollerEnabledSet = true
+				}
 			}
 		}
 
@@ -212,32 +225,19 @@ func loadConfig(connectorConfig *custosconfig.ConnectorConfig) amieclient.Config
 		}
 	}
 
-	if cfg.BaseURL == "" {
-		cfg.BaseURL = os.Getenv("AMIE_BASE_URL")
-	}
-	if cfg.SiteCode == "" {
-		cfg.SiteCode = os.Getenv("AMIE_SITE_CODE")
-	}
-	if cfg.APIKey == "" {
-		cfg.APIKey = os.Getenv("AMIE_API_KEY")
-	}
-	if cfg.PollInterval == 0 {
-		cfg.PollInterval = durationEnv("AMIE_POLL_INTERVAL", defaultPollInterval)
-	}
-	if cfg.WorkerInterval == 0 {
-		cfg.WorkerInterval = durationEnv("AMIE_WORKER_INTERVAL", defaultWorkerInterval)
-	}
-	if cfg.ConnectTimeout == 0 {
-		cfg.ConnectTimeout = durationEnv("AMIE_CONNECT_TIMEOUT", defaultConnectTimeout)
-	}
-	if cfg.ReadTimeout == 0 {
-		cfg.ReadTimeout = durationEnv("AMIE_READ_TIMEOUT", defaultReadTimeout)
+	for key, d := range map[string]time.Duration{
+		"polling.poll_interval": cfg.PollInterval, "polling.worker_interval": cfg.WorkerInterval,
+		"timeouts.connect_timeout": cfg.ConnectTimeout, "timeouts.read_timeout": cfg.ReadTimeout,
+	} {
+		if d <= 0 {
+			return cfg, fmt.Errorf("%s must be set to a positive duration", key)
+		}
 	}
 	if !pollerEnabledSet {
-		cfg.PollerEnabled = boolEnv("AMIE_POLLER_ENABLED", true)
+		return cfg, errors.New("polling.poller_enabled must be set to true or false")
 	}
 
-	return cfg
+	return cfg, nil
 }
 
 func loadClusterID(connectorConfig *custosconfig.ConnectorConfig) string {
@@ -248,7 +248,7 @@ func loadClusterID(connectorConfig *custosconfig.ConnectorConfig) string {
 			}
 		}
 	}
-	return os.Getenv("AMIE_CLUSTER_ID")
+	return ""
 }
 
 // loadResourceAliases reads each alias as one catalog name or a list of them.
@@ -274,28 +274,4 @@ func loadResourceAliases(connectorConfig *custosconfig.ConnectorConfig) map[stri
 		}
 	}
 	return aliases
-}
-
-func durationEnv(key string, fallback time.Duration) time.Duration {
-	v := os.Getenv(key)
-	if v == "" {
-		return fallback
-	}
-	d, err := time.ParseDuration(v)
-	if err != nil {
-		return fallback
-	}
-	return d
-}
-
-func boolEnv(key string, fallback bool) bool {
-	v := os.Getenv(key)
-	if v == "" {
-		return fallback
-	}
-	b, err := strconv.ParseBool(v)
-	if err != nil {
-		return fallback
-	}
-	return b
 }

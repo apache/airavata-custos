@@ -55,6 +55,8 @@ export default defineConfig({
       OIDC_ISSUER_URL: "http://localhost:8081/realms/custos",
       OIDC_CLIENT_ID: "playwright-cookie-fixture",
       OIDC_CLIENT_SECRET: "playwright-cookie-fixture",
+      OIDC_SCOPES: "openid",
+      PORTAL_SESSION_MAX_AGE_SECONDS: "43200",
     },
   },
 });

@@ -39,7 +39,7 @@ not interpret `requested_by`.
 3. It enforces the deployment's maximum TTL and allowed key types, and grants the standard extensions minus those
    denied.
 4. It refuses a user who already has `certificate_limit.max_per_user` certificates in the last
-   `certificate_limit.window_seconds` (default 5 an hour).
+   `certificate_limit.window_seconds`.
 5. It runs the validator set in `signer.validation.principal_validator`, below.
 6. It signs with the CA key from Vault and logs the issuance in `certificate_issuance_logs`.
 
@@ -124,7 +124,7 @@ vault secrets enable -path=ssh-ca kv-v2
 ```
 
 The path must match `vault.mount_path`. Store the CA key before starting the signer, or set
-`signer.ca.create_if_missing` to let it create one. The CA is one secret at `vault.ca_key_path` (default `ca/current`):
+`signer.ca.create_if_missing` to let it create one. The CA is one secret at `vault.ca_key_path`:
 
 | Key           | Value                                                                    |
 |---------------|--------------------------------------------------------------------------|
@@ -177,9 +177,11 @@ cp config.example.yaml config.yaml          # edit with your settings
 
 The service loads `config.yaml` by default. Override with `--config /path/to/config.yaml`.
 In [`config.example.yaml`](config.example.yaml), `vault.token` is a sample. The signer refuses to start without a
-`service_token` of at least 32 characters, without `root` in `reserved_usernames`, and without a `login_host`.
+`service_token` of at least 32 characters, without `root` in `reserved_usernames`, and without a `login_host`. It
+has no defaults of its own, so leaving out any other example setting stops it too, except `vault.token`,
+`ca.create_if_missing` and `denied_extensions`.
 
-Environment variables take precedence over YAML values.
+The loader expands `${VAR}` and `${VAR:-default}` in the YAML. The example reads these variables.
 
 | Env Var                | Config Path            | Description                         |
 |------------------------|------------------------|-------------------------------------|
@@ -223,7 +225,7 @@ Production:
 ./custos-signer serve --config config.yaml      # start the server
 ```
 
-The service listens on the port specified in configuration (default: 8084).
+The service listens on `server.port`.
 
 ### Docker
 
@@ -247,7 +249,7 @@ The image is a multi-stage build on an Alpine base, ships the migrations, and ru
 The service handles SIGTERM and SIGINT for graceful shutdown:
 
 1. Stops accepting new connections.
-2. Drains in-flight requests (up to `shutdown_timeout_seconds`, default 30s).
+2. Drains in-flight requests (up to `shutdown_timeout_seconds`).
 3. Closes database connection pool.
 4. Exits.
 

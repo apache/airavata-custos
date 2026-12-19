@@ -35,6 +35,13 @@ import (
 	"github.com/apache/airavata-custos/pkg/models"
 )
 
+// Shared by connectors that call into core and reconcile on a schedule; core config sets these at startup.
+var (
+	CallTimeout       time.Duration
+	ReconcileInterval time.Duration
+	ReconcileTimeout  time.Duration
+)
+
 // Service is a high-level façade over the underlying stores. It wraps each
 // mutating operation in a transaction so callers do not need to manage
 // *sql.Tx themselves.
@@ -42,6 +49,7 @@ type Service struct {
 	db                  *sqlx.DB
 	eventBus            *events.Bus
 	reservedUsernames   map[string]bool
+	loginHosts          map[string]string
 	orgs                store.OrganizationStore
 	users               store.UserStore
 	projs               store.ProjectStore
@@ -224,3 +232,9 @@ func newID() string {
 func nowUTC() time.Time {
 	return time.Now().UTC()
 }
+
+// SetLoginHosts sets each cluster's login host, by cluster id.
+func (s *Service) SetLoginHosts(hosts map[string]string) { s.loginHosts = hosts }
+
+// LoginHost is the host users SSH to on the cluster.
+func (s *Service) LoginHost(clusterID string) string { return s.loginHosts[clusterID] }

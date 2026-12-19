@@ -25,7 +25,6 @@ import (
 	"log/slog"
 	"strings"
 	"sync"
-	"time"
 
 	"github.com/jmoiron/sqlx"
 
@@ -41,12 +40,13 @@ import (
 // Type is the connector type in the config file and the subscriber name on the bus.
 const Type = "vast-storage-provisioner"
 
-// defaultReconcileInterval applies when reconcile_interval is unset.
-const defaultReconcileInterval = 5 * time.Minute
-
 func LoadConnector(ctx context.Context, _ *sqlx.DB, eventBus *events.Bus, coreService *service.Service, wg *sync.WaitGroup, _ *identity.Router, connectorConfig *config.ConnectorConfig) error {
 	entries, _ := connectorConfig.Config["clusters"].([]interface{})
 	clusters := map[string]subscribers.Cluster{}
+	requestTimeout, err := config.DurationIn(connectorConfig.Config, "request_timeout")
+	if err != nil {
+		return fmt.Errorf("vast provisioner: %w", err)
+	}
 	for _, e := range entries {
 		cluster, _ := e.(map[string]interface{})
 		vms, _ := cluster["vast"].(map[string]interface{})
@@ -57,6 +57,7 @@ func LoadConnector(ctx context.Context, _ *sqlx.DB, eventBus *events.Bus, coreSe
 			return fmt.Errorf("vast provisioner: cluster %q needs id, vast.url, vast.username, vast.password and vast.tenant_id", clusterID)
 		}
 		c := subscribers.Cluster{VMS: client.New(vmsURL, username, password, tenantID), Views: map[models.StorageType]bool{}}
+		c.VMS.SetTimeout(requestTimeout)
 		targets := coreService.ClaimStorageTargets(clusterID, c.VMS.Used)
 		if len(targets) == 0 {
 			return fmt.Errorf("vast provisioner: cluster %s has no core.storage targets", clusterID)
@@ -95,20 +96,12 @@ func LoadConnector(ctx context.Context, _ *sqlx.DB, eventBus *events.Bus, coreSe
 	if len(clusters) == 0 {
 		return fmt.Errorf("vast provisioner: enabled with no clusters")
 	}
-	interval := defaultReconcileInterval
-	if s := setting(connectorConfig.Config, "reconcile_interval"); s != "" {
-		d, err := time.ParseDuration(s)
-		if err != nil || d <= 0 {
-			return fmt.Errorf("vast provisioner: reconcile_interval must be a positive duration, such as \"5m\", not %q", s)
-		}
-		interval = d
-	}
 	subscriber := subscribers.NewStorageSubscriber(eventBus, coreService, clusters)
 	subscriber.RegisterSubscribers(Type)
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
-		subscriber.StartReconciler(ctx, interval)
+		subscriber.StartReconciler(ctx, service.ReconcileInterval)
 	}()
 	return nil
 }

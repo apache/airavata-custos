@@ -19,6 +19,7 @@
 
 "use client";
 
+import { usePortalSettings } from "@/features/core/settings/queries";
 import { cn } from "@/lib/utils";
 import {
   replaceShallowSearchParams,
@@ -61,6 +62,7 @@ function rowForSpan(model: FlowModel, spanId: string): string | null {
 }
 
 export function TraceFlowTab({ detail }: TraceFlowTabProps) {
+  const maxAttempts = usePortalSettings().data?.event_max_attempts;
   const params = useShallowSearchParams();
   const model = React.useMemo(() => buildFlow(detail), [detail]);
   const [expanded, setExpanded] = React.useState<Set<string>>(() => defaultExpanded(model));
@@ -101,7 +103,8 @@ export function TraceFlowTab({ detail }: TraceFlowTabProps) {
     });
   }, [model, selectedKey]);
 
-  const allRows = React.useMemo(() => flattenFlow(model, expanded), [model, expanded]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: flattenFlow reads the module-level MAX_ATTEMPTS that maxAttempts sets.
+  const allRows = React.useMemo(() => flattenFlow(model, expanded), [model, expanded, maxAttempts]);
   const rows = React.useMemo(() => {
     if (!failingOnly || !model.failingStepId) return allRows;
     return allRows.filter(

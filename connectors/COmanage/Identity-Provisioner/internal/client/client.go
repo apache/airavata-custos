@@ -35,9 +35,6 @@ const restAPIVersion = "1.0"
 // maxErrorBodyBytes caps the response body quoted in an HTTPError message.
 const maxErrorBodyBytes = 200
 
-// DefaultHTTPTimeout bounds one registry call when Config.HTTPTimeout is unset.
-const DefaultHTTPTimeout = 30 * time.Second
-
 // serverErrorRetries counts retries of a 5xx response.
 const serverErrorRetries = 3
 
@@ -66,13 +63,9 @@ type Client struct {
 }
 
 func New(cfg Config) *Client {
-	timeout := cfg.HTTPTimeout
-	if timeout == 0 {
-		timeout = DefaultHTTPTimeout
-	}
 	return &Client{
 		cfg:  cfg,
-		http: &http.Client{Timeout: timeout},
+		http: &http.Client{Timeout: cfg.HTTPTimeout},
 	}
 }
 
