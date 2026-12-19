@@ -107,8 +107,12 @@ func TestRawUsageOfSiblingAllocations(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create renewal: %v", err)
 	}
+	gpu, err := svc.CreateComputeClusterResource(ctx(), &models.ComputeClusterResource{Name: "gpu", ResourceType: "GPU", ComputeClusterID: clusterID})
+	if err != nil {
+		t.Fatalf("create resource: %v", err)
+	}
 	for i, u := range []models.ComputeAllocationUsage{
-		{ComputeAllocationID: past, UserID: pi, UsedRawAmount: 2}, {ComputeAllocationID: past, UserID: member, UsedRawAmount: 3},
+		{ComputeAllocationID: past, UserID: pi, ComputeClusterResourceID: gpu.ID, UsedRawAmount: 2}, {ComputeAllocationID: past, UserID: member, UsedRawAmount: 3},
 		{ComputeAllocationID: renewal.ID, UserID: pi, UsedRawAmount: 10}, {ComputeAllocationID: unrelated, UserID: pi, UsedRawAmount: 100},
 	} {
 		u.JobID = fmt.Sprint(i)
@@ -116,9 +120,9 @@ func TestRawUsageOfSiblingAllocations(t *testing.T) {
 			t.Fatalf("create usage: %v", err)
 		}
 	}
-	for userID, want := range map[string]float64{"": 5, member: 3} {
-		if got, err := svc.GetRawUsageOfSiblingAllocations(ctx(), renewal.ID, userID); err != nil || got != want {
-			t.Errorf("user %q: got %v, %v, want %v", userID, got, err, want)
+	for of, want := range map[[2]string]float64{{"", ""}: 5, {"", member}: 3, {gpu.ID, ""}: 2, {gpu.ID, member}: 0} {
+		if got, err := svc.GetRawUsageOfSiblingAllocations(ctx(), renewal.ID, of[0], of[1]); err != nil || got != want {
+			t.Errorf("resource and user %q: got %v, %v, want %v", of, got, err, want)
 		}
 	}
 }

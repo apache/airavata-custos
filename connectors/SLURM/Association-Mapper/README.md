@@ -30,39 +30,47 @@ Events apply each change as it happens. A periodic sweep applies any change an e
 | Event | Action |
 |---|---|
 | `compute_allocation::create` | Create the SLURM account, named after the project's `originated_id` in lowercase, under its organization |
-| `compute_allocation::update` | When the allocation becomes `ACTIVE`, write its members' associations and its SU cap. When it leaves `ACTIVE`, remove them |
+| `compute_allocation::update` | When the allocation becomes `ACTIVE`, cap the account's `GrpTRESMins` on `billing` at its SUs, write its child accounts and their caps, and its members' associations. When it leaves `ACTIVE`, remove the associations |
 | `compute_allocation::delete` | Remove all members' associations. The account stays, so its job history remains attributable. |
-| `compute_allocation_resource_mapping::create`, `::update` | Set the account's `GrpTRESMins` on `billing` from the active allocation's mapped SUs |
-| `compute_allocation_resource_mapping::delete` | Drop the mapping's SUs from the account's `GrpTRESMins` |
+| `compute_allocation_resource_mapping::create`, `::update` | Create the resource's child account, `<originated_id>+<resource>`, under the allocation's account, and cap it at the mapping's SUs. Skipped until the allocation is `ACTIVE` |
+| `compute_allocation_resource_mapping::delete` | Remove the child account's member associations |
 | `compute_allocation_membership::create` | Write the member's association |
 | `compute_allocation_membership::update` | Remove the association when the membership leaves `ACTIVE`, write it again when it returns |
 | `compute_allocation_membership::delete` | Remove the member's association on that allocation only |
 | `compute_cluster_user::provision` | Write the associations of the user's memberships that were waiting for the account |
-| `compute_allocation_membership_resource_quota::create`, `::update`, `::delete` | Rewrite the member's association with limits from all of their quotas |
+| `compute_allocation_membership_resource_quota::create`, `::update`, `::delete` | Rewrite the member's associations from all of their quotas |
 
-An association sets no QoS or partition, so the cluster's partition settings decide where jobs run. Quotas
-on two resources become one `GrpTRESMins` limit on `billing`, their sum.
+A member without quotas gets one association on the allocation's account, with no QoS, partition or cap, so they draw
+on its pool wherever the cluster lets them run. A quota on a resource instead puts the member on its child account,
+in its partition and capped at the quota. Such a member leaves the allocation's pool. A child account's usage also
+counts against the allocation's cap.
+
+A mapping or quota with no SUs set (`NULL`) is uncapped, and one at 0 SUs blocks jobs there. An allocation with no SUs
+is uncapped.
 
 While another allocation of the project is active on the cluster, and so on the same account, an allocation that ends or
 is deleted changes nothing in SLURM. The sweep does the removals.
 
-A renewal uses the same account, and SLURM keeps counting what was used on it before. So the account's and members' SU
-caps are the active allocation's SUs plus the billing recorded under the project's other allocations on the cluster. This
-needs `PriorityDecayHalfLife=0` in `slurm.conf`; otherwise SLURM forgets past usage over time and the caps become too
-high.
+A renewal uses the same accounts, and SLURM keeps counting what was used on them before. So each SU cap is the active
+allocation's plus the billing recorded under the project's other allocations on the cluster, by resource for a child
+account and by member for a quota. This needs `PriorityDecayHalfLife=0` in `slurm.conf`; otherwise SLURM forgets past
+usage over time and the caps become too high.
 
 - The earlier allocation's jobs recorded after the handover count against the account's new cap until the cap is next written.
 - Deleting an allocation or merging users drops usage records SLURM still counts, so later caps are too low by that much.
+- Usage records do not say which account a job used, so a child account's or quota's cap is too high by what was used
+  earlier on the allocation's own account. That account's cap still holds.
 - SLURM resets a member's usage when their association is removed, so after a gap or a merge a member's cap can be too
   high. The account's cap still holds.
 
 Before writing an association, the connector makes `none` the user's default account. `none` runs no jobs, so each job
 must name the allocation it charges.
 
-A membership write checks the member's associations first. A partition association, which Custos does
-not write, is a conflict: the event fails, changes nothing, and names what it found in the audit row. Resolve a
-conflict on the cluster, then retry the failed event. A removal checks nothing and also removes partition associations.
-A mapping deletion fails the same way when the account's SU cap differs from the mappings.
+A membership write checks the member's associations first. One in another partition than Custos writes there, none on
+the allocation's account and the resource's on a child account, is a conflict: the event fails, changes nothing, and
+names what it found in the audit row. Resolve a conflict on the cluster, then retry the failed event. A removal checks
+nothing and also removes partition associations.
+The sweep treats every account nested under an allocation's account as its child account.
 
 An association needs the member's cluster account on the cluster. The membership event writes it only if the account is
 already provisioned, such as by the COmanage Identity-Provisioner. Otherwise the provision event does. An account never

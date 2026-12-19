@@ -21,6 +21,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"slices"
 	"time"
 
 	"github.com/apache/airavata-custos/connectors/SLURM/Rest-Client/pkg/client"
@@ -94,11 +95,12 @@ func (a *AssociationSubscriber) reconcileCluster(ctx context.Context, cluster mo
 		return
 	}
 
-	// The account and user pairs holding a partition association, which Custos does not write.
-	conflicts := make(map[assocKey]struct{})
+	// The partitions each member holds in an account; any but the one Custos writes there is a conflict.
+	partitions := make(map[assocKey][]string)
 	for _, assoc := range existing {
-		if assoc.Partition != "" {
-			conflicts[assocKey{account: assoc.Account, user: assoc.User}] = struct{}{}
+		if assoc.User != "" {
+			member := assocKey{account: assoc.Account, user: assoc.User}
+			partitions[member] = append(partitions[member], assoc.Partition)
 		}
 	}
 	desired := make(map[assocKey]struct{})
@@ -118,7 +120,7 @@ func (a *AssociationSubscriber) reconcileCluster(ctx context.Context, cluster mo
 			if membership.MembershipStatus != models.ComputeAllocationMembershipActive {
 				continue
 			}
-			record, err := a.desiredAssociationForMembership(ctx, membership)
+			records, _, err := a.desiredAssociationsForMembership(ctx, membership)
 			if errors.Is(err, errNotProvisioned) {
 				continue
 			}
@@ -127,32 +129,35 @@ func (a *AssociationSubscriber) reconcileCluster(ctx context.Context, cluster mo
 					"membership_id", membership.ID, "error", err)
 				return
 			}
-			// Memberships span clusters; each cluster's pass writes and prunes its own.
-			if record == nil || record.Cluster != cluster.Name {
-				continue
+			for _, record := range records {
+				// Memberships span clusters; each cluster's pass writes and prunes its own.
+				if record.Cluster != cluster.Name {
+					continue
+				}
+				member := assocKey{account: record.Account, user: record.User}
+				desired[member], desired[keyOf(record)] = struct{}{}, struct{}{}
+				// The grace only holds back the write. The association is still
+				// desired, so a member provisioned moments ago is never pruned.
+				if !a.readyForAssociation(csu) {
+					continue
+				}
+				if slices.ContainsFunc(partitions[member], func(p string) bool { return p != record.Partition }) {
+					slog.WarnContext(ctx, "Association reconciler: conflict, left the member for an admin",
+						"account", record.Account, "user", record.User)
+					continue
+				}
+				// A user without the no-allocation association predates it, so the write also moves their default.
+				_, hasDefault := existing[assocKey{account: noAllocation, user: record.User}]
+				if got, ok := existing[keyOf(record)]; ok && sameLimits(record, got) && hasDefault {
+					continue
+				}
+				if err := a.writeAssociation(ctx, record); err != nil {
+					slog.ErrorContext(ctx, "Association reconciler: failed to upsert association",
+						"membership_id", membership.ID, "error", err)
+					continue
+				}
+				written++
 			}
-			desired[keyOf(*record)] = struct{}{}
-			// The grace only holds back the write. The association is still
-			// desired, so a member provisioned moments ago is never pruned.
-			if !a.readyForAssociation(csu) {
-				continue
-			}
-			if _, ok := conflicts[keyOf(*record)]; ok {
-				slog.WarnContext(ctx, "Association reconciler: conflict, left the member for an admin",
-					"account", record.Account, "user", record.User)
-				continue
-			}
-			// A user without the no-allocation association predates it, so the write also moves their default.
-			_, hasDefault := existing[assocKey{account: noAllocation, user: record.User}]
-			if got, ok := existing[keyOf(*record)]; ok && sameLimits(*record, got) && hasDefault {
-				continue
-			}
-			if err := a.writeAssociation(ctx, *record); err != nil {
-				slog.ErrorContext(ctx, "Association reconciler: failed to upsert association",
-					"membership_id", membership.ID, "error", err)
-				continue
-			}
-			written++
 		}
 	}
 
@@ -164,8 +169,8 @@ func (a *AssociationSubscriber) reconcileCluster(ctx context.Context, cluster mo
 // pruneStaleAssociations removes member associations the allocations no longer
 // call for. Two things are never touched: associations on accounts Custos does
 // not manage, and the account-level records that carry an allocation's own
-// limits rather than a member's access. An active member's partition
-// association is a conflict, left for an admin.
+// limits rather than a member's access. An active member's association with
+// another partition is a conflict, left for an admin.
 func (a *AssociationSubscriber) pruneStaleAssociations(ctx context.Context, cluster models.ComputeCluster, existing map[assocKey]client.Association, desired map[assocKey]struct{}) int {
 	if len(existing) == 0 {
 		return 0
@@ -179,7 +184,7 @@ func (a *AssociationSubscriber) pruneStaleAssociations(ctx context.Context, clus
 		return 0
 	}
 
-	managed, err := a.managedAccounts(ctx, cluster.ID)
+	managed, err := a.managedAccounts(ctx, cluster.ID, existing)
 	if err != nil {
 		slog.ErrorContext(ctx, "Association reconciler: could not list allocations, skipping removal",
 			"cluster", cluster.Name, "error", err)
@@ -223,8 +228,8 @@ func (a *AssociationSubscriber) pruneStaleAssociations(ctx context.Context, clus
 	return removed
 }
 
-// managedAccounts is the set of Slurm account names Custos owns on a cluster.
-func (a *AssociationSubscriber) managedAccounts(ctx context.Context, clusterID string) (map[string]struct{}, error) {
+// managedAccounts is the set of Slurm account names Custos owns on a cluster, with the child accounts nested under them.
+func (a *AssociationSubscriber) managedAccounts(ctx context.Context, clusterID string, existing map[assocKey]client.Association) (map[string]struct{}, error) {
 	allocations, err := a.coreService.ListComputeAllocationsByCluster(ctx, clusterID)
 	if err != nil {
 		return nil, err
@@ -232,6 +237,11 @@ func (a *AssociationSubscriber) managedAccounts(ctx context.Context, clusterID s
 	names := make(map[string]struct{}, len(allocations))
 	for _, allocation := range allocations {
 		names[slurmAccount(allocation.Name)] = struct{}{}
+	}
+	for _, x := range existing {
+		if _, ok := names[x.ParentAccount]; ok && x.User == "" {
+			names[x.Account] = struct{}{}
+		}
 	}
 	return names, nil
 }

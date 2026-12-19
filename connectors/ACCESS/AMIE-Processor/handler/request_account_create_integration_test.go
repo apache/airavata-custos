@@ -115,7 +115,7 @@ func TestRequestAccountCreate_HappyPath(t *testing.T) {
 	svc := newTestCoreService(database)
 	audit := newTestAuditService(database)
 	amie := &fakeAmieClient{}
-	h := NewRequestAccountCreateHandler(svc, testClusterID, amie, audit)
+	h := NewRequestAccountCreateHandler(svc, testClusterID, amie, audit, nil)
 
 	if err := runHandlerInTx(t, database, func(ctx context.Context, tx *sql.Tx) error {
 		return h.Handle(ctx, tx, map[string]any{"type": pkt.Type, "body": body}, pkt, "")
@@ -289,7 +289,7 @@ func TestRequestAccountCreate_IdempotentReDelivery(t *testing.T) {
 	svc := newTestCoreService(database)
 	audit := newTestAuditService(database)
 	amie := &fakeAmieClient{}
-	h := NewRequestAccountCreateHandler(svc, testClusterID, amie, audit)
+	h := NewRequestAccountCreateHandler(svc, testClusterID, amie, audit, nil)
 
 	// First delivery.
 	firstPkt := insertPacket(t, database, "request_account_create", body)
@@ -357,7 +357,7 @@ func TestRequestAccountCreate_ApprovedAccountRepliesAtOnce(t *testing.T) {
 
 	svc := newTestCoreService(database)
 	amie := &fakeAmieClient{}
-	h := NewRequestAccountCreateHandler(svc, testClusterID, amie, newTestAuditService(database))
+	h := NewRequestAccountCreateHandler(svc, testClusterID, amie, newTestAuditService(database), nil)
 	handle := func(pkt *model.Packet) {
 		if err := runHandlerInTx(t, database, func(ctx context.Context, tx *sql.Tx) error {
 			return h.Handle(ctx, tx, map[string]any{"type": pkt.Type, "body": body}, pkt, "")
@@ -379,12 +379,13 @@ func TestRequestAccountCreate_ApprovedAccountRepliesAtOnce(t *testing.T) {
 	}
 }
 
-// deliverRAC runs the base account packet for the project.
-func deliverRAC(t *testing.T, database *sqlx.DB, projectID string) {
+// deliverRAC runs the base account packet with the changes for the project.
+func deliverRAC(t *testing.T, database *sqlx.DB, projectID string, aliases map[string][]string, changes map[string]any) {
 	t.Helper()
-	h := NewRequestAccountCreateHandler(newTestCoreService(database), testClusterID, &fakeAmieClient{}, newTestAuditService(database))
+	h := NewRequestAccountCreateHandler(newTestCoreService(database), testClusterID, &fakeAmieClient{}, newTestAuditService(database), aliases)
 	body := baseRACBody()
 	body["ProjectID"] = projectID
+	maps.Copy(body, changes)
 	pkt := insertPacket(t, database, "request_account_create", body)
 	if err := runHandlerInTx(t, database, func(ctx context.Context, tx *sql.Tx) error {
 		return h.Handle(ctx, tx, map[string]any{"type": pkt.Type, "body": body}, pkt, "")
@@ -404,7 +405,7 @@ func TestRequestAccountCreate_JoinsEveryAllocationNotEnded(t *testing.T) {
 	notStarted := maps.Clone(renewal)
 	notStarted["StartDate"], notStarted["EndDate"] = "2099-01-01", "2100-01-01"
 	deliverRPC(t, database, notStarted)
-	deliverRAC(t, database, projectID)
+	deliverRAC(t, database, projectID, nil, nil)
 
 	var joined []string
 	if err := database.Select(&joined,
@@ -430,7 +431,7 @@ func TestRequestAccountCreate_ReactivatesInactiveMember(t *testing.T) {
 	body["ProjectID"] = projectID
 
 	svc := newTestCoreService(database)
-	h := NewRequestAccountCreateHandler(svc, testClusterID, &fakeAmieClient{}, newTestAuditService(database))
+	h := NewRequestAccountCreateHandler(svc, testClusterID, &fakeAmieClient{}, newTestAuditService(database), nil)
 	handle := func() {
 		pkt := insertPacket(t, database, "request_account_create", body)
 		if err := runHandlerInTx(t, database, func(ctx context.Context, tx *sql.Tx) error {
@@ -462,7 +463,7 @@ func TestRequestAccountCreate_ForThePI(t *testing.T) {
 	projectID := seedProjectForRAC(t, database)
 	svc := newTestCoreService(database)
 	amie := &fakeAmieClient{}
-	h := NewRequestAccountCreateHandler(svc, testClusterID, amie, newTestAuditService(database))
+	h := NewRequestAccountCreateHandler(svc, testClusterID, amie, newTestAuditService(database), nil)
 	pi := baseRPCBody()
 	for _, role := range []string{"MEMBER", "CO_PI"} {
 		body := baseRACBody()
@@ -504,7 +505,7 @@ func TestRequestAccountCreate_LinksExistingUserByEmail(t *testing.T) {
 	}
 
 	pkt := insertPacket(t, database, "request_account_create", body)
-	h := NewRequestAccountCreateHandler(svc, testClusterID, &fakeAmieClient{}, newTestAuditService(database))
+	h := NewRequestAccountCreateHandler(svc, testClusterID, &fakeAmieClient{}, newTestAuditService(database), nil)
 	if err := runHandlerInTx(t, database, func(ctx context.Context, tx *sql.Tx) error {
 		return h.Handle(ctx, tx, map[string]any{"type": pkt.Type, "body": body}, pkt, "")
 	}); err != nil {
@@ -543,7 +544,7 @@ func TestRequestAccountCreate_MissingRequiredField(t *testing.T) {
 	svc := newTestCoreService(database)
 	audit := newTestAuditService(database)
 	amie := &fakeAmieClient{}
-	h := NewRequestAccountCreateHandler(svc, testClusterID, amie, audit)
+	h := NewRequestAccountCreateHandler(svc, testClusterID, amie, audit, nil)
 
 	err := runHandlerInTx(t, database, func(ctx context.Context, tx *sql.Tx) error {
 		return h.Handle(ctx, tx, map[string]any{"type": pkt.Type, "body": body}, pkt, "")
@@ -599,7 +600,7 @@ func TestRequestAccountCreate_UnknownProject(t *testing.T) {
 	svc := newTestCoreService(database)
 	audit := newTestAuditService(database)
 	amie := &fakeAmieClient{}
-	h := NewRequestAccountCreateHandler(svc, testClusterID, amie, audit)
+	h := NewRequestAccountCreateHandler(svc, testClusterID, amie, audit, nil)
 
 	err := runHandlerInTx(t, database, func(ctx context.Context, tx *sql.Tx) error {
 		return h.Handle(ctx, tx, map[string]any{"type": pkt.Type, "body": body}, pkt, "")
@@ -653,7 +654,7 @@ func TestRequestAccountCreate_ReplyFailurePropagates(t *testing.T) {
 	svc := newTestCoreService(database)
 	audit := newTestAuditService(database)
 	amie := &fakeAmieClient{}
-	h := NewRequestAccountCreateHandler(svc, testClusterID, amie, audit)
+	h := NewRequestAccountCreateHandler(svc, testClusterID, amie, audit, nil)
 
 	// Only an approved cluster account is replied to at once, so create and approve it first.
 	first := insertPacket(t, database, "request_account_create", body)

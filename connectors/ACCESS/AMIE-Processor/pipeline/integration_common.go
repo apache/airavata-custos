@@ -177,7 +177,7 @@ func newTestPipeline(t *testing.T) *testPipeline {
 
 	router := handler.NewRouter(
 		handler.NewRequestProjectCreateHandler(coreSvc, testClusterID, amieClient, auditSvc, nil),
-		handler.NewRequestAccountCreateHandler(coreSvc, testClusterID, amieClient, auditSvc),
+		handler.NewRequestAccountCreateHandler(coreSvc, testClusterID, amieClient, auditSvc, nil),
 		handler.NewRequestProjectInactivateHandler(coreSvc, amieClient, auditSvc),
 		handler.NewRequestProjectReactivateHandler(coreSvc, amieClient, auditSvc),
 		handler.NewRequestAccountInactivateHandler(coreSvc, amieClient, auditSvc),

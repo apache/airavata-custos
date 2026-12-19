@@ -37,10 +37,12 @@ type RequestAccountCreateHandler struct {
 	clusterID  string
 	amieClient AmieClient
 	auditSvc   AuditService
+	// Packet resource names that are not catalog names, mapped to the catalog resources they stand for.
+	resourceAliases map[string][]string
 }
 
-func NewRequestAccountCreateHandler(svc *service.Service, clusterID string, amieClient AmieClient, auditSvc AuditService) *RequestAccountCreateHandler {
-	return &RequestAccountCreateHandler{svc: svc, clusterID: clusterID, amieClient: amieClient, auditSvc: auditSvc}
+func NewRequestAccountCreateHandler(svc *service.Service, clusterID string, amieClient AmieClient, auditSvc AuditService, resourceAliases map[string][]string) *RequestAccountCreateHandler {
+	return &RequestAccountCreateHandler{svc: svc, clusterID: clusterID, amieClient: amieClient, auditSvc: auditSvc, resourceAliases: resourceAliases}
 }
 
 func (h *RequestAccountCreateHandler) SupportsType() string { return "request_account_create" }
@@ -125,15 +127,22 @@ func (h *RequestAccountCreateHandler) Handle(ctx context.Context, tx *sql.Tx, pa
 		return fmt.Errorf("request_account_create: audit CREATE_ACCOUNT: %w", err)
 	}
 
+	resource, err := packetResource(ctx, h.svc, h.clusterID, h.resourceAliases, body)
+	if err != nil {
+		return fmt.Errorf("request_account_create: lookup packet resource: %w", err)
+	}
 	role := normalizeRole(getString(body, "UserRole"))
 	for _, allocation := range joins {
-		membership, err := h.ensureMembership(ctx, tx, &allocation, user.ID)
+		membership, created, err := ensureMembership(ctx, tx, h.svc, &allocation, user.ID)
 		if err != nil {
 			return fmt.Errorf("request_account_create: ensure membership: %w", err)
 		}
 		if err := h.auditSvc.Log(ctx, tx, packet.ID, eventID, model.AuditCreateMembership, "compute_allocation_membership", membership.ID,
 			fmt.Sprintf("allocation=%s user=%s role=%s", allocation.ID, user.ID, role)); err != nil {
 			return fmt.Errorf("request_account_create: audit CREATE_MEMBERSHIP: %w", err)
+		}
+		if err := ensureResourceQuota(ctx, tx, h.svc, membership, created, resource); err != nil {
+			return fmt.Errorf("request_account_create: ensure resource quota: %w", err)
 		}
 	}
 	if err := h.svc.EnsureProjectMembership(ctx, project.ID, user.ID, role); err != nil {
@@ -186,23 +195,25 @@ func (h *RequestAccountCreateHandler) ensureUser(ctx context.Context, body map[s
 
 // ensureMembership reactivates a known member unless the allocation is turned off.
 // On an inactive project the member stays inactive, as the spec says.
-func (h *RequestAccountCreateHandler) ensureMembership(ctx context.Context, tx *sql.Tx, allocation *models.ComputeAllocation, userID string) (*models.ComputeAllocationMembership, error) {
-	existing, err := h.svc.ListComputeAllocationMembershipsForAllocation(ctx, allocation.ID)
+func ensureMembership(ctx context.Context, tx *sql.Tx, svc *service.Service, allocation *models.ComputeAllocation, userID string) (m *models.ComputeAllocationMembership, created bool, err error) {
+	existing, err := svc.ListComputeAllocationMembershipsForAllocation(ctx, allocation.ID)
 	if err != nil {
-		return nil, fmt.Errorf("list memberships: %w", err)
+		return nil, false, fmt.Errorf("list memberships: %w", err)
 	}
 	for _, m := range existing {
 		if m.UserID == userID {
 			if allocation.Status == models.ComputeAllocationInactive {
-				return &m.ComputeAllocationMembership, nil
+				return &m.ComputeAllocationMembership, false, nil
 			}
-			return reactivate(ctx, tx, h.svc, m.ComputeAllocationMembership)
+			active, err := reactivate(ctx, tx, svc, m.ComputeAllocationMembership)
+			return active, false, err
 		}
 	}
-	return h.svc.CreateComputeAllocationMembership(ctx, &models.ComputeAllocationMembership{
+	m, err = svc.CreateComputeAllocationMembershipTx(ctx, tx, &models.ComputeAllocationMembership{
 		ComputeAllocationID: allocation.ID,
 		UserID:              userID,
 		StartTime:           allocation.StartTime,
 		EndTime:             allocation.EndTime,
 	})
+	return m, true, err
 }

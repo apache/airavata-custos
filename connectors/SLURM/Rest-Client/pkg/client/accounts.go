@@ -17,7 +17,10 @@
 
 package client
 
-import "fmt"
+import (
+	"fmt"
+	"strings"
+)
 
 type accountsResponse struct {
 	Accounts []Account `json:"accounts"`
@@ -42,6 +45,12 @@ func (c *Client) GetAccount(name string) (*Account, error) {
 	return &out.Accounts[0], nil
 }
 
+// ChildAccount names the account of a resource nested under a project's account. SLURM keeps names in lowercase, and no
+// project name holds a "+", so the name never collides with another project's.
+func ChildAccount(parent, resource string) string {
+	return strings.ToLower(parent + "+" + resource)
+}
+
 // CreateAccount creates an account and a cluster-scope association in a single
 // call, mirroring `sacctmgr add account <name> cluster=<cluster>`. Without the
 // association, the account record exists but is unusable (subsequent attempts
@@ -55,6 +64,9 @@ func (c *Client) CreateAccount(a Account, cluster string) error {
 	}
 	if a.GrpJobs != nil {
 		condition["association"] = map[string]any{"grpjobs": numPtr(a.GrpJobs)}
+	}
+	if a.Parent != "" {
+		condition["association"] = map[string]any{"parent": a.Parent}
 	}
 	body := map[string]any{
 		"association_condition": condition,

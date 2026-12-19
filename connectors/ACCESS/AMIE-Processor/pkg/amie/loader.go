@@ -117,7 +117,7 @@ func LoadConnector(ctx context.Context, database *sqlx.DB, eventBus *events.Bus,
 
 	dispatcher := handler.NewRouter(
 		handler.NewRequestProjectCreateHandler(coreService, clusterID, amie, auditSvc, loadResourceAliases(connectorConfig)),
-		handler.NewRequestAccountCreateHandler(coreService, clusterID, amie, auditSvc),
+		handler.NewRequestAccountCreateHandler(coreService, clusterID, amie, auditSvc, loadResourceAliases(connectorConfig)),
 		handler.NewRequestProjectInactivateHandler(coreService, amie, auditSvc),
 		handler.NewRequestProjectReactivateHandler(coreService, amie, auditSvc),
 		handler.NewRequestAccountInactivateHandler(coreService, amie, auditSvc),
