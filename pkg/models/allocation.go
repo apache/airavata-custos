@@ -99,7 +99,7 @@ type ComputeAllocationResourceMapping struct {
 	ID                       string `json:"id"                             db:"id"`
 	ComputeAllocationID      string `json:"compute_allocation_id"          db:"compute_allocation_id"`
 	ComputeClusterResourceID string `json:"compute_cluster_resource_id" db:"compute_cluster_resource_id"`
-	SUAmount                 int64  `json:"su_amount"                db:"su_amount"` // Amount of the allocation's SUs assigned to this resource.
+	SUAmount                 *int64 `json:"su_amount"                db:"su_amount"` // The allocation's SUs assigned to this resource; null leaves it uncapped.
 }
 
 type ComputeClusterResourceRate struct {
@@ -155,7 +155,7 @@ type ComputeAllocationMembershipResourceQuota struct {
 	ID                            string `json:"id"                             db:"id"`
 	ComputeAllocationMembershipID string `json:"compute_allocation_membership_id" db:"compute_allocation_membership_id"`
 	ComputeClusterResourceID      string `json:"compute_cluster_resource_id" db:"compute_cluster_resource_id"`
-	SUAmount                      int64  `json:"su_amount"         db:"su_amount"` // Amount of the resource mapping's SUs assigned to this member.
+	SUAmount                      *int64 `json:"su_amount"         db:"su_amount"` // The resource mapping's SUs assigned to this member; null leaves them uncapped.
 }
 
 type ComputeAllocationMembership struct {

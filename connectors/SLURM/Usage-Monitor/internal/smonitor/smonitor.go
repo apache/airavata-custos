@@ -139,8 +139,8 @@ func allocationForJob(allocations []models.ComputeAllocation, job client.JobInfo
 	end := time.Unix(job.Time.End, 0)
 	var inPeriod, latest *models.ComputeAllocation
 	for i, alloc := range allocations {
-		// Accounts are created in lowercase
-		if !strings.EqualFold(alloc.ProjectOriginatedID, job.Account) {
+		// Accounts are created in lowercase; a resource's child account is the allocation's, then its partition.
+		if !strings.EqualFold(alloc.ProjectOriginatedID, job.Account) && !strings.EqualFold(alloc.ProjectOriginatedID+"-"+job.Partition, job.Account) {
 			continue
 		}
 		if latest == nil || alloc.StartTime.After(latest.StartTime) {

@@ -42,6 +42,7 @@ type fakeSlurmClient struct {
 	deletes      []client.AssocFilter
 	existing     []client.Association
 	deletedUsers []string
+	accounts     []client.Account
 }
 
 func (f *fakeSlurmClient) DeleteAssociation(filter client.AssocFilter) error {
@@ -68,7 +69,12 @@ func (f *fakeSlurmClient) ListAssociations(client.AssocFilter) ([]client.Associa
 	return f.existing, nil
 }
 
-func (f *fakeSlurmClient) CreateAccount(client.Account, string) error { return nil }
+func (f *fakeSlurmClient) CreateAccount(a client.Account, _ string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.accounts = append(f.accounts, a)
+	return nil
+}
 
 func (f *fakeSlurmClient) SetDefaultAccount(_ context.Context, _, user, account string) error {
 	f.mu.Lock()
@@ -95,7 +101,7 @@ type mockOpts struct {
 	allocationStatus  models.ComputeAllocationStatus
 	unmanagedAccounts bool
 	provisionedAt     *time.Time
-	resources         []models.ComputeClusterResource
+	resources         []models.ComputeClusterResource // Mapped to the allocation; none by default.
 	quotas            []models.ComputeAllocationMembershipResourceQuota
 	memberships       []models.ComputeAllocationMembership
 }
@@ -106,9 +112,6 @@ func coreMock(o mockOpts) *service.CoreServiceMock {
 		allocStatus = models.ComputeAllocationActive
 	}
 	resources := o.resources
-	if resources == nil {
-		resources = []models.ComputeClusterResource{{ID: "res-1", Name: "compute", ResourceType: "slurm"}}
-	}
 	allocName := o.allocationName
 	if allocName == "" {
 		allocName = "test-alloc"
@@ -322,9 +325,10 @@ func TestMembershipCreationDefersWhenAccountMissing(t *testing.T) {
 func TestMembershipCreationKeepsQuotaLimits(t *testing.T) {
 	core := coreMock(mockOpts{
 		provisionedAt: ago(time.Minute),
+		resources:     []models.ComputeClusterResource{{ID: "res-1", Name: "compute"}},
 		quotas: []models.ComputeAllocationMembershipResourceQuota{{
 			ID: "quota-1", ComputeAllocationMembershipID: "mem-1", ComputeClusterResourceID: "res-1",
-			SUAmount: 4,
+			SUAmount: new(int64(4)),
 		}},
 	})
 	slurm := &fakeSlurmClient{}
@@ -340,43 +344,41 @@ func TestMembershipCreationKeepsQuotaLimits(t *testing.T) {
 	}
 }
 
-// Make sure a member gets access even when nothing is attached to the
-// allocation yet. A packet with an unknown resource name used to leave its
-// members unable to submit.
-func TestMembershipCreationWritesAssociationWithoutResources(t *testing.T) {
+// Quotas scope the member to their resources' child accounts, each in its partition and capped at its quota,
+// and take the member out of the allocation's pool.
+func TestMembershipCreationScopesQuotasToChildAccounts(t *testing.T) {
 	core := coreMock(mockOpts{
 		provisionedAt: ago(time.Minute),
-		resources:     []models.ComputeClusterResource{},
-	})
-	slurm := &fakeSlurmClient{}
-	NewAssociationSubscriber(slurm, nil, core, 0, 0).
-		handleComputeAllocationMembershipCreated(context.Background(), testMembership())
-
-	if n := len(slurm.all()); n != 1 {
-		t.Fatalf("expected one association, got %d", n)
-	}
-}
-
-// Make sure quotas on two resources add up to one SU cap in the one association, since it covers every partition.
-func TestMembershipCreationAddsUpQuotas(t *testing.T) {
-	core := coreMock(mockOpts{
-		provisionedAt: ago(time.Minute),
+		resources:     []models.ComputeClusterResource{{ID: "res-1", Name: "cpu"}, {ID: "res-2", Name: "GPU"}},
 		quotas: []models.ComputeAllocationMembershipResourceQuota{
-			{ID: "quota-1", ComputeAllocationMembershipID: "mem-1", ComputeClusterResourceID: "res-1", SUAmount: 2},
-			{ID: "quota-2", ComputeAllocationMembershipID: "mem-1", ComputeClusterResourceID: "res-2", SUAmount: 4},
+			{ID: "quota-1", ComputeAllocationMembershipID: "mem-1", ComputeClusterResourceID: "res-1", SUAmount: new(int64(2))},
+			{ID: "quota-2", ComputeAllocationMembershipID: "mem-1", ComputeClusterResourceID: "res-2", SUAmount: new(int64(4))},
 		},
 	})
 	slurm := &fakeSlurmClient{}
-	NewAssociationSubscriber(slurm, nil, core, 0, 0).
-		handleComputeAllocationMembershipCreated(context.Background(), testMembership())
-
-	got := slurm.all()
-	if len(got) != 1 {
-		t.Fatalf("expected one association, got %d", len(got))
+	if err := NewAssociationSubscriber(slurm, nil, core, 0, 0).
+		handleComputeAllocationMembershipCreated(context.Background(), testMembership()); err != nil {
+		t.Fatalf("handle: %v", err)
 	}
-	tres := got[0].Limits.GrpTRESMins
-	if len(tres) != 1 || tres[0].Type != "billing" || tres[0].Count != 360 {
-		t.Errorf("expected one billing cap of 360 minutes, got %+v", tres)
+
+	want := []client.Association{
+		{Account: "test-alloc-cpu", Cluster: "testcluster", User: "testuser", Partition: "cpu", Limits: client.AssocLimits{GrpTRESMins: suCap(new(int64(2)))}},
+		{Account: "test-alloc-gpu", Cluster: "testcluster", User: "testuser", Partition: "GPU", Limits: client.AssocLimits{GrpTRESMins: suCap(new(int64(4)))}},
+	}
+	if got := slurm.all(); !reflect.DeepEqual(got, want) {
+		t.Errorf("associations: got %+v, want %+v", got, want)
+	}
+	if got := slurm.allDeletes(); len(got) != 1 || got[0].Account != "test-alloc" {
+		t.Errorf("expected the member out of the allocation's pool, got deletes %+v", got)
+	}
+	var parents []string
+	for _, a := range slurm.accounts {
+		if a.Parent != "" {
+			parents = append(parents, a.Name+"<"+a.Parent)
+		}
+	}
+	if want := []string{"test-alloc-cpu<test-alloc", "test-alloc-gpu<test-alloc"}; !reflect.DeepEqual(parents, want) {
+		t.Errorf("child accounts: got %v, want %v", parents, want)
 	}
 }
 
@@ -512,14 +514,15 @@ func TestReconcilerRewritesAssociationWithDriftedLimits(t *testing.T) {
 	core := coreMock(mockOpts{
 		provisionedAt: ago(time.Minute),
 		memberships:   []models.ComputeAllocationMembership{testMembership()},
+		resources:     []models.ComputeClusterResource{{ID: "res-1", Name: "compute"}},
 		quotas: []models.ComputeAllocationMembershipResourceQuota{{
 			ID: "quota-1", ComputeAllocationMembershipID: "mem-1", ComputeClusterResourceID: "res-1",
-			SUAmount: 4,
+			SUAmount: new(int64(4)),
 		}},
 	})
 	// Cluster has the association but without the quota's limits.
 	slurm := &fakeSlurmClient{existing: []client.Association{{
-		Account: "test-alloc", Cluster: "testcluster", User: "testuser",
+		Account: "test-alloc-compute", Cluster: "testcluster", User: "testuser", Partition: "compute",
 	}}}
 	NewAssociationSubscriber(slurm, nil, core, 0, 0).reconcile(context.Background())
 
@@ -532,34 +535,47 @@ func TestReconcilerRewritesAssociationWithDriftedLimits(t *testing.T) {
 	}
 }
 
-// The account covers every partition, so its SU cap is the sum of the allocation's mappings.
-// A deletion leaves the deleted mapping out, and the account's other limits are carried over.
-func TestMappingEventsSetTheAccountSUCap(t *testing.T) {
-	core := coreMock(mockOpts{})
-	core.ListResourceMappingsForAllocationFunc = func(ctx context.Context, allocationID string) ([]models.ComputeAllocationResourceMapping, error) {
-		return []models.ComputeAllocationResourceMapping{{ID: "map-1", SUAmount: 4}, {ID: "map-2", SUAmount: 6}}, nil
-	}
+// A mapping's child account sits under the allocation's account, capped at the mapping's SUs with its other limits
+// carried over; a deletion removes the child account's members.
+func TestMappingEventsSetTheChildAccountSUCap(t *testing.T) {
+	core := coreMock(mockOpts{resources: []models.ComputeClusterResource{{ID: "res-1", Name: "compute"}}})
 	slurm := &fakeSlurmClient{existing: []client.Association{{
-		Account: "test-alloc", Cluster: "testcluster",
+		Account: "test-alloc-compute", Cluster: "testcluster",
 		Limits: client.AssocLimits{GrpTRES: []client.TRES{{Type: "cpu", Count: 8}}, GrpTRESMins: []client.TRES{{Type: "billing", Count: 600}, {Type: "cpu", Count: 5}}},
 	}}}
 	sub := NewAssociationSubscriber(slurm, nil, core, 0, 0)
+	mapping := models.ComputeAllocationResourceMapping{ID: "map-1", ComputeAllocationID: "alloc-1", ComputeClusterResourceID: "res-1", SUAmount: new(int64(4))}
 
-	for i, tc := range []struct {
-		handle  func(context.Context, models.ComputeAllocationResourceMapping) error
-		mapping models.ComputeAllocationResourceMapping
-		minutes float64
-	}{
-		{sub.handleComputeAllocationResourceMappingUpdated, models.ComputeAllocationResourceMapping{ID: "map-1", SUAmount: 4}, 600},
-		{sub.handleComputeAllocationResourceMappingDeleted, models.ComputeAllocationResourceMapping{ID: "map-2", SUAmount: 6}, 240},
-	} {
-		if err := tc.handle(context.Background(), tc.mapping); err != nil {
-			t.Fatalf("handle: %v", err)
-		}
-		got := slurm.all()[i].Limits
-		want := client.AssocLimits{GrpTRES: []client.TRES{{Type: "cpu", Count: 8}}, GrpTRESMins: []client.TRES{{Type: "billing", Count: tc.minutes}, {Type: "cpu", Count: 5}}}
-		if !reflect.DeepEqual(got, want) {
-			t.Errorf("write %d: got %+v, want %+v", i, got, want)
-		}
+	if err := sub.handleComputeAllocationResourceMappingUpdated(context.Background(), mapping); err != nil {
+		t.Fatalf("update: %v", err)
+	}
+	if want := (client.Account{Name: "test-alloc-compute", Description: "test-alloc-compute", Parent: "test-alloc"}); !reflect.DeepEqual(slurm.accounts, []client.Account{want}) {
+		t.Errorf("child account: got %+v, want %+v", slurm.accounts, want)
+	}
+	want := client.AssocLimits{GrpTRES: []client.TRES{{Type: "cpu", Count: 8}}, GrpTRESMins: []client.TRES{{Type: "billing", Count: 240}, {Type: "cpu", Count: 5}}}
+	if got := slurm.all(); len(got) != 1 || got[0].Account != "test-alloc-compute" || !reflect.DeepEqual(got[0].Limits, want) {
+		t.Errorf("child account cap: got %+v, want %+v", got, want)
+	}
+
+	// A deletion fails, removing nothing, until SLURM holds the cap Custos set.
+	if err := sub.handleComputeAllocationResourceMappingDeleted(context.Background(), mapping); !errors.Is(err, errConflict) || len(slurm.allDeletes()) != 0 {
+		t.Fatalf("delete with a changed cap: err = %v, deletes %+v, want a conflict and none", err, slurm.allDeletes())
+	}
+	slurm.existing[0].Limits.GrpTRESMins[0].Count = 240
+	if err := sub.handleComputeAllocationResourceMappingDeleted(context.Background(), mapping); err != nil {
+		t.Fatalf("delete: %v", err)
+	}
+	if got := slurm.allDeletes(); !reflect.DeepEqual(got, []client.AssocFilter{{Cluster: "testcluster", Account: "test-alloc-compute"}}) {
+		t.Errorf("deletion: got %+v", got)
+	}
+}
+
+// An unset SU amount writes no billing cap, and 0 caps billing at 0, which blocks jobs.
+func TestSUCap(t *testing.T) {
+	if got := suCap(nil); got != nil {
+		t.Errorf("suCap(nil) = %v, want no cap", got)
+	}
+	if got := suCap(new(int64(0))); !reflect.DeepEqual(got, []client.TRES{{Type: "billing", Count: 0}}) {
+		t.Errorf("suCap(0) = %v, want a billing cap of 0", got)
 	}
 }

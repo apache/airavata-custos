@@ -151,8 +151,8 @@ func TestAllocationReactivationRestoresMemberAssociations(t *testing.T) {
 	if n := len(slurm.allDeletes()); n != 0 {
 		t.Fatalf("an active allocation must not be deprovisioned, got %d deletes", n)
 	}
-	if n := len(slurm.all()); n != 1 {
-		t.Fatalf("expected the active member's association to be restored, got %d writes", n)
+	if n := len(slurm.all()); n != 2 {
+		t.Fatalf("expected the account's SU cap and the active member's association, got %d writes", n)
 	}
 }
 
@@ -169,14 +169,15 @@ func TestAllocationReactivationSkipsUnprovisionedMembers(t *testing.T) {
 	NewAssociationSubscriber(slurm, nil, core, 0, 0).
 		handleComputeAllocationUpdated(context.Background(), alloc)
 
-	if n := len(slurm.all()); n != 0 {
-		t.Fatalf("expected no association for an unprovisioned account, got %d", n)
+	if n := len(slurm.all()); n != 1 {
+		t.Fatalf("expected only the account's SU cap for an unprovisioned account, got %d writes", n)
 	}
 }
 
 func TestAllocationDeletionRemovesAllAssociations(t *testing.T) {
 	core := coreMock(mockOpts{})
-	slurm := &fakeSlurmClient{}
+	// The deleted allocation's mappings are gone, so only SLURM names its child account.
+	slurm := &fakeSlurmClient{existing: []client.Association{{Account: "test-alloc-cpu", Cluster: "testcluster", ParentAccount: "test-alloc"}}}
 	alloc := models.ComputeAllocation{
 		ID: "alloc-1", ProjectOriginatedID: "test-alloc", ComputeClusterID: "cluster-1", Status: models.ComputeAllocationActive,
 	}
@@ -184,8 +185,8 @@ func TestAllocationDeletionRemovesAllAssociations(t *testing.T) {
 		handleComputeAllocationDeleted(context.Background(), alloc)
 
 	got := slurm.allDeletes()
-	if len(got) != 1 || got[0].Account != "test-alloc" || got[0].User != "" {
-		t.Fatalf("expected an account-wide delete on allocation deletion, got %+v", got)
+	if len(got) != 2 || got[0].Account != "test-alloc" || got[1].Account != "test-alloc-cpu" || got[0].User != "" || got[1].User != "" {
+		t.Fatalf("expected account-wide deletes of the account and its child on allocation deletion, got %+v", got)
 	}
 }
 

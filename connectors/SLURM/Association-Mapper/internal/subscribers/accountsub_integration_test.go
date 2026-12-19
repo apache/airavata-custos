@@ -192,7 +192,7 @@ func createAllocationMapping(client *operations.Client, mockCoreService *service
 		ID:                       allocationMappingId,
 		ComputeAllocationID:      computeAllocation.ID,
 		ComputeClusterResourceID: allocationResourceId,
-		SUAmount:                 10,
+		SUAmount:                 new(int64(10)),
 	}
 
 	associationSubscriber.handleComputeAllocationResourceMappingCreated(context.Background(), resourceMapping)
@@ -242,6 +242,7 @@ func TestHandleComputeAllocationResourceMappingCreated(t *testing.T) {
 
 	defer client.DeleteAccount(computeAllocationName)                                      // clean up after test
 	defer client.DeleteAssociation(operations.AssocFilter{Account: computeAllocationName}) // clean up after test
+	defer client.DeleteAccount(childAccount(computeAllocationName, partitionName))
 
 	auditEvents := make([]*models.AuditEvent, 0)
 
@@ -265,8 +266,8 @@ func TestHandleComputeAllocationResourceMappingCreated(t *testing.T) {
 		GetComputeAllocationFunc: func(ctx context.Context, id string) (*models.ComputeAllocation, error) {
 			return &models.ComputeAllocation{ID: id, ProjectOriginatedID: computeAllocationName, ComputeClusterID: clusterID}, nil
 		},
-		ListResourceMappingsForAllocationFunc: func(ctx context.Context, allocationID string) ([]models.ComputeAllocationResourceMapping, error) {
-			return []models.ComputeAllocationResourceMapping{{ID: allocationMappingId, ComputeAllocationID: allocationID, ComputeClusterResourceID: allocationResourceId, SUAmount: 10}}, nil
+		GetComputeClusterResourceFunc: func(ctx context.Context, id string) (*models.ComputeClusterResource, error) {
+			return &models.ComputeClusterResource{ID: id, Name: partitionName}, nil
 		},
 		ListAllAuditEventsFunc: func(ctx context.Context) ([]*models.AuditEvent, error) {
 			return auditEvents, nil
@@ -334,9 +335,6 @@ func TestHandleComputeAllocationResourceMappingWrongClusterCreated(t *testing.T)
 		},
 		GetComputeAllocationFunc: func(ctx context.Context, id string) (*models.ComputeAllocation, error) {
 			return &models.ComputeAllocation{ID: id, ProjectOriginatedID: computeAllocationName, ComputeClusterID: clusterID}, nil
-		},
-		ListResourceMappingsForAllocationFunc: func(ctx context.Context, allocationID string) ([]models.ComputeAllocationResourceMapping, error) {
-			return []models.ComputeAllocationResourceMapping{{ID: allocationMappingId, ComputeAllocationID: allocationID, ComputeClusterResourceID: allocationResourceId, SUAmount: 10}}, nil
 		},
 		ListAllAuditEventsFunc: func(ctx context.Context) ([]*models.AuditEvent, error) {
 			return auditEvents, nil

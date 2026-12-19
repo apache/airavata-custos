@@ -53,13 +53,14 @@ func (a *AssociationSubscriber) removeAssociationsForMembership(ctx context.Cont
 		return fmt.Errorf("get compute cluster user: %w", err)
 	}
 
-	filter := client.AssocFilter{
-		Cluster: cluster.Name,
-		Account: slurmAccount(allocation.ProjectOriginatedID),
-		User:    csu.LocalUsername,
+	accounts, err := a.allocationAccounts(ctx, *allocation)
+	if err != nil {
+		return err
 	}
-	if err := a.slurmClient.DeleteAssociation(filter); err != nil {
-		return fmt.Errorf("delete associations for %s on %s: %w", csu.LocalUsername, allocation.ProjectOriginatedID, err)
+	for _, account := range accounts {
+		if err := a.slurmClient.DeleteAssociation(client.AssocFilter{Cluster: cluster.Name, Account: account, User: csu.LocalUsername}); err != nil {
+			return fmt.Errorf("delete associations for %s on %s: %w", csu.LocalUsername, account, err)
+		}
 	}
 	slog.InfoContext(ctx, "Removed associations for membership",
 		"user", csu.LocalUsername, "account", allocation.ProjectOriginatedID, "cluster", cluster.Name)
@@ -82,12 +83,21 @@ func (a *AssociationSubscriber) removeAssociationsForAllocation(ctx context.Cont
 	if err != nil {
 		return fmt.Errorf("get compute cluster: %w", err)
 	}
-	filter := client.AssocFilter{
-		Cluster: cluster.Name,
-		Account: slurmAccount(allocation.ProjectOriginatedID),
+	// A deleted allocation's mappings are gone, so its child accounts come from SLURM.
+	assocs, err := a.slurmClient.ListAssociations(client.AssocFilter{Cluster: cluster.Name})
+	if err != nil {
+		return fmt.Errorf("list associations: %w", err)
 	}
-	if err := a.slurmClient.DeleteAssociation(filter); err != nil {
-		return fmt.Errorf("delete associations for allocation %s: %w", allocation.ProjectOriginatedID, err)
+	accounts := []string{slurmAccount(allocation.ProjectOriginatedID)}
+	for _, x := range assocs {
+		if x.User == "" && x.ParentAccount == accounts[0] {
+			accounts = append(accounts, x.Account)
+		}
+	}
+	for _, account := range accounts {
+		if err := a.slurmClient.DeleteAssociation(client.AssocFilter{Cluster: cluster.Name, Account: account}); err != nil {
+			return fmt.Errorf("delete associations for allocation account %s: %w", account, err)
+		}
 	}
 	slog.InfoContext(ctx, "Removed associations for allocation",
 		"account", allocation.ProjectOriginatedID, "cluster", cluster.Name)
@@ -119,6 +129,19 @@ func (a *AssociationSubscriber) removeUserFromCluster(ctx context.Context, csu m
 	return a.slurmClient.DeleteAssociation(client.AssocFilter{Cluster: cluster.Name, Account: noAllocation, User: user})
 }
 
+// allocationAccounts names the allocation's account and its resources' child accounts.
+func (a *AssociationSubscriber) allocationAccounts(ctx context.Context, allocation models.ComputeAllocation) ([]string, error) {
+	resources, err := a.coreService.ListResourcesForAllocation(ctx, allocation.ID)
+	if err != nil {
+		return nil, fmt.Errorf("list resources for allocation: %w", err)
+	}
+	accounts := []string{slurmAccount(allocation.ProjectOriginatedID)}
+	for _, r := range resources {
+		accounts = append(accounts, childAccount(allocation.ProjectOriginatedID, r.Name))
+	}
+	return accounts, nil
+}
+
 // activeAllocation reports whether an allocation should still grant access.
 func activeAllocation(allocation models.ComputeAllocation) bool {
 	return allocation.Status == models.ComputeAllocationActive
@@ -133,8 +156,11 @@ func (a *AssociationSubscriber) restoreAssociationsForAllocation(ctx context.Con
 	if err != nil {
 		return fmt.Errorf("get compute cluster: %w", err)
 	}
-	if err := a.checkConflict(client.AssocFilter{Cluster: cluster.Name, Account: slurmAccount(allocation.ProjectOriginatedID)}); err != nil {
+	if err := a.checkConflict(client.AssocFilter{Cluster: cluster.Name, Account: slurmAccount(allocation.ProjectOriginatedID)}, ""); err != nil {
 		return err
+	}
+	if err := a.setSUCap(cluster.Name, slurmAccount(allocation.ProjectOriginatedID), allocationSUCap(allocation.SUAmount)); err != nil {
+		return fmt.Errorf("set account SU cap: %w", err)
 	}
 	members, err := a.coreService.ListComputeAllocationMembershipsForAllocation(ctx, allocation.ID)
 	if err != nil {

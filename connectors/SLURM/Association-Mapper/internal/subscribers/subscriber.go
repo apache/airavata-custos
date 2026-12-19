@@ -42,6 +42,11 @@ func requireSlurmAccount(allocation models.ComputeAllocation) error {
 	return nil
 }
 
+// The Slurm account for an allocation's resource, a child of the allocation's account.
+func childAccount(projectOriginatedID, resourceName string) string {
+	return slurmAccount(projectOriginatedID + "-" + resourceName)
+}
+
 // SlurmClient is the subset of the REST client the subscribers use.
 type SlurmClient interface {
 	CreateAccount(a client.Account, cluster string) error

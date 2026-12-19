@@ -30,7 +30,7 @@ import (
 // AttachResourceToAllocation links a compute cluster resource to a compute
 // allocation, recording the SU amount granted to the allocation. Both entities
 // must already exist. A pair already linked returns ErrAlreadyExists.
-func (s *Service) AttachResourceToAllocation(ctx context.Context, allocationID, resourceID string, suAmount int64) (mapping *models.ComputeAllocationResourceMapping, err error) {
+func (s *Service) AttachResourceToAllocation(ctx context.Context, allocationID, resourceID string, suAmount *int64) (mapping *models.ComputeAllocationResourceMapping, err error) {
 	err = s.inTx(ctx, func(tx *sql.Tx) (err error) {
 		mapping, err = s.AttachResourceToAllocationTx(ctx, tx, allocationID, resourceID, suAmount)
 		return
@@ -38,14 +38,14 @@ func (s *Service) AttachResourceToAllocation(ctx context.Context, allocationID, 
 	return
 }
 
-func (s *Service) AttachResourceToAllocationTx(ctx context.Context, tx *sql.Tx, allocationID, resourceID string, suAmount int64) (*models.ComputeAllocationResourceMapping, error) {
+func (s *Service) AttachResourceToAllocationTx(ctx context.Context, tx *sql.Tx, allocationID, resourceID string, suAmount *int64) (*models.ComputeAllocationResourceMapping, error) {
 	if allocationID == "" {
 		return nil, fmt.Errorf("%w: compute_allocation_id is required", ErrInvalidInput)
 	}
 	if resourceID == "" {
 		return nil, fmt.Errorf("%w: compute_cluster_resource_id is required", ErrInvalidInput)
 	}
-	if suAmount < 0 {
+	if suAmount != nil && *suAmount < 0 {
 		return nil, fmt.Errorf("%w: su_amount must be non-negative", ErrInvalidInput)
 	}
 
@@ -86,11 +86,11 @@ func (s *Service) AttachResourceToAllocationTx(ctx context.Context, tx *sql.Tx, 
 
 // UpdateAllocationResourceMapping updates the su_amount recorded
 // against an existing (allocation, resource) mapping.
-func (s *Service) UpdateAllocationResourceMapping(ctx context.Context, allocationID, resourceID string, suAmount int64) (*models.ComputeAllocationResourceMapping, error) {
+func (s *Service) UpdateAllocationResourceMapping(ctx context.Context, allocationID, resourceID string, suAmount *int64) (*models.ComputeAllocationResourceMapping, error) {
 	if allocationID == "" || resourceID == "" {
 		return nil, fmt.Errorf("%w: allocation and resource ids are required", ErrInvalidInput)
 	}
-	if suAmount < 0 {
+	if suAmount != nil && *suAmount < 0 {
 		return nil, fmt.Errorf("%w: su_amount must be non-negative", ErrInvalidInput)
 	}
 
@@ -197,7 +197,7 @@ func (s *Service) SetAllocationResources(ctx context.Context, allocationID strin
 		}
 	}
 	for id := range want {
-		if _, err := s.AttachResourceToAllocation(ctx, allocationID, id, 0); err != nil {
+		if _, err := s.AttachResourceToAllocation(ctx, allocationID, id, nil); err != nil {
 			return err
 		}
 	}

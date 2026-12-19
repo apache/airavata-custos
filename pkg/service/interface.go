@@ -144,8 +144,8 @@ type ComputeClusterResourceService interface {
 
 // ComputeAllocationResourceMappingService exposes attach/detach for resources on allocations.
 type ComputeAllocationResourceMappingService interface {
-	AttachResourceToAllocation(ctx context.Context, allocationID, resourceID string, suAmount int64) (*models.ComputeAllocationResourceMapping, error)
-	UpdateAllocationResourceMapping(ctx context.Context, allocationID, resourceID string, suAmount int64) (*models.ComputeAllocationResourceMapping, error)
+	AttachResourceToAllocation(ctx context.Context, allocationID, resourceID string, suAmount *int64) (*models.ComputeAllocationResourceMapping, error)
+	UpdateAllocationResourceMapping(ctx context.Context, allocationID, resourceID string, suAmount *int64) (*models.ComputeAllocationResourceMapping, error)
 	DetachResourceFromAllocation(ctx context.Context, allocationID, resourceID string) error
 	ListResourcesForAllocation(ctx context.Context, allocationID string) ([]models.ComputeClusterResource, error)
 	ListResourceMappingsForAllocation(ctx context.Context, allocationID string) ([]models.ComputeAllocationResourceMapping, error)

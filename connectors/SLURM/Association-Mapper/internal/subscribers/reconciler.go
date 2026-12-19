@@ -21,6 +21,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"slices"
 	"time"
 
 	"github.com/apache/airavata-custos/connectors/SLURM/Rest-Client/pkg/client"
@@ -94,14 +95,16 @@ func (a *AssociationSubscriber) reconcileCluster(ctx context.Context, cluster mo
 		return
 	}
 
-	// The account and user pairs holding a partition association, which Custos does not write.
-	conflicts := make(map[assocKey]struct{})
+	// The partitions each member holds in an account; any but the one Custos writes there is a conflict.
+	partitions := make(map[assocKey][]string)
 	for _, assoc := range existing {
-		if assoc.Partition != "" {
-			conflicts[assocKey{account: assoc.Account, user: assoc.User}] = struct{}{}
+		if assoc.User != "" {
+			member := assocKey{account: assoc.Account, user: assoc.User}
+			partitions[member] = append(partitions[member], assoc.Partition)
 		}
 	}
-	desired := make(map[assocKey]struct{})
+	// The partition Custos writes for each member in an account.
+	desired := make(map[assocKey]string)
 	written := 0
 	for _, csu := range clusterUsers {
 		if csu.ProvisionedAt == nil {
@@ -118,7 +121,7 @@ func (a *AssociationSubscriber) reconcileCluster(ctx context.Context, cluster mo
 			if membership.MembershipStatus != models.ComputeAllocationMembershipActive {
 				continue
 			}
-			record, err := a.desiredAssociationForMembership(ctx, membership)
+			records, members, err := a.desiredAssociationsForMembership(ctx, membership)
 			if errors.Is(err, errNotProvisioned) {
 				continue
 			}
@@ -127,32 +130,35 @@ func (a *AssociationSubscriber) reconcileCluster(ctx context.Context, cluster mo
 					"membership_id", membership.ID, "error", err)
 				return
 			}
-			// Memberships span clusters; each cluster's pass writes and prunes its own.
-			if record == nil || record.Cluster != cluster.Name {
-				continue
+			for _, record := range records {
+				// Memberships span clusters; each cluster's pass writes and prunes its own.
+				if record.Cluster != cluster.Name {
+					continue
+				}
+				member := assocKey{account: record.Account, user: record.User}
+				desired[member] = record.Partition
+				// The grace only holds back the write. The association is still
+				// desired, so a member provisioned moments ago is never pruned.
+				if !a.readyForAssociation(csu) {
+					continue
+				}
+				if slices.ContainsFunc(partitions[member], func(p string) bool { return p != record.Partition }) {
+					slog.WarnContext(ctx, "Association reconciler: conflict, left the member for an admin",
+						"account", record.Account, "user", record.User)
+					continue
+				}
+				// A user without the no-allocation association predates it, so the write also moves their default.
+				_, hasDefault := existing[assocKey{account: noAllocation, user: record.User}]
+				if got, ok := existing[keyOf(record)]; ok && sameLimits(record, got) && hasDefault {
+					continue
+				}
+				if err := a.writeAssociation(ctx, record, members[0].Account); err != nil {
+					slog.ErrorContext(ctx, "Association reconciler: failed to upsert association",
+						"membership_id", membership.ID, "error", err)
+					continue
+				}
+				written++
 			}
-			desired[keyOf(*record)] = struct{}{}
-			// The grace only holds back the write. The association is still
-			// desired, so a member provisioned moments ago is never pruned.
-			if !a.readyForAssociation(csu) {
-				continue
-			}
-			if _, ok := conflicts[keyOf(*record)]; ok {
-				slog.WarnContext(ctx, "Association reconciler: conflict, left the member for an admin",
-					"account", record.Account, "user", record.User)
-				continue
-			}
-			// A user without the no-allocation association predates it, so the write also moves their default.
-			_, hasDefault := existing[assocKey{account: noAllocation, user: record.User}]
-			if got, ok := existing[keyOf(*record)]; ok && sameLimits(*record, got) && hasDefault {
-				continue
-			}
-			if err := a.writeAssociation(ctx, *record); err != nil {
-				slog.ErrorContext(ctx, "Association reconciler: failed to upsert association",
-					"membership_id", membership.ID, "error", err)
-				continue
-			}
-			written++
 		}
 	}
 
@@ -164,9 +170,9 @@ func (a *AssociationSubscriber) reconcileCluster(ctx context.Context, cluster mo
 // pruneStaleAssociations removes member associations the allocations no longer
 // call for. Two things are never touched: associations on accounts Custos does
 // not manage, and the account-level records that carry an allocation's own
-// limits rather than a member's access. An active member's partition
-// association is a conflict, left for an admin.
-func (a *AssociationSubscriber) pruneStaleAssociations(ctx context.Context, cluster models.ComputeCluster, existing map[assocKey]client.Association, desired map[assocKey]struct{}) int {
+// limits rather than a member's access. An active member's association with
+// another partition is a conflict, left for an admin.
+func (a *AssociationSubscriber) pruneStaleAssociations(ctx context.Context, cluster models.ComputeCluster, existing map[assocKey]client.Association, desired map[assocKey]string) int {
 	if len(existing) == 0 {
 		return 0
 	}
@@ -187,7 +193,7 @@ func (a *AssociationSubscriber) pruneStaleAssociations(ctx context.Context, clus
 	}
 
 	removed := 0
-	for key, assoc := range existing {
+	for _, assoc := range existing {
 		if ctx.Err() != nil {
 			break
 		}
@@ -197,10 +203,9 @@ func (a *AssociationSubscriber) pruneStaleAssociations(ctx context.Context, clus
 		if _, ok := managed[assoc.Account]; !ok {
 			continue
 		}
-		if _, ok := desired[key]; ok {
+		if partition, ok := desired[assocKey{account: assoc.Account, user: assoc.User}]; ok && partition == assoc.Partition {
 			continue
-		}
-		if _, ok := desired[assocKey{account: assoc.Account, user: assoc.User}]; ok {
+		} else if ok {
 			slog.WarnContext(ctx, "Association reconciler: conflict, left the association for an admin",
 				"account", assoc.Account, "user", assoc.User, "partition", assoc.Partition)
 			continue
@@ -223,7 +228,7 @@ func (a *AssociationSubscriber) pruneStaleAssociations(ctx context.Context, clus
 	return removed
 }
 
-// managedAccounts is the set of Slurm account names Custos owns on a cluster.
+// managedAccounts is the set of Slurm account names Custos owns on a cluster: each allocation's and its resources' child accounts.
 func (a *AssociationSubscriber) managedAccounts(ctx context.Context, clusterID string) (map[string]struct{}, error) {
 	allocations, err := a.coreService.ListComputeAllocationsByCluster(ctx, clusterID)
 	if err != nil {
@@ -231,7 +236,13 @@ func (a *AssociationSubscriber) managedAccounts(ctx context.Context, clusterID s
 	}
 	names := make(map[string]struct{}, len(allocations))
 	for _, allocation := range allocations {
-		names[slurmAccount(allocation.ProjectOriginatedID)] = struct{}{}
+		accounts, err := a.allocationAccounts(ctx, allocation)
+		if err != nil {
+			return nil, err
+		}
+		for _, account := range accounts {
+			names[account] = struct{}{}
+		}
 	}
 	return names, nil
 }

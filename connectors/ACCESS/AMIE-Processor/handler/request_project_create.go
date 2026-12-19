@@ -304,7 +304,7 @@ func (h *RequestProjectCreateHandler) attachResource(ctx context.Context, tx *sq
 	if err != nil {
 		return fmt.Errorf("lookup resource %q: %w", name, err)
 	}
-	mapping, err := h.svc.AttachResourceToAllocationTx(ctx, tx, allocation.ID, resource.ID, 0)
+	mapping, err := h.svc.AttachResourceToAllocationTx(ctx, tx, allocation.ID, resource.ID, nil)
 	if errors.Is(err, service.ErrAlreadyExists) {
 		return nil
 	}
