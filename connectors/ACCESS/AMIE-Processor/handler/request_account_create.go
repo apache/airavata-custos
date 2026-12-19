@@ -36,10 +36,12 @@ type RequestAccountCreateHandler struct {
 	clusterID  string
 	amieClient AmieClient
 	auditSvc   AuditService
+	// Packet resource names that are not catalog names, mapped to the catalog resources they stand for.
+	resourceAliases map[string][]string
 }
 
-func NewRequestAccountCreateHandler(svc *service.Service, clusterID string, amieClient AmieClient, auditSvc AuditService) *RequestAccountCreateHandler {
-	return &RequestAccountCreateHandler{svc: svc, clusterID: clusterID, amieClient: amieClient, auditSvc: auditSvc}
+func NewRequestAccountCreateHandler(svc *service.Service, clusterID string, amieClient AmieClient, auditSvc AuditService, resourceAliases map[string][]string) *RequestAccountCreateHandler {
+	return &RequestAccountCreateHandler{svc: svc, clusterID: clusterID, amieClient: amieClient, auditSvc: auditSvc, resourceAliases: resourceAliases}
 }
 
 func (h *RequestAccountCreateHandler) SupportsType() string { return "request_account_create" }
@@ -131,6 +133,14 @@ func (h *RequestAccountCreateHandler) Handle(ctx context.Context, tx *sql.Tx, pa
 	if err := h.auditSvc.Log(ctx, tx, packet.ID, eventID, model.AuditCreateMembership, "compute_allocation_membership", membership.ID,
 		fmt.Sprintf("allocation=%s user=%s role=%s", allocation.ID, user.ID, role)); err != nil {
 		return fmt.Errorf("request_account_create: audit CREATE_MEMBERSHIP: %w", err)
+	}
+
+	resource, err := packetResource(ctx, h.svc, h.clusterID, h.resourceAliases, body)
+	if err != nil {
+		return fmt.Errorf("request_account_create: lookup packet resource: %w", err)
+	}
+	if err := ensureResourceQuota(ctx, tx, h.svc, membership, resource); err != nil {
+		return fmt.Errorf("request_account_create: ensure resource quota: %w", err)
 	}
 
 	replyBody := map[string]any{

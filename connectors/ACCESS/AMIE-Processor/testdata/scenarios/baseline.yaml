@@ -157,12 +157,12 @@ expectations:
         ALLOCATION_MANAGER: 1
 
     compute_allocation_resource_mappings:
-      # One mapping per allocation from the seeded catalog row; the
-      # supplement re-delivery does not duplicate.
+      # One mapping per allocation from the seeded catalog row, holding the packets' SUs; the
+      # supplement re-delivery adds to it rather than duplicating it.
       total_count: 2
       rows:
-        - { compute_cluster_resource_id: baseline-resource, su_amount: 0 }
-        - { compute_cluster_resource_id: baseline-resource, su_amount: 0 }
+        - { compute_cluster_resource_id: baseline-resource, su_amount: 15000 }
+        - { compute_cluster_resource_id: baseline-resource, su_amount: 20000 }
 
   audit_log:
     # audit_events (source='amie') and amie_audit_extras carry the same count;
@@ -174,7 +174,7 @@ expectations:
       CREATE_ACCOUNT: 6       # 3 project_create + 3 account_create
       CREATE_PROJECT: 3
       CREATE_ALLOCATION: 3    # supplement-delivery still audits CREATE_ALLOCATION
-      ATTACH_RESOURCE: 2      # one per allocation; supplement attach is a no-op
+      ATTACH_RESOURCE: 2      # one per allocation; the supplement updates it
       CREATE_MEMBERSHIP: 5    # 2 PIs + 3 account_create
       REPLY_HELD: 4           # each account_create waits for its cluster account approval, the merge for an admin
       REPLY_SENT: 11          # everything except inform_transaction_complete, each once
