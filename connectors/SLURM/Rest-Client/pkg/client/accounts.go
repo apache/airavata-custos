@@ -53,8 +53,15 @@ func (c *Client) CreateAccount(a Account, cluster string) error {
 		"accounts": []string{a.Name},
 		"clusters": []string{cluster},
 	}
+	association := map[string]any{}
 	if a.GrpJobs != nil {
-		condition["association"] = map[string]any{"grpjobs": numPtr(a.GrpJobs)}
+		association["grpjobs"] = numPtr(a.GrpJobs)
+	}
+	if a.Parent != "" {
+		association["parent"] = a.Parent
+	}
+	if len(association) > 0 {
+		condition["association"] = association
 	}
 	body := map[string]any{
 		"association_condition": condition,

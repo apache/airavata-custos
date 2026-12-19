@@ -21,6 +21,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"math"
 
 	"github.com/apache/airavata-custos/connectors/SLURM/Rest-Client/pkg/client"
 	"github.com/apache/airavata-custos/internal/audit"
@@ -92,6 +93,14 @@ func (a *AssociationSubscriber) handleComputeAllocationCreated(ctx context.Conte
 		span.RecordError(err)
 		span.SetStatus(codes.Error, err.Error())
 		a.recordAuditEvent(ctx, "ComputeAllocationCreationFailed", "compute_allocation", computeAllocation.ID, "Failed to create SLURM account. Error: "+err.Error())
+		return err
+	}
+
+	if err := a.setSUCap(cluster.Name, account.Name, int64(math.Round(computeAllocation.SUAmount))); err != nil {
+		slog.ErrorContext(ctx, "Failed to set SLURM account SU cap", "error", err)
+		span.RecordError(err)
+		span.SetStatus(codes.Error, err.Error())
+		a.recordAuditEvent(ctx, "ComputeAllocationCreationFailed", "compute_allocation", computeAllocation.ID, "Failed to set SLURM account SU cap. Error: "+err.Error())
 		return err
 	}
 
@@ -170,7 +179,7 @@ func (a *AssociationSubscriber) handleComputeAllocationResourceMappingDeleted(ct
 	return a.setAccountLimits(ctx, mapping, "slurm.compute_allocation_resource_mapping_delete", "Deletion")
 }
 
-// setAccountLimits sets the mapped resource's limits on the allocation's account, or drops them on a deletion.
+// setAccountLimits sets the mapped resource's child account and its SU cap, or revokes its members on a deletion.
 func (a *AssociationSubscriber) setAccountLimits(ctx context.Context, mapping models.ComputeAllocationResourceMapping, spanName, event string) error {
 	ctx = audit.WithSource(ctx, "slurm")
 	ctx, span := tracing.Start(ctx, spanName)
@@ -201,72 +210,34 @@ func (a *AssociationSubscriber) setAccountLimits(ctx context.Context, mapping mo
 	}
 	span.SetAttributes(attribute.String("slurm.cluster_id", cluster.ID))
 
-	mappings, err := a.coreService.ListResourceMappingsForAllocation(ctx, allocation.ID)
+	resource, err := a.coreService.GetComputeClusterResource(ctx, mapping.ComputeClusterResourceID)
 	if err != nil {
-		slog.ErrorContext(ctx, "Failed to list resource mappings for resource mapping creation", "error", err)
+		slog.ErrorContext(ctx, "Failed to get compute cluster resource for resource mapping", "error", err)
 		span.RecordError(err)
 		span.SetStatus(codes.Error, err.Error())
-		a.recordAuditEvent(ctx, "ComputeAllocationResourceMapping"+event+"Failed", "compute_allocation_resource_mapping", mapping.ID, "Failed to list resource mappings. Error: "+err.Error())
+		a.recordAuditEvent(ctx, "ComputeAllocationResourceMapping"+event+"Failed", "compute_allocation_resource_mapping", mapping.ID, "Failed to get compute cluster resource. Error: "+err.Error())
 		return err
 	}
 
-	// The account covers every partition, so the allocation's mappings add up to one SU cap.
-	var sus int64
-	for _, m := range mappings {
-		if event != "Deletion" || m.ID != mapping.ID {
-			sus += m.SUAmount
-		}
-	}
-
-	grpTres := []client.TRES{}
-	grpTresMins := suCap(sus)
-
-	// Slurm clears a limit left out of the write, so the account's other limits are carried over.
-	// A deletion fails when the account's SU cap is not what the mappings set.
-	current, err := a.slurmClient.ListAssociations(client.AssocFilter{Cluster: cluster.Name, Account: slurmAccount(allocation.Name)})
-	for _, x := range current {
-		if x.User != "" || x.Partition != "" {
-			continue
-		}
-		grpTres = append(grpTres, x.Limits.GrpTRES...)
-		for _, t := range x.Limits.GrpTRESMins {
-			if t.Type != "billing" {
-				grpTresMins = append(grpTresMins, t)
-			} else if event == "Deletion" && t.Count != float64((sus+mapping.SUAmount)*60) {
-				err = fmt.Errorf("%w: account SU cap is not %d", errConflict, sus+mapping.SUAmount)
-			}
-		}
-	}
-	if err != nil {
-		slog.ErrorContext(ctx, "Failed to check account limits for resource mapping", "error", err)
-		span.RecordError(err)
-		span.SetStatus(codes.Error, err.Error())
-		a.recordAuditEvent(ctx, "ComputeAllocationResourceMapping"+event+"Failed", "compute_allocation_resource_mapping", mapping.ID, "Failed to check account limits. Error: "+err.Error())
-		return err
-	}
-
-	limits := client.AssocLimits{
-		GrpTRES:     grpTres,
-		GrpTRESMins: grpTresMins,
-	}
-
-	association := client.Association{
-		Account: slurmAccount(allocation.Name),
-		Cluster: cluster.Name,
-		Limits:  limits,
-	}
-
-	err = a.slurmClient.UpsertAssociation(association)
-	if err != nil {
-		slog.ErrorContext(ctx, "Failed to upsert association for compute allocation resource mapping creation", "error", err)
-		span.RecordError(err)
-		span.SetStatus(codes.Error, err.Error())
-		a.recordAuditEvent(ctx, "ComputeAllocationResourceMapping"+event+"Failed", "compute_allocation_resource_mapping", mapping.ID, "Failed to upsert association. Error: "+err.Error())
-		return err
+	// The resource's child account holds its SUs; a deletion revokes the members assigned to it.
+	account := childAccount(allocation.Name, resource.Name)
+	if event == "Deletion" {
+		err = a.slurmClient.DeleteAssociation(client.AssocFilter{Cluster: cluster.Name, Account: account})
 	} else {
-		slog.InfoContext(ctx, "Successfully upserted association for compute allocation resource mapping creation", "association", association)
-		a.recordAuditEvent(ctx, "ComputeAllocationResourceMapping"+event+"Succeeded", "compute_allocation_resource_mapping", mapping.ID, "Successfully upserted association for compute allocation resource mapping")
+		err = a.slurmClient.CreateAccount(client.Account{Name: account, Description: account, Parent: slurmAccount(allocation.Name)}, cluster.Name)
+		if err == nil {
+			err = a.setSUCap(cluster.Name, account, mapping.SUAmount)
+		}
 	}
+	if err != nil {
+		slog.ErrorContext(ctx, "Failed to write child account for compute allocation resource mapping", "account", account, "error", err)
+		span.RecordError(err)
+		span.SetStatus(codes.Error, err.Error())
+		a.recordAuditEvent(ctx, "ComputeAllocationResourceMapping"+event+"Failed", "compute_allocation_resource_mapping", mapping.ID, "Failed to write child account. Error: "+err.Error())
+		return err
+	}
+	slog.InfoContext(ctx, "Wrote child account for compute allocation resource mapping", "account", account)
+	a.recordAuditEvent(ctx, "ComputeAllocationResourceMapping"+event+"Succeeded", "compute_allocation_resource_mapping", mapping.ID, "Successfully wrote child account "+account+".")
 	return nil
 }
 

@@ -22,6 +22,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math"
 	"slices"
 
 	"github.com/apache/airavata-custos/connectors/SLURM/Rest-Client/pkg/client"
@@ -53,13 +54,14 @@ func (a *AssociationSubscriber) removeAssociationsForMembership(ctx context.Cont
 		return fmt.Errorf("get compute cluster user: %w", err)
 	}
 
-	filter := client.AssocFilter{
-		Cluster: cluster.Name,
-		Account: slurmAccount(allocation.Name),
-		User:    csu.LocalUsername,
+	accounts, err := a.allocationAccounts(ctx, *allocation)
+	if err != nil {
+		return err
 	}
-	if err := a.slurmClient.DeleteAssociation(filter); err != nil {
-		return fmt.Errorf("delete associations for %s on %s: %w", csu.LocalUsername, allocation.Name, err)
+	for _, account := range accounts {
+		if err := a.slurmClient.DeleteAssociation(client.AssocFilter{Cluster: cluster.Name, Account: account, User: csu.LocalUsername}); err != nil {
+			return fmt.Errorf("delete associations for %s on %s: %w", csu.LocalUsername, account, err)
+		}
 	}
 	slog.InfoContext(ctx, "Removed associations for membership",
 		"user", csu.LocalUsername, "account", allocation.Name, "cluster", cluster.Name)
@@ -82,12 +84,14 @@ func (a *AssociationSubscriber) removeAssociationsForAllocation(ctx context.Cont
 	if err != nil {
 		return fmt.Errorf("get compute cluster: %w", err)
 	}
-	filter := client.AssocFilter{
-		Cluster: cluster.Name,
-		Account: slurmAccount(allocation.Name),
+	accounts, err := a.allocationAccounts(ctx, allocation)
+	if err != nil {
+		return err
 	}
-	if err := a.slurmClient.DeleteAssociation(filter); err != nil {
-		return fmt.Errorf("delete associations for allocation %s: %w", allocation.Name, err)
+	for _, account := range accounts {
+		if err := a.slurmClient.DeleteAssociation(client.AssocFilter{Cluster: cluster.Name, Account: account}); err != nil {
+			return fmt.Errorf("delete associations for allocation account %s: %w", account, err)
+		}
 	}
 	slog.InfoContext(ctx, "Removed associations for allocation",
 		"account", allocation.Name, "cluster", cluster.Name)
@@ -119,6 +123,19 @@ func (a *AssociationSubscriber) removeUserFromCluster(ctx context.Context, csu m
 	return a.slurmClient.DeleteAssociation(client.AssocFilter{Cluster: cluster.Name, Account: noAllocation, User: user})
 }
 
+// allocationAccounts names the allocation's account and its resources' child accounts.
+func (a *AssociationSubscriber) allocationAccounts(ctx context.Context, allocation models.ComputeAllocation) ([]string, error) {
+	resources, err := a.coreService.ListResourcesForAllocation(ctx, allocation.ID)
+	if err != nil {
+		return nil, fmt.Errorf("list resources for allocation: %w", err)
+	}
+	accounts := []string{slurmAccount(allocation.Name)}
+	for _, r := range resources {
+		accounts = append(accounts, childAccount(allocation.Name, r.Name))
+	}
+	return accounts, nil
+}
+
 // activeAllocation reports whether an allocation should still grant access.
 func activeAllocation(allocation models.ComputeAllocation) bool {
 	return allocation.Status == models.ComputeAllocationActive
@@ -133,8 +150,11 @@ func (a *AssociationSubscriber) restoreAssociationsForAllocation(ctx context.Con
 	if err != nil {
 		return fmt.Errorf("get compute cluster: %w", err)
 	}
-	if err := a.checkConflict(client.AssocFilter{Cluster: cluster.Name, Account: slurmAccount(allocation.Name)}); err != nil {
+	if err := a.checkConflict(client.AssocFilter{Cluster: cluster.Name, Account: slurmAccount(allocation.Name)}, ""); err != nil {
 		return err
+	}
+	if err := a.setSUCap(cluster.Name, slurmAccount(allocation.Name), int64(math.Round(allocation.SUAmount))); err != nil {
+		return fmt.Errorf("set account SU cap: %w", err)
 	}
 	members, err := a.coreService.ListComputeAllocationMembershipsForAllocation(ctx, allocation.ID)
 	if err != nil {

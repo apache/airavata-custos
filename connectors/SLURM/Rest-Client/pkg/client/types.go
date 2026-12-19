@@ -46,6 +46,8 @@ type Account struct {
 	Organization string `json:"organization,omitempty"`
 	// GrpJobs, when set, caps the account's running jobs as it is created.
 	GrpJobs *int64 `json:"-"`
+	// Parent, when set, nests the account under it as it is created.
+	Parent string `json:"-"`
 }
 
 type AssocLimits struct {

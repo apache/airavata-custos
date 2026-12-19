@@ -158,9 +158,9 @@ func (m *SlurmMonitor) recordJob(ctx context.Context, job client.JobInfo, cluste
 	ctx, cancel := context.WithTimeout(ctx, coreCallTimeout)
 	defer cancel()
 	slog.InfoContext(ctx, "Job object", "job", job)
-	// Accounts are created in lowercase
+	// Accounts are created in lowercase; a resource's child account is the allocation's, then its partition.
 	for _, alloc := range allocations {
-		if !strings.EqualFold(alloc.Name, job.Account) {
+		if !strings.EqualFold(alloc.Name, job.Account) && !strings.EqualFold(alloc.Name+"-"+job.Partition, job.Account) {
 			continue
 		}
 		slog.InfoContext(ctx, "found matching compute allocation for SLURM job", "job_id", job.JobID, "allocation_id", alloc.ID)
