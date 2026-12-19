@@ -111,13 +111,14 @@ func LoadConnector(ctx context.Context, database *sqlx.DB, eventBus *events.Bus,
 	auditExtras := store.NewAuditExtrasStore(database)
 	userDNStore := store.NewUserDNStore(database)
 	auditSvc := service.NewAuditService(corestore.NewAuditEventStore(database), auditExtras)
+	resourceAliases := loadResourceAliases(connectorConfig)
 	packetAuditStore := store.NewPacketAuditStore(database)
 
 	amie := amieclient.New(cfg)
 
 	dispatcher := handler.NewRouter(
-		handler.NewRequestProjectCreateHandler(coreService, clusterID, amie, auditSvc, loadResourceAliases(connectorConfig)),
-		handler.NewRequestAccountCreateHandler(coreService, clusterID, amie, auditSvc),
+		handler.NewRequestProjectCreateHandler(coreService, clusterID, amie, auditSvc, resourceAliases),
+		handler.NewRequestAccountCreateHandler(coreService, clusterID, amie, auditSvc, resourceAliases),
 		handler.NewRequestProjectInactivateHandler(coreService, amie, auditSvc),
 		handler.NewRequestProjectReactivateHandler(coreService, amie, auditSvc),
 		handler.NewRequestAccountInactivateHandler(coreService, amie, auditSvc),

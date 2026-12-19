@@ -330,3 +330,18 @@ func getDate(body map[string]any, key string) (time.Time, error) {
 	}
 	return t, nil
 }
+
+// ensureResourceQuota puts a member added on the packet resource on it alone, with no cap, out of the allocation's pool.
+func ensureResourceQuota(ctx context.Context, tx *sql.Tx, svc *service.Service, membership *models.ComputeAllocationMembership, resource *models.ComputeClusterResource) error {
+	if resource == nil {
+		return nil
+	}
+	_, err := svc.CreateComputeAllocationMembershipResourceQuotaTx(ctx, tx, &models.ComputeAllocationMembershipResourceQuota{
+		ComputeAllocationMembershipID: membership.ID,
+		ComputeClusterResourceID:      resource.ID,
+	})
+	if errors.Is(err, service.ErrAlreadyExists) {
+		return nil
+	}
+	return err
+}

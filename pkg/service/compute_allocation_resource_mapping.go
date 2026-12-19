@@ -87,6 +87,15 @@ func (s *Service) AttachResourceToAllocationTx(ctx context.Context, tx *sql.Tx, 
 // UpdateAllocationResourceMapping updates the su_amount recorded
 // against an existing (allocation, resource) mapping.
 func (s *Service) UpdateAllocationResourceMapping(ctx context.Context, allocationID, resourceID string, suAmount *int64) (*models.ComputeAllocationResourceMapping, error) {
+	var mapping *models.ComputeAllocationResourceMapping
+	err := s.inTx(ctx, func(tx *sql.Tx) (err error) {
+		mapping, err = s.UpdateAllocationResourceMappingTx(ctx, tx, allocationID, resourceID, suAmount)
+		return
+	})
+	return mapping, err
+}
+
+func (s *Service) UpdateAllocationResourceMappingTx(ctx context.Context, tx *sql.Tx, allocationID, resourceID string, suAmount *int64) (*models.ComputeAllocationResourceMapping, error) {
 	if allocationID == "" || resourceID == "" {
 		return nil, fmt.Errorf("%w: allocation and resource ids are required", ErrInvalidInput)
 	}
@@ -94,7 +103,7 @@ func (s *Service) UpdateAllocationResourceMapping(ctx context.Context, allocatio
 		return nil, fmt.Errorf("%w: su_amount must be non-negative", ErrInvalidInput)
 	}
 
-	existing, err := s.resourceMappings.FindByPair(ctx, allocationID, resourceID)
+	existing, err := s.resourceMappings.FindByPairTx(ctx, tx, allocationID, resourceID)
 	if err != nil {
 		return nil, fmt.Errorf("lookup mapping: %w", err)
 	}
@@ -103,12 +112,10 @@ func (s *Service) UpdateAllocationResourceMapping(ctx context.Context, allocatio
 	}
 
 	existing.SUAmount = suAmount
-	if err := s.inTx(ctx, func(tx *sql.Tx) error {
-		if err := s.resourceMappings.Update(ctx, tx, existing); err != nil {
-			return err
-		}
-		return s.eventBus.Publish(ctx, tx, events.ComputeAllocationResourceMappingUpdateEvent, existing)
-	}); err != nil {
+	if err := s.resourceMappings.Update(ctx, tx, existing); err != nil {
+		return nil, fmt.Errorf("update allocation resource mapping: %w", err)
+	}
+	if err := s.eventBus.Publish(ctx, tx, events.ComputeAllocationResourceMappingUpdateEvent, existing); err != nil {
 		return nil, fmt.Errorf("update allocation resource mapping: %w", err)
 	}
 	return existing, nil

@@ -608,7 +608,7 @@ func TestRequestProjectCreate_ReplyFailurePropagates(t *testing.T) {
 }
 
 // TestRequestProjectCreate_AttachesRegisteredResources asserts a catalog-registered
-// packet resource is mapped with no caps and not duplicated on re-delivery.
+// packet resource is mapped with the packet's SUs and not duplicated on re-delivery.
 func TestRequestProjectCreate_AttachesRegisteredResources(t *testing.T) {
 	database := setupTestDB(t)
 
@@ -646,9 +646,9 @@ func TestRequestProjectCreate_AttachesRegisteredResources(t *testing.T) {
 	if mapping.ComputeClusterResourceID != resource.ID {
 		t.Errorf("mapping.resource_id: got %q, want %q", mapping.ComputeClusterResourceID, resource.ID)
 	}
-	// The packet carries no native amounts; the SU budget is the limit.
-	if mapping.SUAmount != 0 {
-		t.Errorf("mapping cap: got %d, want 0", mapping.SUAmount)
+	// The mapping caps the resource at the packet's SUs.
+	if mapping.SUAmount != 1000 {
+		t.Errorf("mapping cap: got %d, want 1000", mapping.SUAmount)
 	}
 	if got := countAuditActions(t, database, pkt.ID, model.AuditAttachResource); got != 1 {
 		t.Errorf("audit ATTACH_RESOURCE: got %d, want 1", got)
@@ -671,13 +671,12 @@ func TestRequestProjectCreate_AttachesRegisteredResources(t *testing.T) {
 	}
 }
 
-// Make sure an alias with two catalog resources attaches the allocation to both.
-func TestRequestProjectCreate_AttachesEveryAliasedResource(t *testing.T) {
+// Make sure an alias with two catalog resources attaches neither, so the allocation's members share its pool.
+func TestRequestProjectCreate_AttachesNoAliasedResource(t *testing.T) {
 	database := setupTestDB(t)
 	svc := newTestCoreService(database)
-	h := NewRequestProjectCreateHandler(svc, testClusterID, &fakeAmieClient{}, newTestAuditService(database), map[string][]string{
-		"compute.access-ci.org": {"gpu-b200", "gpu-rtxpro"},
-	})
+	aliases := map[string][]string{"compute.access-ci.org": {"gpu-b200", "gpu-rtxpro"}}
+	h := NewRequestProjectCreateHandler(svc, testClusterID, &fakeAmieClient{}, newTestAuditService(database), aliases)
 	for _, name := range []string{"gpu-b200", "gpu-rtxpro"} {
 		if _, err := svc.CreateComputeClusterResource(context.Background(), &models.ComputeClusterResource{
 			Name: name, ResourceType: "slurm", ComputeClusterID: testClusterID,
@@ -700,8 +699,127 @@ func TestRequestProjectCreate_AttachesEveryAliasedResource(t *testing.T) {
 		 JOIN compute_cluster_resources r ON r.id = m.compute_cluster_resource_id ORDER BY r.name`); err != nil {
 		t.Fatalf("read mappings: %v", err)
 	}
-	if strings.Join(attached, ",") != "gpu-b200,gpu-rtxpro" {
-		t.Errorf("attached resources: got %v, want gpu-b200 and gpu-rtxpro", attached)
+	if len(attached) != 0 {
+		t.Errorf("attached resources: got %v, want none", attached)
+	}
+
+	var projectID string
+	if err := database.Get(&projectID, "SELECT id FROM projects LIMIT 1"); err != nil {
+		t.Fatalf("read project id: %v", err)
+	}
+	member := baseRACBody()
+	member["ProjectID"] = projectID
+	memberPkt := insertPacket(t, database, "request_account_create", member)
+	accounts := NewRequestAccountCreateHandler(svc, testClusterID, &fakeAmieClient{}, newTestAuditService(database), aliases)
+	if err := runHandlerInTx(t, database, func(ctx context.Context, tx *sql.Tx) error {
+		return accounts.Handle(ctx, tx, map[string]any{"type": memberPkt.Type, "body": member}, memberPkt, "")
+	}); err != nil {
+		t.Fatalf("request_account_create: %v", err)
+	}
+	if got := countRows(t, database, "compute_allocation_membership_resource_quotas"); got != 0 {
+		t.Errorf("quotas: got %d, want none, so the member draws on the pool", got)
+	}
+}
+
+// Make sure each packet resource's mapping holds its packets' SUs, moved by their allocation types, the allocation
+// their sum, and the PI and each member join only the resources they were added on.
+func TestRequestProjectCreate_MapsEachResourceItsSUs(t *testing.T) {
+	database := setupTestDB(t)
+	svc := newTestCoreService(database)
+	audit := newTestAuditService(database)
+	h := NewRequestProjectCreateHandler(svc, testClusterID, &fakeAmieClient{}, audit, nil)
+	for _, name := range []string{"cpu.access-ci.org", "gpu.access-ci.org"} {
+		if _, err := svc.CreateComputeClusterResource(context.Background(), &models.ComputeClusterResource{
+			Name: name, ResourceType: "slurm", ComputeClusterID: testClusterID,
+		}); err != nil {
+			t.Fatalf("seed catalog resource %s: %v", name, err)
+		}
+	}
+
+	for _, step := range []struct {
+		resource, allocationType, sus string
+		total                         float64
+		mappings                      string
+		uncapped                      bool // The resource's mapping predates per-resource SUs, so it has none.
+	}{
+		{"cpu.access-ci.org", "new", "1000", 1000, "cpu.access-ci.org=1000", false},
+		{"gpu.access-ci.org", "new", "500", 1500, "cpu.access-ci.org=1000,gpu.access-ci.org=500", false},
+		{"cpu.access-ci.org", "supplement", "200", 1700, "cpu.access-ci.org=1200,gpu.access-ci.org=500", false},
+		{"gpu.access-ci.org", "transfer", "-100", 1600, "cpu.access-ci.org=1200,gpu.access-ci.org=400", false},
+		{"cpu.access-ci.org", "transfer", "-1200", 400, "cpu.access-ci.org=0,gpu.access-ci.org=400", false},
+		{"gpu.access-ci.org", "supplement", "50", 450, "cpu.access-ci.org=0,gpu.access-ci.org=uncapped", true},
+		{"cpu.access-ci.org", "extension", "0", 450, "cpu.access-ci.org=0,gpu.access-ci.org=uncapped", false},
+	} {
+		if step.uncapped {
+			if _, err := database.Exec(`UPDATE compute_allocation_resource_mappings SET su_amount = NULL WHERE compute_cluster_resource_id =
+				(SELECT id FROM compute_cluster_resources WHERE name = $1)`, step.resource); err != nil {
+				t.Fatalf("uncap %s: %v", step.resource, err)
+			}
+		}
+		body := baseRPCBody()
+		body["ResourceList"], body["AllocationType"], body["ServiceUnitsAllocated"] = []any{step.resource}, step.allocationType, step.sus
+		pkt := insertPacket(t, database, "request_project_create", body)
+		if err := runHandlerInTx(t, database, func(ctx context.Context, tx *sql.Tx) error {
+			return h.Handle(ctx, tx, map[string]any{"type": pkt.Type, "body": body}, pkt, "")
+		}); err != nil {
+			t.Fatalf("%s %s: %v", step.allocationType, step.resource, err)
+		}
+		var total float64
+		var mappings []string
+		if err := database.Get(&total, "SELECT su_amount FROM compute_allocations"); err != nil {
+			t.Fatalf("read allocation: %v", err)
+		}
+		if err := database.Select(&mappings, `SELECT r.name || '=' || COALESCE(m.su_amount::text, 'uncapped') FROM compute_allocation_resource_mappings m
+			JOIN compute_cluster_resources r ON r.id = m.compute_cluster_resource_id ORDER BY r.name`); err != nil {
+			t.Fatalf("read mappings: %v", err)
+		}
+		if total != step.total || strings.Join(mappings, ",") != step.mappings {
+			t.Errorf("after %s %s %s: got %g SUs with %v, want %g with %q",
+				step.allocationType, step.resource, step.sus, total, mappings, step.total, step.mappings)
+		}
+	}
+
+	var projectID string
+	if err := database.Get(&projectID, "SELECT id FROM projects LIMIT 1"); err != nil {
+		t.Fatalf("read project id: %v", err)
+	}
+	member := baseRACBody()
+	member["ProjectID"], member["ResourceList"] = projectID, []any{"gpu.access-ci.org"}
+	memberPkt := insertPacket(t, database, "request_account_create", member)
+	accounts := NewRequestAccountCreateHandler(svc, testClusterID, &fakeAmieClient{}, audit, nil)
+	if err := runHandlerInTx(t, database, func(ctx context.Context, tx *sql.Tx) error {
+		return accounts.Handle(ctx, tx, map[string]any{"type": memberPkt.Type, "body": member}, memberPkt, "")
+	}); err != nil {
+		t.Fatalf("request_account_create: %v", err)
+	}
+	var quotas []string
+	if err := database.Select(&quotas, `SELECT u.email || ':' || r.name || '=' || COALESCE(q.su_amount::text, 'uncapped') FROM compute_allocation_membership_resource_quotas q
+		JOIN compute_cluster_resources r ON r.id = q.compute_cluster_resource_id
+		JOIN compute_allocation_memberships m ON m.id = q.compute_allocation_membership_id
+		JOIN users u ON u.id = m.user_id ORDER BY 1`); err != nil {
+		t.Fatalf("read quotas: %v", err)
+	}
+	want := "pat.first@baseline.example.edu:cpu.access-ci.org=uncapped,pat.first@baseline.example.edu:gpu.access-ci.org=uncapped," +
+		"sam.userman@user.example.edu:gpu.access-ci.org=uncapped"
+	if got := strings.Join(quotas, ","); got != want {
+		t.Errorf("quotas: got %q, want %q", got, want)
+	}
+
+	// A renewal carries the member onto the new allocation with the resources they were put on.
+	renewal := baseRPCBody()
+	renewal["ResourceList"], renewal["AllocationType"], renewal["ServiceUnitsAllocated"] = []any{"cpu.access-ci.org"}, "renewal", "300"
+	renewal["StartDate"], renewal["EndDate"] = "2027-01-01", "2028-01-01"
+	renewalPkt := insertPacket(t, database, "request_project_create", renewal)
+	if err := runHandlerInTx(t, database, func(ctx context.Context, tx *sql.Tx) error {
+		return h.Handle(ctx, tx, map[string]any{"type": renewalPkt.Type, "body": renewal}, renewalPkt, "")
+	}); err != nil {
+		t.Fatalf("renewal: %v", err)
+	}
+	var carried int
+	if err := database.Get(&carried, `SELECT count(*) FROM compute_allocation_membership_resource_quotas q
+		JOIN compute_allocation_memberships m ON m.id = q.compute_allocation_membership_id
+		JOIN users u ON u.id = m.user_id WHERE u.email = 'sam.userman@user.example.edu'`); err != nil || carried != 2 {
+		t.Errorf("member quotas after renewal: got %d (%v), want 2, one per allocation", carried, err)
 	}
 }
 

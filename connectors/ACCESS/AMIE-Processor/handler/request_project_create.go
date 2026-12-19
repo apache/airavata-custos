@@ -23,6 +23,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math"
 	"slices"
 	"strings"
 
@@ -118,21 +119,31 @@ func (h *RequestProjectCreateHandler) Handle(ctx context.Context, tx *sql.Tx, pa
 		return fmt.Errorf("request_project_create: audit CREATE_PROJECT: %w", err)
 	}
 
-	allocation, err := h.ensureAllocation(ctx, tx, body, project.ID, pi.ID)
+	resource, err := packetResource(ctx, h.svc, h.clusterID, h.resourceAliases, body)
+	if err != nil {
+		return fmt.Errorf("request_project_create: lookup packet resource: %w", err)
+	}
+	allocation, mapping, err := h.ensureAllocation(ctx, tx, body, project.ID, pi.ID, resource)
 	if err != nil {
 		return fmt.Errorf("request_project_create: ensure allocation: %w", err)
+	}
+	if mapping == nil {
+		resource = nil // An extension leaves the packet resource's mapping and quotas as they are.
 	}
 	if err := h.auditSvc.Log(ctx, tx, packet.ID, eventID, model.AuditCreateAllocation, "compute_allocation", allocation.ID, ""); err != nil {
 		return fmt.Errorf("request_project_create: audit CREATE_ALLOCATION: %w", err)
 	}
 
-	if err := h.ensureResourceMappings(ctx, tx, body, allocation, packet, eventID); err != nil {
+	if err := h.ensureResourceMappings(ctx, tx, allocation, packet, eventID, resource, mapping); err != nil {
 		return fmt.Errorf("request_project_create: ensure resource mappings: %w", err)
 	}
 
 	piMembership, created, err := h.ensurePIMembership(ctx, tx, allocation, pi.ID)
 	if err != nil {
 		return fmt.Errorf("request_project_create: ensure PI membership: %w", err)
+	}
+	if err := ensureResourceQuota(ctx, tx, h.svc, piMembership, resource); err != nil {
+		return fmt.Errorf("request_project_create: ensure PI resource quota: %w", err)
 	}
 	if err := h.svc.EnsureProjectMembership(ctx, project.ID, pi.ID, "PI"); err != nil {
 		return fmt.Errorf("request_project_create: ensure PI project membership: %w", err)
@@ -203,35 +214,36 @@ func (h *RequestProjectCreateHandler) ensureProject(ctx context.Context, tx *sql
 }
 
 // ensureAllocation creates the grant's first allocation and a new one for each renewal. Any other packet changes the current allocation.
-func (h *RequestProjectCreateHandler) ensureAllocation(ctx context.Context, tx *sql.Tx, body map[string]any, projectID, piID string) (*models.ComputeAllocation, error) {
+// It returns the packet resource's mapping with its new SUs, unsaved, or nil to leave it as it is.
+func (h *RequestProjectCreateHandler) ensureAllocation(ctx context.Context, tx *sql.Tx, body map[string]any, projectID, piID string, resource *models.ComputeClusterResource) (*models.ComputeAllocation, *models.ComputeAllocationResourceMapping, error) {
 	su, err := getNumber(body, "ServiceUnitsAllocated")
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	existing, err := h.svc.ListComputeAllocationsByProject(ctx, projectID)
 	if err != nil {
-		return nil, fmt.Errorf("list allocations: %w", err)
+		return nil, nil, fmt.Errorf("list allocations: %w", err)
 	}
 	renewal := strings.EqualFold(strings.TrimSpace(getString(body, "AllocationType")), "renewal")
 	if len(existing) > 0 && !renewal {
-		return h.changeAllocation(ctx, tx, body, currentAllocation(existing), su)
+		return h.changeAllocation(ctx, tx, body, currentAllocation(existing), su, resource)
 	}
 
 	// From here the packet is the project's first, or a renewal.
 	start, err := getDate(body, "StartDate")
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	end, err := getDate(body, "EndDate")
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	// A renewal comes as one packet per resource. The first creates the allocation, the rest adds to it.
 	if i := slices.IndexFunc(existing, func(a models.ComputeAllocation) bool { return a.StartTime.Equal(start) }); i >= 0 {
-		return h.changeAllocation(ctx, tx, body, &existing[i], su)
+		return h.changeAllocation(ctx, tx, body, &existing[i], su, resource)
 	}
 	if su < 0 {
-		return nil, fmt.Errorf("%w: negative service units for a new allocation", model.ErrInvalidPacket)
+		return nil, nil, fmt.Errorf("%w: negative service units for a new allocation", model.ErrInvalidPacket)
 	}
 
 	allocation, err := h.svc.CreateComputeAllocationTx(ctx, tx, &models.ComputeAllocation{
@@ -241,12 +253,13 @@ func (h *RequestProjectCreateHandler) ensureAllocation(ctx context.Context, tx *
 		StartTime:        start,
 		EndTime:          end,
 	})
+	mapping := &models.ComputeAllocationResourceMapping{SUAmount: new(int64(math.Round(su)))}
 	if err != nil || len(existing) == 0 {
-		return allocation, err
+		return allocation, mapping, err
 	}
 	// For a renewal, the existing members of the project are added here, including the inactive ones.
 	// A `reactivate` packet only flips existing memberships, so a member left out would never get the renewal.
-	return allocation, h.carryMembers(ctx, tx, currentAllocation(existing).ID, allocation, piID)
+	return allocation, mapping, h.carryMembers(ctx, tx, currentAllocation(existing).ID, allocation, piID)
 }
 
 // carryMembers gives a `renewal` the members of the previous allocation, with their status.
@@ -261,57 +274,73 @@ func (h *RequestProjectCreateHandler) carryMembers(ctx context.Context, tx *sql.
 		if m.UserID == piID {
 			continue
 		}
-		if _, err := h.svc.CreateComputeAllocationMembershipTx(ctx, tx, &models.ComputeAllocationMembership{
+		carried, err := h.svc.CreateComputeAllocationMembershipTx(ctx, tx, &models.ComputeAllocationMembership{
 			ComputeAllocationID: renewal.ID,
 			UserID:              m.UserID,
 			StartTime:           renewal.StartTime,
 			EndTime:             renewal.EndTime,
 			MembershipStatus:    m.MembershipStatus,
-		}); err != nil {
+		})
+		if err != nil {
 			return fmt.Errorf("carry member %s: %w", m.UserID, err)
 		}
-	}
-	return nil
-}
-
-// ensureResourceMappings grants the allocation each packet resource found in
-// the cluster's catalog. AMIE expresses the grant only in service units,
-// already stored on the allocation, so mappings carry no native caps;
-// unregistered names are skipped rather than failing the packet.
-func (h *RequestProjectCreateHandler) ensureResourceMappings(ctx context.Context, tx *sql.Tx, body map[string]any, allocation *models.ComputeAllocation, packet *model.Packet, eventID string) error {
-	for _, packetName := range getStringList(body, "ResourceList") {
-		// One packet resource can stand for several catalog resources, such as two GPU partitions with their own rates.
-		names, ok := h.resourceAliases[packetName]
-		if !ok {
-			names = []string{packetName}
+		// The member keeps the resources they were put on, uncapped for the new period.
+		quotas, err := h.svc.ListQuotasForComputeAllocationMembership(ctx, m.ID)
+		if err != nil {
+			return fmt.Errorf("list quotas of member %s: %w", m.UserID, err)
 		}
-		for _, name := range names {
-			if err := h.attachResource(ctx, tx, allocation, packet, eventID, name); err != nil {
-				return err
+		for _, q := range quotas {
+			if err := ensureResourceQuota(ctx, tx, h.svc, carried, &models.ComputeClusterResource{ID: q.ComputeClusterResourceID}); err != nil {
+				return fmt.Errorf("carry quota of member %s: %w", m.UserID, err)
 			}
 		}
 	}
 	return nil
 }
 
-func (h *RequestProjectCreateHandler) attachResource(ctx context.Context, tx *sql.Tx, allocation *models.ComputeAllocation, packet *model.Packet, eventID, name string) error {
-	resource, err := h.svc.GetComputeClusterResourceByNameAndCluster(ctx, name, h.clusterID)
+// ensureResourceMappings saves the packet resource's mapping. An alias of several resources or an unknown name gets none:
+// the packet then grants the whole cluster, split only inside Custos.
+func (h *RequestProjectCreateHandler) ensureResourceMappings(ctx context.Context, tx *sql.Tx, allocation *models.ComputeAllocation, packet *model.Packet, eventID string, resource *models.ComputeClusterResource, mapping *models.ComputeAllocationResourceMapping) error {
+	if resource == nil {
+		return nil
+	}
+	if mapping.ID != "" {
+		_, err := h.svc.UpdateAllocationResourceMappingTx(ctx, tx, allocation.ID, resource.ID, mapping.SUAmount)
+		return err
+	}
+	return h.attachResource(ctx, tx, allocation, packet, eventID, resource, mapping.SUAmount)
+}
+
+// packetResource returns the one catalog resource a packet's SUs belong to, or nil when they cover several, as with an
+// alias of several, or none.
+func packetResource(ctx context.Context, svc *service.Service, clusterID string, resourceAliases map[string][]string, body map[string]any) (*models.ComputeClusterResource, error) {
+	packetNames := getStringList(body, "ResourceList")
+	if len(packetNames) != 1 {
+		return nil, nil
+	}
+	// One packet resource can stand for several catalog resources, such as two GPU partitions with their own rates.
+	names, ok := resourceAliases[packetNames[0]]
+	if !ok {
+		names = packetNames
+	}
+	if len(names) != 1 {
+		return nil, nil
+	}
+	resource, err := svc.GetComputeClusterResourceByNameAndCluster(ctx, names[0], clusterID)
 	if errors.Is(err, service.ErrNotFound) {
 		slog.WarnContext(ctx, "amie: packet resource not in the cluster catalog, mapping skipped",
-			"resource", name, "allocation_id", allocation.ID)
-		return nil
+			"resource", names[0])
+		return nil, nil
 	}
+	return resource, err
+}
+
+func (h *RequestProjectCreateHandler) attachResource(ctx context.Context, tx *sql.Tx, allocation *models.ComputeAllocation, packet *model.Packet, eventID string, resource *models.ComputeClusterResource, sus *int64) error {
+	mapping, err := h.svc.AttachResourceToAllocationTx(ctx, tx, allocation.ID, resource.ID, sus)
 	if err != nil {
-		return fmt.Errorf("lookup resource %q: %w", name, err)
+		return fmt.Errorf("attach resource %q: %w", resource.Name, err)
 	}
-	mapping, err := h.svc.AttachResourceToAllocationTx(ctx, tx, allocation.ID, resource.ID, nil)
-	if errors.Is(err, service.ErrAlreadyExists) {
-		return nil
-	}
-	if err != nil {
-		return fmt.Errorf("attach resource %q: %w", name, err)
-	}
-	if err := h.auditSvc.Log(ctx, tx, packet.ID, eventID, model.AuditAttachResource, "compute_allocation_resource_mapping", mapping.ID, name); err != nil {
+	if err := h.auditSvc.Log(ctx, tx, packet.ID, eventID, model.AuditAttachResource, "compute_allocation_resource_mapping", mapping.ID, resource.Name); err != nil {
 		return fmt.Errorf("audit ATTACH_RESOURCE: %w", err)
 	}
 	return nil
@@ -345,9 +374,21 @@ func (h *RequestProjectCreateHandler) ensurePIMembership(ctx context.Context, tx
 	return created, true, nil
 }
 
-// changeAllocation applies a repeat packet by its AllocationType and keeps a
+// changeAllocation applies a repeat packet by its AllocationType, to the packet resource's SUs too, and keeps a
 // diff row as history. See "Allocation types" in ../README.md.
-func (h *RequestProjectCreateHandler) changeAllocation(ctx context.Context, tx *sql.Tx, body map[string]any, alloc *models.ComputeAllocation, su float64) (*models.ComputeAllocation, error) {
+func (h *RequestProjectCreateHandler) changeAllocation(ctx context.Context, tx *sql.Tx, body map[string]any, alloc *models.ComputeAllocation, su float64, resource *models.ComputeClusterResource) (*models.ComputeAllocation, *models.ComputeAllocationResourceMapping, error) {
+	mapping := &models.ComputeAllocationResourceMapping{}
+	if resource != nil {
+		mappings, err := h.svc.ListResourceMappingsForAllocation(ctx, alloc.ID)
+		if err != nil {
+			return nil, nil, fmt.Errorf("list resource mappings: %w", err)
+		}
+		for _, m := range mappings {
+			if m.ComputeClusterResourceID == resource.ID {
+				mapping = &m
+			}
+		}
+	}
 	diffType := strings.ToUpper(strings.TrimSpace(getString(body, "AllocationType")))
 	if diffType == "" {
 		diffType = "GRANT"
@@ -355,16 +396,24 @@ func (h *RequestProjectCreateHandler) changeAllocation(ctx context.Context, tx *
 	if diffType == "EXTENSION" {
 		end, err := getDate(body, "EndDate")
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		alloc.EndTime = end
+		resource = nil
 	} else {
 		// Every other type adds the amount. It is signed, so a negative transfer deducts.
 		alloc.SUAmount += su
+		// An uncapped mapping, from before resources were split, stays uncapped: its share is unknown.
+		switch {
+		case mapping.SUAmount != nil:
+			mapping.SUAmount = new(max(0, int64(math.Round(float64(*mapping.SUAmount)+su))))
+		case mapping.ID == "":
+			mapping.SUAmount = new(max(0, int64(math.Round(su))))
+		}
 	}
 	alloc.Status = models.ComputeAllocationActive
 	if err := h.svc.UpdateComputeAllocationTx(ctx, tx, alloc); err != nil {
-		return nil, fmt.Errorf("change allocation: %w", err)
+		return nil, nil, fmt.Errorf("change allocation: %w", err)
 	}
 	if _, err := h.svc.CreateComputeAllocationDiffTx(ctx, tx, &models.ComputeAllocationDiff{
 		ComputeAllocationID: alloc.ID,
@@ -373,7 +422,10 @@ func (h *RequestProjectCreateHandler) changeAllocation(ctx context.Context, tx *
 		Status:              models.ComputeAllocationActive,
 		Description:         fmt.Sprintf("AMIE %s of %g SUs", diffType, su),
 	}); err != nil {
-		return nil, fmt.Errorf("record allocation diff: %w", err)
+		return nil, nil, fmt.Errorf("record allocation diff: %w", err)
 	}
-	return alloc, nil
+	if resource == nil {
+		return alloc, nil, nil
+	}
+	return alloc, mapping, nil
 }
