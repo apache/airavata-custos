@@ -126,7 +126,7 @@ ALLOC_ID=$(curl -s -X POST $BASE/compute-allocations -H "$AUTH" -H "$JSON" \
         \"project_id\":\"$PROJ_ID\",
         \"name\":\"Q2 2026 Climate Run\",
         \"compute_cluster_id\":\"$CLUSTER_ID\",
-        \"initial_su_amount\":100000,
+        \"su_amount\":100000,
         \"start_time\":\"2026-04-01T00:00:00Z\",
         \"end_time\":\"2026-06-30T23:59:59Z\"
       }" | jq -r .id)

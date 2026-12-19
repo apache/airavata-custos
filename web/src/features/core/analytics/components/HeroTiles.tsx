@@ -41,7 +41,7 @@ type HeroTilesProps = {
 // with the viewer's own share, and when the allocation ends. left + used sum to
 // the award, so "your share" is a subline, not the headline.
 export function HeroTiles({ allocation, callerUsed, now }: HeroTilesProps) {
-  const total = allocation.initial_su_amount;
+  const total = allocation.su_amount;
   const used = allocation.used_su_amount;
   const left = Math.max(0, total - used);
   const pctLeft = pctRemaining(total, used);

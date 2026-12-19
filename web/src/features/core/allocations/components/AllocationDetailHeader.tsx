@@ -70,7 +70,7 @@ export function AllocationDetailHeader({ allocation, memberCount }: AllocationDe
           <MetaItem
             icon={Gauge}
             label="Initial SUs"
-            value={formatNumber(allocation.initial_su_amount)}
+            value={formatNumber(allocation.su_amount)}
           />
           <MetaItem icon={UserSquare} label="Members" value={memberCount} />
         </MetaRow>
