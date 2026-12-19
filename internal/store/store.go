@@ -632,8 +632,8 @@ type ComputeAllocationUsageStore interface {
 	// SumSUForUserInAllocation is SumSUForAllocation for one user.
 	SumSUForUserInAllocation(ctx context.Context, allocationID, userID string) (float64, error)
 	// SumRawForSiblings returns the raw amount used under the project's other allocations on the allocation's cluster,
-	// by one user or, with an empty userID, by all.
-	SumRawForSiblings(ctx context.Context, allocationID, userID string) (float64, error)
+	// on one resource and by one user; an empty ID covers all.
+	SumRawForSiblings(ctx context.Context, allocationID, resourceID, userID string) (float64, error)
 	// LatestCalculatedTimeForCluster returns the latest calculated_time of usage
 	// recorded against the cluster's allocations, or nil when there is none.
 	LatestCalculatedTimeForCluster(ctx context.Context, clusterID string) (*time.Time, error)

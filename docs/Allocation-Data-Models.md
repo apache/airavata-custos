@@ -117,7 +117,7 @@ Aggregating all `ComputeAllocationUsage` records for a given allocation yields t
 **ComputeAllocationMembership** controls which users can submit jobs against an allocation. Each membership has its own validity window and status, independent of the parent allocation.
 
 A member draws on the allocation's full resource grant by default. A **ComputeAllocationMembershipResourceQuota**
-caps one member on one resource: `SUAmount` replaces the mapping's amount.
+limits a member to the resources they have quotas on, each capped at its `SUAmount`; null leaves it uncapped.
 
 ## Recording changes
 

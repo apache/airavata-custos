@@ -181,7 +181,7 @@ func (a *AssociationSubscriber) handleComputeAllocationResourceMappingDeleted(ct
 	return a.setAccountLimits(ctx, mapping, "slurm.compute_allocation_resource_mapping_delete", "Deletion")
 }
 
-// setAccountLimits sets the mapped resource's limits on the allocation's account, or drops them on a deletion.
+// setAccountLimits sets the mapped resource's child account and its SU cap, or revokes the account's members once it is unmapped.
 func (a *AssociationSubscriber) setAccountLimits(ctx context.Context, mapping models.ComputeAllocationResourceMapping, spanName, event string) error {
 	ctx = audit.WithSource(ctx, "slurm")
 	ctx, span := tracing.Start(ctx, spanName)
@@ -217,6 +217,15 @@ func (a *AssociationSubscriber) setAccountLimits(ctx context.Context, mapping mo
 		return nil
 	}
 
+	resource, err := a.coreService.GetComputeClusterResource(ctx, mapping.ComputeClusterResourceID)
+	if err != nil {
+		slog.ErrorContext(ctx, "Failed to get compute cluster resource for resource mapping", "error", err)
+		span.RecordError(err)
+		span.SetStatus(codes.Error, err.Error())
+		a.recordAuditEvent(ctx, "ComputeAllocationResourceMapping"+event+"Failed", "compute_allocation_resource_mapping", mapping.ID, "Failed to get compute cluster resource. Error: "+err.Error())
+		return err
+	}
+
 	mappings, err := a.coreService.ListResourceMappingsForAllocation(ctx, allocation.ID)
 	if err != nil {
 		slog.ErrorContext(ctx, "Failed to list resource mappings for resource mapping creation", "error", err)
@@ -226,13 +235,15 @@ func (a *AssociationSubscriber) setAccountLimits(ctx context.Context, mapping mo
 		return err
 	}
 
-	// A deletion fails when the account's SU cap is not what the mappings set.
-	var was *int64
-	if event == "Deletion" {
-		mappings = slices.DeleteFunc(mappings, func(m models.ComputeAllocationResourceMapping) bool { return m.ID == mapping.ID })
-		was = new(mappedSUs(mappings) + mapping.SUAmount)
+	// A retried event is older than the mapping, which may have changed, gone or come back since.
+	if i := slices.IndexFunc(mappings, func(m models.ComputeAllocationResourceMapping) bool {
+		return m.ComputeClusterResourceID == resource.ID
+	}); i >= 0 {
+		err = a.setResourceCap(ctx, cluster.Name, *allocation, *resource, mappings[i].SUAmount)
+	} else {
+		err = a.slurmClient.DeleteAssociation(client.AssocFilter{Cluster: cluster.Name, Account: client.ChildAccount(allocation.Name, resource.Name)})
 	}
-	if err := a.setSUCap(ctx, cluster.Name, *allocation, mappedSUs(mappings), was); err != nil {
+	if err != nil {
 		slog.ErrorContext(ctx, "Failed to set account limits for resource mapping", "error", err)
 		span.RecordError(err)
 		span.SetStatus(codes.Error, err.Error())
@@ -243,21 +254,21 @@ func (a *AssociationSubscriber) setAccountLimits(ctx context.Context, mapping mo
 	return nil
 }
 
-// mappedSUs adds up an allocation's mappings: its account covers every partition, so they share one cap.
-func mappedSUs(mappings []models.ComputeAllocationResourceMapping) (sus int64) {
-	for _, m := range mappings {
-		sus += m.SUAmount
+// setResourceCap caps the resource's child account, creating it if missing, at the SUs mapped to it.
+func (a *AssociationSubscriber) setResourceCap(ctx context.Context, clusterName string, allocation models.ComputeAllocation, resource models.ComputeClusterResource, sus *int64) error {
+	account := client.ChildAccount(allocation.Name, resource.Name)
+	if err := a.createChildAccount(clusterName, account, slurmAccount(allocation.Name)); err != nil {
+		return err
 	}
-	return sus
+	return a.setSUCap(ctx, clusterName, allocation.ID, account, resource.ID, sus)
 }
 
-// setSUCap caps the allocation's account at sus. With was set, it fails when the account's present cap is for another amount.
-func (a *AssociationSubscriber) setSUCap(ctx context.Context, clusterName string, allocation models.ComputeAllocation, sus int64, was *int64) error {
-	usedBefore, err := a.usedBefore(ctx, allocation.ID, "")
+// setSUCap caps the account at the SUs; resourceID is empty for the allocation's own account.
+func (a *AssociationSubscriber) setSUCap(ctx context.Context, clusterName, allocationID, account, resourceID string, sus *int64) error {
+	usedBefore, err := a.usedBefore(ctx, allocationID, resourceID, "")
 	if err != nil {
 		return err
 	}
-	account := slurmAccount(allocation.Name)
 	current, err := a.slurmClient.ListAssociations(client.AssocFilter{Cluster: clusterName, Account: account})
 	if err != nil {
 		return fmt.Errorf("list account associations: %w", err)
@@ -272,12 +283,15 @@ func (a *AssociationSubscriber) setSUCap(ctx context.Context, clusterName string
 		for _, t := range x.Limits.GrpTRESMins {
 			if t.Type != "billing" {
 				limits.GrpTRESMins = append(limits.GrpTRESMins, t)
-			} else if was != nil && (*was == 0 || t.Count < float64(*was*60) || t.Count > float64(*was*60+usedBefore)) { // Earlier usage may have been recorded since.
-				return fmt.Errorf("%w: account SU cap is not %d", errConflict, *was)
 			}
 		}
 	}
 	return a.slurmClient.UpsertAssociation(client.Association{Account: account, Cluster: clusterName, Limits: limits})
+}
+
+// createChildAccount nests a resource's account under its allocation's account.
+func (a *AssociationSubscriber) createChildAccount(clusterName, account, parent string) error {
+	return a.slurmClient.CreateAccount(client.Account{Name: account, Description: account, Parent: parent}, clusterName)
 }
 
 func (a *AssociationSubscriber) handleComputeClusterUserDeleted(ctx context.Context, csu models.ComputeClusterUser) error {

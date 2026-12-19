@@ -22,6 +22,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math"
 	"slices"
 
 	"github.com/apache/airavata-custos/connectors/SLURM/Rest-Client/pkg/client"
@@ -56,13 +57,18 @@ func (a *AssociationSubscriber) removeAssociationsForMembership(ctx context.Cont
 		return fmt.Errorf("get compute cluster user: %w", err)
 	}
 
-	filter := client.AssocFilter{
-		Cluster: cluster.Name,
-		Account: slurmAccount(allocation.Name),
-		User:    csu.LocalUsername,
+	resources, err := a.coreService.ListResourcesForAllocation(ctx, allocation.ID)
+	if err != nil {
+		return fmt.Errorf("list resources for allocation: %w", err)
 	}
-	if err := a.slurmClient.DeleteAssociation(filter); err != nil {
-		return fmt.Errorf("delete associations for %s on %s: %w", csu.LocalUsername, allocation.Name, err)
+	accounts := []string{slurmAccount(allocation.Name)}
+	for _, r := range resources {
+		accounts = append(accounts, client.ChildAccount(allocation.Name, r.Name))
+	}
+	for _, account := range accounts {
+		if err := a.slurmClient.DeleteAssociation(client.AssocFilter{Cluster: cluster.Name, Account: account, User: csu.LocalUsername}); err != nil {
+			return fmt.Errorf("delete associations for %s on %s: %w", csu.LocalUsername, account, err)
+		}
 	}
 	slog.InfoContext(ctx, "Removed associations for membership",
 		"user", csu.LocalUsername, "account", allocation.Name, "cluster", cluster.Name)
@@ -88,12 +94,21 @@ func (a *AssociationSubscriber) removeAssociationsForAllocation(ctx context.Cont
 	if active, err := a.activeSibling(ctx, allocation); err != nil || active {
 		return err
 	}
-	filter := client.AssocFilter{
-		Cluster: cluster.Name,
-		Account: slurmAccount(allocation.Name),
+	// A deleted allocation's mappings are gone, so its child accounts come from SLURM.
+	assocs, err := a.slurmClient.ListAssociations(client.AssocFilter{Cluster: cluster.Name})
+	if err != nil {
+		return fmt.Errorf("list associations: %w", err)
 	}
-	if err := a.slurmClient.DeleteAssociation(filter); err != nil {
-		return fmt.Errorf("delete associations for allocation %s: %w", allocation.Name, err)
+	accounts := []string{slurmAccount(allocation.Name)}
+	for _, x := range assocs {
+		if x.User == "" && x.ParentAccount == accounts[0] {
+			accounts = append(accounts, x.Account)
+		}
+	}
+	for _, account := range accounts {
+		if err := a.slurmClient.DeleteAssociation(client.AssocFilter{Cluster: cluster.Name, Account: account}); err != nil {
+			return fmt.Errorf("delete associations for allocation account %s: %w", account, err)
+		}
 	}
 	slog.InfoContext(ctx, "Removed associations for allocation",
 		"account", allocation.Name, "cluster", cluster.Name)
@@ -112,19 +127,28 @@ func (a *AssociationSubscriber) activeSibling(ctx context.Context, allocation mo
 	}), nil
 }
 
-// takeOverSUCap caps the account at the allocation's mapped SUs, as it may still carry the project's previous
-// allocation's cap. Without another allocation or mapped SUs, any cap on the account was set outside Custos.
-func (a *AssociationSubscriber) takeOverSUCap(ctx context.Context, clusterName string, allocation models.ComputeAllocation, hasSiblings bool) error {
+// takeOverSUCaps writes the caps of the allocation that holds the account and its child accounts, which may still carry
+// those of the project's previous allocation.
+func (a *AssociationSubscriber) takeOverSUCaps(ctx context.Context, clusterName string, allocation models.ComputeAllocation) error {
+	var sus *int64 // An allocation with no SUs is uncapped.
+	if rounded := int64(math.Round(allocation.SUAmount)); rounded > 0 {
+		sus = &rounded
+	}
+	if err := a.setSUCap(ctx, clusterName, allocation.ID, slurmAccount(allocation.Name), "", sus); err != nil {
+		return fmt.Errorf("set account SU cap: %w", err)
+	}
 	mappings, err := a.coreService.ListResourceMappingsForAllocation(ctx, allocation.ID)
 	if err != nil {
 		return fmt.Errorf("list resource mappings: %w", err)
 	}
-	sus := mappedSUs(mappings)
-	if !hasSiblings && sus == 0 {
-		return nil
-	}
-	if err := a.setSUCap(ctx, clusterName, allocation, sus, nil); err != nil {
-		return fmt.Errorf("set account SU cap: %w", err)
+	for _, m := range mappings {
+		resource, err := a.coreService.GetComputeClusterResource(ctx, m.ComputeClusterResourceID)
+		if err != nil {
+			return fmt.Errorf("get compute cluster resource: %w", err)
+		}
+		if err := a.setResourceCap(ctx, clusterName, allocation, *resource, m.SUAmount); err != nil {
+			return fmt.Errorf("set %s account SU cap: %w", resource.Name, err)
+		}
 	}
 	return nil
 }
@@ -169,14 +193,10 @@ func (a *AssociationSubscriber) restoreAssociationsForAllocation(ctx context.Con
 		return fmt.Errorf("get compute cluster: %w", err)
 	}
 	// First, as a conflict or failed member below leaves the account in use.
-	siblings, err := a.coreService.ListComputeAllocationsByProject(ctx, allocation.ProjectID)
-	if err != nil {
-		return fmt.Errorf("list project allocations: %w", err)
-	}
-	if err := a.takeOverSUCap(ctx, cluster.Name, allocation, len(siblings) > 1); err != nil {
+	if err := a.takeOverSUCaps(ctx, cluster.Name, allocation); err != nil {
 		return err
 	}
-	if err := a.checkConflict(client.AssocFilter{Cluster: cluster.Name, Account: slurmAccount(allocation.Name)}); err != nil {
+	if err := a.checkConflict(client.AssocFilter{Cluster: cluster.Name, Account: slurmAccount(allocation.Name)}, ""); err != nil {
 		return err
 	}
 	members, err := a.coreService.ListComputeAllocationMembershipsForAllocation(ctx, allocation.ID)
