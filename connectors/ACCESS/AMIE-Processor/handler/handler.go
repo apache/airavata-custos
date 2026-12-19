@@ -22,6 +22,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"log/slog"
 	"math"
 	"strconv"
 	"strings"
@@ -316,4 +317,41 @@ func getDate(body map[string]any, key string) (time.Time, error) {
 		return time.Time{}, fmt.Errorf("'%s' is not a YYYY-MM-DD date: %w", key, err)
 	}
 	return t, nil
+}
+
+// packetResource returns the one catalog resource a packet's SUs belong to, or nil when they cover several, as with an
+// alias, or none.
+func packetResource(ctx context.Context, svc *service.Service, clusterID string, resourceAliases map[string][]string, body map[string]any) (*models.ComputeClusterResource, error) {
+	packetNames := getStringList(body, "ResourceList")
+	if len(packetNames) != 1 {
+		return nil, nil
+	}
+	names, ok := resourceAliases[packetNames[0]]
+	if !ok {
+		names = packetNames
+	}
+	if len(names) != 1 {
+		return nil, nil
+	}
+	resource, err := svc.GetComputeClusterResourceByNameAndCluster(ctx, names[0], clusterID)
+	if errors.Is(err, service.ErrNotFound) {
+		slog.WarnContext(ctx, "amie: packet resource not in the cluster catalog, mapping skipped", "resource", names[0])
+		return nil, nil
+	}
+	return resource, err
+}
+
+// ensureResourceQuota puts a member added on the packet resource on it alone, with no cap, out of the allocation's pool.
+func ensureResourceQuota(ctx context.Context, tx *sql.Tx, svc *service.Service, membership *models.ComputeAllocationMembership, resource *models.ComputeClusterResource) error {
+	if resource == nil {
+		return nil
+	}
+	_, err := svc.CreateComputeAllocationMembershipResourceQuotaTx(ctx, tx, &models.ComputeAllocationMembershipResourceQuota{
+		ComputeAllocationMembershipID: membership.ID,
+		ComputeClusterResourceID:      resource.ID,
+	})
+	if errors.Is(err, service.ErrAlreadyExists) {
+		return nil
+	}
+	return err
 }

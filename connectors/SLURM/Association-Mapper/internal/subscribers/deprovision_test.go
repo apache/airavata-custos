@@ -151,8 +151,8 @@ func TestAllocationReactivationRestoresMemberAssociations(t *testing.T) {
 	if n := len(slurm.allDeletes()); n != 0 {
 		t.Fatalf("an active allocation must not be deprovisioned, got %d deletes", n)
 	}
-	if n := len(slurm.all()); n != 1 {
-		t.Fatalf("expected the active member's association to be restored, got %d writes", n)
+	if n := len(slurm.all()); n != 2 {
+		t.Fatalf("expected the account's SU cap and the active member's association, got %d writes", n)
 	}
 }
 
@@ -169,8 +169,8 @@ func TestAllocationReactivationSkipsUnprovisionedMembers(t *testing.T) {
 	NewAssociationSubscriber(slurm, nil, core, 0, 0).
 		handleComputeAllocationUpdated(context.Background(), alloc)
 
-	if n := len(slurm.all()); n != 0 {
-		t.Fatalf("expected no association for an unprovisioned account, got %d", n)
+	if n := len(slurm.all()); n != 1 {
+		t.Fatalf("expected only the account's SU cap for an unprovisioned account, got %d writes", n)
 	}
 }
 

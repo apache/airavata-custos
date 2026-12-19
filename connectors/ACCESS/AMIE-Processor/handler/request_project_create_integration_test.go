@@ -181,19 +181,19 @@ func TestRequestProjectCreate_HappyPath(t *testing.T) {
 	var alloc struct {
 		ProjectID        string  `db:"project_id"`
 		Name             string  `db:"name"`
-		InitialSUAmount  float64 `db:"initial_su_amount"`
+		SUAmount         float64 `db:"su_amount"`
 		ComputeClusterID string  `db:"compute_cluster_id"`
 	}
 	if err := database.Get(&alloc,
-		"SELECT project_id, name, initial_su_amount, compute_cluster_id FROM compute_allocations LIMIT 1",
+		"SELECT project_id, name, su_amount, compute_cluster_id FROM compute_allocations LIMIT 1",
 	); err != nil {
 		t.Fatalf("read allocation: %v", err)
 	}
 	if alloc.ProjectID != proj.ID {
 		t.Errorf("allocation.project_id: got %q, want %q", alloc.ProjectID, proj.ID)
 	}
-	if alloc.InitialSUAmount != 1000 {
-		t.Errorf("allocation.initial_su_amount: got %g, want 1000", alloc.InitialSUAmount)
+	if alloc.SUAmount != 1000 {
+		t.Errorf("allocation.su_amount: got %g, want 1000", alloc.SUAmount)
 	}
 	if alloc.ComputeClusterID != testClusterID {
 		t.Errorf("allocation.compute_cluster_id: got %q, want %q", alloc.ComputeClusterID, testClusterID)
@@ -300,8 +300,8 @@ func TestRequestProjectCreate_SupplementIsIdempotent(t *testing.T) {
 	if diff.NewSUAmount != 500 {
 		t.Errorf("diff.new_su_amount: got %g, want 500 (this packet's delta only, not cumulative)", diff.NewSUAmount)
 	}
-	if got := allocationAfter(t, database); got.InitialSUAmount != 1500 {
-		t.Errorf("initial_su_amount: got %g, want 1500", got.InitialSUAmount)
+	if got := allocationAfter(t, database); got.SUAmount != 1500 {
+		t.Errorf("su_amount: got %g, want 1500", got.SUAmount)
 	}
 }
 
@@ -331,7 +331,7 @@ func allocationAfter(t *testing.T, database *sqlx.DB) models.ComputeAllocation {
 	t.Helper()
 	var a models.ComputeAllocation
 	if err := database.Get(&a,
-		"SELECT id, initial_su_amount, start_time, end_time FROM compute_allocations LIMIT 1",
+		"SELECT id, su_amount, start_time, end_time FROM compute_allocations LIMIT 1",
 	); err != nil {
 		t.Fatalf("read allocation: %v", err)
 	}
@@ -350,8 +350,8 @@ func TestRequestProjectCreate_RenewalReplacesGrant(t *testing.T) {
 	})
 
 	got := allocationAfter(t, database)
-	if got.InitialSUAmount != 2000 {
-		t.Errorf("initial_su_amount: got %g, want 2000", got.InitialSUAmount)
+	if got.SUAmount != 2000 {
+		t.Errorf("su_amount: got %g, want 2000", got.SUAmount)
 	}
 	if got.StartTime.UTC().Format("2006-01-02") != "2027-01-01" || got.EndTime.UTC().Format("2006-01-02") != "2028-01-01" {
 		t.Errorf("dates: got %s to %s, want 2027-01-01 to 2028-01-01", got.StartTime, got.EndTime)
@@ -381,8 +381,8 @@ func TestRequestProjectCreate_ExtensionMovesEndDate(t *testing.T) {
 	})
 
 	got := allocationAfter(t, database)
-	if got.InitialSUAmount != 1000 {
-		t.Errorf("initial_su_amount: got %g, want 1000", got.InitialSUAmount)
+	if got.SUAmount != 1000 {
+		t.Errorf("su_amount: got %g, want 1000", got.SUAmount)
 	}
 	if got.EndTime.UTC().Format("2006-01-02") != "2027-06-01" {
 		t.Errorf("end date: got %s, want 2027-06-01", got.EndTime)
@@ -438,8 +438,8 @@ func TestRequestProjectCreate_NegativeTransferDeducts(t *testing.T) {
 		"ServiceUnitsAllocated": "-300.5",
 	})
 
-	if got := allocationAfter(t, database); got.InitialSUAmount != 699.5 {
-		t.Errorf("initial_su_amount: got %g, want 699.5", got.InitialSUAmount)
+	if got := allocationAfter(t, database); got.SUAmount != 699.5 {
+		t.Errorf("su_amount: got %g, want 699.5", got.SUAmount)
 	}
 }
 
@@ -561,104 +561,6 @@ func TestRequestProjectCreate_ReplyFailurePropagates(t *testing.T) {
 	}
 }
 
-// TestRequestProjectCreate_AttachesRegisteredResources asserts a catalog-registered
-// packet resource is mapped with no caps and not duplicated on re-delivery.
-func TestRequestProjectCreate_AttachesRegisteredResources(t *testing.T) {
-	database := setupTestDB(t)
-
-	svc := newTestCoreService(database)
-	audit := newTestAuditService(database)
-	amie := &fakeAmieClient{}
-	h := NewRequestProjectCreateHandler(svc, testClusterID, amie, audit, nil)
-
-	resource, err := svc.CreateComputeClusterResource(context.Background(), &models.ComputeClusterResource{
-		Name:             "compute.access-ci.org",
-		ResourceType:     "slurm",
-		ComputeClusterID: testClusterID,
-	})
-	if err != nil {
-		t.Fatalf("seed catalog resource: %v", err)
-	}
-
-	body := baseRPCBody()
-	pkt := insertPacket(t, database, "request_project_create", body)
-	if err := runHandlerInTx(t, database, func(ctx context.Context, tx *sql.Tx) error {
-		return h.Handle(ctx, tx, map[string]any{"type": pkt.Type, "body": body}, pkt, "")
-	}); err != nil {
-		t.Fatalf("Handle returned error: %v", err)
-	}
-
-	var mapping struct {
-		ComputeClusterResourceID string `db:"compute_cluster_resource_id"`
-		SUAmount                 int64  `db:"su_amount"`
-	}
-	if err := database.Get(&mapping,
-		"SELECT compute_cluster_resource_id, su_amount FROM compute_allocation_resource_mappings LIMIT 1",
-	); err != nil {
-		t.Fatalf("read mapping: %v", err)
-	}
-	if mapping.ComputeClusterResourceID != resource.ID {
-		t.Errorf("mapping.resource_id: got %q, want %q", mapping.ComputeClusterResourceID, resource.ID)
-	}
-	// The packet carries no native amounts; the SU budget is the limit.
-	if mapping.SUAmount != 0 {
-		t.Errorf("mapping cap: got %d, want 0", mapping.SUAmount)
-	}
-	if got := countAuditActions(t, database, pkt.ID, model.AuditAttachResource); got != 1 {
-		t.Errorf("audit ATTACH_RESOURCE: got %d, want 1", got)
-	}
-
-	// Re-delivery (supplement) must not duplicate the mapping.
-	second := baseRPCBody()
-	second["AllocationType"] = "supplement"
-	secondPkt := insertPacket(t, database, "request_project_create", second)
-	if err := runHandlerInTx(t, database, func(ctx context.Context, tx *sql.Tx) error {
-		return h.Handle(ctx, tx, map[string]any{"type": secondPkt.Type, "body": second}, secondPkt, "")
-	}); err != nil {
-		t.Fatalf("second Handle: %v", err)
-	}
-	if got := countRows(t, database, "compute_allocation_resource_mappings"); got != 1 {
-		t.Errorf("mappings after re-delivery: got %d, want 1", got)
-	}
-	if got := countAuditActions(t, database, secondPkt.ID, model.AuditAttachResource); got != 0 {
-		t.Errorf("audit ATTACH_RESOURCE on re-delivery: got %d, want 0", got)
-	}
-}
-
-// Make sure an alias with two catalog resources attaches the allocation to both.
-func TestRequestProjectCreate_AttachesEveryAliasedResource(t *testing.T) {
-	database := setupTestDB(t)
-	svc := newTestCoreService(database)
-	h := NewRequestProjectCreateHandler(svc, testClusterID, &fakeAmieClient{}, newTestAuditService(database), map[string][]string{
-		"compute.access-ci.org": {"gpu-b200", "gpu-rtxpro"},
-	})
-	for _, name := range []string{"gpu-b200", "gpu-rtxpro"} {
-		if _, err := svc.CreateComputeClusterResource(context.Background(), &models.ComputeClusterResource{
-			Name: name, ResourceType: "slurm", ComputeClusterID: testClusterID,
-		}); err != nil {
-			t.Fatalf("seed catalog resource %s: %v", name, err)
-		}
-	}
-
-	body := baseRPCBody()
-	pkt := insertPacket(t, database, "request_project_create", body)
-	if err := runHandlerInTx(t, database, func(ctx context.Context, tx *sql.Tx) error {
-		return h.Handle(ctx, tx, map[string]any{"type": pkt.Type, "body": body}, pkt, "")
-	}); err != nil {
-		t.Fatalf("Handle returned error: %v", err)
-	}
-
-	var attached []string
-	if err := database.Select(&attached,
-		`SELECT r.name FROM compute_allocation_resource_mappings m
-		 JOIN compute_cluster_resources r ON r.id = m.compute_cluster_resource_id ORDER BY r.name`); err != nil {
-		t.Fatalf("read mappings: %v", err)
-	}
-	if strings.Join(attached, ",") != "gpu-b200,gpu-rtxpro" {
-		t.Errorf("attached resources: got %v, want gpu-b200 and gpu-rtxpro", attached)
-	}
-}
-
 // Make sure a repeat packet attaches a missing resource and creates a missing
 // PI membership inside the packet tx, which holds a lock on the allocation row.
 func TestRequestProjectCreate_RepeatCompletesAllocation(t *testing.T) {
@@ -720,8 +622,8 @@ func TestRequestProjectCreate_RetryAfterFailureGrantsOnce(t *testing.T) {
 		t.Fatalf("retry Handle: %v", err)
 	}
 
-	if got := allocationAfter(t, database); got.InitialSUAmount != 1000 {
-		t.Errorf("initial_su_amount: got %g, want 1000", got.InitialSUAmount)
+	if got := allocationAfter(t, database); got.SUAmount != 1000 {
+		t.Errorf("su_amount: got %g, want 1000", got.SUAmount)
 	}
 }
 

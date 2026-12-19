@@ -5,14 +5,14 @@ definitions:
         type: string
       id:
         type: string
-      initial_su_amount:
-        type: number
       name:
         type: string
       start_time:
         type: string
       status:
         type: string
+      su_amount:
+        type: number
       used_su_amount:
         type: number
     type: object

@@ -114,6 +114,11 @@ A `request_project_create` carries an `AllocationType` and an amount in service 
 
 Negative SUs for a project with no allocation is an invalid packet.
 
+A packet whose one `ResourceList` name is one catalog resource grants that resource: its mapping takes the packet's
+SUs the same way, a renewal replacing only that resource's SUs in the allocation's, and an account packet puts the
+user on that resource alone. A packet for an alias of several resources, or for none, grants the whole cluster: the
+allocation takes the SUs with no mapping, and its members draw on its pool.
+
 ## Configuration
 
 The connector reads the `connectors.amie-processor` block of [`config/custos.yaml`](../../../config/custos.yaml). A
@@ -136,7 +141,7 @@ Without all three credentials the connector does not start. It logs a warning an
 Without a cluster ID it starts, but the project and account create handlers fail.
 
 A packet's `ResourceList` names match the cluster's resource catalog by name. Map any other ACCESS name under
-`resource_aliases`. An alias names one catalog resource or a list, and the allocation attaches to each:
+`resource_aliases`. An alias names one catalog resource, granted on its own, or a list, granted as one pool:
 
 ```yaml
 resource_aliases:
@@ -175,7 +180,7 @@ The connector records Prometheus metrics in the default registry: `amie_packets_
 | Log shows `AMIE credentials not fully provided, skipping AMIE connector` | A credential is empty | Set all three credentials |
 | Project and account packets fail; log warns that the cluster id is not set | No `cluster.id` | Set `cluster.id` or `AMIE_CLUSTER_ID` |
 | A packet sits in `WAITING_APPROVAL` | Its cluster account awaits approval, or its person merge awaits an administrator | Approve or deny the account, merge the users, or resolve the packet |
-| An allocation has no resource | `ResourceList` names no catalog resource | Add the name under `resource_aliases` |
+| An allocation has no resource | `ResourceList` names an alias of several resources, or no catalog resource | Expected for an alias; otherwise add the name under `resource_aliases` |
 | An event is `PERMANENTLY_FAILED` | Three attempts failed | Fix the cause found in the packet's events and audits. The retry route returns `501` |
 
 ## Development

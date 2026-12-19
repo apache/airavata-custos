@@ -33,6 +33,11 @@ func slurmAccount(allocationName string) string {
 	return strings.ToLower(allocationName)
 }
 
+// The Slurm account for an allocation's resource, a child of the allocation's account.
+func childAccount(allocationName, resourceName string) string {
+	return slurmAccount(allocationName + "-" + resourceName)
+}
+
 // SlurmClient is the subset of the REST client the subscribers use.
 type SlurmClient interface {
 	CreateAccount(a client.Account, cluster string) error

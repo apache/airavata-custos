@@ -30,7 +30,15 @@ import (
 // quota of the SU amount granted to the membership. The referenced
 // membership and resource must exist, and the (membership, resource) pair
 // must not already have a quota.
-func (s *Service) CreateComputeAllocationMembershipResourceQuota(ctx context.Context, o *models.ComputeAllocationMembershipResourceQuota) (*models.ComputeAllocationMembershipResourceQuota, error) {
+func (s *Service) CreateComputeAllocationMembershipResourceQuota(ctx context.Context, o *models.ComputeAllocationMembershipResourceQuota) (quota *models.ComputeAllocationMembershipResourceQuota, err error) {
+	err = s.inTx(ctx, func(tx *sql.Tx) (err error) {
+		quota, err = s.CreateComputeAllocationMembershipResourceQuotaTx(ctx, tx, o)
+		return
+	})
+	return
+}
+
+func (s *Service) CreateComputeAllocationMembershipResourceQuotaTx(ctx context.Context, tx *sql.Tx, o *models.ComputeAllocationMembershipResourceQuota) (*models.ComputeAllocationMembershipResourceQuota, error) {
 	if o == nil {
 		return nil, fmt.Errorf("%w: membership resource quota is nil", ErrInvalidInput)
 	}
@@ -44,13 +52,13 @@ func (s *Service) CreateComputeAllocationMembershipResourceQuota(ctx context.Con
 		return nil, fmt.Errorf("%w: su_amount must be non-negative", ErrInvalidInput)
 	}
 
-	if m, err := s.allocMemberships.FindByID(ctx, o.ComputeAllocationMembershipID); err != nil {
+	if m, err := s.allocMemberships.FindByIDTx(ctx, tx, o.ComputeAllocationMembershipID); err != nil {
 		return nil, fmt.Errorf("lookup compute allocation membership: %w", err)
 	} else if m == nil {
 		return nil, fmt.Errorf("%w: compute allocation membership %q not found",
 			ErrInvalidInput, o.ComputeAllocationMembershipID)
 	}
-	if r, err := s.resources.FindByID(ctx, o.ComputeClusterResourceID); err != nil {
+	if r, err := s.resources.FindByIDTx(ctx, tx, o.ComputeClusterResourceID); err != nil {
 		return nil, fmt.Errorf("lookup compute cluster resource: %w", err)
 	} else if r == nil {
 		return nil, fmt.Errorf("%w: compute cluster resource %q not found",
@@ -68,12 +76,10 @@ func (s *Service) CreateComputeAllocationMembershipResourceQuota(ctx context.Con
 		o.ID = newID()
 	}
 
-	if err := s.inTx(ctx, func(tx *sql.Tx) error {
-		if err := s.membershipQuotas.Create(ctx, tx, o); err != nil {
-			return err
-		}
-		return s.eventBus.Publish(ctx, tx, events.ComputeAllocationMembershipResourceQuotaCreateEvent, o)
-	}); err != nil {
+	if err := s.membershipQuotas.Create(ctx, tx, o); err != nil {
+		return nil, fmt.Errorf("create membership resource quota: %w", err)
+	}
+	if err := s.eventBus.Publish(ctx, tx, events.ComputeAllocationMembershipResourceQuotaCreateEvent, o); err != nil {
 		return nil, fmt.Errorf("create membership resource quota: %w", err)
 	}
 	return o, nil
