@@ -52,7 +52,7 @@ ON CONFLICT DO NOTHING;
 -- At-risk allocation: started 40 days ago, ends 15 days out, ~90% burned.
 -- Healthy allocation: started 40 days ago, ends 120 days out, ~25% burned.
 INSERT INTO compute_allocations
-  (id, project_id, name, status, compute_cluster_id, initial_su_amount, start_time, end_time) VALUES
+  (id, project_id, name, status, compute_cluster_id, su_amount, start_time, end_time) VALUES
   ('smpu-alloc-atrisk',  'smpu-project', 'Aurora GPU', 'ACTIVE', 'smpu-cluster', 500000,
      CURRENT_DATE - INTERVAL '40 days', CURRENT_DATE + INTERVAL '15 days'),
   ('smpu-alloc-healthy', 'smpu-project', 'Aurora Mixed', 'ACTIVE', 'smpu-cluster', 2000000,

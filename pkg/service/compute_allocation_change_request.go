@@ -225,13 +225,13 @@ func (s *Service) UpdateComputeAllocationChangeRequest(ctx context.Context, req 
 		if _, err := s.CreateComputeAllocationDiffTx(ctx, tx, &models.ComputeAllocationDiff{
 			ComputeAllocationID: req.ComputeAllocationID,
 			DiffType:            allocationDiffChangeRequestApproved,
-			NewSUAmount:         req.RequestedSUAmount - alloc.InitialSUAmount,
+			NewSUAmount:         req.RequestedSUAmount - alloc.SUAmount,
 			Status:              diffStatus,
 			Description:         fmt.Sprintf("Applied approved change request %s", req.ID),
 		}); err != nil {
 			return fmt.Errorf("record approved change request diff: %w", err)
 		}
-		alloc.InitialSUAmount, alloc.Status = req.RequestedSUAmount, diffStatus
+		alloc.SUAmount, alloc.Status = req.RequestedSUAmount, diffStatus
 		return s.UpdateComputeAllocationTx(ctx, tx, alloc)
 	}); err != nil {
 		return nil, fmt.Errorf("update compute allocation change request: %w", err)

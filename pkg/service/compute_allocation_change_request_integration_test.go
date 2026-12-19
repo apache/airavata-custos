@@ -75,8 +75,8 @@ func TestApproveChangeRequestUpdatesAllocation(t *testing.T) {
 	if err != nil {
 		t.Fatalf("get allocation: %v", err)
 	}
-	if alloc.InitialSUAmount != 1200 || alloc.Status != models.ComputeAllocationInactive {
-		t.Fatalf("allocation: got %g %s, want 1200 INACTIVE", alloc.InitialSUAmount, alloc.Status)
+	if alloc.SUAmount != 1200 || alloc.Status != models.ComputeAllocationInactive {
+		t.Fatalf("allocation: got %g %s, want 1200 INACTIVE", alloc.SUAmount, alloc.Status)
 	}
 	if n := countRows(t, database, "SELECT COUNT(*) FROM compute_allocation_diffs WHERE compute_allocation_id = $1 AND new_su_amount = 200", allocID); n != 1 {
 		t.Fatalf("approval diffs of +200 SUs: got %d, want 1", n)

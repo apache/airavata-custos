@@ -97,7 +97,7 @@ ON CONFLICT DO NOTHING;
 INSERT INTO projects (id, originated_id, title, origination, project_pi_id, status) VALUES
   ('smp-4c8ab475ba01ce29fb67', 'CHM240012', 'Ab Initio Screening of Transition-Metal Catalysts', 'access', 'smp-344b252c9dd481944db0', 'INACTIVE')
 ON CONFLICT DO NOTHING;
-INSERT INTO compute_allocations (id, project_id, name, status, compute_cluster_id, initial_su_amount, start_time, end_time) VALUES
+INSERT INTO compute_allocations (id, project_id, name, status, compute_cluster_id, su_amount, start_time, end_time) VALUES
   ('smp-e874cc69f25dfd4b8d9b', 'smp-4c8ab475ba01ce29fb67', 'CHM240012 startup allocation', 'INACTIVE', '00000000-0000-0000-0000-000000000001', 500000, '2026-01-01 00:00:00', '2026-12-31 00:00:00')
 ON CONFLICT DO NOTHING;
 INSERT INTO project_memberships (project_id, user_id, role) VALUES
@@ -137,7 +137,7 @@ ON CONFLICT DO NOTHING;
 INSERT INTO projects (id, originated_id, title, origination, project_pi_id, status) VALUES
   ('smp-eedc3ed54172fa1539ee', 'PHY240034', 'Lattice QCD at the Physical Point', 'access', 'smp-c8e6b563ac8f348d6069', 'ACTIVE')
 ON CONFLICT DO NOTHING;
-INSERT INTO compute_allocations (id, project_id, name, status, compute_cluster_id, initial_su_amount, start_time, end_time) VALUES
+INSERT INTO compute_allocations (id, project_id, name, status, compute_cluster_id, su_amount, start_time, end_time) VALUES
   ('smp-d29064eb686184d12cbe', 'smp-eedc3ed54172fa1539ee', 'PHY240034 startup allocation', 'ACTIVE', '00000000-0000-0000-0000-000000000001', 250000, '2026-01-01 00:00:00', '2026-12-31 00:00:00')
 ON CONFLICT DO NOTHING;
 INSERT INTO project_memberships (project_id, user_id, role) VALUES
@@ -170,7 +170,7 @@ ON CONFLICT DO NOTHING;
 INSERT INTO projects (id, originated_id, title, origination, project_pi_id, status) VALUES
   ('smp-9a75381c02101891703d', 'BIO240041', 'Cryo-EM Reconstruction of Membrane Transporters', 'access', 'smp-2fd62ff24cea6be8de4c', 'ACTIVE')
 ON CONFLICT DO NOTHING;
-INSERT INTO compute_allocations (id, project_id, name, status, compute_cluster_id, initial_su_amount, start_time, end_time) VALUES
+INSERT INTO compute_allocations (id, project_id, name, status, compute_cluster_id, su_amount, start_time, end_time) VALUES
   ('smp-4d0e44e3216d12f4d479', 'smp-9a75381c02101891703d', 'BIO240041 startup allocation', 'ACTIVE', '00000000-0000-0000-0000-000000000001', 1200000, '2026-01-01 00:00:00', '2026-12-31 00:00:00')
 ON CONFLICT DO NOTHING;
 INSERT INTO project_memberships (project_id, user_id, role) VALUES
@@ -203,7 +203,7 @@ ON CONFLICT DO NOTHING;
 INSERT INTO projects (id, originated_id, title, origination, project_pi_id, status) VALUES
   ('smp-739a563efab75e5ab41a', 'ATM240007', 'Convection-Permitting Regional Climate Downscaling', 'access', 'smp-bc08d052551918510023', 'ACTIVE')
 ON CONFLICT DO NOTHING;
-INSERT INTO compute_allocations (id, project_id, name, status, compute_cluster_id, initial_su_amount, start_time, end_time) VALUES
+INSERT INTO compute_allocations (id, project_id, name, status, compute_cluster_id, su_amount, start_time, end_time) VALUES
   ('smp-2551d58902d6316834f7', 'smp-739a563efab75e5ab41a', 'ATM240007 startup allocation', 'ACTIVE', '00000000-0000-0000-0000-000000000001', 100000, '2026-01-01 00:00:00', '2026-12-31 00:00:00')
 ON CONFLICT DO NOTHING;
 INSERT INTO project_memberships (project_id, user_id, role) VALUES
@@ -237,7 +237,7 @@ ON CONFLICT DO NOTHING;
 INSERT INTO projects (id, originated_id, title, origination, project_pi_id, status) VALUES
   ('smp-5591ed41e4391631471d', 'MAT240019', 'Phase-Field Modeling of Additive Manufacturing', 'access', 'smp-b800fa9f20c414f38e44', 'ACTIVE')
 ON CONFLICT DO NOTHING;
-INSERT INTO compute_allocations (id, project_id, name, status, compute_cluster_id, initial_su_amount, start_time, end_time) VALUES
+INSERT INTO compute_allocations (id, project_id, name, status, compute_cluster_id, su_amount, start_time, end_time) VALUES
   ('smp-e1d2a3f5f134af253407', 'smp-5591ed41e4391631471d', 'MAT240019 startup allocation', 'ACTIVE', '00000000-0000-0000-0000-000000000001', 750000, '2026-01-01 00:00:00', '2026-12-31 00:00:00')
 ON CONFLICT DO NOTHING;
 INSERT INTO project_memberships (project_id, user_id, role) VALUES
@@ -276,7 +276,7 @@ ON CONFLICT DO NOTHING;
 INSERT INTO projects (id, originated_id, title, origination, project_pi_id, status) VALUES
   ('smp-2acc6fcc75db53616416', 'AST240023', 'Galaxy Formation in Cosmological Zoom Simulations', 'access', 'smp-3cd6d104b01ef129b379', 'ACTIVE')
 ON CONFLICT DO NOTHING;
-INSERT INTO compute_allocations (id, project_id, name, status, compute_cluster_id, initial_su_amount, start_time, end_time) VALUES
+INSERT INTO compute_allocations (id, project_id, name, status, compute_cluster_id, su_amount, start_time, end_time) VALUES
   ('smp-603a9403849f5bf1779d', 'smp-2acc6fcc75db53616416', 'AST240023 startup allocation', 'ACTIVE', '00000000-0000-0000-0000-000000000001', 300000, '2026-01-01 00:00:00', '2026-12-31 00:00:00')
 ON CONFLICT DO NOTHING;
 INSERT INTO project_memberships (project_id, user_id, role) VALUES
@@ -309,7 +309,7 @@ ON CONFLICT DO NOTHING;
 INSERT INTO projects (id, originated_id, title, origination, project_pi_id, status) VALUES
   ('smp-b7545fb17c505974fac7', 'CHE240055', 'Coarse-Grained Dynamics of Polymer Electrolytes', 'access', 'smp-90f9c3a872e74ceb9b54', 'ACTIVE')
 ON CONFLICT DO NOTHING;
-INSERT INTO compute_allocations (id, project_id, name, status, compute_cluster_id, initial_su_amount, start_time, end_time) VALUES
+INSERT INTO compute_allocations (id, project_id, name, status, compute_cluster_id, su_amount, start_time, end_time) VALUES
   ('smp-50a930bb1fb569beb058', 'smp-b7545fb17c505974fac7', 'CHE240055 startup allocation', 'INACTIVE', '00000000-0000-0000-0000-000000000001', 500000, '2026-01-01 00:00:00', '2026-12-31 00:00:00')
 ON CONFLICT DO NOTHING;
 INSERT INTO project_memberships (project_id, user_id, role) VALUES
@@ -343,7 +343,7 @@ ON CONFLICT DO NOTHING;
 INSERT INTO projects (id, originated_id, title, origination, project_pi_id, status) VALUES
   ('smp-3df742c724053f0bbfcc', 'GEO240011', 'Full-Waveform Inversion for Cascadia Subduction', 'access', 'smp-38b35e0e4b22d0d6460a', 'INACTIVE')
 ON CONFLICT DO NOTHING;
-INSERT INTO compute_allocations (id, project_id, name, status, compute_cluster_id, initial_su_amount, start_time, end_time) VALUES
+INSERT INTO compute_allocations (id, project_id, name, status, compute_cluster_id, su_amount, start_time, end_time) VALUES
   ('smp-903e6a1acd2c67f92e00', 'smp-3df742c724053f0bbfcc', 'GEO240011 startup allocation', 'ACTIVE', '00000000-0000-0000-0000-000000000001', 250000, '2026-01-01 00:00:00', '2026-12-31 00:00:00')
 ON CONFLICT DO NOTHING;
 INSERT INTO project_memberships (project_id, user_id, role) VALUES
@@ -376,7 +376,7 @@ ON CONFLICT DO NOTHING;
 INSERT INTO projects (id, originated_id, title, origination, project_pi_id, status) VALUES
   ('smp-46566060f3d3d2eb9420', 'CIS240068', 'Distributed Training of Sparse Mixture Models', 'access', 'smp-26420ea0545ca72a32b3', 'ACTIVE')
 ON CONFLICT DO NOTHING;
-INSERT INTO compute_allocations (id, project_id, name, status, compute_cluster_id, initial_su_amount, start_time, end_time) VALUES
+INSERT INTO compute_allocations (id, project_id, name, status, compute_cluster_id, su_amount, start_time, end_time) VALUES
   ('smp-f6d592517cf3b690a68b', 'smp-46566060f3d3d2eb9420', 'CIS240068 startup allocation', 'ACTIVE', '00000000-0000-0000-0000-000000000001', 1200000, '2026-01-01 00:00:00', '2026-12-31 00:00:00')
 ON CONFLICT DO NOTHING;
 INSERT INTO project_memberships (project_id, user_id, role) VALUES
@@ -415,7 +415,7 @@ ON CONFLICT DO NOTHING;
 INSERT INTO projects (id, originated_id, title, origination, project_pi_id, status) VALUES
   ('smp-2ef2fd65182345f961cf', 'MCB240032', 'Molecular Dynamics of Intrinsically Disordered Proteins', 'access', 'smp-3b164a9395896373810e', 'ACTIVE')
 ON CONFLICT DO NOTHING;
-INSERT INTO compute_allocations (id, project_id, name, status, compute_cluster_id, initial_su_amount, start_time, end_time) VALUES
+INSERT INTO compute_allocations (id, project_id, name, status, compute_cluster_id, su_amount, start_time, end_time) VALUES
   ('smp-c9853aa7a5047707793f', 'smp-2ef2fd65182345f961cf', 'MCB240032 startup allocation', 'ACTIVE', '00000000-0000-0000-0000-000000000001', 100000, '2026-01-01 00:00:00', '2026-12-31 00:00:00')
 ON CONFLICT DO NOTHING;
 INSERT INTO project_memberships (project_id, user_id, role) VALUES
@@ -449,7 +449,7 @@ ON CONFLICT DO NOTHING;
 INSERT INTO projects (id, originated_id, title, origination, project_pi_id, status) VALUES
   ('smp-0948a283a07e0b73d2f7', 'ENG240046', 'Wall-Resolved LES of Turbine Film Cooling', 'access', 'smp-626aede3f65aeb969c74', 'ACTIVE')
 ON CONFLICT DO NOTHING;
-INSERT INTO compute_allocations (id, project_id, name, status, compute_cluster_id, initial_su_amount, start_time, end_time) VALUES
+INSERT INTO compute_allocations (id, project_id, name, status, compute_cluster_id, su_amount, start_time, end_time) VALUES
   ('smp-c4071741a17cbea31f46', 'smp-0948a283a07e0b73d2f7', 'ENG240046 startup allocation', 'ACTIVE', '00000000-0000-0000-0000-000000000001', 750000, '2026-01-01 00:00:00', '2026-12-31 00:00:00')
 ON CONFLICT DO NOTHING;
 INSERT INTO project_memberships (project_id, user_id, role) VALUES
@@ -482,7 +482,7 @@ ON CONFLICT DO NOTHING;
 INSERT INTO projects (id, originated_id, title, origination, project_pi_id, status) VALUES
   ('smp-c642dcb393db75aa5526', 'OCE240015', 'Mesoscale Eddy Tracking in Global Ocean Reanalysis', 'access', 'smp-4907af7ab30bd84e6deb', 'ACTIVE')
 ON CONFLICT DO NOTHING;
-INSERT INTO compute_allocations (id, project_id, name, status, compute_cluster_id, initial_su_amount, start_time, end_time) VALUES
+INSERT INTO compute_allocations (id, project_id, name, status, compute_cluster_id, su_amount, start_time, end_time) VALUES
   ('smp-de5487db358f6fb7d6fe', 'smp-c642dcb393db75aa5526', 'OCE240015 startup allocation', 'ACTIVE', '00000000-0000-0000-0000-000000000001', 300000, '2026-01-01 00:00:00', '2026-12-31 00:00:00')
 ON CONFLICT DO NOTHING;
 INSERT INTO project_memberships (project_id, user_id, role) VALUES
@@ -515,7 +515,7 @@ ON CONFLICT DO NOTHING;
 INSERT INTO projects (id, originated_id, title, origination, project_pi_id, status) VALUES
   ('smp-22445a61084f5764042b', 'DMS240027', 'High-Order Solvers for Kinetic Plasma Equations', 'access', 'smp-ae4c14e3cd98f58c2363', 'ACTIVE')
 ON CONFLICT DO NOTHING;
-INSERT INTO compute_allocations (id, project_id, name, status, compute_cluster_id, initial_su_amount, start_time, end_time) VALUES
+INSERT INTO compute_allocations (id, project_id, name, status, compute_cluster_id, su_amount, start_time, end_time) VALUES
   ('smp-ce03e036de1da6863393', 'smp-22445a61084f5764042b', 'DMS240027 startup allocation', 'INACTIVE', '00000000-0000-0000-0000-000000000001', 500000, '2026-01-01 00:00:00', '2026-12-31 00:00:00')
 ON CONFLICT DO NOTHING;
 INSERT INTO project_memberships (project_id, user_id, role) VALUES
@@ -555,7 +555,7 @@ ON CONFLICT DO NOTHING;
 INSERT INTO projects (id, originated_id, title, origination, project_pi_id, status) VALUES
   ('smp-6f71b0a457dc2d9383c7', 'EAR240038', 'Mantle Convection with Realistic Rheology', 'access', 'smp-343175c9b7007d1ff0f8', 'ACTIVE')
 ON CONFLICT DO NOTHING;
-INSERT INTO compute_allocations (id, project_id, name, status, compute_cluster_id, initial_su_amount, start_time, end_time) VALUES
+INSERT INTO compute_allocations (id, project_id, name, status, compute_cluster_id, su_amount, start_time, end_time) VALUES
   ('smp-cac362e9bc8a5b73dc56', 'smp-6f71b0a457dc2d9383c7', 'EAR240038 startup allocation', 'ACTIVE', '00000000-0000-0000-0000-000000000001', 250000, '2026-01-01 00:00:00', '2026-12-31 00:00:00')
 ON CONFLICT DO NOTHING;
 INSERT INTO project_memberships (project_id, user_id, role) VALUES
@@ -588,7 +588,7 @@ ON CONFLICT DO NOTHING;
 INSERT INTO projects (id, originated_id, title, origination, project_pi_id, status) VALUES
   ('smp-f5e84bbacec87c3deb6d', 'NEU240052', 'Whole-Brain Spiking Network Simulation', 'access', 'smp-f908bd32e57fd5c2896d', 'INACTIVE')
 ON CONFLICT DO NOTHING;
-INSERT INTO compute_allocations (id, project_id, name, status, compute_cluster_id, initial_su_amount, start_time, end_time) VALUES
+INSERT INTO compute_allocations (id, project_id, name, status, compute_cluster_id, su_amount, start_time, end_time) VALUES
   ('smp-b1145214bc21940084fa', 'smp-f5e84bbacec87c3deb6d', 'NEU240052 startup allocation', 'ACTIVE', '00000000-0000-0000-0000-000000000001', 1200000, '2026-01-01 00:00:00', '2026-12-31 00:00:00')
 ON CONFLICT DO NOTHING;
 INSERT INTO project_memberships (project_id, user_id, role) VALUES
@@ -621,7 +621,7 @@ ON CONFLICT DO NOTHING;
 INSERT INTO projects (id, originated_id, title, origination, project_pi_id, status) VALUES
   ('smp-e483b73b4458eae0fa14', 'ECO240009', 'Agent-Based Modeling of Land-Use Change', 'access', 'smp-f6343c23c6a7028f8ed7', 'ACTIVE')
 ON CONFLICT DO NOTHING;
-INSERT INTO compute_allocations (id, project_id, name, status, compute_cluster_id, initial_su_amount, start_time, end_time) VALUES
+INSERT INTO compute_allocations (id, project_id, name, status, compute_cluster_id, su_amount, start_time, end_time) VALUES
   ('smp-7512b54990a4efa50cf6', 'smp-e483b73b4458eae0fa14', 'ECO240009 startup allocation', 'ACTIVE', '00000000-0000-0000-0000-000000000001', 100000, '2026-01-01 00:00:00', '2026-12-31 00:00:00')
 ON CONFLICT DO NOTHING;
 INSERT INTO project_memberships (project_id, user_id, role) VALUES
@@ -655,7 +655,7 @@ ON CONFLICT DO NOTHING;
 INSERT INTO projects (id, originated_id, title, origination, project_pi_id, status) VALUES
   ('smp-980231459f6b23c93e99', 'MED240061', 'Virtual Screening Against Antibiotic Resistance Targets', 'access', 'smp-fa5b4cdf77ce78bd27e0', 'ACTIVE')
 ON CONFLICT DO NOTHING;
-INSERT INTO compute_allocations (id, project_id, name, status, compute_cluster_id, initial_su_amount, start_time, end_time) VALUES
+INSERT INTO compute_allocations (id, project_id, name, status, compute_cluster_id, su_amount, start_time, end_time) VALUES
   ('smp-bdb96ba1e6a5d37513db', 'smp-980231459f6b23c93e99', 'MED240061 startup allocation', 'ACTIVE', '00000000-0000-0000-0000-000000000001', 750000, '2026-01-01 00:00:00', '2026-12-31 00:00:00')
 ON CONFLICT DO NOTHING;
 INSERT INTO project_memberships (project_id, user_id, role) VALUES
@@ -694,7 +694,7 @@ ON CONFLICT DO NOTHING;
 INSERT INTO projects (id, originated_id, title, origination, project_pi_id, status) VALUES
   ('smp-ac4de8764ba7aa98e886', 'AER240044', 'Hypersonic Boundary-Layer Transition Prediction', 'access', 'smp-598aba3fd25a5b74a2cf', 'ACTIVE')
 ON CONFLICT DO NOTHING;
-INSERT INTO compute_allocations (id, project_id, name, status, compute_cluster_id, initial_su_amount, start_time, end_time) VALUES
+INSERT INTO compute_allocations (id, project_id, name, status, compute_cluster_id, su_amount, start_time, end_time) VALUES
   ('smp-fd5e6684bf9182850ebd', 'smp-ac4de8764ba7aa98e886', 'AER240044 startup allocation', 'ACTIVE', '00000000-0000-0000-0000-000000000001', 300000, '2026-01-01 00:00:00', '2026-12-31 00:00:00')
 ON CONFLICT DO NOTHING;
 INSERT INTO project_memberships (project_id, user_id, role) VALUES
@@ -727,7 +727,7 @@ ON CONFLICT DO NOTHING;
 INSERT INTO projects (id, originated_id, title, origination, project_pi_id, status) VALUES
   ('smp-0b70f6fc04a8a1f03514', 'QCN240017', 'Tensor-Network Simulation of Quantum Circuits', 'access', 'smp-35b28b0dfed3e7dfcd36', 'ACTIVE')
 ON CONFLICT DO NOTHING;
-INSERT INTO compute_allocations (id, project_id, name, status, compute_cluster_id, initial_su_amount, start_time, end_time) VALUES
+INSERT INTO compute_allocations (id, project_id, name, status, compute_cluster_id, su_amount, start_time, end_time) VALUES
   ('smp-81d26521f4dc52bb030b', 'smp-0b70f6fc04a8a1f03514', 'QCN240017 startup allocation', 'INACTIVE', '00000000-0000-0000-0000-000000000001', 500000, '2026-01-01 00:00:00', '2026-12-31 00:00:00')
 ON CONFLICT DO NOTHING;
 INSERT INTO project_memberships (project_id, user_id, role) VALUES
@@ -761,7 +761,7 @@ ON CONFLICT DO NOTHING;
 INSERT INTO projects (id, originated_id, title, origination, project_pi_id, status) VALUES
   ('smp-30a2eabc73a65a860667', 'SES240029', 'Urban Microclimate Simulation for Heat Resilience', 'access', 'smp-02b1cd6cafbd27dd7201', 'ACTIVE')
 ON CONFLICT DO NOTHING;
-INSERT INTO compute_allocations (id, project_id, name, status, compute_cluster_id, initial_su_amount, start_time, end_time) VALUES
+INSERT INTO compute_allocations (id, project_id, name, status, compute_cluster_id, su_amount, start_time, end_time) VALUES
   ('smp-0384acb90162ba62c422', 'smp-30a2eabc73a65a860667', 'SES240029 startup allocation', 'ACTIVE', '00000000-0000-0000-0000-000000000001', 250000, '2026-01-01 00:00:00', '2026-12-31 00:00:00')
 ON CONFLICT DO NOTHING;
 INSERT INTO project_memberships (project_id, user_id, role) VALUES
