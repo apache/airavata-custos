@@ -232,7 +232,7 @@ func (h *RequestProjectCreateHandler) ensureAllocation(ctx context.Context, tx *
 		ProjectID:        projectID,
 		Name:             grantNumber,
 		ComputeClusterID: h.clusterID,
-		InitialSUAmount:  su,
+		SUAmount:         su,
 		StartTime:        start,
 		EndTime:          end,
 	})
@@ -326,7 +326,7 @@ func (h *RequestProjectCreateHandler) changeAllocation(ctx context.Context, tx *
 		if err != nil {
 			return nil, err
 		}
-		alloc.InitialSUAmount, alloc.StartTime, alloc.EndTime = su, start, end
+		alloc.SUAmount, alloc.StartTime, alloc.EndTime = su, start, end
 	case "EXTENSION":
 		end, err := getDate(body, "EndDate")
 		if err != nil {
@@ -335,7 +335,7 @@ func (h *RequestProjectCreateHandler) changeAllocation(ctx context.Context, tx *
 		alloc.EndTime = end
 	default:
 		// NEW, TRANSFER, SUPPLEMENT, ADJUSTMENT, ADVANCE. The amount is signed, so a negative transfer deducts.
-		alloc.InitialSUAmount += su
+		alloc.SUAmount += su
 	}
 	alloc.Status = models.ComputeAllocationActive
 	if err := h.svc.UpdateComputeAllocationTx(ctx, tx, alloc); err != nil {

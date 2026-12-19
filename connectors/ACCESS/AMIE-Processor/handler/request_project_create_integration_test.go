@@ -181,19 +181,19 @@ func TestRequestProjectCreate_HappyPath(t *testing.T) {
 	var alloc struct {
 		ProjectID        string  `db:"project_id"`
 		Name             string  `db:"name"`
-		InitialSUAmount  float64 `db:"initial_su_amount"`
+		SUAmount         float64 `db:"su_amount"`
 		ComputeClusterID string  `db:"compute_cluster_id"`
 	}
 	if err := database.Get(&alloc,
-		"SELECT project_id, name, initial_su_amount, compute_cluster_id FROM compute_allocations LIMIT 1",
+		"SELECT project_id, name, su_amount, compute_cluster_id FROM compute_allocations LIMIT 1",
 	); err != nil {
 		t.Fatalf("read allocation: %v", err)
 	}
 	if alloc.ProjectID != proj.ID {
 		t.Errorf("allocation.project_id: got %q, want %q", alloc.ProjectID, proj.ID)
 	}
-	if alloc.InitialSUAmount != 1000 {
-		t.Errorf("allocation.initial_su_amount: got %g, want 1000", alloc.InitialSUAmount)
+	if alloc.SUAmount != 1000 {
+		t.Errorf("allocation.su_amount: got %g, want 1000", alloc.SUAmount)
 	}
 	if alloc.ComputeClusterID != testClusterID {
 		t.Errorf("allocation.compute_cluster_id: got %q, want %q", alloc.ComputeClusterID, testClusterID)
@@ -300,8 +300,8 @@ func TestRequestProjectCreate_SupplementIsIdempotent(t *testing.T) {
 	if diff.NewSUAmount != 500 {
 		t.Errorf("diff.new_su_amount: got %g, want 500 (this packet's delta only, not cumulative)", diff.NewSUAmount)
 	}
-	if got := allocationAfter(t, database); got.InitialSUAmount != 1500 {
-		t.Errorf("initial_su_amount: got %g, want 1500", got.InitialSUAmount)
+	if got := allocationAfter(t, database); got.SUAmount != 1500 {
+		t.Errorf("su_amount: got %g, want 1500", got.SUAmount)
 	}
 }
 
@@ -331,7 +331,7 @@ func allocationAfter(t *testing.T, database *sqlx.DB) models.ComputeAllocation {
 	t.Helper()
 	var a models.ComputeAllocation
 	if err := database.Get(&a,
-		"SELECT id, initial_su_amount, start_time, end_time FROM compute_allocations LIMIT 1",
+		"SELECT id, su_amount, start_time, end_time FROM compute_allocations LIMIT 1",
 	); err != nil {
 		t.Fatalf("read allocation: %v", err)
 	}
@@ -350,8 +350,8 @@ func TestRequestProjectCreate_RenewalReplacesGrant(t *testing.T) {
 	})
 
 	got := allocationAfter(t, database)
-	if got.InitialSUAmount != 2000 {
-		t.Errorf("initial_su_amount: got %g, want 2000", got.InitialSUAmount)
+	if got.SUAmount != 2000 {
+		t.Errorf("su_amount: got %g, want 2000", got.SUAmount)
 	}
 	if got.StartTime.UTC().Format("2006-01-02") != "2027-01-01" || got.EndTime.UTC().Format("2006-01-02") != "2028-01-01" {
 		t.Errorf("dates: got %s to %s, want 2027-01-01 to 2028-01-01", got.StartTime, got.EndTime)
@@ -381,8 +381,8 @@ func TestRequestProjectCreate_ExtensionMovesEndDate(t *testing.T) {
 	})
 
 	got := allocationAfter(t, database)
-	if got.InitialSUAmount != 1000 {
-		t.Errorf("initial_su_amount: got %g, want 1000", got.InitialSUAmount)
+	if got.SUAmount != 1000 {
+		t.Errorf("su_amount: got %g, want 1000", got.SUAmount)
 	}
 	if got.EndTime.UTC().Format("2006-01-02") != "2027-06-01" {
 		t.Errorf("end date: got %s, want 2027-06-01", got.EndTime)
@@ -438,8 +438,8 @@ func TestRequestProjectCreate_NegativeTransferDeducts(t *testing.T) {
 		"ServiceUnitsAllocated": "-300.5",
 	})
 
-	if got := allocationAfter(t, database); got.InitialSUAmount != 699.5 {
-		t.Errorf("initial_su_amount: got %g, want 699.5", got.InitialSUAmount)
+	if got := allocationAfter(t, database); got.SUAmount != 699.5 {
+		t.Errorf("su_amount: got %g, want 699.5", got.SUAmount)
 	}
 }
 
@@ -720,8 +720,8 @@ func TestRequestProjectCreate_RetryAfterFailureGrantsOnce(t *testing.T) {
 		t.Fatalf("retry Handle: %v", err)
 	}
 
-	if got := allocationAfter(t, database); got.InitialSUAmount != 1000 {
-		t.Errorf("initial_su_amount: got %g, want 1000", got.InitialSUAmount)
+	if got := allocationAfter(t, database); got.SUAmount != 1000 {
+		t.Errorf("su_amount: got %g, want 1000", got.SUAmount)
 	}
 }
 

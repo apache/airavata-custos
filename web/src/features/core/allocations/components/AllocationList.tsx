@@ -27,8 +27,8 @@ import { AddAllocationButton } from "./AddAllocationButton";
 function RemainingSU({ allocation }: { allocation: ComputeAllocation }) {
   const used = useAllocationUsedSU(allocation.id).data;
   return (
-    <span className="tabular-nums" title={`of ${allocation.initial_su_amount.toLocaleString()}`}>
-      {used === undefined ? "…" : (allocation.initial_su_amount - used).toLocaleString()}
+    <span className="tabular-nums" title={`of ${allocation.su_amount.toLocaleString()}`}>
+      {used === undefined ? "…" : (allocation.su_amount - used).toLocaleString()}
     </span>
   );
 }
