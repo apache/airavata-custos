@@ -108,6 +108,9 @@ const noAllocation = "none"
 func (a *AssociationSubscriber) writeAssociation(ctx context.Context, assoc client.Association) error {
 	noJobs := int64(0)
 	account := client.Account{Name: noAllocation, Description: "Default account; runs no jobs", GrpJobs: &noJobs}
+	if err := a.checkDrift(ctx, assoc); err != nil {
+		return err
+	}
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -120,7 +123,7 @@ func (a *AssociationSubscriber) writeAssociation(ctx context.Context, assoc clie
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	return a.slurmClient.UpsertAssociation(assoc)
+	return a.upsertAssociation(ctx, assoc)
 }
 
 // The event handlers use this. An event means something changed, so the

@@ -78,6 +78,9 @@ func (a *AssociationSubscriber) handleComputeAllocationMembershipCreated(ctx con
 				"membership_id", membership.ID, "user_id", membership.UserID)
 			return nil
 		}
+		if errors.Is(err, errConflictHeld) {
+			return nil
+		}
 		slog.ErrorContext(ctx, "Failed to upsert association for membership", "error", err)
 		span.RecordError(err)
 		span.SetStatus(codes.Error, err.Error())
@@ -136,6 +139,9 @@ func (a *AssociationSubscriber) writeAssociationForQuota(ctx context.Context, qu
 				"membership_id", membership.ID, "quota_id", quota.ID)
 			return nil
 		}
+		if errors.Is(err, errConflictHeld) {
+			return nil
+		}
 		slog.ErrorContext(ctx, "Failed to upsert association for membership resource quota", "error", err)
 		span.RecordError(err)
 		span.SetStatus(codes.Error, err.Error())
@@ -166,6 +172,9 @@ func (a *AssociationSubscriber) handleComputeAllocationMembershipUpdated(ctx con
 			if errors.Is(err, errNotProvisioned) {
 				slog.InfoContext(ctx, "Cluster account not provisioned yet, leaving the association to its provision event",
 					"membership_id", membership.ID)
+				return nil
+			}
+			if errors.Is(err, errConflictHeld) {
 				return nil
 			}
 			slog.ErrorContext(ctx, "Failed to upsert association for reactivated membership", "error", err)

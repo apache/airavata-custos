@@ -19,10 +19,14 @@ package subscribers
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"strings"
 	"time"
 
+	"github.com/jmoiron/sqlx"
+
+	"github.com/apache/airavata-custos/connectors/SLURM/Association-Mapper/internal/applied"
 	"github.com/apache/airavata-custos/connectors/SLURM/Rest-Client/pkg/client"
 	"github.com/apache/airavata-custos/pkg/events"
 	"github.com/apache/airavata-custos/pkg/models"
@@ -52,10 +56,18 @@ type SlurmClient interface {
 	DeleteUser(name string) error
 }
 
+// AppliedStore keeps what Custos last wrote to each member association.
+type AppliedStore interface {
+	Association(ctx context.Context, cluster, account, user string) (map[string]string, error)
+	SetAssociation(ctx context.Context, cluster, account, user string, state map[string]string) error
+	RaiseConflict(ctx context.Context, cluster, account, user, by string, publish func(*sql.Tx) error) (owner bool, err error)
+}
+
 type AssociationSubscriber struct {
 	slurmClient       SlurmClient
 	eventBus          *events.Bus
 	coreService       service.CoreService
+	appliedStore      AppliedStore // Nil checks no association for changes made in SLURM.
 	reconcileInterval time.Duration
 	provisionGrace    time.Duration
 	name              string
@@ -69,6 +81,16 @@ func NewAssociationSubscriber(slurmClient SlurmClient, eventBus *events.Bus, cor
 		reconcileInterval: reconcileInterval,
 		provisionGrace:    provisionGrace,
 	}
+}
+
+// TrackApplied keeps what Custos last wrote in database, so every member association write checks SLURM against it.
+func (a *AssociationSubscriber) TrackApplied(database *sqlx.DB) error {
+	store, err := applied.Open(database)
+	if err != nil {
+		return err
+	}
+	a.appliedStore = store
+	return nil
 }
 
 // RegisterSubscribers subscribes the handlers under the given subscriber name.
@@ -88,6 +110,7 @@ func (a *AssociationSubscriber) RegisterSubscribers(subscriber string) {
 	a.eventBus.SubscribeComputeAllocationResourceMappingDeleted(subscriber, a.handleComputeAllocationResourceMappingDeleted)
 	a.eventBus.SubscribeComputeClusterUserProvisioned(subscriber, a.handleComputeClusterUserProvisioned)
 	a.eventBus.SubscribeComputeClusterUserDeleted(subscriber, a.handleComputeClusterUserDeleted)
+	a.eventBus.Subscribe(subscriber, membershipConflictEvent, a.handleMembershipConflict)
 }
 
 func (a *AssociationSubscriber) recordAuditEvent(ctx context.Context, eventType, entityType, entityId, message string) {

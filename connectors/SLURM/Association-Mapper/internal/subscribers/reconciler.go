@@ -115,6 +115,7 @@ func (a *AssociationSubscriber) reconcileCluster(ctx context.Context, cluster mo
 			return
 		}
 		for _, membership := range memberships {
+			ctx := withSweepMembership(ctx, membership.ID)
 			if membership.MembershipStatus != models.ComputeAllocationMembershipActive {
 				continue
 			}
@@ -147,7 +148,11 @@ func (a *AssociationSubscriber) reconcileCluster(ctx context.Context, cluster mo
 			if got, ok := existing[keyOf(*record)]; ok && sameLimits(*record, got) && hasDefault {
 				continue
 			}
-			if err := a.writeAssociation(ctx, *record); err != nil {
+			err = a.writeAssociation(ctx, *record)
+			if errors.Is(err, errConflictHeld) {
+				continue
+			}
+			if err != nil {
 				slog.ErrorContext(ctx, "Association reconciler: failed to upsert association",
 					"membership_id", membership.ID, "error", err)
 				continue

@@ -98,6 +98,16 @@ curl -sS \
   "$SLURM_API/slurm/v0.0.$SLURM_API_VERSION/ping" | jq
 ```
 
+## Conflicts
+
+A member association's limit that SLURM changed since Custos last wrote it is a conflict. The connector keeps what
+it last wrote to each member association in its own `slurm_applied_associations` table, migrated on load. A conflict pauses the
+event's delivery with its diffs, shown under Events, Workflows. Custos wins writes Custos's values over SLURM; Endpoint
+wins is refused, as Custos keeps no limit it could take from SLURM. The sweep leaves a conflicting member association
+alone and publishes `slurm_association::conflict` for it once, until the next write; that event's delivery rewrites the
+member's association as `compute_allocation_membership::update` does, and pauses the same way. One conflict pauses one
+delivery; any other event on that association leaves its write to that delivery.
+
 ## Operations
 
 The event handlers write audit rows with `source=slurm`. The sweep writes none.

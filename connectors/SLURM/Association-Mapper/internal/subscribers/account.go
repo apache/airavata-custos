@@ -19,12 +19,14 @@ package subscribers
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 
 	"github.com/apache/airavata-custos/connectors/SLURM/Rest-Client/pkg/client"
 	"github.com/apache/airavata-custos/internal/audit"
 	"github.com/apache/airavata-custos/internal/tracing"
+	"github.com/apache/airavata-custos/pkg/events"
 	"github.com/apache/airavata-custos/pkg/models"
 	"github.com/apache/airavata-custos/pkg/service"
 	"go.opentelemetry.io/otel/attribute"
@@ -312,6 +314,7 @@ func (a *AssociationSubscriber) handleComputeClusterUserProvisioned(ctx context.
 		return fmt.Errorf("cluster account provisioned too recently to write its associations")
 	}
 	memberships, err := a.coreService.ListComputeAllocationMembershipsForUser(ctx, csu.UserID)
+	var conflicts models.ConflictDiffs
 	for _, membership := range memberships {
 		// The user's memberships on other clusters wait for their own account there.
 		allocation, aerr := a.coreService.GetComputeAllocation(ctx, membership.ComputeAllocationID)
@@ -322,9 +325,19 @@ func (a *AssociationSubscriber) handleComputeClusterUserProvisioned(ctx context.
 		if allocation.ComputeClusterID != csu.ComputeClusterID {
 			continue
 		}
-		if err = a.upsertAssociationsForMembership(ctx, membership); err != nil {
+		err = a.upsertAssociationsForMembership(ctx, membership)
+		if conflict, ok := errors.AsType[*events.ConflictError](err); ok {
+			conflicts = append(conflicts, conflict.Diffs...)
+			err = nil
+		} else if errors.Is(err, errConflictHeld) {
+			err = nil
+		} else if err != nil {
 			break
 		}
+	}
+	// A conflict pauses the delivery only after the user's other memberships are written.
+	if err == nil && len(conflicts) > 0 {
+		err = &events.ConflictError{Diffs: conflicts}
 	}
 	if err != nil {
 		slog.ErrorContext(ctx, "Failed to write associations for provisioned cluster account", "error", err)
