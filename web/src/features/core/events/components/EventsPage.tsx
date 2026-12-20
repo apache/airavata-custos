@@ -32,7 +32,7 @@ import { RefreshCwIcon, UnplugIcon } from "lucide-react";
 import Link from "next/link";
 import * as React from "react";
 import { toast } from "sonner";
-import { DELIVERY_PAGE_SIZE } from "../api";
+import { type ConflictResolution, DELIVERY_PAGE_SIZE } from "../api";
 import { useDeliveries, useDelivery, useRetryDelivery, useSubscriptions } from "../queries";
 import type { Delivery, DeliveryView } from "../types";
 import { DeliveryDetailDrawer } from "./DeliveryDetailDrawer";
@@ -46,7 +46,7 @@ const VIEW_INFO: Record<DeliveryView, { label: string; empty: string }> = {
     label: "Waiting",
     empty: "Nothing is waiting. Every delivery has succeeded or failed.",
   },
-  failed: { label: "Failed", empty: "No failed deliveries." },
+  failed: { label: "Workflows", empty: "No stuck workflows." },
 };
 
 function parseView(value: string | null): DeliveryView {
@@ -116,10 +116,10 @@ export function EventsPage() {
     setParam(params, "delivery", delivery.id);
   }
 
-  async function handleRetry() {
+  async function handleRetry(resolve?: ConflictResolution) {
     if (!openId) return;
     try {
-      await retry.mutateAsync(openId);
+      await retry.mutateAsync({ id: openId, resolve, conflict: detail.data?.conflict });
       toast.success("Retry started", { description: "The delivery will run again shortly." });
       setConfirmRetryOnOpen(false);
     } catch (err) {
@@ -140,7 +140,7 @@ export function EventsPage() {
         <h1 className="text-2xl font-bold tracking-tight">Events</h1>
         <p className="text-sm text-muted-foreground">
           Each event is sent to every connector that listens for it. A failed delivery is retried up
-          to 10 times, then waits here for an admin.
+          to 10 times, or stops at once on a conflict, then waits here for an admin.
           {canRetry ? (
             <>
               {" "}
