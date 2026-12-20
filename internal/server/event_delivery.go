@@ -93,22 +93,39 @@ func (s *Server) getEventDelivery(w http.ResponseWriter, r *http.Request) {
 // @Security	BearerAuth
 // @Produce	json
 // @Param	id	path	string	true	"Delivery id"
+// @Param	resolve	query	string	false	"Whose values win a conflict; empty re-checks"	Enums(custos, endpoint)
+// @Param	body	body	object{conflict=[]models.ConflictDiff}	false	"The conflict the admin saw; required with resolve"
 // @Success	204
+// @Failure	400	{object}	object{error=string}	"Invalid resolve"
 // @Failure	404	{object}	object{error=string}	"Delivery not found"
-// @Failure	409	{object}	object{error=string}	"Delivery has not failed"
+// @Failure	409	{object}	object{error=string}	"Delivery has not failed, or its conflict changed"
 // @Router	/events/deliveries/{id}/retry [post]
 func (s *Server) retryEventDelivery(w http.ResponseWriter, r *http.Request) {
 	caller := common.RequireCaller(w, r)
 	if caller == nil {
 		return
 	}
-	err := s.svc.EventBus().RetryDelivery(r.Context(), r.PathValue("id"), caller.UserID)
+	resolution := models.ConflictResolution(r.URL.Query().Get("resolve"))
+	switch resolution {
+	case "", models.CustosWins, models.EndpointWins:
+	default:
+		common.WriteError(w, http.StatusBadRequest, fmt.Errorf("unknown resolve %q", resolution))
+		return
+	}
+	var shown struct{ Conflict models.ConflictDiffs }
+	if resolution != "" {
+		if err := common.DecodeJSON(r, &shown); err != nil {
+			common.WriteError(w, http.StatusBadRequest, fmt.Errorf("decode conflict: %w", err))
+			return
+		}
+	}
+	err := s.svc.EventBus().RetryDelivery(r.Context(), r.PathValue("id"), caller.UserID, resolution, shown.Conflict)
 	switch {
 	case err == nil:
 		w.WriteHeader(http.StatusNoContent)
 	case errors.Is(err, events.ErrDeliveryNotFound):
 		common.WriteError(w, http.StatusNotFound, err)
-	case errors.Is(err, events.ErrDeliveryNotFailed):
+	case errors.Is(err, events.ErrDeliveryNotFailed), errors.Is(err, events.ErrConflictChanged):
 		common.WriteError(w, http.StatusConflict, err)
 	default:
 		common.WriteServiceError(w, err)
