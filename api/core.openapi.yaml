@@ -491,6 +491,15 @@ definitions:
       user_id:
         type: string
     type: object
+  ConflictDiff:
+    properties:
+      custos:
+        type: string
+      endpoint:
+        type: string
+      property:
+        type: string
+    type: object
   ConnectorCheck:
     properties:
       checked_at:
@@ -539,6 +548,10 @@ definitions:
     properties:
       attempts:
         type: integer
+      conflict:
+        items:
+          $ref: '#/definitions/ConflictDiff'
+        type: array
       created_at:
         type: string
       event:
@@ -615,6 +628,10 @@ definitions:
     properties:
       attempts:
         type: integer
+      conflict:
+        items:
+          $ref: '#/definitions/ConflictDiff'
+        type: array
       created_at:
         type: string
       event:
@@ -3885,11 +3902,35 @@ paths:
         name: id
         required: true
         type: string
+      - description: Whose values win a conflict; empty re-checks
+        enum:
+        - custos
+        - endpoint
+        in: query
+        name: resolve
+        type: string
+      - description: The conflict the admin saw; required with resolve
+        in: body
+        name: body
+        schema:
+          properties:
+            conflict:
+              items:
+                $ref: '#/definitions/ConflictDiff'
+              type: array
+          type: object
       produces:
       - application/json
       responses:
         "204":
           description: No Content
+        "400":
+          description: Invalid resolve
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
         "404":
           description: Delivery not found
           schema:
@@ -3898,7 +3939,7 @@ paths:
                 type: string
             type: object
         "409":
-          description: Delivery has not failed
+          description: Delivery has not failed, or its conflict changed
           schema:
             properties:
               error:

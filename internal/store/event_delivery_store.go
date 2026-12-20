@@ -18,6 +18,7 @@
 package store
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
@@ -29,7 +30,7 @@ import (
 )
 
 // Delivery columns with the event table joined in.
-const eventDeliveryWithEventColumns = `d.id, d.event_id, d.subscriber, d.status, d.attempts, d.next_run_at, d.last_error, d.created_at, d.finished_at,
+const eventDeliveryWithEventColumns = `d.id, d.event_id, d.subscriber, d.status, d.attempts, d.next_run_at, d.last_error, d.conflict, d.resolution, d.created_at, d.finished_at,
 	e.id AS "event.id", e.event_type AS "event.event_type", e.payload AS "event.payload", e.source AS "event.source", e.trace_id AS "event.trace_id", e.span_id AS "event.span_id", e.created_at AS "event.created_at"`
 
 type pgEventDeliveryStore struct {
@@ -159,7 +160,7 @@ func (s *pgEventDeliveryStore) CountDeliveriesBySubscriber(ctx context.Context, 
 func (s *pgEventDeliveryStore) MarkDeliverySucceeded(ctx context.Context, tx *sql.Tx, id string, attempts int, finishedAt time.Time) error {
 	_, err := tx.ExecContext(ctx,
 		`UPDATE event_deliveries
-		 SET status = $1, attempts = $2, finished_at = $3
+		 SET status = $1, attempts = $2, finished_at = $3, conflict = NULL
 		 WHERE id = $4`,
 		models.EventDeliverySucceeded, attempts, finishedAt, id)
 	return err
@@ -174,20 +175,26 @@ func (s *pgEventDeliveryStore) MarkDeliveryRetry(ctx context.Context, tx *sql.Tx
 	return err
 }
 
-func (s *pgEventDeliveryStore) MarkDeliveryFailed(ctx context.Context, tx *sql.Tx, id string, attempts int, lastError string, finishedAt time.Time) error {
+func (s *pgEventDeliveryStore) MarkDeliveryFailed(ctx context.Context, tx *sql.Tx, id string, attempts int, lastError string, conflict models.ConflictDiffs, finishedAt time.Time) error {
 	_, err := tx.ExecContext(ctx,
 		`UPDATE event_deliveries
-		 SET status = $1, attempts = $2, last_error = $3, finished_at = $4
-		 WHERE id = $5`,
-		models.EventDeliveryFailed, attempts, lastError, finishedAt, id)
+		 SET status = $1, attempts = $2, last_error = $3, conflict = $4, finished_at = $5
+		 WHERE id = $6`,
+		models.EventDeliveryFailed, attempts, lastError, conflict, finishedAt, id)
 	return err
 }
 
-func (s *pgEventDeliveryStore) ResetDeliveryToPending(ctx context.Context, tx *sql.Tx, id string, nextRunAt time.Time) error {
-	_, err := tx.ExecContext(ctx,
+func (s *pgEventDeliveryStore) ResetDeliveryToPending(ctx context.Context, tx *sql.Tx, id string, nextRunAt time.Time, resolution models.ConflictResolution, shown models.ConflictDiffs) error {
+	res, err := tx.ExecContext(ctx,
 		`UPDATE event_deliveries
-		 SET status = $1, attempts = 0, next_run_at = $2, finished_at = NULL
-		 WHERE id = $3`,
-		models.EventDeliveryPending, nextRunAt, id)
-	return err
+		 SET status = $1, attempts = 0, next_run_at = $2, finished_at = NULL, resolution = $3
+		 WHERE id = $4 AND status = $5 AND ($3 = '' OR conflict = $6::jsonb)`,
+		models.EventDeliveryPending, nextRunAt, resolution, id, models.EventDeliveryFailed, shown)
+	if err != nil {
+		return err
+	}
+	if n, err := res.RowsAffected(); err != nil || n == 0 {
+		return cmp.Or(err, sql.ErrNoRows)
+	}
+	return nil
 }
