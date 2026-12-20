@@ -202,6 +202,7 @@ event published while a connector is not loaded gets a delivery row and waits fo
 | Retry backoff                    | 30 seconds, doubling up to 1 hour               |
 | Attempts                         | 10                                              |
 | Fail without retry               | The handler's error wraps `events.ErrPermanent` |
+| Pause for an admin               | The handler returns an `events.ConflictError`   |
 
 Event names are stored in `event_subscriptions` and `events`. Renaming an `EventType` therefore needs a core
 migration that renames both. Without it, pending deliveries under the old name find no handler and stay due. Once

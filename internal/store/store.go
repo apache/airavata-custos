@@ -499,14 +499,14 @@ type EventDeliveryStore interface {
 	ListDeliveries(ctx context.Context, status models.EventDeliveryStatus, subscriber string, limit int) ([]models.PendingDelivery, error)
 	// CountDeliveriesBySubscriber returns how many deliveries each subscriber has in status.
 	CountDeliveriesBySubscriber(ctx context.Context, status models.EventDeliveryStatus) (map[string]int, error)
-	// MarkDeliverySucceeded records a successful delivery within the provided transaction.
+	// MarkDeliverySucceeded records a successful delivery within the provided transaction, clearing its conflict.
 	MarkDeliverySucceeded(ctx context.Context, tx *sql.Tx, id string, attempts int, finishedAt time.Time) error
 	// MarkDeliveryRetry records a failed attempt and when to try again, within the provided transaction.
 	MarkDeliveryRetry(ctx context.Context, tx *sql.Tx, id string, attempts int, nextRunAt time.Time, lastError string) error
 	// MarkDeliveryFailed records that delivery has given up, within the provided transaction.
-	MarkDeliveryFailed(ctx context.Context, tx *sql.Tx, id string, attempts int, lastError string, finishedAt time.Time) error
-	// ResetDeliveryToPending makes a delivery due again with a fresh attempt count, within the provided transaction. The last error is kept.
-	ResetDeliveryToPending(ctx context.Context, tx *sql.Tx, id string, nextRunAt time.Time) error
+	MarkDeliveryFailed(ctx context.Context, tx *sql.Tx, id string, attempts int, lastError string, conflict models.ConflictDiffs, finishedAt time.Time) error
+	// ResetDeliveryToPending makes a delivery due again with a fresh attempt count and the admin's resolution, within the provided transaction. The last error and conflict are kept. It reports false for a delivery no longer failed, or resolved with a conflict other than shown.
+	ResetDeliveryToPending(ctx context.Context, tx *sql.Tx, id string, nextRunAt time.Time, resolution models.ConflictResolution, shown models.ConflictDiffs) (bool, error)
 }
 
 // RoleStore covers role definitions and the privilege bundle each carries.
