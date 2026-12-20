@@ -120,9 +120,12 @@ func sameTRES(want, got []client.TRES) bool {
 const noAllocation = "none"
 
 // writeAssociation upserts a user's association after making noAllocation their default; it starts no SLURM call once ctx ends.
-func (a *AssociationSubscriber) writeAssociation(ctx context.Context, assoc client.Association) error {
+func (a *AssociationSubscriber) writeAssociation(ctx context.Context, assoc client.Association, membershipID string) error {
 	noJobs := int64(0)
 	account := client.Account{Name: noAllocation, Description: "Default account; runs no jobs", GrpJobs: &noJobs}
+	if err := a.checkDrift(ctx, assoc, membershipID); err != nil {
+		return err
+	}
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -140,7 +143,10 @@ func (a *AssociationSubscriber) writeAssociation(ctx context.Context, assoc clie
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	return a.slurmClient.UpsertAssociation(assoc)
+	if err := a.slurmClient.UpsertAssociation(assoc); err != nil {
+		return err
+	}
+	return a.recordApplied(ctx, assoc, false)
 }
 
 // The event handlers use this. An event means something changed, so the records are written unless the
@@ -156,8 +162,11 @@ func (a *AssociationSubscriber) upsertAssociationsForMembership(ctx context.Cont
 		}
 	}
 	// Only the reconcile pass bounds SLURM writes; a handler's ctx bounds its core lookups.
+	var paused pausedConflicts
 	for _, x := range associations {
-		if err := a.writeAssociation(context.WithoutCancel(ctx), x); err != nil {
+		if err := a.writeAssociation(context.WithoutCancel(ctx), x, membership.ID); paused.add(err) {
+			continue
+		} else if err != nil {
 			return fmt.Errorf("upsert association: %w", err)
 		}
 		slog.InfoContext(ctx, "Upserted association", "association", x)
@@ -170,7 +179,7 @@ func (a *AssociationSubscriber) upsertAssociationsForMembership(ctx context.Cont
 			return fmt.Errorf("delete association: %w", err)
 		}
 	}
-	return nil
+	return paused.err()
 }
 
 // Builds the member's associations: one per quota on its resource's child account, or one on the pool without quotas.

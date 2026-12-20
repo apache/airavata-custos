@@ -37,7 +37,7 @@ func deactivatedMembership() models.ComputeAllocationMembership {
 }
 
 func TestMembershipDeactivationRemovesAssociations(t *testing.T) {
-	core := coreMock(mockOpts{provisionedAt: ago(time.Minute)})
+	core := coreMock(mockOpts{provisionedAt: ago(time.Minute), memberships: []models.ComputeAllocationMembership{deactivatedMembership()}})
 	slurm := &fakeSlurmClient{}
 	NewAssociationSubscriber(slurm, nil, core, 0, 0).
 		handleComputeAllocationMembershipUpdated(context.Background(), deactivatedMembership())
@@ -70,6 +70,16 @@ func TestMembershipReactivationRestoresAssociations(t *testing.T) {
 	}
 	if n := len(slurm.all()); n != 1 {
 		t.Fatalf("expected the association to be restored, got %d writes", n)
+	}
+}
+
+// An old event must not restore a member deactivated since, as after a conflict waited for an admin.
+func TestStaleMembershipEventRestoresNoAccess(t *testing.T) {
+	core := coreMock(mockOpts{provisionedAt: ago(time.Minute), memberships: []models.ComputeAllocationMembership{deactivatedMembership()}})
+	slurm := &fakeSlurmClient{}
+	err := NewAssociationSubscriber(slurm, nil, core, 0, 0).handleComputeAllocationMembershipUpdated(context.Background(), testMembership())
+	if n := len(slurm.all()); err != nil || n != 0 || len(slurm.allDeletes()) != 1 {
+		t.Fatalf("got %v and %d writes, want the member removed", err, n)
 	}
 }
 
@@ -307,6 +317,8 @@ func TestReconcilerRemovesAssociationsForInactiveAllocation(t *testing.T) {
 
 // Make sure a conflict fails a write and never keeps access that Custos revokes.
 func TestPartitionAssociationConflictFailsWritesNotRemovals(t *testing.T) {
+	inactive := deactivatedMembership()
+	inactive.ID = "mem-inactive"
 	flows := map[string]struct {
 		removal bool
 		run     func(*AssociationSubscriber) error
@@ -318,7 +330,7 @@ func TestPartitionAssociationConflictFailsWritesNotRemovals(t *testing.T) {
 			return a.restoreAssociationsForAllocation(context.Background(), models.ComputeAllocation{ID: "alloc-1", Name: "test-alloc", ComputeClusterID: "cluster-1", Status: models.ComputeAllocationActive})
 		}},
 		"membership revoke": {true, func(a *AssociationSubscriber) error {
-			return a.handleComputeAllocationMembershipUpdated(context.Background(), deactivatedMembership())
+			return a.handleComputeAllocationMembershipUpdated(context.Background(), inactive)
 		}},
 		"allocation deletion": {true, func(a *AssociationSubscriber) error {
 			return a.handleComputeAllocationDeleted(context.Background(), models.ComputeAllocation{ID: "alloc-1", Name: "test-alloc", ComputeClusterID: "cluster-1"})
@@ -332,7 +344,7 @@ func TestPartitionAssociationConflictFailsWritesNotRemovals(t *testing.T) {
 			{Account: "test-alloc", Cluster: "testcluster", User: "testuser"},
 			{Account: "test-alloc", Cluster: "testcluster", User: "testuser", Partition: "gpu"},
 		}}
-		err := flow.run(NewAssociationSubscriber(slurm, nil, coreMock(mockOpts{provisionedAt: ago(time.Minute)}), 0, 0))
+		err := flow.run(NewAssociationSubscriber(slurm, nil, coreMock(mockOpts{provisionedAt: ago(time.Minute), memberships: []models.ComputeAllocationMembership{inactive}}), 0, 0))
 		removed := len(slurm.allDeletes())+len(slurm.deletedUsers) > 0
 		granted := slices.ContainsFunc(slurm.all(), func(x client.Association) bool { return x.User != "" })
 		if errors.Is(err, errConflict) == flow.removal || (err == nil) != flow.removal || removed != flow.removal || granted {

@@ -19,6 +19,7 @@ package subscribers
 
 import (
 	"context"
+	"database/sql"
 	"strings"
 	"time"
 
@@ -43,10 +44,18 @@ type SlurmClient interface {
 	DeleteUser(name string) error
 }
 
+// AppliedStore keeps what Custos last wrote to each member association.
+type AppliedStore interface {
+	Association(ctx context.Context, cluster, account, user string) (map[string]string, error)
+	SetAssociation(ctx context.Context, cluster, account, user string, state map[string]string, keepHeld bool) error
+	RaiseConflict(ctx context.Context, cluster, account, user, by string, publish func(*sql.Tx) error) (owner bool, err error)
+}
+
 type AssociationSubscriber struct {
 	slurmClient       SlurmClient
 	eventBus          *events.Bus
 	coreService       service.CoreService
+	AppliedStore      AppliedStore // Nil checks no association for changes made in SLURM.
 	reconcileInterval time.Duration
 	provisionGrace    time.Duration
 	name              string
@@ -79,6 +88,7 @@ func (a *AssociationSubscriber) RegisterSubscribers(subscriber string) {
 	a.eventBus.SubscribeComputeAllocationResourceMappingDeleted(subscriber, a.handleComputeAllocationResourceMappingDeleted)
 	a.eventBus.SubscribeComputeClusterUserProvisioned(subscriber, a.handleComputeClusterUserProvisioned)
 	a.eventBus.SubscribeComputeClusterUserDeleted(subscriber, a.handleComputeClusterUserDeleted)
+	a.eventBus.Subscribe(subscriber, membershipConflictEvent, a.handleMembershipConflict)
 }
 
 func (a *AssociationSubscriber) recordAuditEvent(ctx context.Context, eventType, entityType, entityId, message string) {

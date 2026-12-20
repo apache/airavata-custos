@@ -147,7 +147,9 @@ func (a *AssociationSubscriber) handleComputeAllocationUpdated(ctx context.Conte
 	defer cancel()
 
 	if activeAllocation(computeAllocation) {
-		if err := a.restoreAssociationsForAllocation(fetchCtx, computeAllocation); err != nil {
+		if err := a.restoreAssociationsForAllocation(fetchCtx, computeAllocation); errors.Is(err, errConflictHeld) {
+			return nil
+		} else if err != nil {
 			slog.ErrorContext(ctx, "Failed to restore associations for reactivated allocation", "error", err)
 			span.RecordError(err)
 			span.SetStatus(codes.Error, err.Error())
@@ -326,6 +328,7 @@ func (a *AssociationSubscriber) handleComputeClusterUserProvisioned(ctx context.
 		return fmt.Errorf("cluster account provisioned too recently to write its associations")
 	}
 	memberships, err := a.coreService.ListComputeAllocationMembershipsForUser(ctx, csu.UserID)
+	var paused pausedConflicts
 	for _, membership := range memberships {
 		// The user's memberships on other clusters wait for their own account there.
 		allocation, aerr := a.coreService.GetComputeAllocation(ctx, membership.ComputeAllocationID)
@@ -336,9 +339,19 @@ func (a *AssociationSubscriber) handleComputeClusterUserProvisioned(ctx context.
 		if allocation.ComputeClusterID != csu.ComputeClusterID {
 			continue
 		}
-		if err = a.upsertAssociationsForMembership(ctx, membership); err != nil {
+		err = a.upsertAssociationsForMembership(ctx, membership)
+		if paused.add(err) {
+			err = nil
+		} else if err != nil {
 			break
 		}
+	}
+	// A conflict pauses the delivery only after the user's other memberships are written.
+	if err == nil {
+		err = paused.err()
+	}
+	if errors.Is(err, errConflictHeld) {
+		return nil
 	}
 	if err != nil {
 		slog.ErrorContext(ctx, "Failed to write associations for provisioned cluster account", "error", err)

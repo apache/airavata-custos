@@ -149,9 +149,15 @@ func (a *AssociationSubscriber) reconcileCluster(ctx context.Context, cluster mo
 				// A user without the no-allocation association predates it, so the write also moves their default.
 				_, hasDefault := existing[assocKey{account: noAllocation, user: record.User}]
 				if got, ok := existing[keyOf(record)]; ok && sameLimits(record, got) && hasDefault {
+					if err := a.recordApplied(ctx, record, true); err != nil {
+						slog.ErrorContext(ctx, "Association reconciler: failed to record association",
+							"membership_id", membership.ID, "error", err)
+					}
 					continue
 				}
-				if err := a.writeAssociation(ctx, record); err != nil {
+				if err := a.writeAssociation(ctx, record, membership.ID); errors.Is(err, errConflictHeld) {
+					continue
+				} else if err != nil {
 					slog.ErrorContext(ctx, "Association reconciler: failed to upsert association",
 						"membership_id", membership.ID, "error", err)
 					continue

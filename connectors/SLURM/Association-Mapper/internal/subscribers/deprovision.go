@@ -204,12 +204,13 @@ func (a *AssociationSubscriber) restoreAssociationsForAllocation(ctx context.Con
 		return fmt.Errorf("list members for allocation: %w", err)
 	}
 	var failed int
+	var paused pausedConflicts
 	for _, member := range members {
 		if member.MembershipStatus != models.ComputeAllocationMembershipActive {
 			continue
 		}
 		if err := a.upsertAssociationsForMembership(ctx, member.ComputeAllocationMembership); err != nil {
-			if errors.Is(err, errNotProvisioned) {
+			if errors.Is(err, errNotProvisioned) || paused.add(err) {
 				continue
 			}
 			failed++
@@ -217,8 +218,12 @@ func (a *AssociationSubscriber) restoreAssociationsForAllocation(ctx context.Con
 				"membership_id", member.ID, "allocation_id", allocation.ID, "error", err)
 		}
 	}
+	// Other failures retry first; conflicts pause the delivery for an admin once only they remain.
 	if failed > 0 {
 		return fmt.Errorf("%d of %d members could not be restored", failed, len(members))
+	}
+	if err := paused.err(); err != nil {
+		return err
 	}
 	slog.InfoContext(ctx, "Restored associations for allocation", "account", allocation.Name, "members", len(members))
 	return nil

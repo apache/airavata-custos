@@ -61,6 +61,12 @@ func WithDelivery(ctx context.Context, d models.EventDelivery) context.Context {
 	return context.WithValue(ctx, deliveryKey{}, d)
 }
 
+// DeliveryID returns the ID of the delivery whose handler runs with ctx, empty outside a delivery.
+func DeliveryID(ctx context.Context) string {
+	d, _ := ctx.Value(deliveryKey{}).(models.EventDelivery)
+	return d.ID
+}
+
 // ConflictResolutionFor returns how an admin resolved the conflict they saw if it holds every one of diffs, and empty
 // otherwise, so a conflict the admin did not see pauses the delivery again.
 func ConflictResolutionFor(ctx context.Context, diffs models.ConflictDiffs) models.ConflictResolution {

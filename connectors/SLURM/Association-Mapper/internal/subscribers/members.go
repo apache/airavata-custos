@@ -20,6 +20,7 @@ package subscribers
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 
 	"github.com/apache/airavata-custos/internal/audit"
@@ -34,6 +35,14 @@ func (a *AssociationSubscriber) handleComputeAllocationMembershipCreated(ctx con
 	ctx = audit.WithSource(ctx, "slurm")
 	ctx, span := tracing.Start(ctx, "slurm.compute_allocation_membership_create")
 	defer span.End()
+	// A retried event, or one paused on a conflict, is older than the membership.
+	current, err := a.coreService.GetComputeAllocationMembership(ctx, membership.ID)
+	if errors.Is(err, service.ErrNotFound) {
+		return nil
+	} else if err != nil {
+		return fmt.Errorf("get compute allocation membership: %w", err)
+	}
+	membership = *current
 	span.SetAttributes(
 		attribute.String("slurm.allocation_id", membership.ComputeAllocationID),
 		attribute.String("slurm.user_id", membership.UserID),
@@ -76,6 +85,9 @@ func (a *AssociationSubscriber) handleComputeAllocationMembershipCreated(ctx con
 			// flight. The provision event writes it once the account lands.
 			slog.InfoContext(ctx, "Cluster account not provisioned yet, leaving the association to its provision event",
 				"membership_id", membership.ID, "user_id", membership.UserID)
+			return nil
+		}
+		if errors.Is(err, errConflictHeld) {
 			return nil
 		}
 		slog.ErrorContext(ctx, "Failed to upsert association for membership", "error", err)
@@ -136,6 +148,9 @@ func (a *AssociationSubscriber) writeAssociationForQuota(ctx context.Context, qu
 				"membership_id", membership.ID, "quota_id", quota.ID)
 			return nil
 		}
+		if errors.Is(err, errConflictHeld) {
+			return nil
+		}
 		slog.ErrorContext(ctx, "Failed to upsert association for membership resource quota", "error", err)
 		span.RecordError(err)
 		span.SetStatus(codes.Error, err.Error())
@@ -153,6 +168,14 @@ func (a *AssociationSubscriber) handleComputeAllocationMembershipUpdated(ctx con
 	ctx = audit.WithSource(ctx, "slurm")
 	ctx, span := tracing.Start(ctx, "slurm.compute_allocation_membership_update")
 	defer span.End()
+	// A retried event, or one paused on a conflict, is older than the membership.
+	current, err := a.coreService.GetComputeAllocationMembership(ctx, membership.ID)
+	if errors.Is(err, service.ErrNotFound) {
+		return nil
+	} else if err != nil {
+		return fmt.Errorf("get compute allocation membership: %w", err)
+	}
+	membership = *current
 	span.SetAttributes(
 		attribute.String("slurm.allocation_id", membership.ComputeAllocationID),
 		attribute.String("slurm.user_id", membership.UserID),
@@ -166,6 +189,9 @@ func (a *AssociationSubscriber) handleComputeAllocationMembershipUpdated(ctx con
 			if errors.Is(err, errNotProvisioned) {
 				slog.InfoContext(ctx, "Cluster account not provisioned yet, leaving the association to its provision event",
 					"membership_id", membership.ID)
+				return nil
+			}
+			if errors.Is(err, errConflictHeld) {
 				return nil
 			}
 			slog.ErrorContext(ctx, "Failed to upsert association for reactivated membership", "error", err)

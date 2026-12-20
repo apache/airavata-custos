@@ -119,6 +119,9 @@ func TestHandleComputeAllocationMembershipCreated(t *testing.T) {
 		ComputeAllocationID: computeAllocationID,
 		MembershipStatus:    models.ComputeAllocationMembershipActive,
 	}
+	mockCoreService.GetComputeAllocationMembershipFunc = func(context.Context, string) (*models.ComputeAllocationMembership, error) {
+		return membership, nil
+	}
 	associationSubscriber := NewAssociationSubscriber(client, nil, mockCoreService, 0, 0)
 	associationSubscriber.handleComputeAllocationMembershipCreated(context.Background(), *membership)
 
