@@ -153,7 +153,17 @@ const notRunning: DeliveryDetail = {
   history: [],
 };
 
-export const deliveryFixtures: DeliveryDetail[] = [retrying, notRunning, succeeded, failed];
+const paused: DeliveryDetail = {
+  ...failed,
+  id: "dlv-paused-1",
+  subscriber: "slurm-association-mapper",
+  last_error: "upsert association: endpoint differs from Custos in 1 properties",
+  conflict: [{ property: "quota", custos: "10", endpoint: "20" }],
+  event: { ...failed.event, event_type: "slurm_association::conflict" },
+  history: [],
+};
+
+export const deliveryFixtures: DeliveryDetail[] = [retrying, notRunning, succeeded, failed, paused];
 
 export const subscriptionFixtures: Subscription[] = [
   {

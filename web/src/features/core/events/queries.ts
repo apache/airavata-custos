@@ -20,6 +20,7 @@
 import type { EventDeliveryStatus } from "@/generated/core/zod.gen";
 import { skipToken, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  type ConflictResolution,
   getDelivery,
   getEventGraph,
   getUserName,
@@ -27,6 +28,7 @@ import {
   listSubscriptions,
   retryDelivery,
 } from "./api";
+import type { DeliveryDetail } from "./types";
 
 export const eventKeys = {
   all: ["events"] as const,
@@ -74,7 +76,15 @@ export function useSubscriptions() {
 export function useRetryDelivery() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: retryDelivery,
+    mutationFn: ({
+      id,
+      resolve,
+      conflict,
+    }: {
+      id: string;
+      resolve?: ConflictResolution | undefined;
+      conflict?: DeliveryDetail["conflict"];
+    }) => retryDelivery(id, resolve, conflict),
     onSettled: () => client.invalidateQueries({ queryKey: eventKeys.all }),
   });
 }
