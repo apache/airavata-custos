@@ -38,7 +38,7 @@ function renderDialog(overrides: Partial<Parameters<typeof AddUserDialog>[0]> = 
         {
           id: "alloc-1",
           project_id: "proj-1",
-          name: "CHM-240013",
+          project_originated_id: "CHM-240013",
           status: "ACTIVE",
           compute_cluster_id: "cluster-1",
           su_amount: 1000,

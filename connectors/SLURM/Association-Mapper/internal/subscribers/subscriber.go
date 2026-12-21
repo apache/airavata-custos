@@ -19,6 +19,7 @@ package subscribers
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"time"
 
@@ -28,9 +29,17 @@ import (
 	"github.com/apache/airavata-custos/pkg/service"
 )
 
-// The Slurm account for an allocation. Slurm wants lowercase names in its accounting database.
-func slurmAccount(allocationName string) string {
-	return strings.ToLower(allocationName)
+// The Slurm account for an allocation, named after its project. Slurm wants lowercase names in its accounting database.
+func slurmAccount(projectOriginatedID string) string {
+	return strings.ToLower(projectOriginatedID)
+}
+
+// requireSlurmAccount refuses an allocation event without its project's name, as an empty account filter matches the whole cluster.
+func requireSlurmAccount(allocation models.ComputeAllocation) error {
+	if allocation.ProjectOriginatedID == "" {
+		return fmt.Errorf("compute allocation %s carries no project originated_id", allocation.ID)
+	}
+	return nil
 }
 
 // SlurmClient is the subset of the REST client the subscribers use.

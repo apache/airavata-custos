@@ -39,8 +39,8 @@ const members = [
   member({ id: "pm-3", user_id: "u-3", display_name: "Cira Member", role: "MEMBER" }),
 ];
 const allocations = [
-  { id: "a-1", name: "Alpha", end_time: "2027-01-01T00:00:00Z" },
-  { id: "a-2", name: "Beta", end_time: "2027-01-01T00:00:00Z" },
+  { id: "a-1", compute_cluster_id: "c-1", end_time: "2027-01-01T00:00:00Z" },
+  { id: "a-2", compute_cluster_id: "c-2", end_time: "2027-01-01T00:00:00Z" },
 ];
 const ciraInAlpha = {
   id: "m-1",
@@ -59,6 +59,14 @@ const roleMutation = { mutateAsync: vi.fn(async () => undefined), isPending: fal
 const toggle = { mutateAsync: vi.fn(async () => undefined), isPending: false };
 vi.mock("@/features/core/users/components/UserDetailsDrawer", () => ({
   UserDetailsDrawer: () => null,
+}));
+vi.mock("@/features/core/clusters/queries", () => ({
+  useClusters: () => ({
+    data: [
+      { id: "c-1", name: "Alpha" },
+      { id: "c-2", name: "Beta" },
+    ],
+  }),
 }));
 vi.mock("../queries", () => ({
   useProjectMembers: () => ({ data: members, isLoading: false, error: null, refetch: vi.fn() }),

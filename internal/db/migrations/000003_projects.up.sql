@@ -25,9 +25,9 @@ CREATE TABLE IF NOT EXISTS projects
     status        VARCHAR(32)  NOT NULL DEFAULT 'ACTIVE',
     created_time  TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     PRIMARY KEY (id),
+    CONSTRAINT uq_projects_originated_id UNIQUE (originated_id),
     CONSTRAINT fk_projects_pi FOREIGN KEY (project_pi_id) REFERENCES users (id) ON DELETE RESTRICT
 );
-CREATE INDEX IF NOT EXISTS idx_projects_originated_id ON projects (originated_id);
 CREATE INDEX IF NOT EXISTS idx_projects_pi ON projects (project_pi_id);
 CREATE INDEX IF NOT EXISTS idx_projects_status ON projects (status);
 

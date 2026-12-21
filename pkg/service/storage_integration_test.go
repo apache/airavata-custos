@@ -20,6 +20,7 @@
 package service
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
@@ -59,18 +60,15 @@ func newStorageCluster(t *testing.T, svc *Service, targets map[models.StorageTyp
 	return cluster
 }
 
-// newStorageAllocation makes an allocation on the cluster of the project, or of a new one when projectID is empty.
-func newStorageAllocation(t *testing.T, svc *Service, database *sqlx.DB, clusterID, projectID string, status models.ComputeAllocationStatus) *models.ComputeAllocation {
+// newStorageAllocation makes an allocation on the cluster for a new project with the given originated_id, or a random one when empty.
+func newStorageAllocation(t *testing.T, svc *Service, database *sqlx.DB, clusterID, originatedID string, status models.ComputeAllocationStatus) *models.ComputeAllocation {
 	t.Helper()
-	if projectID == "" {
-		project, err := svc.CreateProject(ctx(), &models.Project{Title: "p", Origination: "TEST", ProjectPIID: seedUser(t, database, uuid.NewString()+"@example.edu"), Status: models.ProjectActive})
-		if err != nil {
-			t.Fatalf("create project: %v", err)
-		}
-		projectID = project.ID
+	project, err := svc.CreateProject(ctx(), &models.Project{OriginatedID: cmp.Or(originatedID, "T-"+uuid.NewString()), Title: "p", Origination: "TEST", ProjectPIID: seedUser(t, database, uuid.NewString()+"@example.edu"), Status: models.ProjectActive})
+	if err != nil {
+		t.Fatalf("create project: %v", err)
 	}
 	alloc, err := svc.CreateComputeAllocation(ctx(), &models.ComputeAllocation{
-		Name: "Grant", ProjectID: projectID, ComputeClusterID: clusterID, Status: status, StartTime: time.Now(), EndTime: time.Now().AddDate(1, 0, 0),
+		ProjectID: project.ID, ComputeClusterID: clusterID, Status: status, StartTime: time.Now(), EndTime: time.Now().AddDate(1, 0, 0),
 	})
 	if err != nil {
 		t.Fatalf("create allocation: %v", err)
@@ -84,16 +82,16 @@ func TestStorageLifecycle(t *testing.T) {
 	database := setupTestDB(t)
 	svc := newTestService(database)
 	cluster := newStorageCluster(t, svc, homeProjectMember)
-	// The second allocation's group extends the first's, so its storage is beside the first's and not under it.
-	allocation := func(projectID string) *models.ComputeAllocation {
-		a := newStorageAllocation(t, svc, database, cluster.ID, projectID, models.ComputeAllocationActive)
+	// The second project's group extends the first's, so its storage is beside the first's and not under it.
+	allocation := func(originatedID string) *models.ComputeAllocation {
+		a := newStorageAllocation(t, svc, database, cluster.ID, originatedID, models.ComputeAllocationActive)
 		if err := svc.MarkComputeAllocationGroupProvisioned(ctx(), a.ID); err != nil {
 			t.Fatalf("provision allocation: %v", err)
 		}
 		return a
 	}
 	a := allocation("")
-	sibling := allocation(a.ProjectID)
+	sibling := allocation(a.ProjectOriginatedID + "x")
 	projectPath, siblingPath := "/project/"+*a.PosixGroup, "/project/"+*sibling.PosixGroup
 	ensure := func() int {
 		before := countRows(t, database, storageCreates)

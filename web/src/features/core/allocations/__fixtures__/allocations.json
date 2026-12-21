@@ -2,7 +2,7 @@
   {
     "id": "alloc-001",
     "project_id": "project-001",
-    "name": "Genomic Sequencing - GPU Pool",
+    "project_originated_id": "BIO130000",
     "status": "ACTIVE",
     "compute_cluster_id": "cluster-a",
     "su_amount": 250000,
@@ -14,7 +14,7 @@
   {
     "id": "alloc-002",
     "project_id": "project-001",
-    "name": "Genomic Sequencing - CPU Pool",
+    "project_originated_id": "BIO130000",
     "status": "ACTIVE",
     "compute_cluster_id": "cluster-b",
     "su_amount": 80000,
@@ -26,7 +26,7 @@
   {
     "id": "alloc-003",
     "project_id": "project-002",
-    "name": "Plasma Simulation - GPU",
+    "project_originated_id": "PHY220001",
     "status": "ACTIVE",
     "compute_cluster_id": "cluster-a",
     "su_amount": 150000,
@@ -38,7 +38,7 @@
   {
     "id": "alloc-004",
     "project_id": "project-003",
-    "name": "Catalyst Discovery - Legacy",
+    "project_originated_id": "CHM310045",
     "status": "INACTIVE",
     "compute_cluster_id": "cluster-b",
     "su_amount": 50000,

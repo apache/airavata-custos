@@ -24,9 +24,7 @@ test.describe("allocation detail", () => {
     await signInAs(page, "admin");
     await page.goto("/allocations/alloc-001");
     await expect(page).toHaveURL(/\/projects\/project-001\/alloc-001$/);
-    await expect(
-      page.getByRole("heading", { name: /Genomic Sequencing - GPU Pool/i }),
-    ).toBeVisible();
+    await expect(page.getByRole("heading", { name: /BIO130000/i })).toBeVisible();
 
     await page.getByRole("tab", { name: /^members$/i }).click();
     await expect(page.getByText(/Ada Lovelace/i).first()).toBeVisible({ timeout: 15_000 });
@@ -48,9 +46,7 @@ test.describe("allocation detail", () => {
   test("axe sweep on allocation detail", async ({ page }) => {
     await signInAs(page, "admin");
     await page.goto("/projects/project-001/alloc-001");
-    await expect(
-      page.getByRole("heading", { name: /Genomic Sequencing - GPU Pool/i }),
-    ).toBeVisible();
+    await expect(page.getByRole("heading", { name: /BIO130000/i })).toBeVisible();
     const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
     const blocking = results.violations.filter(
       (v) => v.impact === "serious" || v.impact === "critical",

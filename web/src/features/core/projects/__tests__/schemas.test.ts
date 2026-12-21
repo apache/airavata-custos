@@ -57,6 +57,7 @@ describe("createProjectPayloadSchema", () => {
   it("accepts a minimal payload", () => {
     expect(
       createProjectPayloadSchema.safeParse({
+        originated_id: "BIO130000",
         title: "New Project",
         origination: "ACCESS",
         project_pi_id: "user-pi-001",

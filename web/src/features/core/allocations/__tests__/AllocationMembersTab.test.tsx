@@ -70,7 +70,7 @@ import { AllocationMembersTab } from "../components/AllocationMembersTab";
 const allocation: ComputeAllocation = {
   id: "alloc-001",
   project_id: "project-001",
-  name: "Test Allocation",
+  project_originated_id: "BIO130000",
   status: "ACTIVE",
   compute_cluster_id: "cluster-001",
   su_amount: 100000,

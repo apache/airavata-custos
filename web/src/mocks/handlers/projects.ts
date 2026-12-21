@@ -29,7 +29,7 @@ import { type ProjectResponse, zProjectResponse } from "@/generated/core/zod.gen
 import { http, HttpResponse } from "msw";
 import { z } from "zod";
 
-const projects: ProjectResponse[] = z.array(zProjectResponse).parse(projectsFixture);
+export const projects: ProjectResponse[] = z.array(zProjectResponse).parse(projectsFixture);
 const membersByProject: Record<string, ProjectMember[]> = z
   .record(z.string(), z.array(projectMemberSchema))
   .parse(membersFixture);
@@ -80,7 +80,7 @@ export const projectsHandlers = [
     const id = `project-${Date.now()}`;
     const project: ProjectResponse = {
       id,
-      originated_id: "",
+      originated_id: payload.originated_id,
       ref: `INTERNAL-${id.slice(-8)}`,
       title: payload.title,
       origination: payload.origination,

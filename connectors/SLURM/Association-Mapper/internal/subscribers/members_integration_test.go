@@ -96,7 +96,7 @@ func TestHandleComputeAllocationMembershipCreated(t *testing.T) {
 			return event, nil
 		},
 		GetComputeAllocationFunc: func(ctx context.Context, id string) (*models.ComputeAllocation, error) {
-			return &models.ComputeAllocation{ID: id, Name: computeAllocationName, ComputeClusterID: clusterID}, nil
+			return &models.ComputeAllocation{ID: id, ProjectOriginatedID: computeAllocationName, ComputeClusterID: clusterID}, nil
 		},
 		ListAllAuditEventsFunc: func(ctx context.Context) ([]*models.AuditEvent, error) {
 			return auditEvents, nil
@@ -213,7 +213,7 @@ func TestHandleComputeAllocationMembershipResourceQuotaCreated(t *testing.T) {
 			return event, nil
 		},
 		GetComputeAllocationFunc: func(ctx context.Context, id string) (*models.ComputeAllocation, error) {
-			return &models.ComputeAllocation{ID: id, Name: computeAllocationName, ComputeClusterID: clusterID}, nil
+			return &models.ComputeAllocation{ID: id, ProjectOriginatedID: computeAllocationName, ComputeClusterID: clusterID}, nil
 		},
 		ListAllAuditEventsFunc: func(ctx context.Context) ([]*models.AuditEvent, error) {
 			return auditEvents, nil

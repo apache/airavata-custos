@@ -177,7 +177,7 @@ func (a *AssociationSubscriber) desiredAssociationForMembership(ctx context.Cont
 		sus += o.SUAmount
 	}
 	return &client.Association{
-		Account: slurmAccount(allocation.Name),
+		Account: slurmAccount(allocation.ProjectOriginatedID),
 		Cluster: cluster.Name,
 		User:    csu.LocalUsername,
 		Limits:  client.AssocLimits{GrpTRESMins: suCap(sus)}, // The association covers every partition, so the quotas add up to one SU cap.

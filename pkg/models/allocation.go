@@ -75,15 +75,15 @@ type ComputeClusterUser struct {
 type ComputeAllocation struct {
 	ID               string                  `json:"id"                 db:"id"`
 	ProjectID        string                  `json:"project_id"         db:"project_id"`
-	Name             string                  `json:"name"               db:"name"`
 	Status           ComputeAllocationStatus `json:"status"             db:"status"`             // ACTIVE, INACTIVE, DELETED, etc.
 	ComputeClusterID string                  `json:"compute_cluster_id" db:"compute_cluster_id"` // The ID of the compute cluster where the allocation is provisioned.
 	SUAmount         float64                 `json:"su_amount"          db:"su_amount"`          // The allocation's SU budget, exactly as the source granted it.
 	StartTime        time.Time               `json:"start_time"         db:"start_time"`
 	EndTime          time.Time               `json:"end_time"           db:"end_time"`
 
-	PosixGroup         *string    `json:"posix_group" db:"posix_group"`                   // Fixed at creation; the group's name everywhere.
-	GroupProvisionedAt *time.Time `json:"group_provisioned_at" db:"group_provisioned_at"` // When the group gained its first member and so reached the cluster; nil until then.
+	ProjectOriginatedID string     `json:"project_originated_id" db:"project_originated_id"` // Read-only: the project's name, which the allocation goes by.
+	PosixGroup          *string    `json:"posix_group" db:"posix_group"`                     // Fixed at creation; the group's name everywhere.
+	GroupProvisionedAt  *time.Time `json:"group_provisioned_at" db:"group_provisioned_at"`   // When the group gained its first member and so reached the cluster; nil until then.
 }
 
 // Typically store the partition information

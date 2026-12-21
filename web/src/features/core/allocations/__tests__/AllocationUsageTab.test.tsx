@@ -42,7 +42,7 @@ import { AllocationUsageTab } from "../components/AllocationUsageTab";
 const allocation: ComputeAllocation = {
   id: "alloc-003",
   project_id: "project-002",
-  name: "Plasma GPU",
+  project_originated_id: "PHY220001",
   status: "ACTIVE",
   compute_cluster_id: "cluster-a",
   su_amount: 250000,

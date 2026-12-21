@@ -22,7 +22,7 @@ import { describe, expect, it, vi } from "vitest";
 const allocation: ComputeAllocation = {
   id: "alloc-001",
   project_id: "project-001",
-  name: "Genomic GPU Pool",
+  project_originated_id: "BIO130000",
   status: "ACTIVE",
   compute_cluster_id: "cluster-a",
   su_amount: 250000,
@@ -41,6 +41,10 @@ vi.mock("@/shared/casl/permissions", async (importOriginal) => ({
   usePermissions: () => ({}),
 }));
 
+vi.mock("@/features/core/clusters/components/ClusterName", () => ({
+  ClusterName: ({ id }: { id: string }) => <>{id}</>,
+}));
+
 import { AllocationList } from "../components/AllocationList";
 
 const project = {
@@ -52,7 +56,7 @@ const project = {
 describe("<AllocationList />", () => {
   it("links each allocation under its project with the SUs left", () => {
     render(<AllocationList project={project} />);
-    expect(screen.getByRole("link", { name: allocation.name })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: allocation.project_originated_id })).toHaveAttribute(
       "href",
       `/projects/${allocation.project_id}/${allocation.id}`,
     );

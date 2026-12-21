@@ -55,14 +55,14 @@ func (a *AssociationSubscriber) removeAssociationsForMembership(ctx context.Cont
 
 	filter := client.AssocFilter{
 		Cluster: cluster.Name,
-		Account: slurmAccount(allocation.Name),
+		Account: slurmAccount(allocation.ProjectOriginatedID),
 		User:    csu.LocalUsername,
 	}
 	if err := a.slurmClient.DeleteAssociation(filter); err != nil {
-		return fmt.Errorf("delete associations for %s on %s: %w", csu.LocalUsername, allocation.Name, err)
+		return fmt.Errorf("delete associations for %s on %s: %w", csu.LocalUsername, allocation.ProjectOriginatedID, err)
 	}
 	slog.InfoContext(ctx, "Removed associations for membership",
-		"user", csu.LocalUsername, "account", allocation.Name, "cluster", cluster.Name)
+		"user", csu.LocalUsername, "account", allocation.ProjectOriginatedID, "cluster", cluster.Name)
 	return nil
 }
 
@@ -84,13 +84,13 @@ func (a *AssociationSubscriber) removeAssociationsForAllocation(ctx context.Cont
 	}
 	filter := client.AssocFilter{
 		Cluster: cluster.Name,
-		Account: slurmAccount(allocation.Name),
+		Account: slurmAccount(allocation.ProjectOriginatedID),
 	}
 	if err := a.slurmClient.DeleteAssociation(filter); err != nil {
-		return fmt.Errorf("delete associations for allocation %s: %w", allocation.Name, err)
+		return fmt.Errorf("delete associations for allocation %s: %w", allocation.ProjectOriginatedID, err)
 	}
 	slog.InfoContext(ctx, "Removed associations for allocation",
-		"account", allocation.Name, "cluster", cluster.Name)
+		"account", allocation.ProjectOriginatedID, "cluster", cluster.Name)
 	return nil
 }
 
@@ -133,7 +133,7 @@ func (a *AssociationSubscriber) restoreAssociationsForAllocation(ctx context.Con
 	if err != nil {
 		return fmt.Errorf("get compute cluster: %w", err)
 	}
-	if err := a.checkConflict(client.AssocFilter{Cluster: cluster.Name, Account: slurmAccount(allocation.Name)}); err != nil {
+	if err := a.checkConflict(client.AssocFilter{Cluster: cluster.Name, Account: slurmAccount(allocation.ProjectOriginatedID)}); err != nil {
 		return err
 	}
 	members, err := a.coreService.ListComputeAllocationMembershipsForAllocation(ctx, allocation.ID)
@@ -157,6 +157,6 @@ func (a *AssociationSubscriber) restoreAssociationsForAllocation(ctx context.Con
 	if failed > 0 {
 		return fmt.Errorf("%d of %d members could not be restored", failed, len(members))
 	}
-	slog.InfoContext(ctx, "Restored associations for allocation", "account", allocation.Name, "members", len(members))
+	slog.InfoContext(ctx, "Restored associations for allocation", "account", allocation.ProjectOriginatedID, "members", len(members))
 	return nil
 }

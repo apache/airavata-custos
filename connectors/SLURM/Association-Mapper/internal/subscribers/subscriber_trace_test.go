@@ -75,7 +75,7 @@ func TestSubscriberSpansOpenUnderParent(t *testing.T) {
 	rootSpan := root.SpanContext().SpanID()
 
 	sub.handleComputeAllocationCreated(ctx, models.ComputeAllocation{
-		ID: "alloc-1", ComputeClusterID: "cluster-1",
+		ID: "alloc-1", ProjectOriginatedID: "proj-1", ComputeClusterID: "cluster-1",
 	})
 	sub.handleComputeAllocationResourceMappingCreated(ctx, models.ComputeAllocationResourceMapping{
 		ID: "mapping-1", ComputeAllocationID: "alloc-1",
@@ -118,7 +118,7 @@ func TestSubscriberSpansRecordErrorOnDownstreamFailure(t *testing.T) {
 
 	ctx, root := tracing.Start(context.Background(), "test.parent")
 	sub.handleComputeAllocationCreated(ctx, models.ComputeAllocation{
-		ID: "alloc-err", ComputeClusterID: "cluster-err",
+		ID: "alloc-err", ProjectOriginatedID: "proj-err", ComputeClusterID: "cluster-err",
 	})
 	root.End()
 

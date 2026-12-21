@@ -195,14 +195,14 @@ func TestSlurmMonitorIntegration(t *testing.T) {
 		ListComputeAllocationsByClusterFunc: func(ctx context.Context, clusterId string) ([]models.ComputeAllocation, error) {
 			return []models.ComputeAllocation{
 				{
-					ID:               "allocation-1",
-					Name:             accountName, // Match the SLURM account name to link jobs to this allocation
-					ComputeClusterID: clusterId,
+					ID:                  "allocation-1",
+					ProjectOriginatedID: accountName, // Match the SLURM account name to link jobs to this allocation
+					ComputeClusterID:    clusterId,
 				},
 				{
-					ID:               "allocation-2",
-					Name:             "Test Allocation 2",
-					ComputeClusterID: clusterId,
+					ID:                  "allocation-2",
+					ProjectOriginatedID: "Test Allocation 2",
+					ComputeClusterID:    clusterId,
 				},
 			}, nil
 		},

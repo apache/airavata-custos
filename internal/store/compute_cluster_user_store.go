@@ -32,15 +32,15 @@ import (
 // review list shows.
 type ComputeClusterUserWithUser struct {
 	models.ComputeClusterUser
-	CreatedAt      time.Time `db:"created_at"`
-	FirstName      string    `db:"first_name"`
-	LastName       string    `db:"last_name"`
-	UserEmail      string    `db:"user_email"`
-	ClusterName    string    `db:"cluster_name"`
-	ReviewerName   *string   `db:"reviewer_name"`
-	AllocationID   *string   `db:"allocation_id"`
-	AllocationName *string   `db:"allocation_name"`
-	ProjectID      *string   `db:"project_id"`
+	CreatedAt           time.Time `db:"created_at"`
+	FirstName           string    `db:"first_name"`
+	LastName            string    `db:"last_name"`
+	UserEmail           string    `db:"user_email"`
+	ClusterName         string    `db:"cluster_name"`
+	ReviewerName        *string   `db:"reviewer_name"`
+	AllocationID        *string   `db:"allocation_id"`
+	ProjectOriginatedID *string   `db:"project_originated_id"`
+	ProjectID           *string   `db:"project_id"`
 }
 
 type pgComputeClusterUserStore struct {
@@ -161,7 +161,7 @@ const computeClusterUserListFrom = `
 	  JOIN compute_clusters c ON c.id = cu.compute_cluster_id
 	  LEFT JOIN users r       ON r.id = cu.reviewed_by
 	  LEFT JOIN LATERAL (
-	       SELECT ca.id, ca.name, ca.project_id, p.title
+	       SELECT ca.id, p.originated_id, ca.project_id, p.title
 	         FROM compute_allocation_memberships m
 	         JOIN compute_allocations ca ON ca.id = m.compute_allocation_id
 	         JOIN projects p             ON p.id = ca.project_id
@@ -169,7 +169,7 @@ const computeClusterUserListFrom = `
 	        ORDER BY m.created_at DESC
 	        LIMIT 1) a ON true
 	 WHERE ($1 = '' OR cu.approval_status = $1)
-	   AND ($2 = '' OR CONCAT_WS(' ', u.first_name, u.last_name, u.email, cu.local_username, a.name, a.title) ILIKE '%' || $2 || '%')
+	   AND ($2 = '' OR CONCAT_WS(' ', u.first_name, u.last_name, u.email, cu.local_username, a.originated_id, a.title) ILIKE '%' || $2 || '%')
 	   AND ($3 = '' OR EXISTS (SELECT 1 FROM user_roles ur WHERE ur.user_id = cu.user_id AND ur.role_id = $3))
 	   AND ($4 = '' OR EXISTS (SELECT 1 FROM user_identities ui WHERE ui.user_id = cu.user_id AND ui.source = $4))`
 
@@ -177,7 +177,7 @@ func (s *pgComputeClusterUserStore) ListByApprovalStatus(ctx context.Context, st
 	// Pending is worked one allocation at a time, so its rows come grouped.
 	order := `cu.created_at DESC, cu.id`
 	if status == models.ComputeClusterUserPending {
-		order = `a.id IS NULL, a.title, a.name, a.id, cu.created_at, cu.id`
+		order = `a.id IS NULL, a.title, a.id, cu.created_at, cu.id`
 	}
 	var rows []ComputeClusterUserWithUser
 	err := s.db.SelectContext(ctx, &rows,
@@ -185,7 +185,7 @@ func (s *pgComputeClusterUserStore) ListByApprovalStatus(ctx context.Context, st
 		        cu.approval_status, cu.reviewed_at, cu.reviewed_by, cu.review_note, cu.created_at,
 		        u.first_name, u.last_name, u.email AS user_email, c.name AS cluster_name,
 		        NULLIF(TRIM(CONCAT_WS(' ', r.first_name, r.last_name)), '') AS reviewer_name,
-		        a.id AS allocation_id, a.name AS allocation_name, a.project_id`+
+		        a.id AS allocation_id, a.originated_id AS project_originated_id, a.project_id`+
 			computeClusterUserListFrom+`
 		  ORDER BY `+order+`
 		  LIMIT $5 OFFSET $6`,

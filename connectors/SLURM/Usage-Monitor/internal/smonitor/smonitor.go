@@ -140,7 +140,7 @@ func allocationForJob(allocations []models.ComputeAllocation, job client.JobInfo
 	var inPeriod, latest *models.ComputeAllocation
 	for i, alloc := range allocations {
 		// Accounts are created in lowercase
-		if !strings.EqualFold(alloc.Name, job.Account) {
+		if !strings.EqualFold(alloc.ProjectOriginatedID, job.Account) {
 			continue
 		}
 		if latest == nil || alloc.StartTime.After(latest.StartTime) {

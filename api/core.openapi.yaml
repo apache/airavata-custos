@@ -137,12 +137,13 @@ definitions:
         type: string
       id:
         type: string
-      name:
-        type: string
       posix_group:
         description: Fixed at creation; the group's name everywhere.
         type: string
       project_id:
+        type: string
+      project_originated_id:
+        description: 'Read-only: the project''s name, which the allocation goes by.'
         type: string
       start_time:
         type: string
@@ -452,8 +453,6 @@ definitions:
         $ref: '#/definitions/ComputeClusterUserAccessLevel'
       allocation_id:
         type: string
-      allocation_name:
-        type: string
       approval_status:
         $ref: '#/definitions/ComputeClusterUserApproval'
       cluster_name:
@@ -471,6 +470,8 @@ definitions:
           different from their Airavata Custos username.
         type: string
       project_id:
+        type: string
+      project_originated_id:
         type: string
       provisioned_at:
         description: When the account was provisioned into the registry; nil until
@@ -694,8 +695,8 @@ definitions:
       id:
         type: string
       originated_id:
-        description: 'The ID of the project in origination. For example: ACCESS Record
-          ID.'
+        description: 'Unique; names its allocations'' scheduler accounts. For example:
+          an ACCESS grant number.'
         type: string
       origination:
         description: ACCESS, NAIRR, XRASS, etc.
@@ -719,8 +720,6 @@ definitions:
   ProjectMemberAllocationRef:
     properties:
       id:
-        type: string
-      name:
         type: string
       role:
         type: string
@@ -756,8 +755,8 @@ definitions:
       id:
         type: string
       originated_id:
-        description: 'The ID of the project in origination. For example: ACCESS Record
-          ID.'
+        description: 'Unique; names its allocations'' scheduler accounts. For example:
+          an ACCESS grant number.'
         type: string
       origination:
         description: ACCESS, NAIRR, XRASS, etc.
@@ -2393,7 +2392,7 @@ paths:
         in: query
         name: status
         type: string
-      - description: Search name
+      - description: Search project originated ID
         in: query
         name: q
         type: string
@@ -4105,8 +4104,7 @@ paths:
     get:
       description: 'One entry per step, with done_at once it is done. registry: the
         user is in the identity registry. cluster_account: the account on the named
-        cluster is created. project_group: the named allocation''s group is on the
-        cluster.'
+        cluster is created. project_group: the named project''s group is on the cluster.'
       produces:
       - application/json
       responses:

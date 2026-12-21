@@ -47,7 +47,7 @@ afterEach(() => {
 const allocation = {
   id: "alloc-001",
   project_id: "project-001",
-  name: "Test",
+  project_originated_id: "BIO130000",
   status: "ACTIVE" as const,
   compute_cluster_id: "cluster-001",
   su_amount: 100000,

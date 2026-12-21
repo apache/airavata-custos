@@ -183,12 +183,11 @@ func TestRequestProjectCreate_HappyPath(t *testing.T) {
 
 	var alloc struct {
 		ProjectID        string  `db:"project_id"`
-		Name             string  `db:"name"`
-		SUAmount  float64 `db:"su_amount"`
+		SUAmount         float64 `db:"su_amount"`
 		ComputeClusterID string  `db:"compute_cluster_id"`
 	}
 	if err := database.Get(&alloc,
-		"SELECT project_id, name, su_amount, compute_cluster_id FROM compute_allocations LIMIT 1",
+		"SELECT project_id, su_amount, compute_cluster_id FROM compute_allocations LIMIT 1",
 	); err != nil {
 		t.Fatalf("read allocation: %v", err)
 	}
@@ -331,19 +330,19 @@ func deliverRPC(t *testing.T, database *sqlx.DB, changes map[string]any) {
 	}
 }
 
-// allocationLines returns one line per allocation with its name, SUs, and dates, ordered by start date.
+// allocationLines returns one line per allocation with its project's originated_id, SUs, and dates, ordered by start date.
 // For example, "TG-BL-001 1000 2026-01-01..2027-01-01".
 func allocationLines(t *testing.T, database *sqlx.DB) []string {
 	t.Helper()
 	var allocations []models.ComputeAllocation
 	if err := database.Select(&allocations,
-		"SELECT name, su_amount, start_time, end_time FROM compute_allocations ORDER BY start_time",
+		"SELECT (SELECT originated_id FROM projects p WHERE p.id = project_id) AS project_originated_id, su_amount, start_time, end_time FROM compute_allocations ORDER BY start_time",
 	); err != nil {
 		t.Fatalf("read allocations: %v", err)
 	}
 	var lines []string
 	for _, a := range allocations {
-		lines = append(lines, fmt.Sprintf("%s %g %s..%s", a.Name, a.SUAmount, a.StartTime.UTC().Format(time.DateOnly), a.EndTime.UTC().Format(time.DateOnly)))
+		lines = append(lines, fmt.Sprintf("%s %g %s..%s", a.ProjectOriginatedID, a.SUAmount, a.StartTime.UTC().Format(time.DateOnly), a.EndTime.UTC().Format(time.DateOnly)))
 	}
 	return lines
 }
@@ -368,7 +367,7 @@ var renewal = map[string]any{
 	"EndDate":               "2028-01-01",
 }
 
-// Make sure a renewal creates a new allocation with the grant's name, and the earlier allocation keeps its SUs and dates.
+// Make sure a renewal creates a new allocation in the grant's project, and the earlier allocation keeps its SUs and dates.
 func TestRequestProjectCreate_RenewalCreatesNewAllocation(t *testing.T) {
 	database := deliverTwice(t, renewal)
 

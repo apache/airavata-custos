@@ -102,7 +102,7 @@ func (s *pgComputeAllocationResourceMappingStore) FindAllocationsByResource(ctx 
 		`SELECT `+computeAllocationColumns+`
 		 FROM compute_allocations
 		 WHERE id IN (SELECT compute_allocation_id FROM compute_allocation_resource_mappings WHERE compute_cluster_resource_id = $1)
-		 ORDER BY name`, resourceID)
+		 ORDER BY project_originated_id`, resourceID)
 	if err != nil {
 		return nil, err
 	}

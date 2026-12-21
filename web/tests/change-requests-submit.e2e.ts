@@ -22,9 +22,7 @@ test.describe("change request submit", () => {
   test("PI persona opens drawer, fills, submits", async ({ page }) => {
     await signInAs(page, "manager");
     await page.goto("/projects/project-001/alloc-001");
-    await expect(
-      page.getByRole("heading", { name: /Genomic Sequencing - GPU Pool/i }),
-    ).toBeVisible();
+    await expect(page.getByRole("heading", { name: /BIO130000/i })).toBeVisible();
 
     await page.getByRole("tab", { name: /^change requests$/i }).click();
     await page.getByRole("button", { name: /submit change request/i }).click();

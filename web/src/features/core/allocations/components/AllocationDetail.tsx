@@ -44,7 +44,7 @@ export function AllocationDetail({ allocationId }: AllocationDetailProps) {
   const allocationQuery = useAllocation(allocationId);
   const membersQuery = useAllocationMembers(allocationId);
   const remove = useDeleteAllocation();
-  useBreadcrumbLabel(allocationId, allocationQuery.data?.name);
+  useBreadcrumbLabel(allocationId, allocationQuery.data?.project_originated_id);
   const projectId = allocationQuery.data?.project_id;
   useBreadcrumbLabel(projectId, useProject(projectId).data?.title);
 
@@ -69,7 +69,7 @@ export function AllocationDetail({ allocationId }: AllocationDetailProps) {
         <DeleteButton
           noun="Allocation"
           id={allocation.id}
-          name={allocation.name}
+          name={allocation.project_originated_id}
           mutation={remove}
           redirectTo="/allocations"
           allowed={can.allocationsWrite}

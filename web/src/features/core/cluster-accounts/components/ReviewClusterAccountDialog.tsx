@@ -95,7 +95,7 @@ export function ReviewClusterAccountDialog({
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>
             {bulk && account
-              ? `Accounts are created on ${account.cluster_name} for everyone below in ${account.allocation_name}. Your name is recorded as the approver for each one.`
+              ? `Accounts are created on ${account.cluster_name} for everyone below in ${account.project_originated_id}. Your name is recorded as the approver for each one.`
               : copy[action].description}
           </DialogDescription>
         </DialogHeader>

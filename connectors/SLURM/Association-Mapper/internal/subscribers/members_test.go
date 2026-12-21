@@ -115,7 +115,7 @@ func coreMock(o mockOpts) *service.CoreServiceMock {
 	}
 	return &service.CoreServiceMock{
 		GetComputeAllocationFunc: func(ctx context.Context, id string) (*models.ComputeAllocation, error) {
-			return &models.ComputeAllocation{ID: id, Name: allocName, ComputeClusterID: "cluster-1", Status: allocStatus}, nil
+			return &models.ComputeAllocation{ID: id, ProjectOriginatedID: allocName, ComputeClusterID: "cluster-1", Status: allocStatus}, nil
 		},
 		GetComputeClusterFunc: func(ctx context.Context, id string) (*models.ComputeCluster, error) {
 			return &models.ComputeCluster{ID: id, Name: "testcluster"}, nil
@@ -148,7 +148,7 @@ func coreMock(o mockOpts) *service.CoreServiceMock {
 				return nil, nil
 			}
 			return []models.ComputeAllocation{
-				{ID: "alloc-1", Name: allocName, ComputeClusterID: clusterID, Status: allocStatus},
+				{ID: "alloc-1", ProjectOriginatedID: allocName, ComputeClusterID: clusterID, Status: allocStatus},
 			}, nil
 		},
 		ListComputeClustersFunc: func(ctx context.Context) ([]models.ComputeCluster, error) {
@@ -253,7 +253,7 @@ func TestMembershipCreationDefaultsToNoAllocation(t *testing.T) {
 	}
 }
 
-// Make sure the Slurm account is the allocation name in lowercase, since the accounting database expects lowercase names.
+// Make sure the Slurm account is the project's originated_id in lowercase, since the accounting database expects lowercase names.
 func TestMembershipCreationLowercasesTheAccount(t *testing.T) {
 	core := coreMock(mockOpts{allocationName: "Q2-2026-Climate", provisionedAt: ago(time.Minute)})
 	slurm := &fakeSlurmClient{}

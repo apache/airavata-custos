@@ -66,12 +66,12 @@ func seedClusterUserOn(t *testing.T, database *sqlx.DB, svc *service.Service, cl
 func seedAllocation(t *testing.T, database *sqlx.DB, svc *service.Service, clusterID, projectTitle string) *models.ComputeAllocation {
 	t.Helper()
 	pi := seedUser(t, database, fmt.Sprintf("pi-%s@example.edu", uuid.NewString()))
-	project, err := svc.CreateProject(t.Context(), &models.Project{Title: projectTitle, ProjectPIID: pi})
+	project, err := svc.CreateProject(t.Context(), &models.Project{OriginatedID: "T-" + uuid.NewString(), Title: projectTitle, ProjectPIID: pi})
 	if err != nil {
 		t.Fatalf("create project: %v", err)
 	}
 	alloc, err := svc.CreateComputeAllocation(t.Context(), &models.ComputeAllocation{
-		Name: "alloc-" + uuid.NewString()[:8], ProjectID: project.ID, ComputeClusterID: clusterID,
+		ProjectID: project.ID, ComputeClusterID: clusterID,
 	})
 	if err != nil {
 		t.Fatalf("create allocation: %v", err)
@@ -154,7 +154,7 @@ func TestListComputeClusterUsers_GroupsPendingByAllocation(t *testing.T) {
 	}
 }
 
-// Make sure search matches the allocation name, so an admin can find every request for one allocation.
+// Make sure search matches the project's originated_id, so an admin can find every request for one allocation.
 func TestListComputeClusterUsers_SearchesByAllocation(t *testing.T) {
 	database, svc, srv := setupTestStack(t)
 	admin := seedUser(t, database, fmt.Sprintf("admin-%s@example.edu", uuid.NewString()))
@@ -164,9 +164,9 @@ func TestListComputeClusterUsers_SearchesByAllocation(t *testing.T) {
 	addMember(t, svc, alloc.ID, member.UserID)
 	seedClusterUserOn(t, database, svc, clusterID)
 
-	body := listComputeClusterUsers(t, srv, admin, "q="+alloc.Name)
+	body := listComputeClusterUsers(t, srv, admin, "q="+alloc.ProjectOriginatedID)
 	if body.Total != 1 || len(body.Items) != 1 || body.Items[0].ID != member.ID {
-		t.Fatalf("expected only the member of %s, got %+v", alloc.Name, body)
+		t.Fatalf("expected only the member of %s, got %+v", alloc.ProjectOriginatedID, body)
 	}
 }
 

@@ -152,7 +152,7 @@ func (s *pgStore) AllProjects(ctx context.Context, userID string) ([]ProjectRow,
 	return rows, nil
 }
 
-const allocationsWithUsage = `SELECT ca.project_id, ca.id, ca.name, ca.status,
+const allocationsWithUsage = `SELECT ca.project_id, ca.id, (SELECT p.originated_id FROM projects p WHERE p.id = ca.project_id) AS name, ca.status,
 		        ca.su_amount, ca.start_time, ca.end_time,
 		        COALESCE(SUM(u.used_su_amount), 0) AS used_su_amount
 		   FROM compute_allocations ca

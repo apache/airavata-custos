@@ -202,7 +202,7 @@ export function AddUserDialog({
                     {(value: string) =>
                       value === NO_ALLOCATION
                         ? "No allocation, assign later"
-                        : (allocations.find((a) => a.id === value)?.name ?? value)
+                        : (allocations.find((a) => a.id === value)?.project_originated_id ?? value)
                     }
                   </SelectValue>
                 </SelectTrigger>
@@ -210,7 +210,7 @@ export function AddUserDialog({
                   <SelectItem value={NO_ALLOCATION}>No allocation, assign later</SelectItem>
                   {allocations.map((allocation) => (
                     <SelectItem key={allocation.id} value={allocation.id}>
-                      {allocation.name}
+                      {allocation.project_originated_id}
                     </SelectItem>
                   ))}
                 </SelectContent>

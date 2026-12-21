@@ -119,7 +119,7 @@ func TestAllocationDeactivationRemovesAllAssociations(t *testing.T) {
 	core := coreMock(mockOpts{})
 	slurm := &fakeSlurmClient{}
 	alloc := models.ComputeAllocation{
-		ID: "alloc-1", Name: "test-alloc", ComputeClusterID: "cluster-1", Status: models.ComputeAllocationInactive,
+		ID: "alloc-1", ProjectOriginatedID: "test-alloc", ComputeClusterID: "cluster-1", Status: models.ComputeAllocationInactive,
 	}
 	NewAssociationSubscriber(slurm, nil, core, 0, 0).
 		handleComputeAllocationUpdated(context.Background(), alloc)
@@ -143,7 +143,7 @@ func TestAllocationReactivationRestoresMemberAssociations(t *testing.T) {
 	})
 	slurm := &fakeSlurmClient{}
 	alloc := models.ComputeAllocation{
-		ID: "alloc-1", Name: "test-alloc", ComputeClusterID: "cluster-1", Status: models.ComputeAllocationActive,
+		ID: "alloc-1", ProjectOriginatedID: "test-alloc", ComputeClusterID: "cluster-1", Status: models.ComputeAllocationActive,
 	}
 	NewAssociationSubscriber(slurm, nil, core, 0, 0).
 		handleComputeAllocationUpdated(context.Background(), alloc)
@@ -164,7 +164,7 @@ func TestAllocationReactivationSkipsUnprovisionedMembers(t *testing.T) {
 	})
 	slurm := &fakeSlurmClient{}
 	alloc := models.ComputeAllocation{
-		ID: "alloc-1", Name: "test-alloc", ComputeClusterID: "cluster-1", Status: models.ComputeAllocationActive,
+		ID: "alloc-1", ProjectOriginatedID: "test-alloc", ComputeClusterID: "cluster-1", Status: models.ComputeAllocationActive,
 	}
 	NewAssociationSubscriber(slurm, nil, core, 0, 0).
 		handleComputeAllocationUpdated(context.Background(), alloc)
@@ -178,7 +178,7 @@ func TestAllocationDeletionRemovesAllAssociations(t *testing.T) {
 	core := coreMock(mockOpts{})
 	slurm := &fakeSlurmClient{}
 	alloc := models.ComputeAllocation{
-		ID: "alloc-1", Name: "test-alloc", ComputeClusterID: "cluster-1", Status: models.ComputeAllocationActive,
+		ID: "alloc-1", ProjectOriginatedID: "test-alloc", ComputeClusterID: "cluster-1", Status: models.ComputeAllocationActive,
 	}
 	NewAssociationSubscriber(slurm, nil, core, 0, 0).
 		handleComputeAllocationDeleted(context.Background(), alloc)
@@ -312,13 +312,13 @@ func TestPartitionAssociationConflictFailsWritesNotRemovals(t *testing.T) {
 			return a.handleComputeAllocationMembershipCreated(context.Background(), testMembership())
 		}},
 		"allocation reactivation": {false, func(a *AssociationSubscriber) error {
-			return a.restoreAssociationsForAllocation(context.Background(), models.ComputeAllocation{ID: "alloc-1", Name: "test-alloc", ComputeClusterID: "cluster-1", Status: models.ComputeAllocationActive})
+			return a.restoreAssociationsForAllocation(context.Background(), models.ComputeAllocation{ID: "alloc-1", ProjectOriginatedID: "test-alloc", ComputeClusterID: "cluster-1", Status: models.ComputeAllocationActive})
 		}},
 		"membership revoke": {true, func(a *AssociationSubscriber) error {
 			return a.handleComputeAllocationMembershipUpdated(context.Background(), deactivatedMembership())
 		}},
 		"allocation deletion": {true, func(a *AssociationSubscriber) error {
-			return a.handleComputeAllocationDeleted(context.Background(), models.ComputeAllocation{ID: "alloc-1", Name: "test-alloc", ComputeClusterID: "cluster-1"})
+			return a.handleComputeAllocationDeleted(context.Background(), models.ComputeAllocation{ID: "alloc-1", ProjectOriginatedID: "test-alloc", ComputeClusterID: "cluster-1"})
 		}},
 		"cluster user deletion": {true, func(a *AssociationSubscriber) error {
 			return a.handleComputeClusterUserDeleted(context.Background(), deletedAccount)

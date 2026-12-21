@@ -33,7 +33,7 @@ export function AllocationRef({
   return (
     <div className="min-w-40 whitespace-normal">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-        <span className="font-medium">{account.allocation_name}</span>
+        <span className="font-medium">{account.project_originated_id}</span>
         {project ? <ProjectRef project={project} /> : null}
       </div>
       {withTitle ? (

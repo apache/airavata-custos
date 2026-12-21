@@ -77,7 +77,7 @@ describe("ReviewClusterAccountDialog", () => {
     renderDialog("approve");
     expect(screen.getByText("custos-jdoe")).toBeInTheDocument();
     expect(screen.getByText("cluster-a")).toBeInTheDocument();
-    expect(screen.getByText("Genomic Sequencing - GPU Pool")).toBeInTheDocument();
+    expect(screen.getByText("BIO130000")).toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent("recorded as the approver");
     expect(screen.queryByLabelText(/Reason/)).toBeNull();
   });

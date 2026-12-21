@@ -128,11 +128,7 @@ describe("ClusterAccountsTable", () => {
     const names = sections.map(
       (s) => document.getElementById(s.getAttribute("aria-labelledby") ?? "")?.textContent,
     );
-    expect(names).toEqual([
-      "Genomic Sequencing - GPU Pool",
-      "Plasma Simulation - GPU",
-      "No allocation",
-    ]);
+    expect(names).toEqual(["BIO130000", "PHY220001", "No allocation"]);
     expect(within(sections[0] as HTMLElement).getByText("custos-jroe")).toBeInTheDocument();
     expect(within(sections[2] as HTMLElement).getByText("custos-adoe")).toBeInTheDocument();
   });

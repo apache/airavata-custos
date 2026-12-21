@@ -30,7 +30,7 @@ import { AllocationHistoryTab } from "../components/AllocationHistoryTab";
 const allocation: ComputeAllocation = {
   id: "alloc-001",
   project_id: "project-001",
-  name: "Genomic GPU Pool",
+  project_originated_id: "BIO130000",
   status: "ACTIVE",
   compute_cluster_id: "cluster-a",
   su_amount: 250000,

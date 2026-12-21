@@ -231,7 +231,7 @@ func (a *AssociationSubscriber) managedAccounts(ctx context.Context, clusterID s
 	}
 	names := make(map[string]struct{}, len(allocations))
 	for _, allocation := range allocations {
-		names[slurmAccount(allocation.Name)] = struct{}{}
+		names[slurmAccount(allocation.ProjectOriginatedID)] = struct{}{}
 	}
 	return names, nil
 }

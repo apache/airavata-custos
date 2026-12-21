@@ -185,7 +185,7 @@ func (s *Server) getLatestDiffForAllocation(w http.ResponseWriter, r *http.Reque
 // @Produce	json
 // @Param	project_id	query	string	false	"Filter by project ID"
 // @Param	status	query	string	false	"Filter by status"
-// @Param	q	query	string	false	"Search name"
+// @Param	q	query	string	false	"Search project originated ID"
 // @Param	limit	query	integer	false	"Page size"
 // @Param	offset	query	integer	false	"Page offset"
 // @Success	200	{object}	ComputeAllocationListResponse

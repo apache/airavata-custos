@@ -17,6 +17,7 @@
 
 "use client";
 
+import { ClusterName } from "@/features/core/clusters/components/ClusterName";
 import type { ComputeAllocation, ProjectResponse } from "@/generated/core/zod.gen";
 import { StatusIcon } from "@/shared/ui/StatusIcon";
 import { Server } from "lucide-react";
@@ -54,11 +55,11 @@ export function AllocationList({
             href={`/projects/${row.project_id}/${row.id}`}
             className="font-medium text-foreground hover:underline"
           >
-            {row.name}
+            {row.project_originated_id}
           </Link>
           <span className="text-xs text-muted-foreground">
-            <RemainingSU allocation={row} /> SUs left · ends{" "}
-            {new Date(row.end_time).toLocaleDateString(undefined, { dateStyle: "medium" })}
+            <ClusterName id={row.compute_cluster_id} /> · <RemainingSU allocation={row} /> SUs left
+            · ends {new Date(row.end_time).toLocaleDateString(undefined, { dateStyle: "medium" })}
           </span>
         </li>
       ))}

@@ -44,6 +44,7 @@ import {
 } from "@/generated/core/zod.gen";
 import { http, HttpResponse } from "msw";
 import { z } from "zod";
+import { projects } from "./projects";
 import { resources } from "./resources";
 
 const byId = <T extends z.ZodType>(row: T) => z.record(z.string(), z.array(row));
@@ -77,7 +78,8 @@ function filterAllocations(url: URL): ComputeAllocation[] {
   return allocations.filter((a) => {
     if (projectId && a.project_id !== projectId) return false;
     if (status && a.status !== status) return false;
-    if (q && !a.name.toLowerCase().includes(q) && !a.id.toLowerCase().includes(q)) return false;
+    if (q && !a.project_originated_id.toLowerCase().includes(q) && !a.id.toLowerCase().includes(q))
+      return false;
     return true;
   });
 }
@@ -96,6 +98,8 @@ export const allocationsHandlers = [
     const payload = createAllocationPayloadSchema.parse(await request.json());
     const created: ComputeAllocation = {
       ...payload,
+      project_originated_id:
+        projects.find((p) => p.id === payload.project_id)?.originated_id ?? payload.project_id,
       id: `alloc-${Date.now()}-${allocations.length}`,
       status: "ACTIVE",
       posix_group: null,

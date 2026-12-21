@@ -124,7 +124,6 @@ PROJ_ID=$(curl -s -X POST $BASE/projects -H "$AUTH" -H "$JSON" \
 ALLOC_ID=$(curl -s -X POST $BASE/compute-allocations -H "$AUTH" -H "$JSON" \
   -d "{
         \"project_id\":\"$PROJ_ID\",
-        \"name\":\"Q2 2026 Climate Run\",
         \"compute_cluster_id\":\"$CLUSTER_ID\",
         \"su_amount\":100000,
         \"start_time\":\"2026-04-01T00:00:00Z\",

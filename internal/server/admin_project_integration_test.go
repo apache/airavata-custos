@@ -27,6 +27,7 @@ import (
 	"testing"
 
 	"github.com/apache/airavata-custos/pkg/models"
+	"github.com/google/uuid"
 )
 
 func doWrite(t *testing.T, srv *Server, method, path string, body any) *httptest.ResponseRecorder {
@@ -53,7 +54,8 @@ func TestAdminProject_CreateAssignRoleAndBlockPIChange(t *testing.T) {
 	f := seedScopedFixtures(t, database, svc)
 	newPIID := seedUser(t, database, "admin.new.pi@example.edu")
 
-	rr := doWrite(t, srv, http.MethodPost, "/projects", map[string]string{"title": "Admin Project", "project_pi_id": f.piID})
+	suffix := uuid.NewString()[:8]
+	rr := doWrite(t, srv, http.MethodPost, "/projects", map[string]string{"title": "Admin Project", "originated_id": "ADMIN" + suffix, "project_pi_id": f.piID})
 	var created models.Project
 	_ = json.NewDecoder(rr.Body).Decode(&created)
 	if rr.Code != http.StatusCreated || created.Origination != "internal" {
@@ -61,7 +63,7 @@ func TestAdminProject_CreateAssignRoleAndBlockPIChange(t *testing.T) {
 	}
 	var got ProjectResponse
 	_ = json.NewDecoder(doGet(t, srv, "/projects/"+created.ID, "admin", models.ProjectsRead).Body).Decode(&got)
-	if got.Ref != "internal-"+created.ID[:8] {
+	if got.Ref != "internal-admin"+suffix {
 		t.Fatalf("ref: %q", got.Ref)
 	}
 	if roles := projectRoles(t, srv, created.ID); len(roles) != 1 || roles[f.piID] != "PI" {

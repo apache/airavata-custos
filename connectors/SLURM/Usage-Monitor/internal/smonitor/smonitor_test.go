@@ -64,7 +64,7 @@ func newMockCore(rates map[string]float64, knownUsers map[string]bool) *service.
 			return &models.ComputeCluster{ID: "cl-1", Name: "test"}, nil
 		},
 		ListComputeAllocationsByClusterFunc: func(ctx context.Context, clusterID string) ([]models.ComputeAllocation, error) {
-			return []models.ComputeAllocation{{ID: "alloc-1", Name: "acct", ComputeClusterID: clusterID}}, nil
+			return []models.ComputeAllocation{{ID: "alloc-1", ProjectOriginatedID: "acct", ComputeClusterID: clusterID}}, nil
 		},
 		// The interface takes (clusterID, localUsername); rejecting a wrong
 		// cluster id catches swapped-argument calls.
@@ -259,8 +259,8 @@ func TestPollChargesTheAllocationOfTheJobsPeriod(t *testing.T) {
 	jobEnd := time.Unix(fixtureJob(42, "alice", "debug").Time.End, 0)
 	core.ListComputeAllocationsByClusterFunc = func(ctx context.Context, clusterID string) ([]models.ComputeAllocation, error) {
 		return []models.ComputeAllocation{
-			{ID: "renewal", Name: "acct", StartTime: jobEnd.AddDate(1, 0, 0), EndTime: jobEnd.AddDate(2, 0, 0)},
-			{ID: "running", Name: "acct", StartTime: jobEnd.AddDate(-1, 0, 0), EndTime: jobEnd.AddDate(1, 0, 0)},
+			{ID: "renewal", ProjectOriginatedID: "acct", StartTime: jobEnd.AddDate(1, 0, 0), EndTime: jobEnd.AddDate(2, 0, 0)},
+			{ID: "running", ProjectOriginatedID: "acct", StartTime: jobEnd.AddDate(-1, 0, 0), EndTime: jobEnd.AddDate(1, 0, 0)},
 		}, nil
 	}
 	newTestMonitor(core, fixtureJob(42, "alice", "debug")).poll(context.Background())

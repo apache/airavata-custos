@@ -23,6 +23,7 @@ import {
   useToggleAllocationAccess,
 } from "@/features/core/allocations/queries";
 import { type AllocationMembership, isActiveMembership } from "@/features/core/allocations/schemas";
+import { useClusters } from "@/features/core/clusters/queries";
 import { UserDetailsDrawer } from "@/features/core/users/components/UserDetailsDrawer";
 import { useUserEmailSearch } from "@/features/core/users/queries";
 import { firstLastNameOrEmail } from "@/features/core/users/schemas";
@@ -163,7 +164,11 @@ function RoleSelect({
   );
 }
 
-function describe(change: Change, changes: Change[]): string {
+function describe(
+  change: Change,
+  changes: Change[],
+  allocationLabel: (allocation: ComputeAllocation) => string,
+): string {
   if (change.kind === "role" && change.isNew) {
     const ticked = changes.some((c) => c.kind === "access" && c.row.userId === change.row.userId);
     return `${change.row.name}: add as ${PROJECT_ROLE_LABELS[change.to]}${
@@ -171,7 +176,7 @@ function describe(change: Change, changes: Change[]): string {
     }`;
   }
   if (change.kind === "role") return `${change.row.name}: role → ${PROJECT_ROLE_LABELS[change.to]}`;
-  return `${change.row.name}: ${isActiveMembership(change.membership) ? "remove from" : "add to"} ${change.allocation.name}`;
+  return `${change.row.name}: ${isActiveMembership(change.membership) ? "remove from" : "add to"} ${allocationLabel(change.allocation)}`;
 }
 
 export function ProjectMembersTab({
@@ -183,6 +188,14 @@ export function ProjectMembersTab({
   const membersQuery = useProjectMembers(projectId);
   const allocationsQuery = useAllocationsByProject(projectId);
   const allocations = allocationsQuery.data?.items ?? [];
+  // A renewal is another allocation on the same cluster, told apart by its start date.
+  const clusterNames = new Map((useClusters().data ?? []).map((c) => [c.id, c.name]));
+  const allocationLabel = (a: ComputeAllocation) => {
+    const cluster = clusterNames.get(a.compute_cluster_id) ?? a.project_originated_id;
+    const renewed =
+      allocations.filter((b) => b.compute_cluster_id === a.compute_cluster_id).length > 1;
+    return renewed ? `${cluster} ${a.start_time.slice(0, 10)}` : cluster;
+  };
   const memberships = useMembershipsByAllocation(allocations.map((a) => a.id));
   const toggleAccess = useToggleAllocationAccess();
   const roleMutation = useUpdateProjectMember(projectId);
@@ -343,7 +356,7 @@ export function ProjectMembersTab({
               {allocations.map((a) => (
                 <TableHead key={a.id} className="text-center">
                   <Link href={`/projects/${a.project_id}/${a.id}`} className="hover:underline">
-                    {a.name}
+                    {allocationLabel(a)}
                   </Link>
                 </TableHead>
               ))}
@@ -384,7 +397,7 @@ export function ProjectMembersTab({
                   {allocations.map((a) => {
                     const checked = hasAccess(a.id, row.userId);
                     const changed = checked !== hasActiveMembership(a.id, row.userId);
-                    const label = `${row.name} in ${a.name}`;
+                    const label = `${row.name} in ${allocationLabel(a)}`;
                     return (
                       <TableCell
                         key={a.id}
@@ -507,7 +520,7 @@ export function ProjectMembersTab({
                     : `access:${c.allocation.id}:${c.row.userId}`
                 }
               >
-                {describe(c, changes)}
+                {describe(c, changes, allocationLabel)}
               </li>
             ))}
           </ul>

@@ -557,7 +557,7 @@ func (s *Service) SetupSteps(ctx context.Context, userID string) ([]SetupStep, e
 	}
 	for _, a := range allocations {
 		if a.PosixGroup != nil {
-			steps = append(steps, SetupStep{Key: setupStepProjectGroup, Name: a.Name, DoneAt: a.GroupProvisionedAt})
+			steps = append(steps, SetupStep{Key: setupStepProjectGroup, Name: a.ProjectOriginatedID, DoneAt: a.GroupProvisionedAt})
 		}
 	}
 	return steps, nil

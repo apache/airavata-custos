@@ -28,7 +28,7 @@ import Link from "next/link";
 export type ApprovalGroupHeaderProps = {
   labelId: string;
   allocationId?: string | undefined;
-  allocationName?: string | undefined;
+  projectOriginatedID?: string | undefined;
   project?: ProjectResponse | undefined;
   cluster: string;
   count: number;
@@ -38,7 +38,7 @@ export type ApprovalGroupHeaderProps = {
 export function ApprovalGroupHeader({
   labelId,
   allocationId,
-  allocationName,
+  projectOriginatedID,
   project,
   cluster,
   count,
@@ -73,7 +73,7 @@ export function ApprovalGroupHeader({
         href={`/allocations/${allocationId}`}
         className="text-sm font-semibold text-foreground hover:underline"
       >
-        {allocationName ?? allocationId}
+        {projectOriginatedID ?? allocationId}
       </Link>
       {project ? <ProjectRef project={project} /> : null}
       <span
@@ -91,7 +91,7 @@ export function ApprovalGroupHeader({
         <Button
           size="xs"
           variant="success"
-          aria-label={`Approve all ${count} accounts in ${allocationName ?? allocationId}`}
+          aria-label={`Approve all ${count} accounts in ${projectOriginatedID ?? allocationId}`}
           onClick={onApproveAll}
         >
           <CheckCheck data-icon="inline-start" />

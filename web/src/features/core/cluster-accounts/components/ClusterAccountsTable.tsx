@@ -163,7 +163,7 @@ function ApprovalGroup({ rows, onApproveAll, ...options }: GroupProps) {
         <ApprovalGroupHeader
           labelId={labelId}
           allocationId={head?.allocation_id}
-          allocationName={head?.allocation_name}
+          projectOriginatedID={head?.project_originated_id}
           project={project}
           cluster={head?.cluster_name ?? ""}
           count={rows.length}

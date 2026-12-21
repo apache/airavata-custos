@@ -47,7 +47,7 @@ export function AllocationDetailHeader({ allocation, memberCount }: AllocationDe
     <header className="space-y-4">
       <div>
         <h1 className="font-display text-[28px] font-bold leading-tight text-foreground">
-          {allocation.name}
+          {allocation.project_originated_id}
         </h1>
         <p className="mt-1 font-mono text-xs text-muted-foreground">
           ID:{" "}

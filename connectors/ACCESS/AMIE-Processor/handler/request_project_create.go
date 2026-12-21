@@ -118,7 +118,7 @@ func (h *RequestProjectCreateHandler) Handle(ctx context.Context, tx *sql.Tx, pa
 		return fmt.Errorf("request_project_create: audit CREATE_PROJECT: %w", err)
 	}
 
-	allocation, err := h.ensureAllocation(ctx, tx, body, project.ID, grantNumber, pi.ID)
+	allocation, err := h.ensureAllocation(ctx, tx, body, project.ID, pi.ID)
 	if err != nil {
 		return fmt.Errorf("request_project_create: ensure allocation: %w", err)
 	}
@@ -203,7 +203,7 @@ func (h *RequestProjectCreateHandler) ensureProject(ctx context.Context, tx *sql
 }
 
 // ensureAllocation creates the grant's first allocation and a new one for each renewal. Any other packet changes the current allocation.
-func (h *RequestProjectCreateHandler) ensureAllocation(ctx context.Context, tx *sql.Tx, body map[string]any, projectID, grantNumber, piID string) (*models.ComputeAllocation, error) {
+func (h *RequestProjectCreateHandler) ensureAllocation(ctx context.Context, tx *sql.Tx, body map[string]any, projectID, piID string) (*models.ComputeAllocation, error) {
 	su, err := getNumber(body, "ServiceUnitsAllocated")
 	if err != nil {
 		return nil, err
@@ -234,12 +234,10 @@ func (h *RequestProjectCreateHandler) ensureAllocation(ctx context.Context, tx *
 		return nil, fmt.Errorf("%w: negative service units for a new allocation", model.ErrInvalidPacket)
 	}
 
-	// The name is also the SLURM account, so a renewal keeps the grant's name and its jobs use the same account.
 	allocation, err := h.svc.CreateComputeAllocationTx(ctx, tx, &models.ComputeAllocation{
 		ProjectID:        projectID,
-		Name:             grantNumber,
 		ComputeClusterID: h.clusterID,
-		SUAmount:  su,
+		SUAmount:         su,
 		StartTime:        start,
 		EndTime:          end,
 	})

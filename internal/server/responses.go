@@ -68,14 +68,14 @@ type AllocationMembershipResponse struct {
 // ComputeClusterUserResponse is one row of the cluster account review list.
 type ComputeClusterUserResponse struct {
 	models.ComputeClusterUser
-	RequestedAt    time.Time `json:"requested_at"`
-	DisplayName    string    `json:"display_name"`
-	Email          string    `json:"email"`
-	ClusterName    string    `json:"cluster_name"`
-	ReviewerName   *string   `json:"reviewer_name,omitempty"`
-	AllocationID   *string   `json:"allocation_id,omitempty"`
-	AllocationName *string   `json:"allocation_name,omitempty"`
-	ProjectID      *string   `json:"project_id,omitempty"`
+	RequestedAt         time.Time `json:"requested_at"`
+	DisplayName         string    `json:"display_name"`
+	Email               string    `json:"email"`
+	ClusterName         string    `json:"cluster_name"`
+	ReviewerName        *string   `json:"reviewer_name,omitempty"`
+	AllocationID        *string   `json:"allocation_id,omitempty"`
+	ProjectOriginatedID *string   `json:"project_originated_id,omitempty"`
+	ProjectID           *string   `json:"project_id,omitempty"`
 }
 
 // ComputeClusterUserListResponse is the paginated list envelope for cluster accounts.

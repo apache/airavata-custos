@@ -115,7 +115,6 @@ func seedActiveProject(t *testing.T, database *sqlx.DB, svc *coreservice.Service
 
 	alloc, err := svc.CreateComputeAllocation(ctx, &models.ComputeAllocation{
 		ProjectID:        project.ID,
-		Name:             "TG-SEED-001",
 		ComputeClusterID: testClusterID,
 		SUAmount:         1000,
 		StartTime:        time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC),

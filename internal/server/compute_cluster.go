@@ -219,15 +219,15 @@ func (s *Server) listComputeClusterUsers(w http.ResponseWriter, r *http.Request)
 	items := make([]ComputeClusterUserResponse, 0, len(rows))
 	for _, row := range rows {
 		items = append(items, ComputeClusterUserResponse{
-			ComputeClusterUser: row.ComputeClusterUser,
-			RequestedAt:        row.CreatedAt,
-			DisplayName:        strings.TrimSpace(row.FirstName + " " + row.LastName),
-			Email:              row.UserEmail,
-			ClusterName:        row.ClusterName,
-			ReviewerName:       row.ReviewerName,
-			AllocationID:       row.AllocationID,
-			AllocationName:     row.AllocationName,
-			ProjectID:          row.ProjectID,
+			ComputeClusterUser:  row.ComputeClusterUser,
+			RequestedAt:         row.CreatedAt,
+			DisplayName:         strings.TrimSpace(row.FirstName + " " + row.LastName),
+			Email:               row.UserEmail,
+			ClusterName:         row.ClusterName,
+			ReviewerName:        row.ReviewerName,
+			AllocationID:        row.AllocationID,
+			ProjectOriginatedID: row.ProjectOriginatedID,
+			ProjectID:           row.ProjectID,
 		})
 	}
 	common.WriteJSON(w, http.StatusOK, ComputeClusterUserListResponse{Items: items, Total: total})

@@ -88,7 +88,7 @@ function CreateAllocationDialog({
             if (!ready) return;
             create.mutate(draftPayload(project.id, draft), {
               onSuccess: (created) => {
-                toast.success(`Allocation ${created.name} created.`);
+                toast.success(`Allocation ${created.project_originated_id} created.`);
                 onOpenChange(false);
               },
             });

@@ -137,7 +137,7 @@ func TestOnboardUser_ResearcherWithAllocation(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create cluster: %v", err)
 	}
-	project, err := svc.CreateProject(ctx(), &models.Project{
+	project, err := svc.CreateProject(ctx(), &models.Project{OriginatedID: "T-" + uuid.NewString(),
 		Title:       "onb-project-" + uuid.NewString()[:8],
 		ProjectPIID: onboarder,
 	})
@@ -146,7 +146,6 @@ func TestOnboardUser_ResearcherWithAllocation(t *testing.T) {
 	}
 	alloc, err := svc.CreateComputeAllocation(ctx(), &models.ComputeAllocation{
 		ProjectID:        project.ID,
-		Name:             "onb-alloc-" + uuid.NewString()[:8],
 		ComputeClusterID: cluster.ID,
 		SUAmount:         1000,
 		StartTime:        time.Now().UTC(),
@@ -325,7 +324,7 @@ func TestOnboardUser_RefusesInactiveAllocation(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create cluster: %v", err)
 	}
-	project, err := svc.CreateProject(ctx(), &models.Project{
+	project, err := svc.CreateProject(ctx(), &models.Project{OriginatedID: "T-" + uuid.NewString(),
 		Title:       "onb-project-" + uuid.NewString()[:8],
 		ProjectPIID: onboarder,
 	})
@@ -334,7 +333,6 @@ func TestOnboardUser_RefusesInactiveAllocation(t *testing.T) {
 	}
 	alloc, err := svc.CreateComputeAllocation(ctx(), &models.ComputeAllocation{
 		ProjectID:        project.ID,
-		Name:             "onb-alloc-" + uuid.NewString()[:8],
 		ComputeClusterID: cluster.ID,
 		Status:           models.ComputeAllocationInactive,
 		SUAmount:         1000,

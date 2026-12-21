@@ -414,7 +414,7 @@ func (s *Service) userMergeChoices(ctx context.Context, held userMergeHeld, surv
 		if err != nil {
 			return nil, err
 		}
-		add(models.UserMergeComputeAllocationMembership, m.UserID, allocation.Name, string(m.MembershipStatus), m.ComputeAllocationID, m.ID)
+		add(models.UserMergeComputeAllocationMembership, m.UserID, allocation.ProjectOriginatedID, string(m.MembershipStatus), m.ComputeAllocationID, m.ID)
 	}
 	for _, pm := range held.projectRoles {
 		project, err := s.GetProject(ctx, pm.ProjectID)
@@ -448,7 +448,7 @@ func (s *Service) userMergeChoices(ctx context.Context, held userMergeHeld, surv
 			return nil, err
 		}
 		detail := fmt.Sprintf("%d records · %.2f SU", u.Records, u.SU)
-		add(models.UserMergeComputeAllocationUsage, u.UserID, allocation.Name, detail, u.ComputeAllocationID+"/"+u.UserID, u.ComputeAllocationID, u.UserID)
+		add(models.UserMergeComputeAllocationUsage, u.UserID, allocation.ProjectOriginatedID, detail, u.ComputeAllocationID+"/"+u.UserID, u.ComputeAllocationID, u.UserID)
 	}
 	return choices, nil
 }

@@ -130,12 +130,12 @@ func TestMarkComputeAllocationGroupProvisioned_OnlyTheFirstTimeCounts(t *testing
 		t.Fatalf("create cluster: %v", err)
 	}
 	pi := seedUser(t, database, fmt.Sprintf("pi-%s@example.edu", uuid.NewString()))
-	project, err := svc.CreateProject(ctx(), &models.Project{Title: "grp", Origination: "TEST", ProjectPIID: pi, Status: models.ProjectActive})
+	project, err := svc.CreateProject(ctx(), &models.Project{OriginatedID: "T-" + uuid.NewString(), Title: "grp", Origination: "TEST", ProjectPIID: pi, Status: models.ProjectActive})
 	if err != nil {
 		t.Fatalf("create project: %v", err)
 	}
 	alloc, err := svc.CreateComputeAllocation(ctx(), &models.ComputeAllocation{
-		Name: "Grant", ProjectID: project.ID, ComputeClusterID: cluster.ID, StartTime: time.Now(), EndTime: time.Now().AddDate(1, 0, 0),
+		ProjectID: project.ID, ComputeClusterID: cluster.ID, StartTime: time.Now(), EndTime: time.Now().AddDate(1, 0, 0),
 	})
 	if err != nil {
 		t.Fatalf("create allocation: %v", err)
@@ -373,7 +373,7 @@ func TestListComputeAllocationMembershipsForAllocation_CarriesTheComputeClusterU
 		t.Fatalf("create project: %v", err)
 	}
 	alloc, err := svc.CreateComputeAllocation(ctx(), &models.ComputeAllocation{
-		Name: "Grant", ProjectID: project.ID, ComputeClusterID: cluster.ID, StartTime: time.Now(), EndTime: time.Now().AddDate(1, 0, 0),
+		ProjectID: project.ID, ComputeClusterID: cluster.ID, StartTime: time.Now(), EndTime: time.Now().AddDate(1, 0, 0),
 	})
 	if err != nil {
 		t.Fatalf("create allocation: %v", err)
@@ -427,23 +427,20 @@ func TestCreateComputeAllocation_SuffixesACollidingPosixGroup(t *testing.T) {
 	// Refs that agree up to the 32-character limit collide once cut.
 	grant := "CIS" + uuid.NewString()[:8] + strings.Repeat("X", 16)
 	var groups []string
-	for _, originated := range []string{grant + "a", grant + "b", grant + "c", ""} {
+	for _, originated := range []string{grant + "a", grant + "b", grant + "c"} {
 		project, err := svc.CreateProject(ctx(), &models.Project{Title: "grp", Origination: "TEST", ProjectPIID: pi, Status: models.ProjectActive, OriginatedID: originated})
 		if err != nil {
 			t.Fatalf("create project: %v", err)
 		}
 		alloc, err := svc.CreateComputeAllocation(ctx(), &models.ComputeAllocation{
-			Name: "Grant", ProjectID: project.ID, ComputeClusterID: cluster.ID, StartTime: time.Now(), EndTime: time.Now().AddDate(1, 0, 0),
+			ProjectID: project.ID, ComputeClusterID: cluster.ID, StartTime: time.Now(), EndTime: time.Now().AddDate(1, 0, 0),
 		})
 		if err != nil {
 			t.Fatalf("create allocation for %q: %v", originated, err)
 		}
 		groups = append(groups, *alloc.PosixGroup)
-		if originated == "" && groups[3] != "test-"+project.ID[:8] {
-			t.Fatalf("group %s, want one named after project id %s", groups[3], project.ID)
-		}
 	}
-	if want := "test-" + strings.ToLower(grant); !slices.Equal(groups[:3], []string{want, want[:30] + "-2", want[:30] + "-3"}) {
+	if want := "test-" + strings.ToLower(grant); !slices.Equal(groups, []string{want, want[:30] + "-2", want[:30] + "-3"}) {
 		t.Fatalf("groups %v, want %s, -2, -3", groups, want)
 	}
 }

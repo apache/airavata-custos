@@ -64,10 +64,10 @@ func TestHandleComputeAllocationCreated(t *testing.T) {
 	associationSubscriber := NewAssociationSubscriber(client, nil, mockCoreService, 0, 0)
 
 	computeAccount := models.ComputeAllocation{
-		ID:               "test_compute_account_id",
-		Name:             "test_compute_account",
-		ProjectID:        "test_project_id",
-		ComputeClusterID: "test_cluster_id",
+		ID:                  "test_compute_account_id",
+		ProjectOriginatedID: "test_compute_account",
+		ProjectID:           "test_project_id",
+		ComputeClusterID:    "test_cluster_id",
 	}
 
 	associationSubscriber.handleComputeAllocationCreated(context.Background(), computeAccount)
@@ -86,7 +86,7 @@ func TestHandleComputeAllocationCreated(t *testing.T) {
 		}
 	}
 
-	client.DeleteAccount(computeAccount.Name) // clean up after test
+	client.DeleteAccount(computeAccount.ProjectOriginatedID) // clean up after test
 
 }
 
@@ -127,10 +127,10 @@ func TestHandleComputeAllocationCreatedWrongCluster(t *testing.T) {
 	associationSubscriber := NewAssociationSubscriber(client, nil, mockCoreService, 0, 0)
 
 	computeAccount := models.ComputeAllocation{
-		ID:               "test_compute_account_id",
-		Name:             "test_compute_account",
-		ProjectID:        "test_project_id",
-		ComputeClusterID: "test_cluster_id",
+		ID:                  "test_compute_account_id",
+		ProjectOriginatedID: "test_compute_account",
+		ProjectID:           "test_project_id",
+		ComputeClusterID:    "test_cluster_id",
 	}
 
 	associationSubscriber.handleComputeAllocationCreated(context.Background(), computeAccount)
@@ -149,7 +149,7 @@ func TestHandleComputeAllocationCreatedWrongCluster(t *testing.T) {
 		}
 	}
 
-	client.DeleteAccount(computeAccount.Name) // clean up after test
+	client.DeleteAccount(computeAccount.ProjectOriginatedID) // clean up after test
 }
 
 func createAllocationMapping(client *operations.Client, mockCoreService *service.CoreServiceMock, clusterID string, clusterName string,
@@ -160,10 +160,10 @@ func createAllocationMapping(client *operations.Client, mockCoreService *service
 	associationSubscriber := NewAssociationSubscriber(client, nil, mockCoreService, 0, 0)
 
 	computeAllocation := models.ComputeAllocation{
-		ID:               computeAllocationID,
-		Name:             computeAllocationName,
-		ProjectID:        projectID,
-		ComputeClusterID: clusterID,
+		ID:                  computeAllocationID,
+		ProjectOriginatedID: computeAllocationName,
+		ProjectID:           projectID,
+		ComputeClusterID:    clusterID,
 	}
 
 	associationSubscriber.handleComputeAllocationCreated(context.Background(), computeAllocation)
@@ -263,7 +263,7 @@ func TestHandleComputeAllocationResourceMappingCreated(t *testing.T) {
 			return event, nil
 		},
 		GetComputeAllocationFunc: func(ctx context.Context, id string) (*models.ComputeAllocation, error) {
-			return &models.ComputeAllocation{ID: id, Name: computeAllocationName, ComputeClusterID: clusterID}, nil
+			return &models.ComputeAllocation{ID: id, ProjectOriginatedID: computeAllocationName, ComputeClusterID: clusterID}, nil
 		},
 		ListResourceMappingsForAllocationFunc: func(ctx context.Context, allocationID string) ([]models.ComputeAllocationResourceMapping, error) {
 			return []models.ComputeAllocationResourceMapping{{ID: allocationMappingId, ComputeAllocationID: allocationID, ComputeClusterResourceID: allocationResourceId, SUAmount: 10}}, nil
@@ -333,7 +333,7 @@ func TestHandleComputeAllocationResourceMappingWrongClusterCreated(t *testing.T)
 			return event, nil
 		},
 		GetComputeAllocationFunc: func(ctx context.Context, id string) (*models.ComputeAllocation, error) {
-			return &models.ComputeAllocation{ID: id, Name: computeAllocationName, ComputeClusterID: clusterID}, nil
+			return &models.ComputeAllocation{ID: id, ProjectOriginatedID: computeAllocationName, ComputeClusterID: clusterID}, nil
 		},
 		ListResourceMappingsForAllocationFunc: func(ctx context.Context, allocationID string) ([]models.ComputeAllocationResourceMapping, error) {
 			return []models.ComputeAllocationResourceMapping{{ID: allocationMappingId, ComputeAllocationID: allocationID, ComputeClusterResourceID: allocationResourceId, SUAmount: 10}}, nil

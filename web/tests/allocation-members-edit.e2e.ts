@@ -22,9 +22,7 @@ test.describe("allocation members tab", () => {
   test("admin adds, edits, and deactivates a member", async ({ page }) => {
     await signInAs(page, "admin");
     await page.goto("/projects/project-001/alloc-002");
-    await expect(
-      page.getByRole("heading", { name: /Genomic Sequencing - CPU Pool/i }),
-    ).toBeVisible();
+    await expect(page.getByRole("heading", { name: /BIO130000/i })).toBeVisible();
 
     await page.getByRole("tab", { name: /^members$/i }).click();
 

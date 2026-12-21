@@ -95,7 +95,7 @@ function MembershipRow({ membership }: { membership: ComputeAllocationMembership
             href={`/allocations/${membership.compute_allocation_id}`}
             className="hover:underline"
           >
-            {allocation?.name ?? "…"}
+            {allocation?.project_originated_id ?? "…"}
           </Link>
         </span>
       </td>

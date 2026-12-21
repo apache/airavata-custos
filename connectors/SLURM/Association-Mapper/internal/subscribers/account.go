@@ -32,6 +32,9 @@ import (
 )
 
 func (a *AssociationSubscriber) handleComputeAllocationCreated(ctx context.Context, computeAllocation models.ComputeAllocation) error {
+	if err := requireSlurmAccount(computeAllocation); err != nil {
+		return err
+	}
 	ctx = audit.WithSource(ctx, "slurm")
 	ctx, span := tracing.Start(ctx, "slurm.compute_allocation_create")
 	defer span.End()
@@ -82,8 +85,8 @@ func (a *AssociationSubscriber) handleComputeAllocationCreated(ctx context.Conte
 	}
 
 	account := client.Account{
-		Name:         slurmAccount(computeAllocation.Name),
-		Description:  computeAllocation.Name,
+		Name:         slurmAccount(computeAllocation.ProjectOriginatedID),
+		Description:  computeAllocation.ProjectOriginatedID,
 		Organization: organization.Name,
 	}
 
@@ -105,6 +108,9 @@ func (a *AssociationSubscriber) handleComputeAllocationCreated(ctx context.Conte
 // allocation is deleted. The Slurm account is left in place so its job history
 // stays attributable.
 func (a *AssociationSubscriber) handleComputeAllocationDeleted(ctx context.Context, computeAllocation models.ComputeAllocation) error {
+	if err := requireSlurmAccount(computeAllocation); err != nil {
+		return err
+	}
 	ctx = audit.WithSource(ctx, "slurm")
 	ctx, span := tracing.Start(ctx, "slurm.compute_allocation_delete")
 	defer span.End()
@@ -128,6 +134,9 @@ func (a *AssociationSubscriber) handleComputeAllocationDeleted(ctx context.Conte
 // allocation. An allocation that stops being active loses every association,
 // and one that becomes active again has them restored.
 func (a *AssociationSubscriber) handleComputeAllocationUpdated(ctx context.Context, computeAllocation models.ComputeAllocation) error {
+	if err := requireSlurmAccount(computeAllocation); err != nil {
+		return err
+	}
 	ctx = audit.WithSource(ctx, "slurm")
 	ctx, span := tracing.Start(ctx, "slurm.compute_allocation_update")
 	defer span.End()
@@ -224,7 +233,7 @@ func (a *AssociationSubscriber) setAccountLimits(ctx context.Context, mapping mo
 
 	// Slurm clears a limit left out of the write, so the account's other limits are carried over.
 	// A deletion fails when the account's SU cap is not what the mappings set.
-	current, err := a.slurmClient.ListAssociations(client.AssocFilter{Cluster: cluster.Name, Account: slurmAccount(allocation.Name)})
+	current, err := a.slurmClient.ListAssociations(client.AssocFilter{Cluster: cluster.Name, Account: slurmAccount(allocation.ProjectOriginatedID)})
 	for _, x := range current {
 		if x.User != "" || x.Partition != "" {
 			continue
@@ -252,7 +261,7 @@ func (a *AssociationSubscriber) setAccountLimits(ctx context.Context, mapping mo
 	}
 
 	association := client.Association{
-		Account: slurmAccount(allocation.Name),
+		Account: slurmAccount(allocation.ProjectOriginatedID),
 		Cluster: cluster.Name,
 		Limits:  limits,
 	}
