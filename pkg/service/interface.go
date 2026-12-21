@@ -201,7 +201,7 @@ type ComputeAllocationMembershipService interface {
 	GetComputeAllocationMembership(ctx context.Context, id string) (*models.ComputeAllocationMembership, error)
 	ListComputeAllocationMembershipsForAllocation(ctx context.Context, allocationID string) ([]store.ComputeAllocationMembershipWithUser, error)
 	ListMembersForProject(ctx context.Context, projectID string) ([]store.ProjectMember, error)
-	ListAllocationsForUser(ctx context.Context, userID string) ([]models.ComputeAllocationMembership, error)
+	ListComputeAllocationMembershipsForUser(ctx context.Context, userID string) ([]models.ComputeAllocationMembership, error)
 	UpdateComputeAllocationMembership(ctx context.Context, m *models.ComputeAllocationMembership) (*models.ComputeAllocationMembership, error)
 	UpdateComputeAllocationMembershipStatus(ctx context.Context, id string, status models.ComputeAllocationMembershipStatus) (*models.ComputeAllocationMembership, error)
 	DeleteComputeAllocationMembership(ctx context.Context, id string) error

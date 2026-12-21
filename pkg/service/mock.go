@@ -307,9 +307,6 @@ var _ CoreService = &CoreServiceMock{}
 //			ListAllocationsForResourceFunc: func(ctx context.Context, resourceID string) ([]models.ComputeAllocation, error) {
 //				panic("mock out the ListAllocationsForResource method")
 //			},
-//			ListAllocationsForUserFunc: func(ctx context.Context, userID string) ([]models.ComputeAllocationMembership, error) {
-//				panic("mock out the ListAllocationsForUser method")
-//			},
 //			ListAuditEventsByEntityFunc: func(ctx context.Context, entityID string) ([]models.AuditEvent, error) {
 //				panic("mock out the ListAuditEventsByEntity method")
 //			},
@@ -327,6 +324,9 @@ var _ CoreService = &CoreServiceMock{}
 //			},
 //			ListComputeAllocationMembershipsForAllocationFunc: func(ctx context.Context, allocationID string) ([]store.ComputeAllocationMembershipWithUser, error) {
 //				panic("mock out the ListComputeAllocationMembershipsForAllocation method")
+//			},
+//			ListComputeAllocationMembershipsForUserFunc: func(ctx context.Context, userID string) ([]models.ComputeAllocationMembership, error) {
+//				panic("mock out the ListComputeAllocationMembershipsForUser method")
 //			},
 //			ListComputeAllocationsByClusterFunc: func(ctx context.Context, clusterID string) ([]models.ComputeAllocation, error) {
 //				panic("mock out the ListComputeAllocationsByCluster method")
@@ -809,9 +809,6 @@ type CoreServiceMock struct {
 	// ListAllocationsForResourceFunc mocks the ListAllocationsForResource method.
 	ListAllocationsForResourceFunc func(ctx context.Context, resourceID string) ([]models.ComputeAllocation, error)
 
-	// ListAllocationsForUserFunc mocks the ListAllocationsForUser method.
-	ListAllocationsForUserFunc func(ctx context.Context, userID string) ([]models.ComputeAllocationMembership, error)
-
 	// ListAuditEventsByEntityFunc mocks the ListAuditEventsByEntity method.
 	ListAuditEventsByEntityFunc func(ctx context.Context, entityID string) ([]models.AuditEvent, error)
 
@@ -829,6 +826,9 @@ type CoreServiceMock struct {
 
 	// ListComputeAllocationMembershipsForAllocationFunc mocks the ListComputeAllocationMembershipsForAllocation method.
 	ListComputeAllocationMembershipsForAllocationFunc func(ctx context.Context, allocationID string) ([]store.ComputeAllocationMembershipWithUser, error)
+
+	// ListComputeAllocationMembershipsForUserFunc mocks the ListComputeAllocationMembershipsForUser method.
+	ListComputeAllocationMembershipsForUserFunc func(ctx context.Context, userID string) ([]models.ComputeAllocationMembership, error)
 
 	// ListComputeAllocationsByClusterFunc mocks the ListComputeAllocationsByCluster method.
 	ListComputeAllocationsByClusterFunc func(ctx context.Context, clusterID string) ([]models.ComputeAllocation, error)
@@ -1770,13 +1770,6 @@ type CoreServiceMock struct {
 			// ResourceID is the resourceID argument value.
 			ResourceID string
 		}
-		// ListAllocationsForUser holds details about calls to the ListAllocationsForUser method.
-		ListAllocationsForUser []struct {
-			// Ctx is the ctx argument value.
-			Ctx context.Context
-			// UserID is the userID argument value.
-			UserID string
-		}
 		// ListAuditEventsByEntity holds details about calls to the ListAuditEventsByEntity method.
 		ListAuditEventsByEntity []struct {
 			// Ctx is the ctx argument value.
@@ -1818,6 +1811,13 @@ type CoreServiceMock struct {
 			Ctx context.Context
 			// AllocationID is the allocationID argument value.
 			AllocationID string
+		}
+		// ListComputeAllocationMembershipsForUser holds details about calls to the ListComputeAllocationMembershipsForUser method.
+		ListComputeAllocationMembershipsForUser []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// UserID is the userID argument value.
+			UserID string
 		}
 		// ListComputeAllocationsByCluster holds details about calls to the ListComputeAllocationsByCluster method.
 		ListComputeAllocationsByCluster []struct {
@@ -2408,13 +2408,13 @@ type CoreServiceMock struct {
 	lockLatestUsageTimeForCluster                              sync.RWMutex
 	lockListAllAuditEvents                                     sync.RWMutex
 	lockListAllocationsForResource                             sync.RWMutex
-	lockListAllocationsForUser                                 sync.RWMutex
 	lockListAuditEventsByEntity                                sync.RWMutex
 	lockListAuditEventsByEventType                             sync.RWMutex
 	lockListChangeRequestsByRequester                          sync.RWMutex
 	lockListChangeRequestsForAllocation                        sync.RWMutex
 	lockListComputeAllocationChangeRequestEvents               sync.RWMutex
 	lockListComputeAllocationMembershipsForAllocation          sync.RWMutex
+	lockListComputeAllocationMembershipsForUser                sync.RWMutex
 	lockListComputeAllocationsByCluster                        sync.RWMutex
 	lockListComputeAllocationsByProject                        sync.RWMutex
 	lockListComputeAllocationsForParticipant                   sync.RWMutex
@@ -6068,42 +6068,6 @@ func (mock *CoreServiceMock) ListAllocationsForResourceCalls() []struct {
 	return calls
 }
 
-// ListAllocationsForUser calls ListAllocationsForUserFunc.
-func (mock *CoreServiceMock) ListAllocationsForUser(ctx context.Context, userID string) ([]models.ComputeAllocationMembership, error) {
-	if mock.ListAllocationsForUserFunc == nil {
-		panic("CoreServiceMock.ListAllocationsForUserFunc: method is nil but CoreService.ListAllocationsForUser was just called")
-	}
-	callInfo := struct {
-		Ctx    context.Context
-		UserID string
-	}{
-		Ctx:    ctx,
-		UserID: userID,
-	}
-	mock.lockListAllocationsForUser.Lock()
-	mock.calls.ListAllocationsForUser = append(mock.calls.ListAllocationsForUser, callInfo)
-	mock.lockListAllocationsForUser.Unlock()
-	return mock.ListAllocationsForUserFunc(ctx, userID)
-}
-
-// ListAllocationsForUserCalls gets all the calls that were made to ListAllocationsForUser.
-// Check the length with:
-//
-//	len(mockedCoreService.ListAllocationsForUserCalls())
-func (mock *CoreServiceMock) ListAllocationsForUserCalls() []struct {
-	Ctx    context.Context
-	UserID string
-} {
-	var calls []struct {
-		Ctx    context.Context
-		UserID string
-	}
-	mock.lockListAllocationsForUser.RLock()
-	calls = mock.calls.ListAllocationsForUser
-	mock.lockListAllocationsForUser.RUnlock()
-	return calls
-}
-
 // ListAuditEventsByEntity calls ListAuditEventsByEntityFunc.
 func (mock *CoreServiceMock) ListAuditEventsByEntity(ctx context.Context, entityID string) ([]models.AuditEvent, error) {
 	if mock.ListAuditEventsByEntityFunc == nil {
@@ -6317,6 +6281,42 @@ func (mock *CoreServiceMock) ListComputeAllocationMembershipsForAllocationCalls(
 	mock.lockListComputeAllocationMembershipsForAllocation.RLock()
 	calls = mock.calls.ListComputeAllocationMembershipsForAllocation
 	mock.lockListComputeAllocationMembershipsForAllocation.RUnlock()
+	return calls
+}
+
+// ListComputeAllocationMembershipsForUser calls ListComputeAllocationMembershipsForUserFunc.
+func (mock *CoreServiceMock) ListComputeAllocationMembershipsForUser(ctx context.Context, userID string) ([]models.ComputeAllocationMembership, error) {
+	if mock.ListComputeAllocationMembershipsForUserFunc == nil {
+		panic("CoreServiceMock.ListComputeAllocationMembershipsForUserFunc: method is nil but CoreService.ListComputeAllocationMembershipsForUser was just called")
+	}
+	callInfo := struct {
+		Ctx    context.Context
+		UserID string
+	}{
+		Ctx:    ctx,
+		UserID: userID,
+	}
+	mock.lockListComputeAllocationMembershipsForUser.Lock()
+	mock.calls.ListComputeAllocationMembershipsForUser = append(mock.calls.ListComputeAllocationMembershipsForUser, callInfo)
+	mock.lockListComputeAllocationMembershipsForUser.Unlock()
+	return mock.ListComputeAllocationMembershipsForUserFunc(ctx, userID)
+}
+
+// ListComputeAllocationMembershipsForUserCalls gets all the calls that were made to ListComputeAllocationMembershipsForUser.
+// Check the length with:
+//
+//	len(mockedCoreService.ListComputeAllocationMembershipsForUserCalls())
+func (mock *CoreServiceMock) ListComputeAllocationMembershipsForUserCalls() []struct {
+	Ctx    context.Context
+	UserID string
+} {
+	var calls []struct {
+		Ctx    context.Context
+		UserID string
+	}
+	mock.lockListComputeAllocationMembershipsForUser.RLock()
+	calls = mock.calls.ListComputeAllocationMembershipsForUser
+	mock.lockListComputeAllocationMembershipsForUser.RUnlock()
 	return calls
 }
 
