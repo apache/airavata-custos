@@ -24,10 +24,17 @@ import (
 	"github.com/apache/airavata-custos/pkg/models"
 )
 
-// RemoveAllocationGroup unbinds a deleted allocation's CoGroup from the UnixCluster, then deletes it.
+// RemoveAllocationGroup unbinds a deleted allocation's CoGroup from the UnixCluster, then deletes it. While another
+// allocation shares the group, the group stays and drops the deleted allocation's members.
 func (o *Orchestrator) RemoveAllocationGroup(ctx context.Context, a *models.ComputeAllocation) error {
 	if a.PosixGroup == nil {
 		return nil
+	}
+	sharing, err := o.allocationsSharingGroup(ctx, a)
+	if err != nil {
+		return err
+	} else if len(sharing) > 0 {
+		return o.EnsureAllocationGroup(ctx, &sharing[0])
 	}
 	groupID, err := o.c.FindCoGroupByName(*a.PosixGroup)
 	if err != nil || groupID == 0 {

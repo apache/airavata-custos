@@ -37,7 +37,7 @@ The connector subscribes to core events for one cluster, `provisioning.custos_cl
 | `compute_cluster_user::delete` | Remove an approved account from the registry, then sync the user's allocation groups |
 | `user::merge` | Link the survivor to the person holding their provisioned account, so it keeps its uid; then provision again |
 | `compute_allocation::create` and `::update`; `compute_allocation_membership::create`, `::update` and `::delete` | Sync the allocation's group |
-| `compute_allocation::delete` | Delete the allocation's group |
+| `compute_allocation::delete` | Delete the project's group with its last allocation on the cluster, else sync it |
 
 The registry matches a person to their SSH login by the OIDC `sub`. An account approved before the first sign-in has
 none. The connector then writes `ComanageProvisioningDeferred` and runs again on `user::onboarded`.
@@ -77,8 +77,9 @@ in its personal CoGroup, then deletes that CoGroup. The CoPerson stays.
 ### Allocation groups
 
 Each active allocation with a `posix_group` gets a CoGroup of that name, bound and identified as in steps 6 to 8. Its
-gid is 3000000 plus the CoGroup id. It holds exactly the allocation's active members with a provisioned cluster account.
-Deleting the allocation deletes the group.
+gid is 3000000 plus the CoGroup id. A project's allocations on a cluster share one group, so renewals keep it. It holds
+exactly the active members with a provisioned cluster account of the allocations sharing it. Deleting the last of them
+deletes the group.
 
 ### Usernames
 

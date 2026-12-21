@@ -200,6 +200,8 @@ type ComputeAllocationStore interface {
 	FindByCluster(ctx context.Context, clusterID string) ([]models.ComputeAllocation, error)
 	// FindByClusterTx is FindByCluster inside the given transaction.
 	FindByClusterTx(ctx context.Context, tx *sql.Tx, clusterID string) ([]models.ComputeAllocation, error)
+	// LockPosixGroupsTx holds the cluster's group names until the transaction ends, so concurrent creates pick apart.
+	LockPosixGroupsTx(ctx context.Context, tx *sql.Tx, clusterID string) error
 	// Create inserts a new allocation within the provided transaction.
 	Create(ctx context.Context, tx *sql.Tx, a *models.ComputeAllocation) error
 	// Update replaces mutable fields of an existing allocation within the provided transaction.

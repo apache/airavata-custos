@@ -50,6 +50,7 @@ type CoreService interface {
 	MarkComputeClusterUserProvisioned(ctx context.Context, id string) error
 	MarkComputeAllocationGroupProvisioned(ctx context.Context, id string) error
 	ListComputeAllocationMembershipsForAllocation(ctx context.Context, allocationID string) ([]store.ComputeAllocationMembershipWithUser, error)
+	ListComputeAllocationsByProject(ctx context.Context, projectID string) ([]models.ComputeAllocation, error)
 }
 
 type Orchestrator struct {

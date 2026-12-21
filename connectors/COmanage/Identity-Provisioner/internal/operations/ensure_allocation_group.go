@@ -20,8 +20,10 @@ package operations
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strconv"
 
+	"github.com/apache/airavata-custos/internal/store"
 	"github.com/apache/airavata-custos/pkg/models"
 )
 
@@ -29,8 +31,8 @@ import (
 // groups, which mirror uidnumbers.
 const allocationGIDBase = 3_000_000
 
-// EnsureAllocationGroup gives an active allocation its CoGroup and makes it
-// hold exactly its active members with a provisioned cluster account.
+// EnsureAllocationGroup gives an active allocation its CoGroup and makes it hold exactly the active members, with a
+// provisioned cluster account, of a and the active allocations sharing its group: the project's others on the cluster.
 func (o *Orchestrator) EnsureAllocationGroup(ctx context.Context, a *models.ComputeAllocation) error {
 	if a.PosixGroup == nil {
 		return nil
@@ -66,9 +68,20 @@ func (o *Orchestrator) EnsureAllocationGroup(ctx context.Context, a *models.Comp
 		}
 	}
 
-	members, err := o.core.ListComputeAllocationMembershipsForAllocation(ctx, a.ID)
+	sharing, err := o.allocationsSharingGroup(ctx, a)
 	if err != nil {
 		return err
+	}
+	var members []store.ComputeAllocationMembershipWithUser
+	for _, holder := range append(sharing, *a) {
+		if holder.ID != a.ID && holder.Status != models.ComputeAllocationActive {
+			continue
+		}
+		ms, err := o.core.ListComputeAllocationMembershipsForAllocation(ctx, holder.ID)
+		if err != nil {
+			return err
+		}
+		members = append(members, ms...)
 	}
 	want := map[int]bool{}
 	for _, m := range members {
@@ -109,6 +122,17 @@ func (o *Orchestrator) EnsureAllocationGroup(ctx context.Context, a *models.Comp
 		return nil
 	}
 	return o.core.MarkComputeAllocationGroupProvisioned(ctx, a.ID)
+}
+
+// allocationsSharingGroup lists the other allocations naming a's group: a's project's renewals on its cluster.
+func (o *Orchestrator) allocationsSharingGroup(ctx context.Context, a *models.ComputeAllocation) ([]models.ComputeAllocation, error) {
+	allocs, err := o.core.ListComputeAllocationsByProject(ctx, a.ProjectID)
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(allocs, func(s models.ComputeAllocation) bool {
+		return s.ID == a.ID || s.ComputeClusterID != a.ComputeClusterID || s.PosixGroup == nil || *s.PosixGroup != *a.PosixGroup
+	}), nil
 }
 
 func (o *Orchestrator) auditAllocation(ctx context.Context, a *models.ComputeAllocation, eventType, details string) {

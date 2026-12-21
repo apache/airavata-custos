@@ -169,6 +169,55 @@ func TestStorageLifecycle(t *testing.T) {
 	}
 }
 
+// Make sure a renewal, the project's next allocation on the cluster, shares the project's group and storages, and a
+// member who leaves one period keeps their storage while in the other.
+func TestRenewalKeepsProjectStorages(t *testing.T) {
+	database := setupTestDB(t)
+	svc := newTestService(database)
+	cluster := newStorageCluster(t, svc, homeProjectMember)
+	first := newStorageAllocation(t, svc, database, cluster.ID, "", models.ComputeAllocationActive)
+	renewal, err := svc.CreateComputeAllocation(ctx(), &models.ComputeAllocation{
+		ProjectID: first.ProjectID, ComputeClusterID: cluster.ID, Status: models.ComputeAllocationActive, StartTime: first.EndTime, EndTime: first.EndTime.AddDate(1, 0, 0),
+	})
+	if err != nil || *renewal.PosixGroup != *first.PosixGroup {
+		t.Fatalf("create renewal: %v; want it to share group %s", err, *first.PosixGroup)
+	}
+	cu, err := svc.CreateComputeClusterUser(ctx(), &models.ComputeClusterUser{ComputeClusterID: cluster.ID, UserID: seedUser(t, database, uuid.NewString()+"@example.edu"), LocalUsername: "jdoe"})
+	if err == nil {
+		err = svc.MarkComputeClusterUserProvisioned(ctx(), cu.ID)
+	}
+	var firstMembership *models.ComputeAllocationMembership
+	for _, a := range []*models.ComputeAllocation{first, renewal} {
+		if err == nil {
+			err = svc.MarkComputeAllocationGroupProvisioned(ctx(), a.ID)
+		}
+		if err == nil {
+			var m *models.ComputeAllocationMembership
+			m, err = svc.CreateComputeAllocationMembership(ctx(), &models.ComputeAllocationMembership{ComputeAllocationID: a.ID, UserID: cu.UserID})
+			if firstMembership == nil {
+				firstMembership = m
+			}
+		}
+	}
+	if err == nil {
+		_, err = svc.UpdateComputeAllocationMembershipStatus(ctx(), firstMembership.ID, models.ComputeAllocationMembershipInactive)
+	}
+	if err != nil {
+		t.Fatalf("set up the renewal: %v", err)
+	}
+	list, err := svc.ListStorages(ctx())
+	if err != nil {
+		t.Fatalf("list: %v", err)
+	}
+	projectPath, got := "/project/"+*first.PosixGroup, map[string]string{}
+	for _, st := range list {
+		got[st.Path] += st.Status
+	}
+	if len(got) != 3 || got[projectPath] != "active" || got[projectPath+"/jdoe"] != "active" {
+		t.Fatalf("storages: got %v, want the home, %s and its member's once each and active", got, projectPath)
+	}
+}
+
 // Make sure core creates a storage only once its holder is on the cluster: the account, the active allocation's group,
 // or both.
 func TestStoragesFollowProvisioning(t *testing.T) {

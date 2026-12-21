@@ -100,24 +100,33 @@ func (s *Service) CreateComputeAllocationTx(ctx context.Context, tx *sql.Tx, all
 		return nil, fmt.Errorf("%w: compute cluster %q not found", ErrInvalidInput, alloc.ComputeClusterID)
 	}
 
-	// Named after the project's ref, the name the portal shows. A later allocation of the project gets a numbered suffix.
+	// Named after the project's ref, the name the portal shows. A renewal shares its project's group on the cluster, so its
+	// members keep the project's storages; a numbered suffix keeps another project's group apart.
+	if err := s.allocs.LockPosixGroupsTx(ctx, tx, alloc.ComputeClusterID); err != nil {
+		return nil, fmt.Errorf("lock cluster groups: %w", err)
+	}
 	siblings, err := s.allocs.FindByClusterTx(ctx, tx, alloc.ComputeClusterID)
 	if err != nil {
 		return nil, fmt.Errorf("lookup cluster allocations: %w", err)
 	}
 	taken := map[string]bool{}
+	alloc.PosixGroup = nil
 	for _, a := range siblings {
-		if a.PosixGroup != nil {
+		if a.PosixGroup != nil && a.ProjectID == alloc.ProjectID {
+			alloc.PosixGroup = a.PosixGroup
+		} else if a.PosixGroup != nil {
 			taken[*a.PosixGroup] = true
 		}
 	}
-	base := posix.ProjectRef(*proj)
-	group := base[:min(len(base), posix.MaxLoginLen)]
-	for n := 2; taken[group]; n++ {
-		suffix := "-" + strconv.Itoa(n)
-		group = base[:min(len(base), posix.MaxLoginLen-len(suffix))] + suffix
+	if alloc.PosixGroup == nil {
+		base := posix.ProjectRef(*proj)
+		group := base[:min(len(base), posix.MaxLoginLen)]
+		for n := 2; taken[group]; n++ {
+			suffix := "-" + strconv.Itoa(n)
+			group = base[:min(len(base), posix.MaxLoginLen-len(suffix))] + suffix
+		}
+		alloc.PosixGroup = &group
 	}
-	alloc.PosixGroup = &group
 
 	if err := func() error {
 		if err := s.allocs.Create(ctx, tx, alloc); err != nil {

@@ -91,6 +91,11 @@ func (s *pgComputeAllocationStore) FindByCluster(ctx context.Context, clusterID 
 	return allocs, nil
 }
 
+func (s *pgComputeAllocationStore) LockPosixGroupsTx(ctx context.Context, tx *sql.Tx, clusterID string) error {
+	_, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(hashtext('compute_allocations.posix_group:' || $1))`, clusterID)
+	return err
+}
+
 func (s *pgComputeAllocationStore) FindByClusterTx(ctx context.Context, tx *sql.Tx, clusterID string) ([]models.ComputeAllocation, error) {
 	var allocs []models.ComputeAllocation
 	err := (&sqlx.Tx{Tx: tx, Mapper: s.db.Mapper}).SelectContext(ctx, &allocs,

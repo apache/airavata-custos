@@ -58,7 +58,7 @@ A **ComputeAllocation** is the primary record linking a project to a cluster. It
 - An SU budget (`SUAmount`) that covers all resource types within the allocation, exactly as the source granted it.
 - A validity window (`StartTime` / `EndTime`).
 - A lifecycle status (`ACTIVE`, `INACTIVE`, `DELETED`).
-- The POSIX group the allocation's members share on the cluster (`PosixGroup`).
+- The POSIX group the project's allocations on the cluster share, renewals included (`PosixGroup`).
 
 A single project can bundle multiple compute allocations — for example, one allocation on Cluster A with GPU resources and another on Cluster B with CPU resources.
 
