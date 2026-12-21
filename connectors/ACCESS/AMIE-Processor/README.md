@@ -117,8 +117,8 @@ Negative SUs for a new allocation is an invalid packet.
 
 A renewal creates a new allocation in the same project, and the earlier one keeps its SUs, dates and usage.
 
-- The new allocation is named after the grant with a number, such as `TG-CIS230001-2`, since the name is also its SLURM
-  account.
+- The new allocation keeps the grant's name, which is also the SLURM account, so jobs use the same account across
+  renewals. A job is charged to the allocation whose period holds its end time.
 - It gets the current allocation's members with their status, since AMIE does not send the accounts again.
 - A renewal comes as one packet per resource. The first creates the allocation, and the rest, with the same start
   date, add their SUs to it.

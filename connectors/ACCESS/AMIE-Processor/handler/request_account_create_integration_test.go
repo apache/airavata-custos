@@ -408,16 +408,16 @@ func TestRequestAccountCreate_JoinsEveryAllocationNotEnded(t *testing.T) {
 
 	var joined []string
 	if err := database.Select(&joined,
-		`SELECT a.name
+		`SELECT to_char(a.start_time AT TIME ZONE 'UTC', 'YYYY-MM-DD')
 		   FROM compute_allocation_memberships m
 		   JOIN compute_allocations a ON a.id = m.compute_allocation_id
 		  WHERE m.user_id = (SELECT id FROM users WHERE email = $1)
-		  ORDER BY a.name`, baseRACBody()["UserEmail"],
+		  ORDER BY a.start_time`, baseRACBody()["UserEmail"],
 	); err != nil {
 		t.Fatalf("read memberships: %v", err)
 	}
-	if want := []string{"TG-BL-001", "TG-BL-001-2"}; !slices.Equal(joined, want) {
-		t.Errorf("member's allocations: got %v, want %v", joined, want)
+	if want := []string{"2026-01-01", "2099-01-01"}; !slices.Equal(joined, want) {
+		t.Errorf("start dates of the member's allocations: got %v, want %v", joined, want)
 	}
 }
 

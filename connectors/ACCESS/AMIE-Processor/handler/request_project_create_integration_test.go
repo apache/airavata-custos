@@ -368,11 +368,11 @@ var renewal = map[string]any{
 	"EndDate":               "2028-01-01",
 }
 
-// Make sure a renewal creates a new allocation under its own name, and the earlier allocation keeps its SUs and dates.
+// Make sure a renewal creates a new allocation with the grant's name, and the earlier allocation keeps its SUs and dates.
 func TestRequestProjectCreate_RenewalCreatesNewAllocation(t *testing.T) {
 	database := deliverTwice(t, renewal)
 
-	want := []string{"TG-BL-001 1000 2026-01-01..2027-01-01", "TG-BL-001-2 2000 2027-01-01..2028-01-01"}
+	want := []string{"TG-BL-001 1000 2026-01-01..2027-01-01", "TG-BL-001 2000 2027-01-01..2028-01-01"}
 	if got := allocationLines(t, database); !slices.Equal(got, want) {
 		t.Errorf("allocations: got %v, want %v", got, want)
 	}
@@ -386,7 +386,7 @@ func TestRequestProjectCreate_RenewalSecondResourceAddsSUs(t *testing.T) {
 	second["ServiceUnitsAllocated"] = "500"
 	deliverRPC(t, database, second)
 
-	want := []string{"TG-BL-001 1000 2026-01-01..2027-01-01", "TG-BL-001-2 2500 2027-01-01..2028-01-01"}
+	want := []string{"TG-BL-001 1000 2026-01-01..2027-01-01", "TG-BL-001 2500 2027-01-01..2028-01-01"}
 	if got := allocationLines(t, database); !slices.Equal(got, want) {
 		t.Errorf("allocations: got %v, want %v", got, want)
 	}
@@ -408,7 +408,7 @@ func TestRequestProjectCreate_RenewalCarriesMembers(t *testing.T) {
 		   FROM compute_allocation_memberships m
 		   JOIN users u ON u.id = m.user_id
 		   JOIN compute_allocations a ON a.id = m.compute_allocation_id
-		  WHERE a.name = 'TG-BL-001-2'
+		  WHERE a.start_time = '2027-01-01'
 		  ORDER BY u.email`,
 	); err != nil {
 		t.Fatalf("read memberships: %v", err)

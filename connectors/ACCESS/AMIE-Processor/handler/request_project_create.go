@@ -234,14 +234,10 @@ func (h *RequestProjectCreateHandler) ensureAllocation(ctx context.Context, tx *
 		return nil, fmt.Errorf("%w: negative service units for a new allocation", model.ErrInvalidPacket)
 	}
 
-	name := grantNumber
-	if len(existing) > 0 {
-		// The name is also the allocation's SLURM account, so each allocation needs its own.
-		name = fmt.Sprintf("%s-%d", grantNumber, len(existing)+1)
-	}
+	// The name is also the SLURM account, so a renewal keeps the grant's name and its jobs use the same account.
 	allocation, err := h.svc.CreateComputeAllocationTx(ctx, tx, &models.ComputeAllocation{
 		ProjectID:        projectID,
-		Name:             name,
+		Name:             grantNumber,
 		ComputeClusterID: h.clusterID,
 		InitialSUAmount:  su,
 		StartTime:        start,
