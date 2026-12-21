@@ -138,6 +138,7 @@ definitions:
       id:
         type: string
       name:
+        description: 'Read-only: the project''s originated_id.'
         type: string
       posix_group:
         description: Fixed at creation; the group's name everywhere.
@@ -694,8 +695,8 @@ definitions:
       id:
         type: string
       originated_id:
-        description: 'The ID of the project in origination. For example: ACCESS Record
-          ID.'
+        description: 'Unique; names its allocations'' scheduler accounts. For example:
+          an ACCESS grant number.'
         type: string
       origination:
         description: ACCESS, NAIRR, XRASS, etc.
@@ -719,8 +720,6 @@ definitions:
   ProjectMemberAllocationRef:
     properties:
       id:
-        type: string
-      name:
         type: string
       role:
         type: string
@@ -756,8 +755,8 @@ definitions:
       id:
         type: string
       originated_id:
-        description: 'The ID of the project in origination. For example: ACCESS Record
-          ID.'
+        description: 'Unique; names its allocations'' scheduler accounts. For example:
+          an ACCESS grant number.'
         type: string
       origination:
         description: ACCESS, NAIRR, XRASS, etc.
@@ -4118,8 +4117,7 @@ paths:
     get:
       description: 'One entry per step, with done_at once it is done. registry: the
         user is in the identity registry. cluster_account: the account on the named
-        cluster is created. project_group: the named allocation''s group is on the
-        cluster.'
+        cluster is created. project_group: the named project''s group is on the cluster.'
       produces:
       - application/json
       responses:

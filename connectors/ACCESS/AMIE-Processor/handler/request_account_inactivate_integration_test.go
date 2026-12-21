@@ -85,7 +85,6 @@ func seedMembership(t *testing.T, database *sqlx.DB) *seededMembership {
 	now := time.Now().UTC()
 	alloc, err := svc.CreateComputeAllocation(ctx, &models.ComputeAllocation{
 		ProjectID:        project.ID,
-		Name:             "Seed Allocation",
 		Status:           models.ComputeAllocationActive,
 		ComputeClusterID: testClusterID,
 		SUAmount:         1000,

@@ -38,7 +38,10 @@ func NewComputeAllocationStore(db *sqlx.DB) ComputeAllocationStore {
 	return &pgComputeAllocationStore{db: db}
 }
 
-const computeAllocationColumns = `id, project_id, name, status, compute_cluster_id, su_amount, start_time, end_time, posix_group, group_provisioned_at`
+const computeAllocationInsertColumns = `id, project_id, status, compute_cluster_id, su_amount, start_time, end_time, posix_group, group_provisioned_at`
+
+// An allocation goes by its project's originated_id.
+const computeAllocationColumns = computeAllocationInsertColumns + `, (SELECT p.originated_id FROM projects p WHERE p.id = project_id) AS name`
 
 func (s *pgComputeAllocationStore) FindByID(ctx context.Context, id string) (*models.ComputeAllocation, error) {
 	var a models.ComputeAllocation
@@ -98,19 +101,19 @@ func (s *pgComputeAllocationStore) FindByClusterTx(ctx context.Context, tx *sql.
 
 func (s *pgComputeAllocationStore) Create(ctx context.Context, tx *sql.Tx, a *models.ComputeAllocation) error {
 	_, err := tx.ExecContext(ctx,
-		`INSERT INTO compute_allocations (`+computeAllocationColumns+`)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
-		a.ID, a.ProjectID, a.Name, string(a.Status), a.ComputeClusterID, a.SUAmount, a.StartTime, a.EndTime, a.PosixGroup, a.GroupProvisionedAt)
+		`INSERT INTO compute_allocations (`+computeAllocationInsertColumns+`)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+		a.ID, a.ProjectID, string(a.Status), a.ComputeClusterID, a.SUAmount, a.StartTime, a.EndTime, a.PosixGroup, a.GroupProvisionedAt)
 	return err
 }
 
 func (s *pgComputeAllocationStore) Update(ctx context.Context, tx *sql.Tx, a *models.ComputeAllocation) error {
 	_, err := tx.ExecContext(ctx,
 		`UPDATE compute_allocations
-		 SET project_id = $1, name = $2, status = $3, compute_cluster_id = $4,
-		     su_amount = $5, start_time = $6, end_time = $7
-		 WHERE id = $8`,
-		a.ProjectID, a.Name, string(a.Status), a.ComputeClusterID,
+		 SET project_id = $1, status = $2, compute_cluster_id = $3,
+		     su_amount = $4, start_time = $5, end_time = $6
+		 WHERE id = $7`,
+		a.ProjectID, string(a.Status), a.ComputeClusterID,
 		a.SUAmount, a.StartTime, a.EndTime, a.ID)
 	return err
 }
@@ -169,7 +172,7 @@ func (s *pgComputeAllocationStore) List(ctx context.Context, f AllocationListFil
 		args = append(args, f.Status)
 	}
 	if f.Query != "" {
-		where = append(where, `name ILIKE ?`)
+		where = append(where, `project_id IN (SELECT id FROM projects WHERE originated_id ILIKE ?)`)
 		args = append(args, "%"+f.Query+"%")
 	}
 	clause := ""

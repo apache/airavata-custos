@@ -21,11 +21,15 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"regexp"
 
 	"github.com/apache/airavata-custos/internal/store"
 	"github.com/apache/airavata-custos/pkg/events"
 	"github.com/apache/airavata-custos/pkg/models"
 )
+
+// projectOriginatedIDPattern holds a project name that is also a scheduler account name.
+var projectOriginatedIDPattern = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
 
 // CreateProject persists a new project. If project.ID is empty a new UUID is
 // generated. The referenced PI user must already exist.
@@ -46,12 +50,13 @@ func (s *Service) CreateProject(ctx context.Context, project *models.Project) (*
 		return nil, fmt.Errorf("%w: PI user %q does not exist", ErrInvalidInput, project.ProjectPIID)
 	}
 
-	if project.OriginatedID != "" {
-		if existing, err := s.projs.FindByOriginatedID(ctx, project.OriginatedID); err != nil {
-			return nil, fmt.Errorf("lookup project by originated id: %w", err)
-		} else if existing != nil {
-			return nil, fmt.Errorf("%w: project with originated_id %q", ErrAlreadyExists, project.OriginatedID)
-		}
+	if !projectOriginatedIDPattern.MatchString(project.OriginatedID) {
+		return nil, fmt.Errorf("%w: project originated_id %q must be letters, digits, '.', '_' or '-'", ErrInvalidInput, project.OriginatedID)
+	}
+	if existing, err := s.projs.FindByOriginatedID(ctx, project.OriginatedID); err != nil {
+		return nil, fmt.Errorf("lookup project by originated id: %w", err)
+	} else if existing != nil {
+		return nil, fmt.Errorf("%w: project with originated_id %q", ErrAlreadyExists, project.OriginatedID)
 	}
 
 	if project.ID == "" {

@@ -41,7 +41,7 @@ func seedDirectory(t *testing.T) {
 		`INSERT INTO user_identities (id, user_id, source, external_id) VALUES ('ui-1', 'u-mary', 'access', 'mmajor')`,
 		`INSERT INTO projects (id, originated_id, title, origination, project_pi_id) VALUES
 			('p-access', 'BIO-130000', 'Genomics', 'ACCESS', 'u-jane'),
-			('4f2c9e1a-0000-0000-0000-000000000000', '', 'Sandbox', 'internal', 'u-jane')`,
+			('4f2c9e1a-0000-0000-0000-000000000000', 'SBX-01', 'Sandbox', 'internal', 'u-jane')`,
 		`INSERT INTO compute_clusters (id, name) VALUES ('cl-a', 'Cluster A')`,
 		`INSERT INTO compute_cluster_users (id, compute_cluster_id, user_id, local_username) VALUES
 			('cu-jane', 'cl-a', 'u-jane', 'jdoe'),
@@ -115,9 +115,9 @@ func TestProjectListMatchesRef(t *testing.T) {
 	seedDirectory(t)
 	projects := NewProjectStore(setupTestDB(t))
 	for query, want := range map[string]string{
-		"access-bio13":      "p-access",
-		"ACCESS-BIO130000":  "p-access",
-		"internal-4f2c9e1a": "4f2c9e1a-0000-0000-0000-000000000000",
+		"access-bio13":     "p-access",
+		"ACCESS-BIO130000": "p-access",
+		"internal-sbx01":   "4f2c9e1a-0000-0000-0000-000000000000",
 	} {
 		rows, _, err := projects.ListWithPI(context.Background(), ProjectListFilter{Query: query, Limit: 50})
 		if err != nil {

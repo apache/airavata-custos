@@ -19,6 +19,10 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { AddUserDialog } from "../AddUserDialog";
 
+vi.mock("@/features/core/clusters/queries", () => ({
+  useClusters: () => ({ data: [{ id: "cluster-1", name: "Cluster A" }] }),
+}));
+
 function box(text: RegExp): HTMLInputElement {
   const input = screen.getByText(text).closest("label")?.querySelector("input");
   if (!input) throw new Error(`no checkbox for ${text}`);

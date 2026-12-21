@@ -183,12 +183,11 @@ func TestRequestProjectCreate_HappyPath(t *testing.T) {
 
 	var alloc struct {
 		ProjectID        string  `db:"project_id"`
-		Name             string  `db:"name"`
 		SUAmount         float64 `db:"su_amount"`
 		ComputeClusterID string  `db:"compute_cluster_id"`
 	}
 	if err := database.Get(&alloc,
-		"SELECT project_id, name, su_amount, compute_cluster_id FROM compute_allocations LIMIT 1",
+		"SELECT project_id, su_amount, compute_cluster_id FROM compute_allocations LIMIT 1",
 	); err != nil {
 		t.Fatalf("read allocation: %v", err)
 	}
@@ -331,13 +330,13 @@ func deliverRPC(t *testing.T, database *sqlx.DB, changes map[string]any) {
 	}
 }
 
-// allocationLines returns one line per allocation with its name, SUs, and dates, ordered by start date.
+// allocationLines returns one line per allocation with its project's originated_id, SUs, and dates, ordered by start date.
 // For example, "TG-BL-001 1000 2026-01-01..2027-01-01".
 func allocationLines(t *testing.T, database *sqlx.DB) []string {
 	t.Helper()
 	var allocations []models.ComputeAllocation
 	if err := database.Select(&allocations,
-		"SELECT name, su_amount, start_time, end_time FROM compute_allocations ORDER BY start_time",
+		"SELECT (SELECT originated_id FROM projects p WHERE p.id = project_id) AS name, su_amount, start_time, end_time FROM compute_allocations ORDER BY start_time",
 	); err != nil {
 		t.Fatalf("read allocations: %v", err)
 	}
@@ -368,7 +367,7 @@ var renewal = map[string]any{
 	"EndDate":               "2028-01-01",
 }
 
-// Make sure a renewal creates a new allocation with the grant's name, and the earlier allocation keeps its SUs and dates.
+// Make sure a renewal creates a new allocation in the grant's project, and the earlier allocation keeps its SUs and dates.
 func TestRequestProjectCreate_RenewalCreatesNewAllocation(t *testing.T) {
 	database := deliverTwice(t, renewal)
 
@@ -539,6 +538,27 @@ func TestRequestProjectCreate_MissingPIEmailIsInvalid(t *testing.T) {
 	}
 	if got := countRows(t, database, "organizations"); got != 0 {
 		t.Errorf("organizations: got %d, want 0", got)
+	}
+}
+
+// Make sure a grant never lands on a project from elsewhere, even when their names differ only by case.
+func TestRequestProjectCreate_RefusesAnotherOriginsProject(t *testing.T) {
+	database := setupTestDB(t)
+	svc := newTestCoreService(database)
+	body := baseRPCBody()
+	database.MustExec(`INSERT INTO organizations (id, originated_id, name) VALUES ('o', 'o', 'o')`)
+	database.MustExec(`INSERT INTO users (id, organization_id, first_name, last_name, email, status) VALUES ('u', 'o', 'A', 'B', 'u@example.edu', 'ACTIVE')`)
+	if _, err := svc.CreateProject(context.Background(), &models.Project{OriginatedID: strings.ToLower(body["GrantNumber"].(string)), Title: "p", Origination: "internal", ProjectPIID: "u"}); err != nil {
+		t.Fatalf("create project: %v", err)
+	}
+	pkt := insertPacket(t, database, "request_project_create", body)
+	h := NewRequestProjectCreateHandler(svc, testClusterID, &fakeAmieClient{}, newTestAuditService(database), nil)
+
+	err := runHandlerInTx(t, database, func(ctx context.Context, tx *sql.Tx) error {
+		return h.Handle(ctx, tx, map[string]any{"type": pkt.Type, "body": body}, pkt, "")
+	})
+	if !errors.Is(err, model.ErrInvalidPacket) || countRows(t, database, "users") != 1 || countRows(t, database, "compute_allocations") != 0 {
+		t.Fatalf("got %v, want an invalid packet that creates nothing", err)
 	}
 }
 

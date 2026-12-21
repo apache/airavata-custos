@@ -57,7 +57,6 @@ export type ChangeRequest = z.infer<typeof changeRequestSchema>;
 export const createAllocationPayloadSchema = zComputeAllocation
   .pick({
     project_id: true,
-    name: true,
     compute_cluster_id: true,
     su_amount: true,
     start_time: true,
@@ -65,7 +64,6 @@ export const createAllocationPayloadSchema = zComputeAllocation
   })
   .extend({
     project_id: z.string().min(1),
-    name: z.string().min(1).max(255),
     compute_cluster_id: z.string().min(1),
     su_amount: z.number().nonnegative(),
     start_time: z.string().min(1),

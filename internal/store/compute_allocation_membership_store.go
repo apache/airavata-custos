@@ -201,7 +201,6 @@ type ProjectMemberAllocations []ProjectMemberAllocationRef
 
 type ProjectMemberAllocationRef struct {
 	ID   string `json:"id"`
-	Name string `json:"name"`
 	Role string `json:"role"`
 }
 
@@ -216,7 +215,7 @@ func (s *pgComputeAllocationMembershipStore) FindByProjectWithUser(ctx context.C
 		        COALESCE(r.role, 'MEMBER') AS role,
 		        CASE WHEN bool_or(m.membership_status = 'ACTIVE') IS FALSE THEN MIN(m.membership_status) ELSE 'ACTIVE' END AS status,
 		        LEAST(MIN(m.start_time), r.added_time) AS added_time,
-		        COALESCE(json_agg(json_build_object('id', ca.id, 'name', ca.name, 'role', COALESCE(r.role, 'MEMBER')) ORDER BY ca.name)
+		        COALESCE(json_agg(json_build_object('id', ca.id, 'role', COALESCE(r.role, 'MEMBER')) ORDER BY ca.id)
 		          FILTER (WHERE ca.id IS NOT NULL), '[]') AS allocations
 		   FROM compute_allocation_memberships m
 		   JOIN compute_allocations ca ON ca.id = m.compute_allocation_id AND ca.project_id = $1

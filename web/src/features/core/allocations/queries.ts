@@ -17,6 +17,7 @@
 
 "use client";
 
+import { useClusters } from "@/features/core/clusters/queries";
 import type { ComputeAllocation } from "@/generated/core/zod.gen";
 import {
   type QueryClient,
@@ -327,4 +328,16 @@ export function useUserMemberships(userId: string | undefined, enabled: boolean)
     queryFn: userId && enabled ? () => listUserMemberships(userId) : skipToken,
     ...DEFAULTS,
   });
+}
+
+// A project's allocations go by one name, so the cluster and end date tell them apart.
+export function useAllocationLabel() {
+  const clusters = useClusters().data;
+  return (allocation: ComputeAllocation) => {
+    const cluster = clusters?.find((c) => c.id === allocation.compute_cluster_id)?.name;
+    const end = new Date(allocation.end_time).toLocaleDateString(undefined, {
+      dateStyle: "medium",
+    });
+    return cluster ? `${cluster} · ends ${end}` : `ends ${end}`;
+  };
 }

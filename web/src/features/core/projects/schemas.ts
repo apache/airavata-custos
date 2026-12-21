@@ -57,6 +57,7 @@ export type ProjectMember = z.infer<typeof projectMemberSchema>;
 export const projectMembersResponseSchema = z.array(projectMemberSchema);
 
 export const createProjectPayloadSchema = z.object({
+  originated_id: z.string().min(1).max(64),
   title: z.string().min(1).max(200),
   origination: z.string().min(1).max(64),
   project_pi_id: z.string().min(1),

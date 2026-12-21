@@ -68,10 +68,11 @@ func NewStorageStore(db *sqlx.DB) StorageStore {
 
 func (s *pgStorageStore) List(ctx context.Context) ([]models.Storage, error) {
 	storages := []models.Storage{}
-	err := s.db.SelectContext(ctx, &storages, `SELECT s.*, cu.local_username AS username, a.name AS allocation_name, a.start_time, a.end_time
+	err := s.db.SelectContext(ctx, &storages, `SELECT s.*, cu.local_username AS username, p.originated_id AS allocation_name, a.start_time, a.end_time
 		FROM storages s
 		LEFT JOIN compute_cluster_users cu ON cu.id = s.compute_cluster_user_id
 		LEFT JOIN compute_allocations a ON a.id = s.allocation_id
+		LEFT JOIN projects p ON p.id = a.project_id
 		ORDER BY s.status <> 'pending_deletion', s.path`)
 	return storages, err
 }

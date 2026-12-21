@@ -24,7 +24,6 @@ import * as React from "react";
 import { ResourcePicker } from "./ResourcePicker";
 
 export type AllocationDraft = {
-  name: string;
   clusterId: string;
   sus: string;
   start: string;
@@ -37,7 +36,6 @@ const isoDate = (d: Date) => d.toLocaleDateString("en-CA");
 const startOfDay = (day: string) => new Date(`${day}T00:00:00`).toISOString();
 
 export const emptyAllocationDraft = (): AllocationDraft => ({
-  name: "",
   clusterId: "",
   sus: "",
   start: isoDate(new Date()),
@@ -46,11 +44,10 @@ export const emptyAllocationDraft = (): AllocationDraft => ({
 });
 
 export const isDraftReady = (d: AllocationDraft) =>
-  Boolean(d.name.trim() && d.clusterId && d.sus !== "" && d.start && d.end && d.start <= d.end);
+  Boolean(d.clusterId && d.sus !== "" && d.start && d.end && d.start <= d.end);
 
 export const draftPayload = (projectId: string, d: AllocationDraft) => ({
   project_id: projectId,
-  name: d.name.trim(),
   compute_cluster_id: d.clusterId,
   su_amount: Number(d.sus),
   start_time: startOfDay(d.start),
@@ -74,14 +71,6 @@ export function AllocationFields({
   const set = (patch: Partial<AllocationDraft>) => onChange({ ...value, ...patch });
   return (
     <>
-      <div className="space-y-2">
-        <Label htmlFor="allocation-name">Name</Label>
-        <Input
-          id="allocation-name"
-          value={value.name}
-          onChange={(e) => set({ name: e.target.value })}
-        />
-      </div>
       <div className="grid grid-cols-2 gap-3">
         <div className="space-y-2">
           <Label htmlFor="allocation-cluster">Cluster</Label>

@@ -508,7 +508,7 @@ func (s *Service) UsernameEditable(ctx context.Context, user *models.User, accou
 }
 
 // SetupStep is one provisioning step shown after onboarding. Name is the cluster or
-// allocation the step is for, and DoneAt is nil until it is done.
+// project the step is for, and DoneAt is nil until it is done.
 type SetupStep struct {
 	Key    string     `json:"key"`
 	Name   string     `json:"name,omitempty"`
@@ -555,10 +555,19 @@ func (s *Service) SetupSteps(ctx context.Context, userID string) ([]SetupStep, e
 	if err != nil {
 		return nil, err
 	}
+	// A project's allocations go by one name, so they are one step, done once each has its group.
 	for _, a := range allocations {
-		if a.PosixGroup != nil {
-			steps = append(steps, SetupStep{Key: setupStepProjectGroup, Name: a.Name, DoneAt: a.GroupProvisionedAt})
+		// COmanage makes no group for an allocation that is not active.
+		if a.PosixGroup == nil || a.Status != models.ComputeAllocationActive {
+			continue
 		}
+		if i := slices.IndexFunc(steps, func(s SetupStep) bool { return s.Key == setupStepProjectGroup && s.Name == a.Name }); i >= 0 {
+			if a.GroupProvisionedAt == nil {
+				steps[i].DoneAt = nil
+			}
+			continue
+		}
+		steps = append(steps, SetupStep{Key: setupStepProjectGroup, Name: a.Name, DoneAt: a.GroupProvisionedAt})
 	}
 	return steps, nil
 }

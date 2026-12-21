@@ -63,14 +63,14 @@ func newStorageCluster(t *testing.T, svc *Service, targets map[models.StorageTyp
 func newStorageAllocation(t *testing.T, svc *Service, database *sqlx.DB, clusterID, projectID string, status models.ComputeAllocationStatus) *models.ComputeAllocation {
 	t.Helper()
 	if projectID == "" {
-		project, err := svc.CreateProject(ctx(), &models.Project{Title: "p", Origination: "TEST", ProjectPIID: seedUser(t, database, uuid.NewString()+"@example.edu"), Status: models.ProjectActive})
+		project, err := svc.CreateProject(ctx(), &models.Project{OriginatedID: "T-" + uuid.NewString()[:8], Title: "p", Origination: "TEST", ProjectPIID: seedUser(t, database, uuid.NewString()+"@example.edu"), Status: models.ProjectActive})
 		if err != nil {
 			t.Fatalf("create project: %v", err)
 		}
 		projectID = project.ID
 	}
 	alloc, err := svc.CreateComputeAllocation(ctx(), &models.ComputeAllocation{
-		Name: "Grant", ProjectID: projectID, ComputeClusterID: clusterID, Status: status, StartTime: time.Now(), EndTime: time.Now().AddDate(1, 0, 0),
+		ProjectID: projectID, ComputeClusterID: clusterID, Status: status, StartTime: time.Now(), EndTime: time.Now().AddDate(1, 0, 0),
 	})
 	if err != nil {
 		t.Fatalf("create allocation: %v", err)

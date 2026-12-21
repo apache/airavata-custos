@@ -18,6 +18,7 @@
 "use client";
 
 import {
+  useAllocationLabel,
   useAllocationsByProject,
   useMembershipsByAllocation,
   useToggleAllocationAccess,
@@ -182,7 +183,11 @@ export function ProjectMembersTab({
 }: ProjectMembersTabProps) {
   const membersQuery = useProjectMembers(projectId);
   const allocationsQuery = useAllocationsByProject(projectId);
-  const allocations = allocationsQuery.data?.items ?? [];
+  const allocationLabel = useAllocationLabel();
+  const allocations = (allocationsQuery.data?.items ?? []).map((a) => ({
+    ...a,
+    name: allocationLabel(a),
+  }));
   const memberships = useMembershipsByAllocation(allocations.map((a) => a.id));
   const toggleAccess = useToggleAllocationAccess();
   const roleMutation = useUpdateProjectMember(projectId);

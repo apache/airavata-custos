@@ -28,7 +28,7 @@ not duplicated here — refer to the relevant upstream docs.
 Concepts that belong to the Custos core.
 
 - **HPC** — High-Performance Computing. The cluster-computing domain Custos serves (e.g. ACCESS-CI sites, university research clusters).
-- **Project** — A research effort that holds allocations. `origination` and `originated_id` name the source system and its record, for example ACCESS.
+- **Project** — A research effort that holds allocations. `origination` and `originated_id` name the source system and its record, for example ACCESS. `originated_id` is required and unique.
 - **Service Unit (SU)** — The unit that resource rates convert raw usage into, so GPU and CPU hours compare.
 - **Allocation** — A grant of compute time on a cluster, attached to a project. Has a start/end date, a resource (cluster), and rates.
 - **Cluster account** — A user's login on one compute cluster (`ComputeClusterUser`, `compute_cluster_users`). An administrator approves or denies it (`PENDING`, `APPROVED`, `DENIED`). Its access level is `USER` or `ADMIN`.

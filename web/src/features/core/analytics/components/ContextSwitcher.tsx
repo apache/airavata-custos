@@ -119,7 +119,10 @@ export function ContextSwitcher({
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-sm">{allocation.name}</div>
                   <div className="truncate text-xs text-muted-foreground">
-                    {project.project_name}
+                    {project.project_name} · ends{" "}
+                    {new Date(allocation.end_time).toLocaleDateString(undefined, {
+                      dateStyle: "medium",
+                    })}
                   </div>
                 </div>
                 <span

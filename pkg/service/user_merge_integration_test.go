@@ -142,7 +142,7 @@ func TestMergeUsers_KeepsTheProjectRolesTheAdminKept(t *testing.T) {
 	svc := newTestService(database)
 	survivor, retiring, other := seedNamedUser(t, database, "survivor"), seedNamedUser(t, database, "retiring"), seedNamedUser(t, database, "other")
 	project := func(pi string, tags map[string]string) string {
-		p, err := svc.CreateProject(ctx(), &models.Project{Title: "merge-" + uuid.NewString()[:8], ProjectPIID: pi})
+		p, err := svc.CreateProject(ctx(), &models.Project{OriginatedID: "T-" + uuid.NewString(), Title: "merge-" + uuid.NewString()[:8], ProjectPIID: pi})
 		if err != nil {
 			t.Fatalf("create project: %v", err)
 		}

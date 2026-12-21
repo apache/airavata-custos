@@ -102,7 +102,7 @@ func (s *pgProjectStore) FindByIDTx(ctx context.Context, tx *sql.Tx, id string, 
 func (s *pgProjectStore) FindByOriginatedID(ctx context.Context, originatedID string) (*models.Project, error) {
 	var p models.Project
 	err := s.db.GetContext(ctx, &p,
-		`SELECT `+projectColumns+` FROM projects WHERE originated_id = $1`, originatedID)
+		`SELECT `+projectColumns+` FROM projects WHERE lower(originated_id) = lower($1)`, originatedID)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, nil
@@ -180,7 +180,7 @@ func (s *pgProjectStore) ListWithPI(ctx context.Context, f ProjectListFilter) ([
 	if f.Query != "" {
 		// The last arm is posix.ProjectRef in SQL, so a search for a ref such as access-bio130000 matches.
 		where = append(where, `(p.title ILIKE ? OR p.originated_id ILIKE ? OR
-			lower(p.origination) || '-' || regexp_replace(lower(COALESCE(NULLIF(p.originated_id, ''), left(p.id::text, 8))), '[^a-z0-9]', '', 'g') ILIKE ?)`)
+			lower(p.origination) || '-' || regexp_replace(lower(p.originated_id), '[^a-z0-9]', '', 'g') ILIKE ?)`)
 		q := "%" + f.Query + "%"
 		args = append(args, q, q, q)
 	}

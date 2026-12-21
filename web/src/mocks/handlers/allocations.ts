@@ -96,6 +96,7 @@ export const allocationsHandlers = [
     const payload = createAllocationPayloadSchema.parse(await request.json());
     const created: ComputeAllocation = {
       ...payload,
+      name: payload.project_id,
       id: `alloc-${Date.now()}-${allocations.length}`,
       status: "ACTIVE",
       posix_group: null,

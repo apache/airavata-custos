@@ -35,6 +35,7 @@ const allocation: ComputeAllocation = {
 vi.mock("../queries", () => ({
   useAllocationsByProject: () => ({ data: { items: [allocation], total: 1 } }),
   useAllocationUsedSU: () => ({ data: 50000 }),
+  useAllocationLabel: () => () => "Cluster A",
 }));
 vi.mock("@/shared/casl/permissions", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/shared/casl/permissions")>()),

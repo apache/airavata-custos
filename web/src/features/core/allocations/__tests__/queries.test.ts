@@ -15,8 +15,24 @@
 // specific language governing permissions and limitations
 // under the License.
 
-import { describe, expect, it } from "vitest";
-import { allocationKeys } from "../queries";
+import type { ComputeAllocation } from "@/generated/core/zod.gen";
+import { renderHook } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { allocationKeys, useAllocationLabel } from "../queries";
+
+vi.mock("@/features/core/clusters/queries", () => ({
+  useClusters: () => ({ data: [{ id: "cluster-1", name: "Cluster A" }] }),
+}));
+
+describe("useAllocationLabel", () => {
+  it("tells a project's allocations apart, without the cluster when the user cannot read it", () => {
+    const { current: label } = renderHook(() => useAllocationLabel()).result;
+    const on = (compute_cluster_id: string) =>
+      label({ compute_cluster_id, end_time: "2027-03-31T12:00:00Z" } as ComputeAllocation);
+    expect(on("cluster-1")).toMatch(/^Cluster A · ends .*2027/);
+    expect(on("cluster-2")).toMatch(/^ends .*2027/);
+  });
+});
 
 describe("allocationKeys", () => {
   it("namespaces under 'allocations'", () => {

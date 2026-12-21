@@ -49,7 +49,7 @@ func (s *Server) createProject(w http.ResponseWriter, r *http.Request) {
 		common.WriteError(w, http.StatusBadRequest, err)
 		return
 	}
-	p.Origination, p.OriginatedID = "internal", ""
+	p.Origination = "internal"
 	created, err := s.svc.CreateProject(r.Context(), &p)
 	if err != nil {
 		common.WriteServiceError(w, err)

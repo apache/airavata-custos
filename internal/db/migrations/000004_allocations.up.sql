@@ -19,7 +19,6 @@ CREATE TABLE IF NOT EXISTS compute_allocations
 (
     id                 VARCHAR(255) NOT NULL,
     project_id         VARCHAR(255) NOT NULL,
-    name               VARCHAR(255) NOT NULL,
     status             VARCHAR(64)  NOT NULL,
     compute_cluster_id VARCHAR(255) NOT NULL,
     su_amount          DOUBLE PRECISION NOT NULL DEFAULT 0,

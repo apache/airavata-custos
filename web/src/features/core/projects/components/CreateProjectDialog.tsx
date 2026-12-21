@@ -65,6 +65,7 @@ export function CreateProjectDialog({ onOpenChange }: CreateProjectDialogProps) 
   const createProject = useCreateProject();
   const createAllocation = useCreateAllocation();
   const [step, setStep] = React.useState(0);
+  const [projectOriginatedID, setProjectOriginatedID] = React.useState("");
   const [title, setTitle] = React.useState("");
   const [piEmail, setPiEmail] = React.useState("");
   const pi = useUserEmailSearch(piEmail, true);
@@ -74,6 +75,7 @@ export function CreateProjectDialog({ onOpenChange }: CreateProjectDialogProps) 
   const submit = useMutation({
     mutationFn: async (piId: string) => {
       const project = await createProject.mutateAsync({
+        originated_id: projectOriginatedID.trim(),
         title: title.trim(),
         origination: "internal",
         project_pi_id: piId,
@@ -100,6 +102,16 @@ export function CreateProjectDialog({ onOpenChange }: CreateProjectDialogProps) 
 
         {step === 0 ? (
           <div className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="new-project-originated-id">Originated ID</Label>
+              <Input
+                id="new-project-originated-id"
+                value={projectOriginatedID}
+                onChange={(e) => setProjectOriginatedID(e.target.value)}
+                maxLength={64}
+                placeholder="BIO1234567"
+              />
+            </div>
             <div className="space-y-2">
               <Label htmlFor="new-project-title">Title</Label>
               <Input
@@ -144,6 +156,8 @@ export function CreateProjectDialog({ onOpenChange }: CreateProjectDialogProps) 
           </div>
         ) : (
           <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-2 text-sm">
+            <dt className="text-muted-foreground">Originated ID</dt>
+            <dd>{projectOriginatedID.trim()}</dd>
             <dt className="text-muted-foreground">Title</dt>
             <dd>{title.trim()}</dd>
             <dt className="text-muted-foreground">PI</dt>
@@ -167,7 +181,7 @@ export function CreateProjectDialog({ onOpenChange }: CreateProjectDialogProps) 
           {step < 2 ? (
             <Button
               type="button"
-              disabled={step === 0 && (!title.trim() || !pi.match)}
+              disabled={step === 0 && (!projectOriginatedID.trim() || !title.trim() || !pi.match)}
               onClick={() => setStep(step + 1)}
             >
               Next
@@ -214,7 +228,6 @@ function DraftList({
         <li key={i} className="flex items-center gap-3 px-3 py-2">
           <Server className="size-4 text-muted-foreground" aria-hidden />
           <div className="flex min-w-0 flex-1 flex-col">
-            <span className="text-sm font-medium">{d.name}</span>
             <DraftLine draft={d} />
           </div>
           {onRemove ? (

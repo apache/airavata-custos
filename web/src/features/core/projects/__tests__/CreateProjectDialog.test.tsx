@@ -50,8 +50,7 @@ import { CreateProjectDialog } from "../components/CreateProjectDialog";
 
 const click = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
 
-function addDraft(name: string) {
-  fireEvent.change(screen.getByLabelText("Name"), { target: { value: name } });
+function addDraft() {
   fireEvent.change(screen.getByLabelText("Initial SUs"), { target: { value: "1000" } });
   click("Add allocation");
 }
@@ -65,23 +64,25 @@ describe("<CreateProjectDialog />", () => {
       </QueryClientProvider>,
     );
 
+    fireEvent.change(screen.getByLabelText("Originated ID"), { target: { value: "CLI240001" } });
     fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Climate" } });
     fireEvent.change(screen.getByLabelText("PI"), { target: { value: "pi@example.edu" } });
     click("Next");
-    addDraft("GPU");
-    addDraft("CPU");
+    addDraft();
+    addDraft();
     click("Next");
     expect(createProject).not.toHaveBeenCalled();
 
     await act(async () => click("Confirm and create"));
     expect(createProject).toHaveBeenCalledWith({
+      originated_id: "CLI240001",
       title: "Climate",
       origination: "internal",
       project_pi_id: "user-pi",
     });
-    expect(createAllocation.mock.calls.map(([p]) => [p.project_id, p.name])).toEqual([
-      ["project-new", "GPU"],
-      ["project-new", "CPU"],
+    expect(createAllocation.mock.calls.map(([p]) => [p.project_id, p.compute_cluster_id])).toEqual([
+      ["project-new", "cluster-a"],
+      ["project-new", "cluster-a"],
     ]);
     expect(toastError).toHaveBeenCalledWith("Project Climate created; 1 allocation(s) failed.");
     expect(push).toHaveBeenCalledWith("/projects/project-new");

@@ -80,7 +80,7 @@ export const projectsHandlers = [
     const id = `project-${Date.now()}`;
     const project: ProjectResponse = {
       id,
-      originated_id: "",
+      originated_id: payload.originated_id,
       ref: `INTERNAL-${id.slice(-8)}`,
       title: payload.title,
       origination: payload.origination,

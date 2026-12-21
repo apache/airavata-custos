@@ -44,7 +44,7 @@ The TempAccount routes have no spec. Their handlers are the reference.
 | Authorization  | Most routes require a privilege key. [`privileges.md`](privileges.md) maps each route to its key.                                                                                           |
 | Encoding       | Requests and responses are `application/json` in UTF-8.                                                                                                                                     |
 | Unknown fields | A request body with an unknown field gets `400`.                                                                                                                                            |
-| Identifiers    | `id` is a server-generated UUID when a create request omits it. `originated_id` is an optional ID from the source system, such as an ACCESS record ID, and must be unique per entity type.  |
+| Identifiers    | `id` is a server-generated UUID when a create request omits it. `originated_id` is the source system's ID, such as an ACCESS record ID, unique per entity type; a project requires one, unique ignoring case. |
 | Timestamps     | RFC 3339 with a time zone, such as `2026-05-16T12:34:56.789Z`. The server emits UTC.                                                                                                        |
 | Paging         | Paged list routes take `limit` (default 50, at most 200) and `offset`, and return `{"items": [...], "total": n}`. Other list routes return a JSON array. The spec gives each route's shape. |
 
@@ -124,7 +124,6 @@ PROJ_ID=$(curl -s -X POST $BASE/projects -H "$AUTH" -H "$JSON" \
 ALLOC_ID=$(curl -s -X POST $BASE/compute-allocations -H "$AUTH" -H "$JSON" \
   -d "{
         \"project_id\":\"$PROJ_ID\",
-        \"name\":\"Q2 2026 Climate Run\",
         \"compute_cluster_id\":\"$CLUSTER_ID\",
         \"su_amount\":100000,
         \"start_time\":\"2026-04-01T00:00:00Z\",

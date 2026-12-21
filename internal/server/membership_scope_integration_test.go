@@ -60,13 +60,13 @@ func seedScopedFixtures(t *testing.T, database *sqlx.DB, svc *service.Service) s
 		t.Fatalf("seed cluster: %v", err)
 	}
 
-	projectA, err := svc.CreateProject(t.Context(), &models.Project{
+	projectA, err := svc.CreateProject(t.Context(), &models.Project{OriginatedID: "T-" + uuid.NewString(),
 		Title: fmt.Sprintf("Scope Project A %d", suffix), ProjectPIID: piID,
 	})
 	if err != nil {
 		t.Fatalf("seed project A: %v", err)
 	}
-	projectB, err := svc.CreateProject(t.Context(), &models.Project{
+	projectB, err := svc.CreateProject(t.Context(), &models.Project{OriginatedID: "T-" + uuid.NewString(),
 		Title: fmt.Sprintf("Scope Project B %d", suffix), ProjectPIID: otherPIID,
 	})
 	if err != nil {
@@ -74,13 +74,13 @@ func seedScopedFixtures(t *testing.T, database *sqlx.DB, svc *service.Service) s
 	}
 
 	allocA, err := svc.CreateComputeAllocation(t.Context(), &models.ComputeAllocation{
-		Name: fmt.Sprintf("scope-alloc-a-%d", suffix), ProjectID: projectA.ID, ComputeClusterID: cluster.ID,
+		ProjectID: projectA.ID, ComputeClusterID: cluster.ID,
 	})
 	if err != nil {
 		t.Fatalf("seed allocation A: %v", err)
 	}
 	allocB, err := svc.CreateComputeAllocation(t.Context(), &models.ComputeAllocation{
-		Name: fmt.Sprintf("scope-alloc-b-%d", suffix), ProjectID: projectB.ID, ComputeClusterID: cluster.ID,
+		ProjectID: projectB.ID, ComputeClusterID: cluster.ID,
 	})
 	if err != nil {
 		t.Fatalf("seed allocation B: %v", err)
