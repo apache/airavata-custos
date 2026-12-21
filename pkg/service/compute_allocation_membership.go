@@ -127,9 +127,9 @@ func (s *Service) ListMembersForProject(ctx context.Context, projectID string) (
 	return rows, nil
 }
 
-// ListAllocationsForUser returns every membership held by the given user,
+// ListComputeAllocationMembershipsForUser returns every membership held by the given user,
 // ordered by start_time ascending.
-func (s *Service) ListAllocationsForUser(ctx context.Context, userID string) ([]models.ComputeAllocationMembership, error) {
+func (s *Service) ListComputeAllocationMembershipsForUser(ctx context.Context, userID string) ([]models.ComputeAllocationMembership, error) {
 	if userID == "" {
 		return nil, fmt.Errorf("%w: user_id is required", ErrInvalidInput)
 	}

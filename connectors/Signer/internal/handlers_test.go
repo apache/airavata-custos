@@ -82,7 +82,7 @@ func (f *fakeCore) GetComputeClusterUserByPair(context.Context, string, string) 
 	return f.account, nil
 }
 
-func (f *fakeCore) ListAllocationsForUser(context.Context, string) ([]models.ComputeAllocationMembership, error) {
+func (f *fakeCore) ListComputeAllocationMembershipsForUser(context.Context, string) ([]models.ComputeAllocationMembership, error) {
 	return f.memberships, nil
 }
 

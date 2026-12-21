@@ -57,7 +57,7 @@ func mockCore(email string) *service.CoreServiceMock {
 		GetUserFunc: func(_ context.Context, id string) (*models.User, error) {
 			return &models.User{ID: id, FirstName: "Jane", Email: email}, nil
 		},
-		ListAllocationsForUserFunc: func(context.Context, string) ([]models.ComputeAllocationMembership, error) {
+		ListComputeAllocationMembershipsForUserFunc: func(context.Context, string) ([]models.ComputeAllocationMembership, error) {
 			return []models.ComputeAllocationMembership{{ComputeAllocationID: "alloc-other"}, {ComputeAllocationID: "alloc-hpc"}}, nil
 		},
 		GetComputeAllocationFunc: func(_ context.Context, id string) (*models.ComputeAllocation, error) {

@@ -170,8 +170,8 @@ func (s *Server) listComputeAllocationMembershipsForAllocation(w http.ResponseWr
 // @Success	200	{array}	models.ComputeAllocationMembership
 // @Failure	404	{object}	object{error=string}
 // @Router	/users/{id}/compute-allocation-memberships [get]
-func (s *Server) listAllocationsForUser(w http.ResponseWriter, r *http.Request) {
-	rows, err := s.svc.ListAllocationsForUser(r.Context(), r.PathValue("id"))
+func (s *Server) listComputeAllocationMembershipsForUser(w http.ResponseWriter, r *http.Request) {
+	rows, err := s.svc.ListComputeAllocationMembershipsForUser(r.Context(), r.PathValue("id"))
 	if err != nil {
 		common.WriteServiceError(w, err)
 		return

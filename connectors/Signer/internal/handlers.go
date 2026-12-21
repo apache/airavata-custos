@@ -54,7 +54,7 @@ var errServiceTokenRefused = errors.New("signer refused the service token")
 // CoreAccounts is what the connector needs from core, who can generate, and the audit log.
 type CoreAccounts interface {
 	GetComputeClusterUserByPair(ctx context.Context, clusterID, userID string) (*models.ComputeClusterUser, error)
-	ListAllocationsForUser(ctx context.Context, userID string) ([]models.ComputeAllocationMembership, error)
+	ListComputeAllocationMembershipsForUser(ctx context.Context, userID string) ([]models.ComputeAllocationMembership, error)
 	GetComputeAllocation(ctx context.Context, id string) (*models.ComputeAllocation, error)
 	GetUser(ctx context.Context, id string) (*models.User, error)
 	CreateAuditEvent(ctx context.Context, e *models.AuditEvent) (*models.AuditEvent, error)
@@ -352,7 +352,7 @@ func (h *Handlers) loginName(ctx context.Context, userID string) (username, code
 	if account.ApprovalStatus != models.ComputeClusterUserApproved || account.ProvisionedAt == nil {
 		return "", "cluster_account_not_ready", nil
 	}
-	memberships, err := h.core.ListAllocationsForUser(ctx, userID)
+	memberships, err := h.core.ListComputeAllocationMembershipsForUser(ctx, userID)
 	if err != nil {
 		return "", "", err
 	}

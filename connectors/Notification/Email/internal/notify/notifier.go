@@ -132,7 +132,7 @@ func (n *Notifier) send(ctx context.Context, name string, cu models.ComputeClust
 // project finds the project the account was requested for.
 // The first allocation on the cluster is the one requested because the cluster account is created only on the user's first request.
 func (n *Notifier) project(ctx context.Context, cu models.ComputeClusterUser) (*models.Project, error) {
-	memberships, err := n.core.ListAllocationsForUser(ctx, cu.UserID)
+	memberships, err := n.core.ListComputeAllocationMembershipsForUser(ctx, cu.UserID)
 	if err != nil {
 		return nil, err
 	}

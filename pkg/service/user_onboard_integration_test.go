@@ -170,7 +170,7 @@ func TestOnboardUser_ResearcherWithAllocation(t *testing.T) {
 	if err != nil || cu == nil {
 		t.Fatalf("cluster user missing: %v", err)
 	}
-	memberships, err := svc.ListAllocationsForUser(ctx(), created.ID)
+	memberships, err := svc.ListComputeAllocationMembershipsForUser(ctx(), created.ID)
 	if err != nil {
 		t.Fatalf("list memberships: %v", err)
 	}

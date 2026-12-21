@@ -107,7 +107,7 @@ func (a *AssociationSubscriber) reconcileCluster(ctx context.Context, cluster mo
 		if csu.ProvisionedAt == nil {
 			continue
 		}
-		memberships, err := a.coreService.ListAllocationsForUser(ctx, csu.UserID)
+		memberships, err := a.coreService.ListComputeAllocationMembershipsForUser(ctx, csu.UserID)
 		if err != nil {
 			slog.ErrorContext(ctx, "Association reconciler: failed to list memberships", "user_id", csu.UserID, "error", err)
 			// Without this user's memberships the desired set is incomplete,
