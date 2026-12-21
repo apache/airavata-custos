@@ -19,8 +19,7 @@ CREATE TABLE IF NOT EXISTS storages
 (
     id                      VARCHAR(255)   NOT NULL,
     compute_cluster_id      VARCHAR(255)   NOT NULL,
-    compute_cluster_user_id VARCHAR(255),
-    allocation_id           VARCHAR(255),
+    project_id              VARCHAR(255),
     user_id                 VARCHAR(255),
     type                    TEXT           NOT NULL DEFAULT '',
     path                    TEXT           NOT NULL,
@@ -35,11 +34,9 @@ CREATE TABLE IF NOT EXISTS storages
     CONSTRAINT chk_storages_status CHECK (status IN ('active', 'pending_deletion')),
     CONSTRAINT uq_storages_path UNIQUE (compute_cluster_id, path),
     -- A retired storage outlives its holder for an administrator to review.
-    CONSTRAINT fk_storages_cluster_user FOREIGN KEY (compute_cluster_user_id) REFERENCES compute_cluster_users (id) ON DELETE SET NULL,
-    CONSTRAINT fk_storages_allocation FOREIGN KEY (allocation_id) REFERENCES compute_allocations (id) ON DELETE SET NULL,
+    CONSTRAINT fk_storages_project FOREIGN KEY (project_id) REFERENCES projects (id) ON DELETE SET NULL,
     CONSTRAINT fk_storages_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE SET NULL
 );
 
-CREATE INDEX IF NOT EXISTS idx_storages_cluster_user ON storages (compute_cluster_user_id);
-CREATE INDEX IF NOT EXISTS idx_storages_allocation ON storages (allocation_id);
+CREATE INDEX IF NOT EXISTS idx_storages_project ON storages (project_id);
 CREATE INDEX IF NOT EXISTS idx_storages_user ON storages (user_id);

@@ -320,14 +320,14 @@ func TestUserMergeChoices_GroupWhatTheMergedUserHoldsOnce(t *testing.T) {
 	}
 }
 
-// Make sure a merge offers acceptances and usage, keeps the picked ones, releases
-// the retiring user's storages, and leaves it nothing but its record.
+// Make sure a merge offers acceptances and usage, keeps the picked ones, moves the
+// storages of a kept account, releases the retiring user's others, and leaves it nothing but its record.
 func TestMergeUsers_LeavesTheRetiringUserOnlyItsRecord(t *testing.T) {
 	database := setupTestDB(t)
 	svc := newTestService(database)
 	survivor, retiring, admin, pi := seedNamedUser(t, database, "survivor"), seedNamedUser(t, database, "retiring"), seedNamedUser(t, database, "admin"), seedNamedUser(t, database, "pi")
 	clusterID, keptAllocation := newClusterAllocation(t, svc, pi)
-	_, droppedAllocation := newClusterAllocation(t, svc, pi)
+	accountClusterID, droppedAllocation := newClusterAllocation(t, svc, pi)
 	seed := func(query string, args ...any) string {
 		id := uuid.NewString()
 		if _, err := database.Exec(query, append([]any{id}, args...)...); err != nil {
@@ -344,7 +344,7 @@ func TestMergeUsers_LeavesTheRetiringUserOnlyItsRecord(t *testing.T) {
 	use := func(allocationID string) {
 		seed("INSERT INTO compute_allocation_usages (id, compute_allocation_id, calculated_time, user_id) VALUES ($1, $2, now(), $3)", allocationID, retiring)
 	}
-	storage := func() string {
+	storage := func(clusterID string) string {
 		return seed(`INSERT INTO storages (id, compute_cluster_id, user_id, path, owner, "group", mode) VALUES ($1, $2, $3, $4, 'o', 'g', '0700')`, clusterID, retiring, "/home/"+uuid.NewString()[:8])
 	}
 	both, retiringOnly := agreement(), agreement()
@@ -353,20 +353,24 @@ func TestMergeUsers_LeavesTheRetiringUserOnlyItsRecord(t *testing.T) {
 	keptAcceptance := accept(retiring, retiringOnly)
 	use(keptAllocation)
 	use(droppedAllocation)
-	released := storage()
+	account, err := svc.CreateComputeClusterUser(ctx(), &models.ComputeClusterUser{ComputeClusterID: accountClusterID, UserID: retiring, LocalUsername: "merge-" + uuid.NewString()[:8]})
+	if err != nil {
+		t.Fatalf("create compute cluster user: %v", err)
+	}
+	released, moved := storage(clusterID), storage(accountClusterID)
 
 	choices, err := svc.UserMergeChoices(ctx(), survivor, retiring)
 	if err != nil {
 		t.Fatalf("list choices: %v", err)
 	}
 	// The acceptance both hold alike is the survivor's option alone.
-	if got := len(slices.Concat(choices...)); got != 4 {
-		t.Fatalf("got %d options, want 4: %+v", got, choices)
+	if got := len(slices.Concat(choices...)); got != 5 {
+		t.Fatalf("got %d options, want 5: %+v", got, choices)
 	}
 	id := userMergeOptionID
 	kept := []string{
 		id(models.UserMergeAgreementAcceptance, survivorAcceptance), id(models.UserMergeAgreementAcceptance, keptAcceptance),
-		id(models.UserMergeComputeAllocationUsage, keptAllocation, retiring),
+		id(models.UserMergeComputeAllocationUsage, keptAllocation, retiring), id(models.UserMergeComputeClusterUser, account.ID),
 	}
 	dropped := []string{id(models.UserMergeComputeAllocationUsage, droppedAllocation, retiring)}
 	if _, err := svc.MergeUsers(ctx(), survivor, retiring, kept, dropped, admin); err != nil {
@@ -387,6 +391,7 @@ func TestMergeUsers_LeavesTheRetiringUserOnlyItsRecord(t *testing.T) {
 	for query, want := range map[string]string{
 		"SELECT string_agg(id, ',' ORDER BY id) FROM user_agreement_acceptances WHERE user_id = $1":       strings.Join(slices.Sorted(slices.Values([]string{survivorAcceptance, keptAcceptance})), ","),
 		"SELECT string_agg(compute_allocation_id, ',') FROM compute_allocation_usages WHERE user_id = $1": keptAllocation,
+		"SELECT string_agg(id, ',') FROM storages WHERE user_id = $1 AND status = 'active'":               moved,
 	} {
 		var got string
 		if err := database.Get(&got, query, survivor); err != nil || got != want {

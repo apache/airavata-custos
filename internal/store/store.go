@@ -662,8 +662,10 @@ type StorageStore interface {
 	MemberHolders(ctx context.Context, tx *sql.Tx, scope StorageScope) ([]StorageHolder, error)
 	// Users returns every user, or the one with userID, oldest first.
 	Users(ctx context.Context, tx *sql.Tx, userID string) ([]models.User, error)
-	// ReleaseByUser marks the storages named after the user pending deletion, held by no user.
+	// ReleaseByUser marks every storage the user holds pending deletion, held by no user.
 	ReleaseByUser(ctx context.Context, tx *sql.Tx, userID string) error
+	// ReassignUser locks storages and moves the active ones fromUserID holds on the cluster to toUserID, except those of nameTypes.
+	ReassignUser(ctx context.Context, tx *sql.Tx, clusterID, fromUserID, toUserID string, nameTypes []models.StorageType) error
 	// Retire marks the scope's active storages on the clusters pending deletion, except desired ones and kept types.
 	Retire(ctx context.Context, tx *sql.Tx, scope StorageScope, claimedClusterIDs []string, keptTypes []models.StorageType, desired []models.Storage) error
 	// Upsert makes or updates and activates each storage at its path, keeping an administrator's live quota and another

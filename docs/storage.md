@@ -35,7 +35,8 @@ storages are made. Each key is a storage type, such as `user_home`. The path's p
 | `{name}` alone | User a connector holds; see [Connector holders](#connector-holders) |
 
 Custos does not start when a path names none of these, names `{name}` with another, or repeats another target's path,
-when `owner` or `group` names a placeholder the path lacks, or when a `mode` is not octal.
+when `owner` or `group` names a placeholder the path lacks, when a `mode` is not octal, or when a type names
+`{name}` on only some clusters.
 
 | Key | Purpose |
 |---|---|
@@ -52,15 +53,17 @@ Core makes or changes storages and publishes `storage::create` for each, a paren
 | An account is provisioned | Its `{user}` storages, and its member storages in each of its projects |
 | An allocation's group is provisioned | Its `{allocation}` storages, then each provisioned member's |
 | A provisioned account's membership is created or updated | That member's storages |
+| An account is given to another user | Its active storages move to that user |
 | A user is created or changed | Their `{name}` storages, when a connector holds them |
 | A storage connector's sweep | Every one the targets give the cluster's holders that is missing or differs |
 
 | When | Then |
 |---|---|
 | An allocation or membership is set `INACTIVE` | Retires the storages it gave |
-| An account is deleted | Retires its `{user}` and member storages |
+| An account is deleted | Retires its `{user}` and member storages, which stay its user's |
 | An allocation is deleted | Retires its `{allocation}` and member storages |
 | A user is deleted, or a connector stops holding them | Retires their `{name}` storages |
+| Users are merged | Moves the active storages of kept accounts to the survivor and releases the retiring user's others |
 
 Making storages also retires those of the same holders the targets no longer give, so a sweep retires every storage
 left without a holder. Retiring marks storages `pending_deletion` for an administrator to review, and a provision or

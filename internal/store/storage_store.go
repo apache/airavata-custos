@@ -31,31 +31,33 @@ import (
 	"github.com/apache/airavata-custos/pkg/models"
 )
 
-// StorageScope narrows storages to a cluster, an account or an allocation. An empty field matches any.
+// StorageScope narrows storages to a cluster, a user, or an allocation's project on its cluster. An empty field matches any.
 type StorageScope struct {
 	ClusterID, UserID, AllocationID string
 }
 
-// StorageHolder is who a storage is for: an account, an allocation, both for a membership, or a connector's user.
+// StorageHolder is who a storage is for: an account, a project on a cluster, both for a membership, or a connector's user.
 type StorageHolder struct {
-	ComputeClusterID     string  `db:"compute_cluster_id"`
-	ComputeClusterUserID *string `db:"compute_cluster_user_id"`
-	AllocationID         *string `db:"allocation_id"`
-	UserID               *string `db:"user_id"`
-	Username             string  `db:"username"`
-	PosixGroup           string  `db:"posix_group"`
-	Name                 string  `db:"-"`
+	ComputeClusterID string  `db:"compute_cluster_id"`
+	ProjectID        *string `db:"project_id"`
+	UserID           *string `db:"user_id"`
+	Username         string  `db:"username"`
+	PosixGroup       string  `db:"posix_group"`
+	Name             string  `db:"-"`
 }
 
 const (
-	allocationHolderColumns = `a.compute_cluster_id, a.id AS allocation_id, a.posix_group`
+	allocationHolderColumns = `a.compute_cluster_id, a.project_id, a.posix_group`
 	// allocationGivesStorage holds for an active allocation a with a provisioned group.
 	allocationGivesStorage = `a.status = 'ACTIVE' AND a.posix_group IS NOT NULL AND a.group_provisioned_at IS NOT NULL`
 )
 
-// storageInScope matches storage s to the scope's cluster $1, user $2 and allocation $3.
-const storageInScope = `($1 = '' OR s.compute_cluster_id = $1) AND ($3 = '' OR s.allocation_id = $3)
-	AND ($2 = '' OR s.user_id = $2 OR s.compute_cluster_user_id IN (SELECT id FROM compute_cluster_users WHERE user_id = $2))`
+// projectClusterInScope selects the project and cluster of the scope's allocation $2.
+const projectClusterInScope = `(SELECT project_id, compute_cluster_id FROM compute_allocations WHERE id = $2)`
+
+// storageInScope matches storage s to the scope's cluster $1, allocation $2's project on its cluster and user $3.
+const storageInScope = `($1 = '' OR s.compute_cluster_id = $1) AND ($2 = '' OR (s.project_id, s.compute_cluster_id) IN ` + projectClusterInScope + `)
+	AND ($3 = '' OR s.user_id = $3)`
 
 type pgStorageStore struct {
 	db *sqlx.DB
@@ -70,9 +72,10 @@ func (s *pgStorageStore) List(ctx context.Context) ([]models.Storage, error) {
 	storages := []models.Storage{}
 	err := s.db.SelectContext(ctx, &storages, `SELECT s.*, cu.local_username AS username, p.originated_id AS allocation_name, a.start_time, a.end_time
 		FROM storages s
-		LEFT JOIN compute_cluster_users cu ON cu.id = s.compute_cluster_user_id
-		LEFT JOIN compute_allocations a ON a.id = s.allocation_id
-		LEFT JOIN projects p ON p.id = a.project_id
+		LEFT JOIN compute_cluster_users cu ON cu.compute_cluster_id = s.compute_cluster_id AND cu.user_id = s.user_id
+		LEFT JOIN projects p ON p.id = s.project_id
+		LEFT JOIN LATERAL (SELECT min(start_time) AS start_time, max(end_time) AS end_time FROM compute_allocations
+			WHERE project_id = s.project_id AND compute_cluster_id = s.compute_cluster_id) a ON true
 		ORDER BY s.status <> 'pending_deletion', s.path`)
 	return storages, err
 }
@@ -83,24 +86,24 @@ func (s *pgStorageStore) Lock(ctx context.Context, tx *sql.Tx) error {
 }
 
 func (s *pgStorageStore) AccountHolders(ctx context.Context, tx *sql.Tx, scope StorageScope) (holders []StorageHolder, err error) {
-	err = (&sqlx.Tx{Tx: tx, Mapper: s.db.Mapper}).SelectContext(ctx, &holders, `SELECT compute_cluster_id, id AS compute_cluster_user_id, local_username AS username FROM compute_cluster_users
+	err = (&sqlx.Tx{Tx: tx, Mapper: s.db.Mapper}).SelectContext(ctx, &holders, `SELECT compute_cluster_id, user_id, local_username AS username FROM compute_cluster_users
 		WHERE provisioned_at IS NOT NULL AND ($1 = '' OR compute_cluster_id = $1) AND ($2 = '' OR user_id = $2)`, scope.ClusterID, scope.UserID)
 	return
 }
 
 func (s *pgStorageStore) AllocationHolders(ctx context.Context, tx *sql.Tx, scope StorageScope) (holders []StorageHolder, err error) {
 	err = (&sqlx.Tx{Tx: tx, Mapper: s.db.Mapper}).SelectContext(ctx, &holders, `SELECT `+allocationHolderColumns+` FROM compute_allocations a
-		WHERE `+allocationGivesStorage+` AND ($1 = '' OR a.compute_cluster_id = $1) AND ($2 = '' OR a.id = $2)`, scope.ClusterID, scope.AllocationID)
+		WHERE `+allocationGivesStorage+` AND ($1 = '' OR a.compute_cluster_id = $1) AND ($2 = '' OR (a.project_id, a.compute_cluster_id) IN `+projectClusterInScope+`)`, scope.ClusterID, scope.AllocationID)
 	return
 }
 
 func (s *pgStorageStore) MemberHolders(ctx context.Context, tx *sql.Tx, scope StorageScope) (holders []StorageHolder, err error) {
-	err = (&sqlx.Tx{Tx: tx, Mapper: s.db.Mapper}).SelectContext(ctx, &holders, `SELECT cu.id AS compute_cluster_user_id, cu.local_username AS username, `+allocationHolderColumns+`
+	err = (&sqlx.Tx{Tx: tx, Mapper: s.db.Mapper}).SelectContext(ctx, &holders, `SELECT cu.user_id, cu.local_username AS username, `+allocationHolderColumns+`
 		FROM compute_allocation_memberships m
 		JOIN compute_allocations a ON a.id = m.compute_allocation_id AND `+allocationGivesStorage+`
 		JOIN compute_cluster_users cu ON cu.compute_cluster_id = a.compute_cluster_id AND cu.user_id = m.user_id AND cu.provisioned_at IS NOT NULL
-		WHERE m.membership_status = 'ACTIVE' AND ($1 = '' OR a.compute_cluster_id = $1) AND ($2 = '' OR m.user_id = $2) AND ($3 = '' OR a.id = $3)`,
-		scope.ClusterID, scope.UserID, scope.AllocationID)
+		WHERE m.membership_status = 'ACTIVE' AND ($1 = '' OR a.compute_cluster_id = $1) AND ($2 = '' OR (a.project_id, a.compute_cluster_id) IN `+projectClusterInScope+`) AND ($3 = '' OR m.user_id = $3)`,
+		scope.ClusterID, scope.AllocationID, scope.UserID)
 	return
 }
 
@@ -114,6 +117,15 @@ func (s *pgStorageStore) ReleaseByUser(ctx context.Context, tx *sql.Tx, userID s
 	return err
 }
 
+func (s *pgStorageStore) ReassignUser(ctx context.Context, tx *sql.Tx, clusterID, fromUserID, toUserID string, nameTypes []models.StorageType) error {
+	if err := s.Lock(ctx, tx); err != nil {
+		return err
+	}
+	_, err := tx.ExecContext(ctx, `UPDATE storages SET user_id = $3
+		WHERE compute_cluster_id = $1 AND user_id = $2 AND status = 'active' AND type <> ALL(COALESCE($4::text[], '{}'))`, clusterID, fromUserID, toUserID, nameTypes)
+	return err
+}
+
 func (s *pgStorageStore) Retire(ctx context.Context, tx *sql.Tx, scope StorageScope, claimedClusterIDs []string, keptTypes []models.StorageType, desired []models.Storage) error {
 	var desiredClusterIDs, desiredPaths []string
 	for _, st := range desired {
@@ -122,7 +134,7 @@ func (s *pgStorageStore) Retire(ctx context.Context, tx *sql.Tx, scope StorageSc
 	_, err := tx.ExecContext(ctx, `UPDATE storages s SET status = 'pending_deletion'
 		WHERE s.status = 'active' AND s.compute_cluster_id = ANY($4) AND `+storageInScope+` AND s.type <> ALL(COALESCE($7::text[], '{}'))
 			AND (s.compute_cluster_id, s.path) NOT IN (SELECT * FROM unnest($5::text[], $6::text[]))`,
-		scope.ClusterID, scope.UserID, scope.AllocationID, claimedClusterIDs, desiredClusterIDs, desiredPaths, keptTypes)
+		scope.ClusterID, scope.AllocationID, scope.UserID, claimedClusterIDs, desiredClusterIDs, desiredPaths, keptTypes)
 	return err
 }
 
@@ -136,18 +148,17 @@ func (s *pgStorageStore) Upsert(ctx context.Context, tx *sql.Tx, desired []model
 	}
 	// A storage another user holds stays theirs.
 	err = (&sqlx.Tx{Tx: tx, Mapper: s.db.Mapper}).SelectContext(ctx, &changed, `INSERT INTO storages AS s (id, compute_cluster_id,
-		compute_cluster_user_id, allocation_id, user_id, type, path, owner, "group", mode, quota_bytes, quota_inodes)
-	SELECT id, compute_cluster_id, compute_cluster_user_id, allocation_id, user_id, type, path, owner, "group", mode, quota_bytes,
+		project_id, user_id, type, path, owner, "group", mode, quota_bytes, quota_inodes)
+	SELECT id, compute_cluster_id, project_id, user_id, type, path, owner, "group", mode, quota_bytes,
 		quota_inodes FROM json_populate_recordset(NULL::storages, $1::json)
-	ON CONFLICT (compute_cluster_id, path) DO UPDATE SET compute_cluster_user_id = EXCLUDED.compute_cluster_user_id,
-		allocation_id = EXCLUDED.allocation_id, user_id = EXCLUDED.user_id, type = EXCLUDED.type, owner = EXCLUDED.owner, "group" = EXCLUDED."group", mode = EXCLUDED.mode,
+	ON CONFLICT (compute_cluster_id, path) DO UPDATE SET project_id = EXCLUDED.project_id, user_id = EXCLUDED.user_id, type = EXCLUDED.type, owner = EXCLUDED.owner, "group" = EXCLUDED."group", mode = EXCLUDED.mode,
 		quota_bytes = CASE WHEN s.quota_until > now() THEN s.quota_bytes ELSE EXCLUDED.quota_bytes END,
 		quota_until = CASE WHEN s.quota_until > now() THEN s.quota_until END,
 		quota_inodes = EXCLUDED.quota_inodes, status = 'active'
 	WHERE (s.user_id IS NULL OR s.user_id = EXCLUDED.user_id) AND (s.status <> 'active' OR s.quota_until <= now()
 		OR s.quota_until IS NULL AND s.quota_bytes <> EXCLUDED.quota_bytes
-		OR (s.compute_cluster_user_id, s.allocation_id, s.user_id, s.type, s.owner, s."group", s.mode, s.quota_inodes)
-			IS DISTINCT FROM (EXCLUDED.compute_cluster_user_id, EXCLUDED.allocation_id, EXCLUDED.user_id, EXCLUDED.type, EXCLUDED.owner,
+		OR (s.project_id, s.user_id, s.type, s.owner, s."group", s.mode, s.quota_inodes)
+			IS DISTINCT FROM (EXCLUDED.project_id, EXCLUDED.user_id, EXCLUDED.type, EXCLUDED.owner,
 				EXCLUDED."group", EXCLUDED.mode, EXCLUDED.quota_inodes))
 	RETURNING *`, string(rows))
 	slices.SortFunc(changed, func(a, b models.Storage) int { return strings.Compare(a.Path, b.Path) }) // a parent first

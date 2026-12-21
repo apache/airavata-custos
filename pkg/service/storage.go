@@ -70,8 +70,10 @@ func (s *Service) ListStorages(ctx context.Context) ([]models.Storage, error) {
 var storagePlaceholders = []string{"{user}", "{allocation}", "{name}"}
 
 // SetStorageTargets sets how each cluster's storages of each type are made, keyed by cluster id. A path names {user},
-// {allocation}, both, or {name} alone, and owner and group name no placeholder the path lacks.
+// {allocation}, both, or {name} alone, and owner and group name no placeholder the path lacks. A type names {name} on
+// every cluster or none.
 func (s *Service) SetStorageTargets(targets map[string]map[models.StorageType]models.StorageTarget) error {
+	namedTypes := map[models.StorageType]bool{}
 	for clusterID, clusterTargets := range targets {
 		paths := map[string]bool{}
 		for typ, target := range clusterTargets {
@@ -84,6 +86,10 @@ func (s *Service) SetStorageTargets(targets map[string]map[models.StorageType]mo
 					"and an owner and group naming only those", ErrInvalidInput, clusterID, typ)
 			}
 			paths[target.Path] = true
+			if other, ok := namedTypes[typ]; ok && other != named {
+				return fmt.Errorf("%w: storage target %s names {name} on one cluster and not on another", ErrInvalidInput, typ)
+			}
+			namedTypes[typ] = named
 			if _, err := strconv.ParseUint(target.Mode, 8, 12); err != nil {
 				return fmt.Errorf("%w: cluster %s storage target %s needs an octal mode, such as \"0700\"", ErrInvalidInput, clusterID, typ)
 			}
@@ -91,6 +97,18 @@ func (s *Service) SetStorageTargets(targets map[string]map[models.StorageType]mo
 	}
 	s.storageTargets = targets
 	return nil
+}
+
+// nameStorageTypes returns the types whose path names {name}: a connector's user holds them, not an account.
+func (s *Service) nameStorageTypes() (types []models.StorageType) {
+	for _, targets := range s.storageTargets {
+		for typ, target := range targets {
+			if strings.Contains(target.Path, "{name}") {
+				types = append(types, typ)
+			}
+		}
+	}
+	return types
 }
 
 // StorageHolderOf says whether user u holds a storage of a type, and the {name} its target fills in.
@@ -177,14 +195,7 @@ func (s *Service) ensureStoragesTx(ctx context.Context, tx *sql.Tx, scope store.
 	if err != nil {
 		return err
 	}
-	var unclaimedTypes []models.StorageType
-	for _, clusterID := range claimedClusterIDs {
-		for typ, target := range s.storageTargets[clusterID] {
-			if _, ok := holders[typ]; !ok && strings.Contains(target.Path, "{name}") {
-				unclaimedTypes = append(unclaimedTypes, typ)
-			}
-		}
-	}
+	unclaimedTypes := slices.DeleteFunc(s.nameStorageTypes(), func(typ models.StorageType) bool { return holders[typ] != nil })
 	if err := s.storages.Retire(ctx, tx, scope, claimedClusterIDs, unclaimedTypes, desired); err != nil {
 		return err
 	}
@@ -268,7 +279,7 @@ func (s *Service) desiredStorages(ctx context.Context, tx *sql.Tx, scope store.S
 				}
 				seenPaths[key] = true
 				desired = append(desired, models.Storage{ID: newID(), ComputeClusterID: clusterID, Type: typ, Path: key[1],
-					ComputeClusterUserID: holder.ComputeClusterUserID, AllocationID: holder.AllocationID, UserID: holder.UserID,
+					ProjectID: holder.ProjectID, UserID: holder.UserID,
 					Owner: expand(target.Owner), Group: expand(target.Group), Mode: target.Mode, QuotaBytes: target.HardLimitSize, QuotaInodes: target.HardLimitInodes})
 			}
 		}

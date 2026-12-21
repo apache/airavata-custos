@@ -46,4 +46,9 @@ func TestSetStorageTargets(t *testing.T) {
 			}
 		})
 	}
+	if err := (&Service{}).SetStorageTargets(map[string]map[models.StorageType]models.StorageTarget{
+		"c1": {"home": {Path: "/home/{user}", Mode: "0700"}}, "c2": {"home": {Path: "/trial/{name}", Mode: "0700"}},
+	}); err == nil {
+		t.Fatal("want a type held by accounts on one cluster and by a connector's users on another refused")
+	}
 }

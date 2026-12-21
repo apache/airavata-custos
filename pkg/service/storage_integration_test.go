@@ -79,7 +79,7 @@ func newStorageAllocation(t *testing.T, svc *Service, database *sqlx.DB, cluster
 }
 
 // Make sure a storage is made from its target for its owner, a retired owner's is active again once ensured, a storage
-// is deleted only once everything under it is pending, and deleting an owner retires and unlinks its storages.
+// is deleted only once everything under it is pending, and deleting an owner retires its storages.
 func TestStorageLifecycle(t *testing.T) {
 	database := setupTestDB(t)
 	svc := newTestService(database)
@@ -137,7 +137,7 @@ func TestStorageLifecycle(t *testing.T) {
 		return countRows(t, database, storageCreates) - before
 	}
 
-	if m := byPath()[projectPath+"/jdoe"]; m.Username == nil || *m.Username != "jdoe" || m.AllocationID == nil || *m.AllocationID != a.ID || m.Group != *a.PosixGroup {
+	if m := byPath()[projectPath+"/jdoe"]; m.Username == nil || *m.Username != "jdoe" || m.ProjectID == nil || *m.ProjectID != a.ProjectID || m.Group != *a.PosixGroup {
 		t.Fatalf("member storage: %+v", m)
 	}
 	until := time.Now().Add(time.Hour)
@@ -166,8 +166,8 @@ func TestStorageLifecycle(t *testing.T) {
 	}
 	err = errors.Join(svc.DeleteComputeClusterUser(ctx(), cu.ID), svc.DeleteComputeAllocation(ctx(), sibling.ID))
 	if got := byPath(); err != nil || got["/home/jdoe"].Status != "pending_deletion" || got[siblingPath].Status != "pending_deletion" ||
-		got["/home/jdoe"].ComputeClusterUserID != nil || got[siblingPath].AllocationID != nil {
-		t.Fatalf("deleting the account and an allocation: err=%v got=%+v, want theirs retired and unlinked", err, got)
+		got["/home/jdoe"].Username != nil || got["/home/jdoe"].UserID == nil || got[siblingPath].ProjectID == nil {
+		t.Fatalf("deleting the account and an allocation: err=%v got=%+v, want both retired, the account's still its user's and the project's kept", err, got)
 	}
 }
 
@@ -212,6 +212,30 @@ func TestStoragesFollowProvisioning(t *testing.T) {
 	check("a provisioned account joining", err, "/home/early", "/home/late", projectPath, projectPath+"/early", projectPath+"/late")
 	if desired, err := svc.EnsureStorages(ctx(), cluster.ID); err != nil || len(desired) != 5 || countRows(t, database, storageCreates) != 5 {
 		t.Fatalf("ensuring again: err=%v desired=%d, want the five storages and nothing made or changed", err, len(desired))
+	}
+	previousUserID := early.UserID
+	if _, err := database.Exec(`INSERT INTO storages (id, compute_cluster_id, user_id, path, owner, "group", mode, status) VALUES ('retired', $1, $2, '/project/old/early', 'early', 'old', '2700', 'pending_deletion')`, cluster.ID, previousUserID); err != nil {
+		t.Fatalf("seed retired storage: %v", err)
+	}
+	early.UserID = seedUser(t, database, uuid.NewString()+"@example.edu")
+	err = svc.UpdateComputeClusterUser(ctx(), early)
+	earlyHome := `SELECT COUNT(*) FROM storages WHERE path = '/home/early' AND user_id = $1 AND status = $2`
+	if n := countRows(t, database, earlyHome, early.UserID, "active"); err != nil || n != 1 {
+		t.Fatalf("an account given to another user: err=%v, want its home to follow", err)
+	}
+	if n := countRows(t, database, "SELECT COUNT(*) FROM storages WHERE id = 'retired' AND user_id = $1", previousUserID); n != 1 {
+		t.Fatal("an account given to another user: want its retired storage kept for the previous user")
+	}
+	join(early)
+	if n := countRows(t, database, `SELECT COUNT(*) FROM storages WHERE path = $1 AND user_id = $2 AND status = 'active'`, projectPath+"/early", early.UserID); n != 1 {
+		t.Fatal("the new user joining: want the member storage theirs")
+	}
+	if err := svc.DeleteComputeClusterUser(ctx(), early.ID); err != nil {
+		t.Fatalf("delete account: %v", err)
+	}
+	err = svc.MarkComputeClusterUserProvisioned(ctx(), account("early").ID)
+	if n := countRows(t, database, earlyHome, early.UserID, "pending_deletion"); err != nil || n != 1 {
+		t.Fatalf("a deleted account's username reused: err=%v, want the home kept for its user", err)
 	}
 }
 

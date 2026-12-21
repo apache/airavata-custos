@@ -35,9 +35,9 @@ import (
 // models.UserMergeOption are refused.
 //
 // A dropped identity, cluster account or membership publishes its delete event,
-// so it is also removed outside Custos. Projects the retiring user leads move to
-// the survivor, and storages named after the retiring user are released for
-// deletion. The retiring user keeps nothing but its record, flipped to
+// so it is also removed outside Custos. Projects the retiring user leads and the
+// active storages of its kept accounts move to the survivor, and its other
+// storages are released for deletion. The retiring user keeps nothing but its record, flipped to
 // status=MERGED. All work happens in a single transaction, is audited and
 // publishes user::merge.
 //
@@ -152,6 +152,10 @@ func (s *Service) MergeUsersTx(ctx context.Context, tx *sql.Tx, survivingID, ret
 				}
 				if err := s.eventBus.Publish(ctx, tx, events.ComputeClusterUserDeleteEvent, cu); err != nil {
 					return err
+				}
+			} else if cu.UserID == retiringID {
+				if err := s.storages.ReassignUser(ctx, tx, cu.ComputeClusterID, retiringID, survivingID, s.nameStorageTypes()); err != nil {
+					return fmt.Errorf("reassign storages: %w", err)
 				}
 			}
 		}
