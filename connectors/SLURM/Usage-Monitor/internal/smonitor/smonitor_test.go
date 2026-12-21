@@ -252,6 +252,25 @@ func TestPollRecordsRawAndSUExactly(t *testing.T) {
 	}
 }
 
+// Make sure a job is charged to the allocation whose period holds its end time, when a
+// project's allocation and its renewal share one account.
+func TestPollChargesTheAllocationOfTheJobsPeriod(t *testing.T) {
+	core := newMockCore(map[string]float64{"res-debug": 1.0}, map[string]bool{"alice": true})
+	jobEnd := time.Unix(fixtureJob(42, "alice", "debug").Time.End, 0)
+	core.ListComputeAllocationsByClusterFunc = func(ctx context.Context, clusterID string) ([]models.ComputeAllocation, error) {
+		return []models.ComputeAllocation{
+			{ID: "renewal", Name: "acct", StartTime: jobEnd.AddDate(1, 0, 0), EndTime: jobEnd.AddDate(2, 0, 0)},
+			{ID: "running", Name: "acct", StartTime: jobEnd.AddDate(-1, 0, 0), EndTime: jobEnd.AddDate(1, 0, 0)},
+		}, nil
+	}
+	newTestMonitor(core, fixtureJob(42, "alice", "debug")).poll(context.Background())
+
+	calls := core.CreateComputeAllocationUsageCalls()
+	if len(calls) != 1 || calls[0].U.ComputeAllocationID != "running" {
+		t.Fatalf("usage rows: got %+v, want one on the running allocation", calls)
+	}
+}
+
 func TestPollMultiNodeDoesNotOvercount(t *testing.T) {
 	core := newMockCore(map[string]float64{"res-debug": 1.0}, map[string]bool{"alice": true})
 	job := client.JobInfo{

@@ -18,6 +18,7 @@
 package smonitor
 
 import (
+	"cmp"
 	"context"
 	"log/slog"
 	"strconv"
@@ -131,93 +132,115 @@ func (m *SlurmMonitor) poll(ctx context.Context) {
 	slog.InfoContext(ctx, "successfully polled SLURM usage", "num_allocations", len(allocations), "num_jobs", len(jobs))
 }
 
+// allocationForJob returns the allocation to charge a job to. A grant's allocations share one SLURM account,
+// so it takes the one whose period holds the job's end time, and the later one when two periods touch.
+// A job outside every period goes to the account's latest allocation.
+func allocationForJob(allocations []models.ComputeAllocation, job client.JobInfo) *models.ComputeAllocation {
+	end := time.Unix(job.Time.End, 0)
+	var inPeriod, latest *models.ComputeAllocation
+	for i, alloc := range allocations {
+		// Accounts are created in lowercase
+		if !strings.EqualFold(alloc.Name, job.Account) {
+			continue
+		}
+		if latest == nil || alloc.StartTime.After(latest.StartTime) {
+			latest = &allocations[i]
+		}
+		// The end date counts as part of the period, the same as when usage is added up.
+		if end.Before(alloc.StartTime) || !end.Before(alloc.EndTime.AddDate(0, 0, 1)) {
+			continue
+		}
+		if inPeriod == nil || alloc.StartTime.After(inPeriod.StartTime) {
+			inPeriod = &allocations[i]
+		}
+	}
+	return cmp.Or(inPeriod, latest)
+}
+
 // recordJob writes one usage row for a matched job; returning skips only this
 // job so one bad lookup cannot abort the rest of the poll cycle.
 func (m *SlurmMonitor) recordJob(ctx context.Context, job client.JobInfo, cluster *models.ComputeCluster, allocations []models.ComputeAllocation) {
 	ctx, cancel := context.WithTimeout(ctx, service.CallTimeout)
 	defer cancel()
 	slog.InfoContext(ctx, "Job object", "job", job)
-	// Accounts are created in lowercase
-	for _, alloc := range allocations {
-		if !strings.EqualFold(alloc.Name, job.Account) {
-			continue
-		}
-		slog.InfoContext(ctx, "found matching compute allocation for SLURM job", "job_id", job.JobID, "allocation_id", alloc.ID)
-
-		user, err := m.coreService.GetComputeClusterUserByClusterAndLocalUsername(ctx, cluster.ID, job.User)
-		if err != nil {
-			if err == service.ErrNotFound {
-				slog.WarnContext(ctx, "compute cluster user not found for SLURM job, skipping usage recording", "local_username", job.User, "cluster_id", cluster.ID)
-			} else {
-				slog.ErrorContext(ctx, "failed to get compute cluster user", "error", err)
-			}
-			return
-		}
-
-		resource, err := m.coreService.GetComputeClusterResourceByNameAndCluster(ctx, job.Partition, cluster.ID)
-		if err != nil {
-			if err == service.ErrNotFound {
-				slog.WarnContext(ctx, "compute cluster resource not found for SLURM job, skipping usage recording", "resource_name", job.Partition, "cluster_id", cluster.ID)
-			} else {
-				slog.ErrorContext(ctx, "failed to get compute cluster resource", "error", err)
-			}
-			return
-		}
-
-		jobId := strconv.FormatInt(job.JobID, 10)
-		existing, err := m.coreService.GetComputeAllocationUsageByComputeAllocationIDAndJobID(ctx, alloc.ID, jobId)
-		if err != nil && err != service.ErrNotFound {
-			slog.ErrorContext(ctx, "failed to check for existing compute allocation usage", "error", err)
-			return
-		}
-
-		jobDurationSec := job.Time.End - job.Time.Start
-		if jobDurationSec <= 0 {
-			slog.WarnContext(ctx, "SLURM job has non-positive duration, skipping usage recording", "job_id", job.JobID, "duration_seconds", jobDurationSec)
-			return
-		}
-
-		// Without TRESBillingWeights and PriorityFlags=MAX_TRES on the
-		// partition, billing is just the cpu count and this charge is wrong.
-		billingAmount := float64(0)
-		for _, tres := range job.Tres.Allocated {
-			if tres.Type == "billing" {
-				billingAmount = tres.Count
-			}
-		}
-		if billingAmount <= 0 {
-			slog.WarnContext(ctx, "SLURM job has no billing charge, skipping usage recording", "job_id", job.JobID, "billing", billingAmount)
-			return
-		}
-
-		// billing is already the whole-job total, so no node multiplier.
-		calculatedRawAmount := billingAmount * float64(jobDurationSec) / 3600
-
-		rate, err := m.coreService.GetEffectiveRateForResource(ctx, resource.ID, time.Unix(job.Time.End, 0))
-		if err != nil {
-			if err == service.ErrNotFound {
-				slog.WarnContext(ctx, "no rate covers the job end time, skipping usage recording", "job_id", job.JobID, "resource_id", resource.ID)
-			} else {
-				slog.ErrorContext(ctx, "failed to get effective rate for resource", "error", err, "job_id", job.JobID, "resource_id", resource.ID)
-			}
-			return
-		}
-
-		usageModel := &models.ComputeAllocationUsage{
-			ComputeAllocationID:      alloc.ID,
-			UsedRawAmount:            calculatedRawAmount,
-			UsedSUAmount:             calculatedRawAmount * rate.Rate,
-			CalculatedTime:           time.Unix(job.Time.End, 0),
-			UserID:                   user.UserID,
-			JobID:                    jobId,
-			ComputeClusterResourceID: resource.ID,
-		}
-
-		if existing != nil {
-			m.coreService.DeleteComputeAllocationUsage(ctx, existing.ID)
-			slog.InfoContext(ctx, "deleted existing compute allocation usage for SLURM job", "job_id", job.JobID, "existing_usage_id", existing.ID)
-		}
-		m.coreService.CreateComputeAllocationUsage(ctx, usageModel)
+	alloc := allocationForJob(allocations, job)
+	if alloc == nil {
 		return
 	}
+	slog.InfoContext(ctx, "found matching compute allocation for SLURM job", "job_id", job.JobID, "allocation_id", alloc.ID)
+
+	user, err := m.coreService.GetComputeClusterUserByClusterAndLocalUsername(ctx, cluster.ID, job.User)
+	if err != nil {
+		if err == service.ErrNotFound {
+			slog.WarnContext(ctx, "compute cluster user not found for SLURM job, skipping usage recording", "local_username", job.User, "cluster_id", cluster.ID)
+		} else {
+			slog.ErrorContext(ctx, "failed to get compute cluster user", "error", err)
+		}
+		return
+	}
+
+	resource, err := m.coreService.GetComputeClusterResourceByNameAndCluster(ctx, job.Partition, cluster.ID)
+	if err != nil {
+		if err == service.ErrNotFound {
+			slog.WarnContext(ctx, "compute cluster resource not found for SLURM job, skipping usage recording", "resource_name", job.Partition, "cluster_id", cluster.ID)
+		} else {
+			slog.ErrorContext(ctx, "failed to get compute cluster resource", "error", err)
+		}
+		return
+	}
+
+	jobId := strconv.FormatInt(job.JobID, 10)
+	existing, err := m.coreService.GetComputeAllocationUsageByComputeAllocationIDAndJobID(ctx, alloc.ID, jobId)
+	if err != nil && err != service.ErrNotFound {
+		slog.ErrorContext(ctx, "failed to check for existing compute allocation usage", "error", err)
+		return
+	}
+
+	jobDurationSec := job.Time.End - job.Time.Start
+	if jobDurationSec <= 0 {
+		slog.WarnContext(ctx, "SLURM job has non-positive duration, skipping usage recording", "job_id", job.JobID, "duration_seconds", jobDurationSec)
+		return
+	}
+
+	// Without TRESBillingWeights and PriorityFlags=MAX_TRES on the
+	// partition, billing is just the cpu count and this charge is wrong.
+	billingAmount := float64(0)
+	for _, tres := range job.Tres.Allocated {
+		if tres.Type == "billing" {
+			billingAmount = tres.Count
+		}
+	}
+	if billingAmount <= 0 {
+		slog.WarnContext(ctx, "SLURM job has no billing charge, skipping usage recording", "job_id", job.JobID, "billing", billingAmount)
+		return
+	}
+
+	// billing is already the whole-job total, so no node multiplier.
+	calculatedRawAmount := billingAmount * float64(jobDurationSec) / 3600
+
+	rate, err := m.coreService.GetEffectiveRateForResource(ctx, resource.ID, time.Unix(job.Time.End, 0))
+	if err != nil {
+		if err == service.ErrNotFound {
+			slog.WarnContext(ctx, "no rate covers the job end time, skipping usage recording", "job_id", job.JobID, "resource_id", resource.ID)
+		} else {
+			slog.ErrorContext(ctx, "failed to get effective rate for resource", "error", err, "job_id", job.JobID, "resource_id", resource.ID)
+		}
+		return
+	}
+
+	usageModel := &models.ComputeAllocationUsage{
+		ComputeAllocationID:      alloc.ID,
+		UsedRawAmount:            calculatedRawAmount,
+		UsedSUAmount:             calculatedRawAmount * rate.Rate,
+		CalculatedTime:           time.Unix(job.Time.End, 0),
+		UserID:                   user.UserID,
+		JobID:                    jobId,
+		ComputeClusterResourceID: resource.ID,
+	}
+
+	if existing != nil {
+		m.coreService.DeleteComputeAllocationUsage(ctx, existing.ID)
+		slog.InfoContext(ctx, "deleted existing compute allocation usage for SLURM job", "job_id", job.JobID, "existing_usage_id", existing.ID)
+	}
+	m.coreService.CreateComputeAllocationUsage(ctx, usageModel)
 }
