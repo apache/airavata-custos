@@ -23,6 +23,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 
 	"go.opentelemetry.io/otel/codes"
@@ -117,7 +118,7 @@ func (h *RequestProjectCreateHandler) Handle(ctx context.Context, tx *sql.Tx, pa
 		return fmt.Errorf("request_project_create: audit CREATE_PROJECT: %w", err)
 	}
 
-	allocation, err := h.ensureAllocation(ctx, tx, body, project.ID, grantNumber)
+	allocation, err := h.ensureAllocation(ctx, tx, body, project.ID, grantNumber, pi.ID)
 	if err != nil {
 		return fmt.Errorf("request_project_create: ensure allocation: %w", err)
 	}
@@ -201,8 +202,8 @@ func (h *RequestProjectCreateHandler) ensureProject(ctx context.Context, tx *sql
 	})
 }
 
-// ensureAllocation also changes the allocation when the project already has one.
-func (h *RequestProjectCreateHandler) ensureAllocation(ctx context.Context, tx *sql.Tx, body map[string]any, projectID, grantNumber string) (*models.ComputeAllocation, error) {
+// ensureAllocation creates the grant's first allocation and a new one for each renewal. Any other packet changes the current allocation.
+func (h *RequestProjectCreateHandler) ensureAllocation(ctx context.Context, tx *sql.Tx, body map[string]any, projectID, grantNumber, piID string) (*models.ComputeAllocation, error) {
 	su, err := getNumber(body, "ServiceUnitsAllocated")
 	if err != nil {
 		return nil, err
@@ -211,14 +212,12 @@ func (h *RequestProjectCreateHandler) ensureAllocation(ctx context.Context, tx *
 	if err != nil {
 		return nil, fmt.Errorf("list allocations: %w", err)
 	}
-	if len(existing) > 0 {
-		// A grant has one allocation, active or not. This handler never makes a second.
-		return h.changeAllocation(ctx, tx, body, &existing[0], su)
-	}
-	if su < 0 {
-		return nil, fmt.Errorf("%w: negative service units for a project with no allocation", model.ErrInvalidPacket)
+	renewal := strings.EqualFold(strings.TrimSpace(getString(body, "AllocationType")), "renewal")
+	if len(existing) > 0 && !renewal {
+		return h.changeAllocation(ctx, tx, body, currentAllocation(existing), su)
 	}
 
+	// From here the packet is the project's first, or a renewal.
 	start, err := getDate(body, "StartDate")
 	if err != nil {
 		return nil, err
@@ -227,15 +226,58 @@ func (h *RequestProjectCreateHandler) ensureAllocation(ctx context.Context, tx *
 	if err != nil {
 		return nil, err
 	}
+	// A renewal comes as one packet per resource. The first creates the allocation, the rest adds to it.
+	if i := slices.IndexFunc(existing, func(a models.ComputeAllocation) bool { return a.StartTime.Equal(start) }); i >= 0 {
+		return h.changeAllocation(ctx, tx, body, &existing[i], su)
+	}
+	if su < 0 {
+		return nil, fmt.Errorf("%w: negative service units for a new allocation", model.ErrInvalidPacket)
+	}
 
-	return h.svc.CreateComputeAllocationTx(ctx, tx, &models.ComputeAllocation{
+	name := grantNumber
+	if len(existing) > 0 {
+		// The name is also the allocation's SLURM account, so each allocation needs its own.
+		name = fmt.Sprintf("%s-%d", grantNumber, len(existing)+1)
+	}
+	allocation, err := h.svc.CreateComputeAllocationTx(ctx, tx, &models.ComputeAllocation{
 		ProjectID:        projectID,
-		Name:             grantNumber,
+		Name:             name,
 		ComputeClusterID: h.clusterID,
 		InitialSUAmount:  su,
 		StartTime:        start,
 		EndTime:          end,
 	})
+	if err != nil || len(existing) == 0 {
+		return allocation, err
+	}
+	// For a renewal, the existing members of the project are added here, including the inactive ones.
+	// A `reactivate` packet only flips existing memberships, so a member left out would never get the renewal.
+	return allocation, h.carryMembers(ctx, tx, currentAllocation(existing).ID, allocation, piID)
+}
+
+// carryMembers gives a `renewal` the members of the previous allocation, with their status.
+// Accounts belong to the project, so a renewal packet does not send them again.
+func (h *RequestProjectCreateHandler) carryMembers(ctx context.Context, tx *sql.Tx, previousID string, renewal *models.ComputeAllocation, piID string) error {
+	members, err := h.svc.ListComputeAllocationMembershipsForAllocation(ctx, previousID)
+	if err != nil {
+		return fmt.Errorf("list memberships: %w", err)
+	}
+	for _, m := range members {
+		// The PI's membership is created with the packet's PI, right after this.
+		if m.UserID == piID {
+			continue
+		}
+		if _, err := h.svc.CreateComputeAllocationMembershipTx(ctx, tx, &models.ComputeAllocationMembership{
+			ComputeAllocationID: renewal.ID,
+			UserID:              m.UserID,
+			StartTime:           renewal.StartTime,
+			EndTime:             renewal.EndTime,
+			MembershipStatus:    m.MembershipStatus,
+		}); err != nil {
+			return fmt.Errorf("carry member %s: %w", m.UserID, err)
+		}
+	}
+	return nil
 }
 
 // ensureResourceMappings grants the allocation each packet resource found in
@@ -316,25 +358,14 @@ func (h *RequestProjectCreateHandler) changeAllocation(ctx context.Context, tx *
 	if diffType == "" {
 		diffType = "GRANT"
 	}
-	switch diffType {
-	case "RENEWAL":
-		start, err := getDate(body, "StartDate")
-		if err != nil {
-			return nil, err
-		}
-		end, err := getDate(body, "EndDate")
-		if err != nil {
-			return nil, err
-		}
-		alloc.InitialSUAmount, alloc.StartTime, alloc.EndTime = su, start, end
-	case "EXTENSION":
+	if diffType == "EXTENSION" {
 		end, err := getDate(body, "EndDate")
 		if err != nil {
 			return nil, err
 		}
 		alloc.EndTime = end
-	default:
-		// NEW, TRANSFER, SUPPLEMENT, ADJUSTMENT, ADVANCE. The amount is signed, so a negative transfer deducts.
+	} else {
+		// Every other type adds the amount. It is signed, so a negative transfer deducts.
 		alloc.InitialSUAmount += su
 	}
 	alloc.Status = models.ComputeAllocationActive

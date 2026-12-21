@@ -22,6 +22,8 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
+	"time"
 
 	"go.opentelemetry.io/otel/codes"
 
@@ -110,7 +112,11 @@ func (h *RequestAccountCreateHandler) Handle(ctx context.Context, tx *sql.Tx, pa
 	if len(allocations) == 0 {
 		return fmt.Errorf("request_account_create: project %q has no ComputeAllocation; request_project_create did not provision one", projectID)
 	}
-	allocation := allocations[0]
+	// The account belongs to the project, so the member joins every allocation that has not ended, a renewal that has not started included.
+	joins := slices.DeleteFunc(slices.Clone(allocations), func(a models.ComputeAllocation) bool { return !a.EndTime.After(time.Now()) })
+	if len(joins) == 0 {
+		joins = []models.ComputeAllocation{*currentAllocation(allocations)}
+	}
 
 	account, err := ensureClusterUser(ctx, h.svc, h.clusterID, user.ID)
 	if err != nil {
@@ -121,16 +127,18 @@ func (h *RequestAccountCreateHandler) Handle(ctx context.Context, tx *sql.Tx, pa
 	}
 
 	role := normalizeRole(getString(body, "UserRole"))
-	membership, err := h.ensureMembership(ctx, tx, &allocation, user.ID)
-	if err != nil {
-		return fmt.Errorf("request_account_create: ensure membership: %w", err)
+	for _, allocation := range joins {
+		membership, err := h.ensureMembership(ctx, tx, &allocation, user.ID)
+		if err != nil {
+			return fmt.Errorf("request_account_create: ensure membership: %w", err)
+		}
+		if err := h.auditSvc.Log(ctx, tx, packet.ID, eventID, model.AuditCreateMembership, "compute_allocation_membership", membership.ID,
+			fmt.Sprintf("allocation=%s user=%s role=%s", allocation.ID, user.ID, role)); err != nil {
+			return fmt.Errorf("request_account_create: audit CREATE_MEMBERSHIP: %w", err)
+		}
 	}
 	if err := h.svc.EnsureProjectMembership(ctx, project.ID, user.ID, role); err != nil {
 		return fmt.Errorf("request_account_create: ensure project membership: %w", err)
-	}
-	if err := h.auditSvc.Log(ctx, tx, packet.ID, eventID, model.AuditCreateMembership, "compute_allocation_membership", membership.ID,
-		fmt.Sprintf("allocation=%s user=%s role=%s", allocation.ID, user.ID, role)); err != nil {
-		return fmt.Errorf("request_account_create: audit CREATE_MEMBERSHIP: %w", err)
 	}
 
 	replyBody := map[string]any{

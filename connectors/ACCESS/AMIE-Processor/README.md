@@ -108,12 +108,23 @@ A `request_project_create` carries an `AllocationType` and an amount in service 
 | `new`        | create the allocation             | add the SUs                                   |
 | `transfer`   | create, as a supplement           | add the SUs; a negative amount is deducted    |
 | `supplement` | create                            | add the SUs, dates unchanged                  |
-| `renewal`    | create, with the given dates      | replace the SUs and dates from the start date |
+| `renewal`    | create, with the given dates      | create a new allocation, see below            |
 | `extension`  | not expected                      | change the end date only                      |
 | `adjustment` | not expected                      | add or deduct, like a transfer                |
 | `advance`    | create                            | add the SUs                                   |
 
-Negative SUs for a project with no allocation is an invalid packet.
+Negative SUs for a new allocation is an invalid packet.
+
+A renewal creates a new allocation in the same project, and the earlier one keeps its SUs, dates and usage.
+
+- The new allocation is named after the grant with a number, such as `TG-CIS230001-2`, since the name is also its SLURM
+  account.
+- It gets the current allocation's members with their status, since AMIE does not send the accounts again.
+- A renewal comes as one packet per resource. The first creates the allocation, and the rest, with the same start
+  date, add their SUs to it.
+- Other packet types apply to the latest allocation that has started, so the earlier one stays current until the
+  renewal's start date.
+- A new account joins every allocation that has not ended, since AMIE sends it once for the project.
 
 ## Configuration
 

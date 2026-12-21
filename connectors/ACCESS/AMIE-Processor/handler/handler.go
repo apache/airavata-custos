@@ -23,6 +23,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -153,6 +154,18 @@ func ensureUserIdentity(ctx context.Context, svc *service.Service, userID, globa
 		return fmt.Errorf("create user identity: %w", err)
 	}
 	return nil
+}
+
+// currentAllocation returns the latest allocation that has started, or the latest one when none has.
+// A renewal can arrive before its start date, and until then packets apply to the earlier allocation.
+func currentAllocation(allocations []models.ComputeAllocation) *models.ComputeAllocation {
+	now := time.Now()
+	started := slices.DeleteFunc(slices.Clone(allocations), func(a models.ComputeAllocation) bool { return a.StartTime.After(now) })
+	if len(started) == 0 {
+		started = allocations
+	}
+	current := slices.MaxFunc(started, func(a, b models.ComputeAllocation) int { return a.StartTime.Compare(b.StartTime) })
+	return &current
 }
 
 // reactivate sets an existing membership back to active. The spec says a

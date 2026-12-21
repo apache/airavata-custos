@@ -23,13 +23,16 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
+	"maps"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/apache/airavata-custos/connectors/ACCESS/AMIE-Processor/model"
 	"github.com/apache/airavata-custos/internal/tracing/tracingtest"
 	"github.com/apache/airavata-custos/pkg/models"
-	coreservice "github.com/apache/airavata-custos/pkg/service"
 	"github.com/jmoiron/sqlx"
 )
 
@@ -306,25 +309,43 @@ func TestRequestProjectCreate_SupplementIsIdempotent(t *testing.T) {
 }
 
 // deliverTwice runs the base project packet, then a second one for the same grant with the given fields changed.
-func deliverTwice(t *testing.T, changes map[string]any) (*sqlx.DB, *coreservice.Service) {
+func deliverTwice(t *testing.T, changes map[string]any) *sqlx.DB {
 	t.Helper()
 	database := setupTestDB(t)
-	svc := newTestCoreService(database)
-	h := NewRequestProjectCreateHandler(svc, testClusterID, &fakeAmieClient{}, newTestAuditService(database), nil)
+	deliverRPC(t, database, nil)
+	deliverRPC(t, database, changes)
+	return database
+}
 
-	second := baseRPCBody()
-	for k, v := range changes {
-		second[k] = v
+// deliverRPC runs one project packet, the base one with the given fields changed.
+func deliverRPC(t *testing.T, database *sqlx.DB, changes map[string]any) {
+	t.Helper()
+	h := NewRequestProjectCreateHandler(newTestCoreService(database), testClusterID, &fakeAmieClient{}, newTestAuditService(database), nil)
+	body := baseRPCBody()
+	maps.Copy(body, changes)
+	pkt := insertPacket(t, database, "request_project_create", body)
+	if err := runHandlerInTx(t, database, func(ctx context.Context, tx *sql.Tx) error {
+		return h.Handle(ctx, tx, map[string]any{"type": pkt.Type, "body": body}, pkt, "")
+	}); err != nil {
+		t.Fatalf("Handle: %v", err)
 	}
-	for _, body := range []map[string]any{baseRPCBody(), second} {
-		pkt := insertPacket(t, database, "request_project_create", body)
-		if err := runHandlerInTx(t, database, func(ctx context.Context, tx *sql.Tx) error {
-			return h.Handle(ctx, tx, map[string]any{"type": pkt.Type, "body": body}, pkt, "")
-		}); err != nil {
-			t.Fatalf("Handle: %v", err)
-		}
+}
+
+// allocationLines returns one line per allocation with its name, SUs, and dates, ordered by start date.
+// For example, "TG-BL-001 1000 2026-01-01..2027-01-01".
+func allocationLines(t *testing.T, database *sqlx.DB) []string {
+	t.Helper()
+	var allocations []models.ComputeAllocation
+	if err := database.Select(&allocations,
+		"SELECT name, initial_su_amount, start_time, end_time FROM compute_allocations ORDER BY start_time",
+	); err != nil {
+		t.Fatalf("read allocations: %v", err)
 	}
-	return database, svc
+	var lines []string
+	for _, a := range allocations {
+		lines = append(lines, fmt.Sprintf("%s %g %s..%s", a.Name, a.InitialSUAmount, a.StartTime.UTC().Format(time.DateOnly), a.EndTime.UTC().Format(time.DateOnly)))
+	}
+	return lines
 }
 
 func allocationAfter(t *testing.T, database *sqlx.DB) models.ComputeAllocation {
@@ -338,42 +359,69 @@ func allocationAfter(t *testing.T, database *sqlx.DB) models.ComputeAllocation {
 	return a
 }
 
-// Make sure a renewal replaces the SUs and the dates, so usage from the
-// earlier period stops counting and usage up to the new end date counts exactly.
-func TestRequestProjectCreate_RenewalReplacesGrant(t *testing.T) {
-	database, svc := deliverTwice(t, map[string]any{
-		"AllocationType":        "renewal",
-		"RecordID":              "rec-bl-001-renew",
-		"ServiceUnitsAllocated": "2000",
-		"StartDate":             "2027-01-01",
-		"EndDate":               "2028-01-01",
-	})
+// renewal is the base grant's next period, one year after the first.
+var renewal = map[string]any{
+	"AllocationType":        "renewal",
+	"RecordID":              "rec-bl-001-renew",
+	"ServiceUnitsAllocated": "2000",
+	"StartDate":             "2027-01-01",
+	"EndDate":               "2028-01-01",
+}
 
-	got := allocationAfter(t, database)
-	if got.InitialSUAmount != 2000 {
-		t.Errorf("initial_su_amount: got %g, want 2000", got.InitialSUAmount)
-	}
-	if got.StartTime.UTC().Format("2006-01-02") != "2027-01-01" || got.EndTime.UTC().Format("2006-01-02") != "2028-01-01" {
-		t.Errorf("dates: got %s to %s, want 2027-01-01 to 2028-01-01", got.StartTime, got.EndTime)
-	}
+// Make sure a renewal creates a new allocation under its own name, and the earlier allocation keeps its SUs and dates.
+func TestRequestProjectCreate_RenewalCreatesNewAllocation(t *testing.T) {
+	database := deliverTwice(t, renewal)
 
+	want := []string{"TG-BL-001 1000 2026-01-01..2027-01-01", "TG-BL-001-2 2000 2027-01-01..2028-01-01"}
+	if got := allocationLines(t, database); !slices.Equal(got, want) {
+		t.Errorf("allocations: got %v, want %v", got, want)
+	}
+}
+
+// Make sure a renewal's packet for a second resource adds its SUs to the renewal and creates no third allocation.
+func TestRequestProjectCreate_RenewalSecondResourceAddsSUs(t *testing.T) {
+	database := deliverTwice(t, renewal)
+	second := maps.Clone(renewal)
+	second["RecordID"] = "rec-bl-001-renew-gpu"
+	second["ServiceUnitsAllocated"] = "500"
+	deliverRPC(t, database, second)
+
+	want := []string{"TG-BL-001 1000 2026-01-01..2027-01-01", "TG-BL-001-2 2500 2027-01-01..2028-01-01"}
+	if got := allocationLines(t, database); !slices.Equal(got, want) {
+		t.Errorf("allocations: got %v, want %v", got, want)
+	}
+}
+
+// Make sure a renewal gets the earlier allocation's members, each with the status it had.
+func TestRequestProjectCreate_RenewalCarriesMembers(t *testing.T) {
+	database := setupTestDB(t)
+	deliverRAC(t, database, seedProjectForRAC(t, database))
 	if _, err := database.Exec(
-		`INSERT INTO compute_allocation_usages (id, compute_allocation_id, used_su_amount, calculated_time)
-		 VALUES ('old-usage', $1, 800, '2026-06-01'), ('new-usage', $1, 0.25, '2028-01-01 23:00:00+00')`, got.ID); err != nil {
-		t.Fatalf("insert usage: %v", err)
+		"UPDATE compute_allocation_memberships SET membership_status = 'INACTIVE' WHERE user_id = (SELECT id FROM users WHERE email = $1)", baseRACBody()["UserEmail"]); err != nil {
+		t.Fatalf("inactivate membership: %v", err)
 	}
-	used, err := svc.GetTotalSUUsageForAllocation(context.Background(), got.ID)
-	if err != nil {
-		t.Fatalf("usage: %v", err)
+	deliverRPC(t, database, renewal)
+
+	var got []string
+	if err := database.Select(&got,
+		`SELECT u.email || ' ' || m.membership_status
+		   FROM compute_allocation_memberships m
+		   JOIN users u ON u.id = m.user_id
+		   JOIN compute_allocations a ON a.id = m.compute_allocation_id
+		  WHERE a.name = 'TG-BL-001-2'
+		  ORDER BY u.email`,
+	); err != nil {
+		t.Fatalf("read memberships: %v", err)
 	}
-	if used != 0.25 {
-		t.Errorf("usage after renewal: got %g, want 0.25", used)
+	want := []string{"pat.first@baseline.example.edu ACTIVE", "sam.userman@user.example.edu INACTIVE"}
+	if !slices.Equal(got, want) {
+		t.Errorf("renewal members: got %v, want %v", got, want)
 	}
 }
 
 // Make sure an extension moves only the end date and leaves the SUs alone.
 func TestRequestProjectCreate_ExtensionMovesEndDate(t *testing.T) {
-	database, _ := deliverTwice(t, map[string]any{
+	database := deliverTwice(t, map[string]any{
 		"AllocationType":        "extension",
 		"RecordID":              "rec-bl-001-ext",
 		"ServiceUnitsAllocated": "0",
@@ -429,10 +477,9 @@ func TestRequestProjectCreate_ReactivatesInactiveProject(t *testing.T) {
 	}
 }
 
-// Make sure a negative transfer deducts its exact amount, fraction included,
-// from the existing allocation.
+// Make sure a negative transfer deducts its exact amount, fraction included, from the existing allocation.
 func TestRequestProjectCreate_NegativeTransferDeducts(t *testing.T) {
-	database, _ := deliverTwice(t, map[string]any{
+	database := deliverTwice(t, map[string]any{
 		"AllocationType":        "transfer",
 		"RecordID":              "rec-bl-001-out",
 		"ServiceUnitsAllocated": "-300.5",

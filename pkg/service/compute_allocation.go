@@ -103,7 +103,7 @@ func (s *Service) CreateComputeAllocationTx(ctx context.Context, tx *sql.Tx, all
 		return nil, fmt.Errorf("%w: compute cluster %q not found", ErrInvalidInput, alloc.ComputeClusterID)
 	}
 
-	// Named after the project's ref, the name the portal shows, so it remains the same through renewals.
+	// Named after the project's ref, the name the portal shows. A later allocation of the project gets a numbered suffix.
 	siblings, err := s.allocs.FindByClusterTx(ctx, tx, alloc.ComputeClusterID)
 	if err != nil {
 		return nil, fmt.Errorf("lookup cluster allocations: %w", err)

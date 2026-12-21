@@ -23,6 +23,8 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"maps"
+	"slices"
 	"testing"
 	"time"
 
@@ -374,6 +376,48 @@ func TestRequestAccountCreate_ApprovedAccountRepliesAtOnce(t *testing.T) {
 	}
 	if pkt.Status == model.PacketStatusWaitingApproval || pkt.HeldReply != nil {
 		t.Errorf("expected the reply to be sent, not held, got status %s", pkt.Status)
+	}
+}
+
+// deliverRAC runs the base account packet for the project.
+func deliverRAC(t *testing.T, database *sqlx.DB, projectID string) {
+	t.Helper()
+	h := NewRequestAccountCreateHandler(newTestCoreService(database), testClusterID, &fakeAmieClient{}, newTestAuditService(database))
+	body := baseRACBody()
+	body["ProjectID"] = projectID
+	pkt := insertPacket(t, database, "request_account_create", body)
+	if err := runHandlerInTx(t, database, func(ctx context.Context, tx *sql.Tx) error {
+		return h.Handle(ctx, tx, map[string]any{"type": pkt.Type, "body": body}, pkt, "")
+	}); err != nil {
+		t.Fatalf("Handle: %v", err)
+	}
+}
+
+// Make sure an account request adds the member to the allocation that is running and to a
+// renewal that has not started yet, since AMIE sends the account once for the project.
+func TestRequestAccountCreate_JoinsEveryAllocationNotEnded(t *testing.T) {
+	database := setupTestDB(t)
+	projectID := seedProjectForRAC(t, database)
+	if _, err := database.Exec("UPDATE compute_allocations SET end_time = '2099-01-01'"); err != nil {
+		t.Fatalf("keep the first allocation running: %v", err)
+	}
+	notStarted := maps.Clone(renewal)
+	notStarted["StartDate"], notStarted["EndDate"] = "2099-01-01", "2100-01-01"
+	deliverRPC(t, database, notStarted)
+	deliverRAC(t, database, projectID)
+
+	var joined []string
+	if err := database.Select(&joined,
+		`SELECT a.name
+		   FROM compute_allocation_memberships m
+		   JOIN compute_allocations a ON a.id = m.compute_allocation_id
+		  WHERE m.user_id = (SELECT id FROM users WHERE email = $1)
+		  ORDER BY a.name`, baseRACBody()["UserEmail"],
+	); err != nil {
+		t.Fatalf("read memberships: %v", err)
+	}
+	if want := []string{"TG-BL-001", "TG-BL-001-2"}; !slices.Equal(joined, want) {
+		t.Errorf("member's allocations: got %v, want %v", joined, want)
 	}
 }
 
