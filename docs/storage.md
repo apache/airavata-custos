@@ -30,8 +30,8 @@ storages are made. Each key is a storage type, such as `user_home`. The path's p
 | `path` names | One per |
 |---|---|
 | `{user}` | Provisioned account |
-| `{allocation}` | Active allocation with a provisioned group |
-| `{user}` and `{allocation}` | Active membership of a provisioned account |
+| `{project}` | Project with an active allocation and a provisioned group on the cluster |
+| `{user}` and `{project}` | Active membership of a provisioned account |
 | `{name}` alone | User a connector holds; see [Connector holders](#connector-holders) |
 
 Custos does not start when a path names none of these, names `{name}` with another, or repeats another target's path,
@@ -39,7 +39,7 @@ when `owner` or `group` names a placeholder the path lacks, or when a `mode` is 
 
 | Key | Purpose |
 |---|---|
-| `path`, `owner`, `group` | Templates over `{user}`, the account's username, `{allocation}`, the allocation's group, and `{name}`, the holder's name |
+| `path`, `owner`, `group` | Templates over `{user}`, the account's username, `{project}`, the project's group on the cluster, and `{name}`, the holder's name |
 | `mode` | Octal permission bits, such as `2770` |
 | `hard_limit_size`, `hard_limit_inodes` | Optional quota, in bytes and inodes, when `hard_limit_size` is set |
 
@@ -50,7 +50,7 @@ Core makes or changes storages and publishes `storage::create` for each, a paren
 | When | Storages |
 |---|---|
 | An account is provisioned | Its `{user}` storages, and its member storages in each of its projects |
-| An allocation's group is provisioned | Its `{allocation}` storages, then each provisioned member's |
+| An allocation's group is provisioned | Its `{project}` storages, then each provisioned member's |
 | A provisioned account's membership is created or updated | That member's storages |
 | A user is created or changed | Their `{name}` storages, when a connector holds them |
 | A storage connector's sweep | Every one the targets give the cluster's holders that is missing or differs |
@@ -58,9 +58,10 @@ Core makes or changes storages and publishes `storage::create` for each, a paren
 | When | Then |
 |---|---|
 | An allocation or membership is set `INACTIVE` | Retires the storages it gave |
-| An account is deleted | Retires its `{user}` and member storages |
-| An allocation is deleted | Retires its `{allocation}` and member storages |
+| An account is deleted | Retires its `{user}` and member storages, which stay its user's |
+| An allocation is deleted | Retires its `{project}` and member storages |
 | A user is deleted, or a connector stops holding them | Retires their `{name}` storages |
+| Users are merged | Moves the storages of kept accounts to the survivor and releases the retiring user's others |
 
 Making storages also retires those of the same holders the targets no longer give, so a sweep retires every storage
 left without a holder. Retiring marks storages `pending_deletion` for an administrator to review, and a provision or

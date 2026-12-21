@@ -66,21 +66,21 @@ func (s *Service) ListStorages(ctx context.Context) ([]models.Storage, error) {
 	return items, nil
 }
 
-// storagePlaceholders are the holders a target's path can name: an account, an allocation, and a connector's user.
-var storagePlaceholders = []string{"{user}", "{allocation}", "{name}"}
+// storagePlaceholders are the holders a target's path can name: an account, a project, and a connector's user.
+var storagePlaceholders = []string{"{user}", "{project}", "{name}"}
 
 // SetStorageTargets sets how each cluster's storages of each type are made, keyed by cluster id. A path names {user},
-// {allocation}, both, or {name} alone, and owner and group name no placeholder the path lacks.
+// {project}, both, or {name} alone, and owner and group name no placeholder the path lacks.
 func (s *Service) SetStorageTargets(targets map[string]map[models.StorageType]models.StorageTarget) error {
 	for clusterID, clusterTargets := range targets {
 		paths := map[string]bool{}
 		for typ, target := range clusterTargets {
 			named := strings.Contains(target.Path, "{name}")
-			if named == (strings.Contains(target.Path, "{user}") || strings.Contains(target.Path, "{allocation}")) || paths[target.Path] ||
+			if named == (strings.Contains(target.Path, "{user}") || strings.Contains(target.Path, "{project}")) || paths[target.Path] ||
 				slices.ContainsFunc(storagePlaceholders, func(p string) bool {
 					return strings.Contains(target.Owner+target.Group, p) && !strings.Contains(target.Path, p)
 				}) {
-				return fmt.Errorf("%w: cluster %s storage target %s needs a path of its own naming {user}, {allocation}, both, or {name} alone, "+
+				return fmt.Errorf("%w: cluster %s storage target %s needs a path of its own naming {user}, {project}, both, or {name} alone, "+
 					"and an owner and group naming only those", ErrInvalidInput, clusterID, typ)
 			}
 			paths[target.Path] = true
@@ -227,12 +227,12 @@ func (s *Service) desiredStorages(ctx context.Context, tx *sql.Tx, scope store.S
 		}
 	}
 	holdersOf := func(typ models.StorageType, path string) []store.StorageHolder {
-		switch user, allocation := strings.Contains(path, "{user}"), strings.Contains(path, "{allocation}"); {
-		case user && allocation:
+		switch user, project := strings.Contains(path, "{user}"), strings.Contains(path, "{project}"); {
+		case user && project:
 			return members
 		case user:
 			return accounts
-		case allocation:
+		case project:
 			return allocations
 		}
 		var named []store.StorageHolder
@@ -255,12 +255,12 @@ func (s *Service) desiredStorages(ctx context.Context, tx *sql.Tx, scope store.S
 				if holder.ComputeClusterID != "" && holder.ComputeClusterID != clusterID {
 					continue
 				}
-				values := map[string]string{"{user}": holder.Username, "{allocation}": holder.PosixGroup, "{name}": holder.Name}
+				values := map[string]string{"{user}": holder.Username, "{project}": holder.PosixGroup, "{name}": holder.Name}
 				if slices.ContainsFunc(storagePlaceholders, func(p string) bool { return strings.Contains(target.Path, p) && !pathPart(values[p]) }) {
 					slog.WarnContext(ctx, "storage holder's name is no directory name; it gets no storage", "compute_cluster_id", clusterID, "type", typ)
 					continue
 				}
-				expand := strings.NewReplacer("{user}", holder.Username, "{allocation}", holder.PosixGroup, "{name}", holder.Name).Replace
+				expand := strings.NewReplacer("{user}", holder.Username, "{project}", holder.PosixGroup, "{name}", holder.Name).Replace
 				key := [2]string{clusterID, expand(target.Path)}
 				if seenPaths[key] {
 					slog.WarnContext(ctx, "storage path given twice; the first holder keeps it", "compute_cluster_id", clusterID, "path", key[1], "type", typ)
@@ -268,7 +268,7 @@ func (s *Service) desiredStorages(ctx context.Context, tx *sql.Tx, scope store.S
 				}
 				seenPaths[key] = true
 				desired = append(desired, models.Storage{ID: newID(), ComputeClusterID: clusterID, Type: typ, Path: key[1],
-					ComputeClusterUserID: holder.ComputeClusterUserID, AllocationID: holder.AllocationID, UserID: holder.UserID,
+					ProjectID: holder.ProjectID, UserID: holder.UserID,
 					Owner: expand(target.Owner), Group: expand(target.Group), Mode: target.Mode, QuotaBytes: target.HardLimitSize, QuotaInodes: target.HardLimitInodes})
 			}
 		}

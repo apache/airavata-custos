@@ -40,8 +40,8 @@ const storageCreates = "SELECT COUNT(*) FROM events WHERE event_type = 'storage:
 // homeProjectMember are a home, a project and a member storage target.
 var homeProjectMember = map[models.StorageType]models.StorageTarget{
 	"user_home":    {Path: "/home/{user}", Owner: "{user}", Group: "{user}", Mode: "0700", HardLimitSize: 100},
-	"project_user": {Path: "/project/{allocation}/{user}", Owner: "{user}", Group: "{allocation}", Mode: "2700"},
-	"project":      {Path: "/project/{allocation}", Owner: "0", Group: "{allocation}", Mode: "2750"},
+	"project_user": {Path: "/project/{project}/{user}", Owner: "{user}", Group: "{project}", Mode: "2700"},
+	"project":      {Path: "/project/{project}", Owner: "0", Group: "{project}", Mode: "2750"},
 }
 
 // newStorageCluster makes a claimed cluster with the targets.
@@ -79,7 +79,7 @@ func newStorageAllocation(t *testing.T, svc *Service, database *sqlx.DB, cluster
 }
 
 // Make sure a storage is made from its target for its owner, a retired owner's is active again once ensured, a storage
-// is deleted only once everything under it is pending, and deleting an owner retires and unlinks its storages.
+// is deleted only once everything under it is pending, and deleting an owner retires its storages.
 func TestStorageLifecycle(t *testing.T) {
 	database := setupTestDB(t)
 	svc := newTestService(database)
@@ -137,7 +137,7 @@ func TestStorageLifecycle(t *testing.T) {
 		return countRows(t, database, storageCreates) - before
 	}
 
-	if m := byPath()[projectPath+"/jdoe"]; m.Username == nil || *m.Username != "jdoe" || m.AllocationID == nil || *m.AllocationID != a.ID || m.Group != *a.PosixGroup {
+	if m := byPath()[projectPath+"/jdoe"]; m.Username == nil || *m.Username != "jdoe" || m.ProjectID == nil || *m.ProjectID != a.ProjectID || m.Group != *a.PosixGroup {
 		t.Fatalf("member storage: %+v", m)
 	}
 	until := time.Now().Add(time.Hour)
@@ -166,8 +166,8 @@ func TestStorageLifecycle(t *testing.T) {
 	}
 	err = errors.Join(svc.DeleteComputeClusterUser(ctx(), cu.ID), svc.DeleteComputeAllocation(ctx(), sibling.ID))
 	if got := byPath(); err != nil || got["/home/jdoe"].Status != "pending_deletion" || got[siblingPath].Status != "pending_deletion" ||
-		got["/home/jdoe"].ComputeClusterUserID != nil || got[siblingPath].AllocationID != nil {
-		t.Fatalf("deleting the account and an allocation: err=%v got=%+v, want theirs retired and unlinked", err, got)
+		got["/home/jdoe"].Username != nil || got["/home/jdoe"].UserID == nil || got[siblingPath].ProjectID == nil {
+		t.Fatalf("deleting the account and an allocation: err=%v got=%+v, want both retired, the account's still its user's and the project's kept", err, got)
 	}
 }
 

@@ -851,13 +851,7 @@ definitions:
     type: object
   Storage:
     properties:
-      allocation_id:
-        type: string
-      allocation_name:
-        type: string
       compute_cluster_id:
-        type: string
-      compute_cluster_user_id:
         type: string
       end_time:
         type: string
@@ -870,6 +864,10 @@ definitions:
       owner:
         type: string
       path:
+        type: string
+      project_id:
+        type: string
+      project_originated_id:
         type: string
       quota_bytes:
         type: integer

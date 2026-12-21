@@ -664,6 +664,9 @@ type StorageStore interface {
 	Users(ctx context.Context, tx *sql.Tx, userID string) ([]models.User, error)
 	// ReleaseByUser marks the storages named after the user pending deletion, held by no user.
 	ReleaseByUser(ctx context.Context, tx *sql.Tx, userID string) error
+	// ReassignUser moves the storages fromUserID holds on clusters where they have an account to toUserID, except
+	// those of nameTypes.
+	ReassignUser(ctx context.Context, tx *sql.Tx, fromUserID, toUserID string, nameTypes []models.StorageType) error
 	// Retire marks the scope's active storages on the clusters pending deletion, except desired ones and kept types.
 	Retire(ctx context.Context, tx *sql.Tx, scope StorageScope, claimedClusterIDs []string, keptTypes []models.StorageType, desired []models.Storage) error
 	// Upsert makes or updates and activates each storage at its path, keeping an administrator's live quota and another

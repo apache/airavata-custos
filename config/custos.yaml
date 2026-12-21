@@ -110,21 +110,21 @@ core:
             hard_limit_size: 10995116277760    # 10 TiB
             hard_limit_inodes: 10000000
           project:
-            path: "/project/{allocation}"
+            path: "/project/{project}"
             owner: "0"
-            group: "{allocation}"
+            group: "{project}"
             mode: "2750"
             hard_limit_size: 10995116277760    # 10 TiB
             hard_limit_inodes: 300000000
           project_shared:
-            path: "/project/{allocation}/shared"
+            path: "/project/{project}/shared"
             owner: "0"
-            group: "{allocation}"
+            group: "{project}"
             mode: "2770"
           project_user:
-            path: "/project/{allocation}/{user}"
+            path: "/project/{project}/{user}"
             owner: "{user}"
-            group: "{allocation}"
+            group: "{project}"
             mode: "2700"
           trial_home:
             path: "/trial-home/{name}"

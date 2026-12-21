@@ -23,7 +23,7 @@ import (
 	"github.com/apache/airavata-custos/pkg/models"
 )
 
-// Make sure a target is refused unless its path names {user}, {allocation}, both, or {name} alone, and its owner and
+// Make sure a target is refused unless its path names {user}, {project}, both, or {name} alone, and its owner and
 // group name only those.
 func TestSetStorageTargets(t *testing.T) {
 	tests := []struct {
@@ -32,11 +32,11 @@ func TestSetStorageTargets(t *testing.T) {
 		group   string
 		wantErr bool
 	}{
-		{name: "member", path: "/project/{allocation}/{user}"},
+		{name: "member", path: "/project/{project}/{user}"},
 		{name: "connector holder", path: "/trial-home/{name}"},
 		{name: "no holder", path: "/shared", wantErr: true},
 		{name: "name with user", path: "/trial-home/{name}/{user}", wantErr: true},
-		{name: "group naming a placeholder the path lacks", path: "/project/{allocation}", group: "{user}", wantErr: true},
+		{name: "group naming a placeholder the path lacks", path: "/project/{project}", group: "{user}", wantErr: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

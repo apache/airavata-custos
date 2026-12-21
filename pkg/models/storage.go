@@ -33,27 +33,26 @@ type StorageTarget struct {
 	HardLimitInodes int64  `yaml:"hard_limit_inodes"`
 }
 
-// Storage is one owner's storage on a cluster, as a storage connector makes it. ComputeClusterUserID, AllocationID and
-// UserID say who it is for; a retired storage keeps none once its holder is deleted. A zero quota means none of its own.
+// Storage is one owner's storage on a cluster, as a storage connector makes it. ProjectID and UserID say who it
+// is for; a retired storage keeps none once its holder is deleted. A zero quota means none of its own.
 type Storage struct {
-	ID                   string      `json:"id"                      db:"id"`
-	ComputeClusterID     string      `json:"compute_cluster_id"      db:"compute_cluster_id"`
-	ComputeClusterUserID *string     `json:"compute_cluster_user_id" db:"compute_cluster_user_id"`
-	AllocationID         *string     `json:"allocation_id"           db:"allocation_id"`
-	UserID               *string     `json:"user_id"                 db:"user_id"`
-	Type                 StorageType `json:"type"                    db:"type"`
-	Path                 string      `json:"path"                    db:"path"`
-	Owner                string      `json:"owner"                   db:"owner"`
-	Group                string      `json:"group"                   db:"group"`
-	Mode                 string      `json:"mode"                    db:"mode"`
-	QuotaBytes           int64       `json:"quota_bytes"             db:"quota_bytes"`
-	QuotaInodes          int64       `json:"quota_inodes"            db:"quota_inodes"`
-	QuotaUntil           *time.Time  `json:"quota_until"             db:"quota_until"` // Set while an administrator's quota stands in for the target's.
-	Status               string      `json:"status"                  db:"status"`
+	ID               string      `json:"id"                      db:"id"`
+	ComputeClusterID string      `json:"compute_cluster_id"      db:"compute_cluster_id"`
+	ProjectID        *string     `json:"project_id"              db:"project_id"`
+	UserID           *string     `json:"user_id"                 db:"user_id"`
+	Type             StorageType `json:"type"                    db:"type"`
+	Path             string      `json:"path"                    db:"path"`
+	Owner            string      `json:"owner"                   db:"owner"`
+	Group            string      `json:"group"                   db:"group"`
+	Mode             string      `json:"mode"                    db:"mode"`
+	QuotaBytes       int64       `json:"quota_bytes"             db:"quota_bytes"`
+	QuotaInodes      int64       `json:"quota_inodes"            db:"quota_inodes"`
+	QuotaUntil       *time.Time  `json:"quota_until"             db:"quota_until"` // Set while an administrator's quota stands in for the target's.
+	Status           string      `json:"status"                  db:"status"`
 	// Read from the holder when listed.
-	Username       *string    `json:"username,omitempty"        db:"username"`
-	AllocationName *string    `json:"allocation_name,omitempty" db:"allocation_name"`
-	StartTime      *time.Time `json:"start_time,omitempty"      db:"start_time"`
-	EndTime        *time.Time `json:"end_time,omitempty"        db:"end_time"`
-	UsedBytes      *int64     `json:"used_bytes,omitempty"      db:"-"` // Read from the storage connector.
+	Username            *string    `json:"username,omitempty"        db:"username"`
+	ProjectOriginatedID *string    `json:"project_originated_id,omitempty" db:"project_originated_id"`
+	StartTime           *time.Time `json:"start_time,omitempty"      db:"start_time"`
+	EndTime             *time.Time `json:"end_time,omitempty"        db:"end_time"`
+	UsedBytes           *int64     `json:"used_bytes,omitempty"      db:"-"` // Read from the storage connector.
 }
