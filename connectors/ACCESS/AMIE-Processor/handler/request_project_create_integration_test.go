@@ -41,7 +41,7 @@ import (
 func baseRPCBody() map[string]any {
 	return map[string]any{
 		"AllocationType":        "new",
-		"EndDate":               "2027-01-01",
+		"EndDate":               "2097-01-01",
 		"GrantNumber":           "TG-BL-001",
 		"ProjectTitle":          "Baseline project",
 		"PfosNumber":            "PFOS-1",
@@ -363,29 +363,33 @@ var renewal = map[string]any{
 	"AllocationType":        "renewal",
 	"RecordID":              "rec-bl-001-renew",
 	"ServiceUnitsAllocated": "2000",
-	"StartDate":             "2027-01-01",
-	"EndDate":               "2028-01-01",
+	"StartDate":             "2097-01-01",
+	"EndDate":               "2098-01-01",
 }
 
 // Make sure a renewal creates a new allocation in the grant's project, and the earlier allocation keeps its SUs and dates.
 func TestRequestProjectCreate_RenewalCreatesNewAllocation(t *testing.T) {
 	database := deliverTwice(t, renewal)
 
-	want := []string{"TG-BL-001 1000 2026-01-01..2027-01-01", "TG-BL-001 2000 2027-01-01..2028-01-01"}
+	want := []string{"TG-BL-001 1000 2026-01-01..2097-01-01", "TG-BL-001 2000 2097-01-01..2098-01-01"}
 	if got := allocationLines(t, database); !slices.Equal(got, want) {
 		t.Errorf("allocations: got %v, want %v", got, want)
 	}
 }
 
-// Make sure a renewal's packet for a second resource adds its SUs to the renewal and creates no third allocation.
+// Make sure a renewal's packet for a second resource adds its SUs to the renewal and creates no third allocation, also
+// once an admin moved the renewal's start.
 func TestRequestProjectCreate_RenewalSecondResourceAddsSUs(t *testing.T) {
 	database := deliverTwice(t, renewal)
 	second := maps.Clone(renewal)
 	second["RecordID"] = "rec-bl-001-renew-gpu"
 	second["ServiceUnitsAllocated"] = "500"
 	deliverRPC(t, database, second)
+	database.MustExec(`UPDATE compute_allocations SET start_time = '2097-01-02Z' WHERE su_amount = 2500`)
+	second["RecordID"] = "rec-bl-001-renew-storage"
+	deliverRPC(t, database, second)
 
-	want := []string{"TG-BL-001 1000 2026-01-01..2027-01-01", "TG-BL-001 2500 2027-01-01..2028-01-01"}
+	want := []string{"TG-BL-001 1000 2026-01-01..2097-01-01", "TG-BL-001 3000 2097-01-02..2098-01-01"}
 	if got := allocationLines(t, database); !slices.Equal(got, want) {
 		t.Errorf("allocations: got %v, want %v", got, want)
 	}
@@ -407,7 +411,7 @@ func TestRequestProjectCreate_RenewalCarriesMembers(t *testing.T) {
 		   FROM compute_allocation_memberships m
 		   JOIN users u ON u.id = m.user_id
 		   JOIN compute_allocations a ON a.id = m.compute_allocation_id
-		  WHERE a.start_time = '2027-01-01'
+		  WHERE a.start_time = '2097-01-01'
 		  ORDER BY u.email`,
 	); err != nil {
 		t.Fatalf("read memberships: %v", err)
@@ -418,30 +422,41 @@ func TestRequestProjectCreate_RenewalCarriesMembers(t *testing.T) {
 	}
 }
 
-// Make sure an extension moves only the end date and leaves the SUs alone.
+// Make sure an extension moves only the end date, for the members too, and leaves the SUs alone.
 func TestRequestProjectCreate_ExtensionMovesEndDate(t *testing.T) {
 	database := deliverTwice(t, map[string]any{
 		"AllocationType":        "extension",
 		"RecordID":              "rec-bl-001-ext",
 		"ServiceUnitsAllocated": "0",
-		"EndDate":               "2027-06-01",
+		"EndDate":               "2097-06-01",
 	})
 
 	got := allocationAfter(t, database)
 	if got.SUAmount != 1000 {
 		t.Errorf("su_amount: got %g, want 1000", got.SUAmount)
 	}
-	if got.EndTime.UTC().Format("2006-01-02") != "2027-06-01" {
-		t.Errorf("end date: got %s, want 2027-06-01", got.EndTime)
+	if got.EndTime.UTC().Format("2006-01-02") != "2097-06-01" {
+		t.Errorf("end date: got %s, want 2097-06-01", got.EndTime)
+	}
+	var members []time.Time
+	if err := database.Select(&members, "SELECT end_time FROM compute_allocation_memberships"); err != nil || len(members) == 0 {
+		t.Fatalf("read memberships: %v, %v", members, err)
+	}
+	for _, end := range members {
+		if !end.Equal(got.EndTime) {
+			t.Errorf("member's end date: got %s, want %s", end, got.EndTime)
+		}
 	}
 }
 
 // Make sure a project packet for an inactivated project sets the project, its
-// allocation and the PI's membership back to active.
+// allocation and the PI's membership back to active, adding its SUs to that one and not to the renewal it leaves waiting.
 func TestRequestProjectCreate_ReactivatesInactiveProject(t *testing.T) {
 	database := setupTestDB(t)
 	seedProjectForRAC(t, database)
 	for _, q := range []string{
+		`INSERT INTO compute_allocations (id, project_id, status, compute_cluster_id, su_amount, start_time, end_time)
+			SELECT 'renewal', project_id, 'WAITING', compute_cluster_id, 1, start_time + INTERVAL '1 day', end_time + INTERVAL '1 year' FROM compute_allocations`,
 		"UPDATE projects SET status = 'INACTIVE'",
 		"UPDATE compute_allocations SET status = 'INACTIVE'",
 		"UPDATE compute_allocation_memberships SET membership_status = 'INACTIVE'",
@@ -461,10 +476,14 @@ func TestRequestProjectCreate_ReactivatesInactiveProject(t *testing.T) {
 		t.Fatalf("Handle: %v", err)
 	}
 
+	var renewed string
+	if err := database.Get(&renewed, `SELECT status || ' ' || su_amount::int FROM compute_allocations WHERE id = 'renewal'`); err != nil || renewed != "WAITING 1" {
+		t.Errorf("renewal: got %q (%v), want WAITING 1", renewed, err)
+	}
 	var statuses []string
 	if err := database.Select(&statuses,
 		`SELECT status FROM projects
-		 UNION ALL SELECT status FROM compute_allocations
+		 UNION ALL SELECT status FROM compute_allocations WHERE id <> 'renewal'
 		 UNION ALL SELECT membership_status FROM compute_allocation_memberships`); err != nil {
 		t.Fatalf("read statuses: %v", err)
 	}

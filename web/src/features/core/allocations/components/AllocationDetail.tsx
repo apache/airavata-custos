@@ -17,6 +17,7 @@
 
 "use client";
 
+import { AllocationConflictNotice } from "./AllocationConflictNotice";
 import { useProject } from "@/features/core/projects/queries";
 import { requires, usePermissions } from "@/shared/casl/permissions";
 import { useBreadcrumbLabel } from "@/shared/layout/BreadcrumbLabelsProvider";
@@ -78,6 +79,7 @@ export function AllocationDetail({ allocationId }: AllocationDetailProps) {
           Its members, resources and usage records are deleted with it. This cannot be undone.
         </DeleteButton>
       </div>
+      <AllocationConflictNotice allocation={allocation} />
       <TabsRouter
         defaultValue="overview"
         tabs={[

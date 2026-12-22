@@ -18,6 +18,7 @@
 "use client";
 
 import type { Allocation } from "@/generated/analytics/zod.gen";
+import { formatDay } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import {
   DropdownMenu,
@@ -119,10 +120,7 @@ export function ContextSwitcher({
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-sm">{allocation.name}</div>
                   <div className="truncate text-xs text-muted-foreground">
-                    {project.project_name} · ends{" "}
-                    {new Date(allocation.end_time).toLocaleDateString(undefined, {
-                      dateStyle: "medium",
-                    })}
+                    {project.project_name} · ends {formatDay(allocation.end_time)}
                   </div>
                 </div>
                 <span

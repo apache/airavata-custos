@@ -16,13 +16,17 @@
 // under the License.
 
 // "Aug 1, 2026"
-export function formatDate(iso: string): string {
+export function formatDate(iso: string, timeZone?: string): string {
   return new Date(iso).toLocaleDateString(undefined, {
     year: "numeric",
     month: "short",
     day: "numeric",
+    timeZone,
   });
 }
+
+// An allocation's or membership's start or end date, which is a UTC day.
+export const formatDay = (iso: string) => formatDate(iso, "UTC");
 
 export function formatDateTime(iso: string): string {
   return new Date(iso).toLocaleString(undefined, {

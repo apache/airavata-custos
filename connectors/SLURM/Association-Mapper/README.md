@@ -30,9 +30,9 @@ Events apply each change as it happens. A periodic sweep applies any change an e
 | Event | Action |
 |---|---|
 | `compute_allocation::create` | Create the SLURM account, named after the project's `originated_id` in lowercase, under its organization |
-| `compute_allocation::update` | Remove all members' associations when the allocation leaves `ACTIVE`, restore them when it returns |
+| `compute_allocation::update` | When the allocation becomes `ACTIVE`, write its members' associations and its SU cap. When it leaves `ACTIVE`, remove them |
 | `compute_allocation::delete` | Remove all members' associations. The account stays, so its job history remains attributable. |
-| `compute_allocation_resource_mapping::create`, `::update` | Set the account's `GrpTRESMins` on `billing` from the allocation's mapped SUs |
+| `compute_allocation_resource_mapping::create`, `::update` | Set the account's `GrpTRESMins` on `billing` from the active allocation's mapped SUs |
 | `compute_allocation_resource_mapping::delete` | Drop the mapping's SUs from the account's `GrpTRESMins` |
 | `compute_allocation_membership::create` | Write the member's association |
 | `compute_allocation_membership::update` | Remove the association when the membership leaves `ACTIVE`, write it again when it returns |
@@ -42,6 +42,19 @@ Events apply each change as it happens. A periodic sweep applies any change an e
 
 An association sets no QoS or partition, so the cluster's partition settings decide where jobs run. Quotas
 on two resources become one `GrpTRESMins` limit on `billing`, their sum.
+
+While another allocation of the project is active on the cluster, and so on the same account, an allocation that ends or
+is deleted changes nothing in SLURM. The sweep does the removals.
+
+A renewal uses the same account, and SLURM keeps counting what was used on it before. So the account's and members' SU
+caps are the active allocation's SUs plus the billing recorded under the project's other allocations on the cluster. This
+needs `PriorityDecayHalfLife=0` in `slurm.conf`; otherwise SLURM forgets past usage over time and the caps become too
+high.
+
+- The earlier allocation's jobs recorded after the handover count against the account's new cap until the cap is next written.
+- Deleting an allocation or merging users drops usage records SLURM still counts, so later caps are too low by that much.
+- SLURM resets a member's usage when their association is removed, so after a gap or a merge a member's cap can be too
+  high. The account's cap still holds.
 
 Before writing an association, the connector makes `none` the user's default account. `none` runs no jobs, so each job
 must name the allocation it charges.

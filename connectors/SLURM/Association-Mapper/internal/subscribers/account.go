@@ -19,8 +19,10 @@ package subscribers
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 
 	"github.com/apache/airavata-custos/connectors/SLURM/Rest-Client/pkg/client"
 	"github.com/apache/airavata-custos/internal/audit"
@@ -120,14 +122,22 @@ func (a *AssociationSubscriber) handleComputeAllocationDeleted(ctx context.Conte
 		a.recordAuditEvent(ctx, "ComputeAllocationDeletionFailed", "compute_allocation", computeAllocation.ID, "Failed to remove associations. Error: "+err.Error())
 		return err
 	}
-	a.recordAuditEvent(ctx, "ComputeAllocationDeprovisioned", "compute_allocation", computeAllocation.ID, "Removed cluster associations for the deleted allocation.")
+	a.recordAuditEvent(ctx, "ComputeAllocationDeprovisioned", "compute_allocation", computeAllocation.ID, "The deleted allocation no longer grants cluster access.")
 	return nil
 }
 
 // handleComputeAllocationUpdated keeps cluster access in sync with the
-// allocation. An allocation that stops being active loses every association,
-// and one that becomes active again has them restored.
+// allocation. One that starts or turns active again gets its caps and
+// associations, and one that stops being active loses its associations.
 func (a *AssociationSubscriber) handleComputeAllocationUpdated(ctx context.Context, computeAllocation models.ComputeAllocation) error {
+	// A retried event is older than the allocation, and a handover may have passed since.
+	current, err := a.coreService.GetComputeAllocation(ctx, computeAllocation.ID)
+	if errors.Is(err, service.ErrNotFound) {
+		return nil
+	} else if err != nil {
+		return fmt.Errorf("get compute allocation: %w", err)
+	}
+	computeAllocation = *current
 	ctx = audit.WithSource(ctx, "slurm")
 	ctx, span := tracing.Start(ctx, "slurm.compute_allocation_update")
 	defer span.End()
@@ -155,7 +165,7 @@ func (a *AssociationSubscriber) handleComputeAllocationUpdated(ctx context.Conte
 		a.recordAuditEvent(ctx, "ComputeAllocationUpdateFailed", "compute_allocation", computeAllocation.ID, "Failed to remove associations. Error: "+err.Error())
 		return err
 	}
-	a.recordAuditEvent(ctx, "ComputeAllocationDeprovisioned", "compute_allocation", computeAllocation.ID, "Removed cluster associations for the deactivated allocation.")
+	a.recordAuditEvent(ctx, "ComputeAllocationDeprovisioned", "compute_allocation", computeAllocation.ID, "The allocation no longer grants cluster access.")
 	return nil
 }
 
@@ -202,6 +212,11 @@ func (a *AssociationSubscriber) setAccountLimits(ctx context.Context, mapping mo
 	}
 	span.SetAttributes(attribute.String("slurm.cluster_id", cluster.ID))
 
+	// The account carries the active allocation's cap; a waiting one's is set when it starts.
+	if !activeAllocation(*allocation) {
+		return nil
+	}
+
 	mappings, err := a.coreService.ListResourceMappingsForAllocation(ctx, allocation.ID)
 	if err != nil {
 		slog.ErrorContext(ctx, "Failed to list resource mappings for resource mapping creation", "error", err)
@@ -211,64 +226,58 @@ func (a *AssociationSubscriber) setAccountLimits(ctx context.Context, mapping mo
 		return err
 	}
 
-	// The account covers every partition, so the allocation's mappings add up to one SU cap.
-	var sus int64
-	for _, m := range mappings {
-		if event != "Deletion" || m.ID != mapping.ID {
-			sus += m.SUAmount
-		}
-	}
-
-	grpTres := []client.TRES{}
-	grpTresMins := suCap(sus)
-
-	// Slurm clears a limit left out of the write, so the account's other limits are carried over.
 	// A deletion fails when the account's SU cap is not what the mappings set.
-	current, err := a.slurmClient.ListAssociations(client.AssocFilter{Cluster: cluster.Name, Account: slurmAccount(allocation.Name)})
+	var was *int64
+	if event == "Deletion" {
+		mappings = slices.DeleteFunc(mappings, func(m models.ComputeAllocationResourceMapping) bool { return m.ID == mapping.ID })
+		was = new(mappedSUs(mappings) + mapping.SUAmount)
+	}
+	if err := a.setSUCap(ctx, cluster.Name, *allocation, mappedSUs(mappings), was); err != nil {
+		slog.ErrorContext(ctx, "Failed to set account limits for resource mapping", "error", err)
+		span.RecordError(err)
+		span.SetStatus(codes.Error, err.Error())
+		a.recordAuditEvent(ctx, "ComputeAllocationResourceMapping"+event+"Failed", "compute_allocation_resource_mapping", mapping.ID, "Failed to set account limits. Error: "+err.Error())
+		return err
+	}
+	a.recordAuditEvent(ctx, "ComputeAllocationResourceMapping"+event+"Succeeded", "compute_allocation_resource_mapping", mapping.ID, "Successfully upserted association for compute allocation resource mapping")
+	return nil
+}
+
+// mappedSUs adds up an allocation's mappings: its account covers every partition, so they share one cap.
+func mappedSUs(mappings []models.ComputeAllocationResourceMapping) (sus int64) {
+	for _, m := range mappings {
+		sus += m.SUAmount
+	}
+	return sus
+}
+
+// setSUCap caps the allocation's account at sus. With was set, it fails when the account's present cap is for another amount.
+func (a *AssociationSubscriber) setSUCap(ctx context.Context, clusterName string, allocation models.ComputeAllocation, sus int64, was *int64) error {
+	usedBefore, err := a.usedBefore(ctx, allocation.ID, "")
+	if err != nil {
+		return err
+	}
+	account := slurmAccount(allocation.Name)
+	current, err := a.slurmClient.ListAssociations(client.AssocFilter{Cluster: clusterName, Account: account})
+	if err != nil {
+		return fmt.Errorf("list account associations: %w", err)
+	}
+	// Slurm clears a limit left out of the write, so the account's other limits are carried over.
+	limits := client.AssocLimits{GrpTRES: []client.TRES{}, GrpTRESMins: suCap(sus, usedBefore)}
 	for _, x := range current {
 		if x.User != "" || x.Partition != "" {
 			continue
 		}
-		grpTres = append(grpTres, x.Limits.GrpTRES...)
+		limits.GrpTRES = append(limits.GrpTRES, x.Limits.GrpTRES...)
 		for _, t := range x.Limits.GrpTRESMins {
 			if t.Type != "billing" {
-				grpTresMins = append(grpTresMins, t)
-			} else if event == "Deletion" && t.Count != float64((sus+mapping.SUAmount)*60) {
-				err = fmt.Errorf("%w: account SU cap is not %d", errConflict, sus+mapping.SUAmount)
+				limits.GrpTRESMins = append(limits.GrpTRESMins, t)
+			} else if was != nil && (*was == 0 || t.Count < float64(*was*60) || t.Count > float64(*was*60+usedBefore)) { // Earlier usage may have been recorded since.
+				return fmt.Errorf("%w: account SU cap is not %d", errConflict, *was)
 			}
 		}
 	}
-	if err != nil {
-		slog.ErrorContext(ctx, "Failed to check account limits for resource mapping", "error", err)
-		span.RecordError(err)
-		span.SetStatus(codes.Error, err.Error())
-		a.recordAuditEvent(ctx, "ComputeAllocationResourceMapping"+event+"Failed", "compute_allocation_resource_mapping", mapping.ID, "Failed to check account limits. Error: "+err.Error())
-		return err
-	}
-
-	limits := client.AssocLimits{
-		GrpTRES:     grpTres,
-		GrpTRESMins: grpTresMins,
-	}
-
-	association := client.Association{
-		Account: slurmAccount(allocation.Name),
-		Cluster: cluster.Name,
-		Limits:  limits,
-	}
-
-	err = a.slurmClient.UpsertAssociation(association)
-	if err != nil {
-		slog.ErrorContext(ctx, "Failed to upsert association for compute allocation resource mapping creation", "error", err)
-		span.RecordError(err)
-		span.SetStatus(codes.Error, err.Error())
-		a.recordAuditEvent(ctx, "ComputeAllocationResourceMapping"+event+"Failed", "compute_allocation_resource_mapping", mapping.ID, "Failed to upsert association. Error: "+err.Error())
-		return err
-	} else {
-		slog.InfoContext(ctx, "Successfully upserted association for compute allocation resource mapping creation", "association", association)
-		a.recordAuditEvent(ctx, "ComputeAllocationResourceMapping"+event+"Succeeded", "compute_allocation_resource_mapping", mapping.ID, "Successfully upserted association for compute allocation resource mapping")
-	}
-	return nil
+	return a.slurmClient.UpsertAssociation(client.Association{Account: account, Cluster: clusterName, Limits: limits})
 }
 
 func (a *AssociationSubscriber) handleComputeClusterUserDeleted(ctx context.Context, csu models.ComputeClusterUser) error {

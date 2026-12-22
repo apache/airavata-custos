@@ -795,5 +795,9 @@ INSERT INTO compute_allocation_diffs (id, compute_allocation_id, diff_type, new_
   ('smp-diff-1', 'smp-c4071741a17cbea31f46', 'ALLOCATION_STATUS_CHANGE', 500000, 'ACTIVE', '2026-01-15 09:00:00', 'Allocation activated after project approval'),
   ('smp-diff-2', 'smp-c4071741a17cbea31f46', 'USAGE_UPDATE', 500000, 'ACTIVE', '2026-04-01 02:00:00', 'SU usage updated from quarterly accounting run'),
   ('smp-diff-3', 'smp-c4071741a17cbea31f46', 'ALLOCATION_INCREASE', 650000, 'ACTIVE', '2026-06-20 14:30:00', 'Supplement approved via change request'),
-  ('smp-diff-4', 'smp-81d26521f4dc52bb030b', 'ALLOCATION_STATUS_CHANGE', 250000, 'INACTIVE', '2026-05-30 00:00:00', 'Allocation end date reached')
+  ('smp-diff-4', 'smp-81d26521f4dc52bb030b', 'ALLOCATION_STATUS_CHANGE', 250000, 'INACTIVE', '2026-05-30 00:00:00', 'Turned off by an administrator')
 ON CONFLICT DO NOTHING;
+
+-- Keep the sample allocations in their period.
+UPDATE compute_allocations SET end_time = CURRENT_DATE + INTERVAL '1 year' WHERE id LIKE 'smp-%' AND status = 'ACTIVE';
+UPDATE compute_allocation_memberships m SET end_time = a.end_time FROM compute_allocations a WHERE a.id = m.compute_allocation_id AND a.id LIKE 'smp-%';

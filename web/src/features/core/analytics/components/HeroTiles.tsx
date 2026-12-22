@@ -16,7 +16,7 @@
 // under the License.
 
 import type { Allocation } from "@/generated/analytics/zod.gen";
-import { formatDate } from "@/lib/format";
+import { formatDay } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import {
   type UrgencyBand,
@@ -65,7 +65,7 @@ export function HeroTiles({ allocation, callerUsed, now }: HeroTilesProps) {
       <Tile
         title="Time remaining"
         value={String(allocDays)}
-        sub={formatDate(allocation.end_time)}
+        sub={formatDay(allocation.end_time)}
         band={daysBand(allocDays)}
         unit="days"
       />

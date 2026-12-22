@@ -41,6 +41,9 @@ func (a *AssociationSubscriber) removeAssociationsForMembership(ctx context.Cont
 	if err != nil {
 		return fmt.Errorf("get compute allocation: %w", err)
 	}
+	if active, err := a.activeSibling(ctx, *allocation); err != nil || active {
+		return err
+	}
 	cluster, err := a.coreService.GetComputeCluster(ctx, allocation.ComputeClusterID)
 	if err != nil {
 		return fmt.Errorf("get compute cluster: %w", err)
@@ -82,6 +85,9 @@ func (a *AssociationSubscriber) removeAssociationsForAllocation(ctx context.Cont
 	if err != nil {
 		return fmt.Errorf("get compute cluster: %w", err)
 	}
+	if active, err := a.activeSibling(ctx, allocation); err != nil || active {
+		return err
+	}
 	filter := client.AssocFilter{
 		Cluster: cluster.Name,
 		Account: slurmAccount(allocation.Name),
@@ -91,6 +97,35 @@ func (a *AssociationSubscriber) removeAssociationsForAllocation(ctx context.Cont
 	}
 	slog.InfoContext(ctx, "Removed associations for allocation",
 		"account", allocation.Name, "cluster", cluster.Name)
+	return nil
+}
+
+// activeSibling reports whether another allocation of the project is active on the cluster, and so uses the same account.
+// While there is one, the sweep removes who may not use the account.
+func (a *AssociationSubscriber) activeSibling(ctx context.Context, allocation models.ComputeAllocation) (bool, error) {
+	siblings, err := a.coreService.ListComputeAllocationsByProject(ctx, allocation.ProjectID)
+	if err != nil {
+		return false, fmt.Errorf("list project allocations: %w", err)
+	}
+	return slices.ContainsFunc(siblings, func(s models.ComputeAllocation) bool {
+		return s.ID != allocation.ID && s.ComputeClusterID == allocation.ComputeClusterID && activeAllocation(s)
+	}), nil
+}
+
+// takeOverSUCap caps the account at the allocation's mapped SUs, as it may still carry the project's previous
+// allocation's cap. Without another allocation or mapped SUs, any cap on the account was set outside Custos.
+func (a *AssociationSubscriber) takeOverSUCap(ctx context.Context, clusterName string, allocation models.ComputeAllocation, hasSiblings bool) error {
+	mappings, err := a.coreService.ListResourceMappingsForAllocation(ctx, allocation.ID)
+	if err != nil {
+		return fmt.Errorf("list resource mappings: %w", err)
+	}
+	sus := mappedSUs(mappings)
+	if !hasSiblings && sus == 0 {
+		return nil
+	}
+	if err := a.setSUCap(ctx, clusterName, allocation, sus, nil); err != nil {
+		return fmt.Errorf("set account SU cap: %w", err)
+	}
 	return nil
 }
 
@@ -132,6 +167,14 @@ func (a *AssociationSubscriber) restoreAssociationsForAllocation(ctx context.Con
 	cluster, err := a.coreService.GetComputeCluster(ctx, allocation.ComputeClusterID)
 	if err != nil {
 		return fmt.Errorf("get compute cluster: %w", err)
+	}
+	// First, as a conflict or failed member below leaves the account in use.
+	siblings, err := a.coreService.ListComputeAllocationsByProject(ctx, allocation.ProjectID)
+	if err != nil {
+		return fmt.Errorf("list project allocations: %w", err)
+	}
+	if err := a.takeOverSUCap(ctx, cluster.Name, allocation, len(siblings) > 1); err != nil {
+		return err
 	}
 	if err := a.checkConflict(client.AssocFilter{Cluster: cluster.Name, Account: slurmAccount(allocation.Name)}); err != nil {
 		return err

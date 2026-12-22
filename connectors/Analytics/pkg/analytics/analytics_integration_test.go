@@ -61,7 +61,7 @@ func seedAllocation(t *testing.T, db *sqlx.DB, projectID, clusterID string, init
 	if _, err := db.Exec(
 		`INSERT INTO compute_allocations
 		     (id, project_id, status, compute_cluster_id, su_amount, start_time, end_time)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+		 VALUES ($1, $2, CASE WHEN EXISTS (SELECT 1 FROM compute_allocations WHERE project_id = $2::varchar) THEN 'WAITING' ELSE $3 END, $4, $5, $6, $7)`,
 		id, projectID, string(models.ComputeAllocationActive), clusterID, initialSU, start, end,
 	); err != nil {
 		t.Fatalf("seed allocation: %v", err)

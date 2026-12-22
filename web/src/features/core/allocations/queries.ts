@@ -19,6 +19,7 @@
 
 import { useClusters } from "@/features/core/clusters/queries";
 import type { ComputeAllocation } from "@/generated/core/zod.gen";
+import { formatDay } from "@/lib/format";
 import {
   type QueryClient,
   skipToken,
@@ -45,6 +46,7 @@ import {
   listChangeRequests,
   listUserMemberships,
   rejectChangeRequest,
+  resolveAllocationConflict,
   setAllocationResources,
   setMemberStatus,
   submitChangeRequest,
@@ -124,6 +126,14 @@ export function useCreateAllocation() {
       }
       return created;
     },
+    onSuccess: () => client.invalidateQueries({ queryKey: allocationKeys.all }),
+  });
+}
+
+export function useResolveAllocationConflict(id: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (keepId: string) => resolveAllocationConflict(id, keepId),
     onSuccess: () => client.invalidateQueries({ queryKey: allocationKeys.all }),
   });
 }
@@ -330,14 +340,15 @@ export function useUserMemberships(userId: string | undefined, enabled: boolean)
   });
 }
 
-// A project's allocations go by one name, so the cluster and end date tell them apart.
+// A project's allocations go by one name, so the cluster and dates tell them apart.
 export function useAllocationLabel() {
   const clusters = useClusters().data;
   return (allocation: ComputeAllocation) => {
     const cluster = clusters?.find((c) => c.id === allocation.compute_cluster_id)?.name;
-    const end = new Date(allocation.end_time).toLocaleDateString(undefined, {
-      dateStyle: "medium",
-    });
-    return cluster ? `${cluster} · ends ${end}` : `ends ${end}`;
+    const period =
+      allocation.status === "WAITING"
+        ? `starts ${formatDay(allocation.start_time)}${allocation.conflicts_with ? ", needs a decision" : ""}`
+        : `ends ${formatDay(allocation.end_time)}`;
+    return cluster ? `${cluster} · ${period}` : period;
   };
 }

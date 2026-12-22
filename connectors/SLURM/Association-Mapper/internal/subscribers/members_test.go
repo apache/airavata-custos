@@ -91,6 +91,9 @@ func (f *fakeSlurmClient) all() []client.Association {
 }
 
 type mockOpts struct {
+	usedBefore        float64
+	siblings          []models.ComputeAllocation
+	mappings          []models.ComputeAllocationResourceMapping
 	allocationName    string
 	allocationStatus  models.ComputeAllocationStatus
 	unmanagedAccounts bool
@@ -116,6 +119,15 @@ func coreMock(o mockOpts) *service.CoreServiceMock {
 	return &service.CoreServiceMock{
 		GetComputeAllocationFunc: func(ctx context.Context, id string) (*models.ComputeAllocation, error) {
 			return &models.ComputeAllocation{ID: id, Name: allocName, ComputeClusterID: "cluster-1", Status: allocStatus}, nil
+		},
+		ListComputeAllocationsByProjectFunc: func(context.Context, string) ([]models.ComputeAllocation, error) {
+			return o.siblings, nil
+		},
+		GetRawUsageOfSiblingAllocationsFunc: func(context.Context, string, string) (float64, error) {
+			return o.usedBefore, nil
+		},
+		ListResourceMappingsForAllocationFunc: func(context.Context, string) ([]models.ComputeAllocationResourceMapping, error) {
+			return o.mappings, nil
 		},
 		GetComputeClusterFunc: func(ctx context.Context, id string) (*models.ComputeCluster, error) {
 			return &models.ComputeCluster{ID: id, Name: "testcluster"}, nil

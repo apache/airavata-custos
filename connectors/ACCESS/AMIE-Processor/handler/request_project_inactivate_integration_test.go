@@ -118,7 +118,7 @@ func seedActiveProject(t *testing.T, database *sqlx.DB, svc *coreservice.Service
 		ComputeClusterID: testClusterID,
 		SUAmount:         1000,
 		StartTime:        time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC),
-		EndTime:          time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC),
+		EndTime:          time.Date(2097, 1, 1, 0, 0, 0, 0, time.UTC),
 	})
 	if err != nil {
 		t.Fatalf("seed allocation: %v", err)

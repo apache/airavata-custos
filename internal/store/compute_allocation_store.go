@@ -40,8 +40,21 @@ func NewComputeAllocationStore(db *sqlx.DB) ComputeAllocationStore {
 
 const computeAllocationInsertColumns = `id, project_id, status, compute_cluster_id, su_amount, start_time, end_time, posix_group, group_provisioned_at`
 
+// conflictsWithColumn names what keeps a waiting allocation from starting: an active allocation whose period
+// overlaps its own, or the one before it when that was turned off before its end.
+const conflictsWithColumn = `CASE WHEN compute_allocations.status = 'WAITING' THEN (SELECT o.id FROM compute_allocations o
+	WHERE o.project_id = compute_allocations.project_id AND o.compute_cluster_id = compute_allocations.compute_cluster_id AND o.id <> compute_allocations.id
+		AND (o.status = 'INACTIVE' AND o.start_time <= compute_allocations.start_time AND NOT EXISTS (SELECT 1 FROM compute_allocations n
+				WHERE n.project_id = o.project_id AND n.compute_cluster_id = o.compute_cluster_id AND n.status IN ('ACTIVE', 'ENDED')
+					AND n.start_time > o.start_time
+					AND n.start_time <= compute_allocations.start_time)
+			OR o.status = 'ACTIVE'
+			AND o.start_time <= compute_allocations.end_time
+			AND o.end_time >= compute_allocations.start_time)
+	ORDER BY o.status, o.start_time DESC LIMIT 1) END AS conflicts_with`
+
 // An allocation goes by its project's originated_id.
-const computeAllocationColumns = computeAllocationInsertColumns + `, (SELECT p.originated_id FROM projects p WHERE p.id = project_id) AS name`
+const computeAllocationColumns = computeAllocationInsertColumns + `, (SELECT p.originated_id FROM projects p WHERE p.id = project_id) AS name, ` + conflictsWithColumn
 
 func (s *pgComputeAllocationStore) FindByID(ctx context.Context, id string) (*models.ComputeAllocation, error) {
 	var a models.ComputeAllocation
@@ -82,7 +95,7 @@ func (s *pgComputeAllocationStore) FindByProject(ctx context.Context, projectID 
 func (s *pgComputeAllocationStore) FindByCluster(ctx context.Context, clusterID string) ([]models.ComputeAllocation, error) {
 	var allocs []models.ComputeAllocation
 	err := s.db.SelectContext(ctx, &allocs,
-		`SELECT `+computeAllocationColumns+` FROM compute_allocations WHERE compute_cluster_id = $1`, clusterID)
+		`SELECT `+computeAllocationColumns+` FROM compute_allocations WHERE compute_cluster_id = $1 ORDER BY start_time, status, id`, clusterID)
 	if err != nil {
 		return nil, err
 	}
@@ -97,6 +110,25 @@ func (s *pgComputeAllocationStore) FindByClusterTx(ctx context.Context, tx *sql.
 		return nil, err
 	}
 	return allocs, nil
+}
+
+func (s *pgComputeAllocationStore) LockByProjectAndCluster(ctx context.Context, tx *sql.Tx, projectID, clusterID string) ([]models.ComputeAllocation, error) {
+	const scope = ` FROM compute_allocations WHERE project_id = $1 AND compute_cluster_id = $2 ORDER BY start_time, id`
+	// Read after locking: a read that waits for its locks sees each row's siblings as they were before.
+	if _, err := tx.ExecContext(ctx, `SELECT 1`+scope+` FOR UPDATE`, projectID, clusterID); err != nil {
+		return nil, err
+	}
+	var allocs []models.ComputeAllocation
+	err := (&sqlx.Tx{Tx: tx, Mapper: s.db.Mapper}).SelectContext(ctx, &allocs, `SELECT `+computeAllocationColumns+scope, projectID, clusterID)
+	return allocs, err
+}
+
+func (s *pgComputeAllocationStore) FindDue(ctx context.Context, day time.Time) ([]models.ComputeAllocation, error) {
+	var allocs []models.ComputeAllocation
+	err := s.db.SelectContext(ctx, &allocs, `SELECT DISTINCT project_id, compute_cluster_id FROM compute_allocations
+		WHERE status IN ('ACTIVE', 'WAITING') AND end_time < $1
+			OR status = 'WAITING' AND start_time <= $1`, day)
+	return allocs, err
 }
 
 func (s *pgComputeAllocationStore) Create(ctx context.Context, tx *sql.Tx, a *models.ComputeAllocation) error {
@@ -133,10 +165,10 @@ func (s *pgComputeAllocationStore) MarkGroupProvisioned(ctx context.Context, tx 
 func (s *pgComputeAllocationStore) FindByParticipant(ctx context.Context, userID string) ([]models.ComputeAllocation, error) {
 	var rows []models.ComputeAllocation
 	err := s.db.SelectContext(ctx, &rows,
-		`SELECT `+computeAllocationColumns+` FROM compute_allocations a
+		`SELECT `+computeAllocationColumns+` FROM compute_allocations
 		  WHERE EXISTS (SELECT 1 FROM project_roles r
-		                 WHERE r.user_id = $1 AND r.project_id = a.project_id
-		                   AND (r.compute_allocation_id IS NULL OR r.compute_allocation_id = a.id))
+		                 WHERE r.user_id = $1 AND r.project_id = compute_allocations.project_id
+		                   AND (r.compute_allocation_id IS NULL OR r.compute_allocation_id = compute_allocations.id))
 		  ORDER BY start_time DESC`, userID)
 	if err != nil {
 		return nil, err

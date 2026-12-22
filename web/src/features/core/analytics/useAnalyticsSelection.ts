@@ -26,7 +26,7 @@ import * as React from "react";
 import { pctRemaining } from "./lib";
 import type { AnalyticsContext } from "./schemas";
 
-// The lowest-remaining allocation across all contexts — the one most likely to
+// The lowest-remaining active allocation across all contexts — the one most likely to
 // need attention, used as the landing default when the URL says nothing.
 function mostAtRisk(
   contexts: AnalyticsContext[],
@@ -34,6 +34,7 @@ function mostAtRisk(
   let best: { project: AnalyticsContext; allocation: Allocation; pct: number } | undefined;
   for (const c of contexts) {
     for (const a of c.allocations) {
+      if (a.status !== "ACTIVE") continue;
       const pct = pctRemaining(a.su_amount, a.used_su_amount);
       if (!best || pct < best.pct) best = { project: c, allocation: a, pct };
     }
@@ -41,8 +42,12 @@ function mostAtRisk(
   return best;
 }
 
+// The project's running allocation, or its latest without one.
+const currentAllocation = (c?: AnalyticsContext) =>
+  c?.allocations.find((a) => a.status === "ACTIVE") ?? c?.allocations.at(-1);
+
 // Resolves the selected project and allocation. An explicit allocation in the
-// URL wins, then an explicit project (its first allocation), else the page lands
+// URL wins, then an explicit project (its active allocation), else the page lands
 // on the most-at-risk allocation. Selection persists in the URL.
 export function useAnalyticsSelection(contexts: AnalyticsContext[]) {
   const params = useShallowSearchParams();
@@ -61,11 +66,11 @@ export function useAnalyticsSelection(contexts: AnalyticsContext[]) {
     }
     if (projectParam) {
       const c = contexts.find((x) => x.project_id === projectParam);
-      if (c) return { project: c, allocation: c.allocations[0] };
+      if (c) return { project: c, allocation: currentAllocation(c) };
     }
     const best = mostAtRisk(contexts);
     if (best) return { project: best.project, allocation: best.allocation };
-    return { project: contexts[0], allocation: contexts[0]?.allocations[0] };
+    return { project: contexts[0], allocation: currentAllocation(contexts[0]) };
   }, [contexts, projectParam, allocationParam]);
 
   const select = React.useCallback((projectId: string, allocationId: string) => {

@@ -54,7 +54,8 @@ const markInherited = (folders: Storage[]): Folder[] =>
 // Rows an admin may remove.
 const DISPOSABLE_ROW_CLASS = "bg-[color:var(--tone-warn-bg)]/40";
 
-const day = (iso: string) => new Date(iso).toLocaleDateString();
+const day = (iso: string, timeZone?: string) =>
+  new Date(iso).toLocaleDateString(undefined, { timeZone });
 
 const mono = (text: string) => <span className="font-mono text-xs">{text}</span>;
 
@@ -286,7 +287,7 @@ export function StorageFoldersTab({ clusterId }: { clusterId: string | undefined
       cell: (row) =>
         row.start_time && row.end_time ? (
           <span className="whitespace-nowrap">
-            {day(row.start_time)} – {day(row.end_time)}
+            {day(row.start_time, "UTC")} – {day(row.end_time, "UTC")}
           </span>
         ) : (
           "—"

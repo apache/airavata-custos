@@ -49,7 +49,7 @@ Users sign in through an OpenID Connect provider.
 | One account lives in several systems, and they drift apart | Custos holds the single record, and connectors push each change out. Edit accounts in Custos, not in the account registry. Registry edits are not read back. |
 | A downstream system is down when an account is approved | The change and its events are saved in one transaction, so an outage loses no event. Each delivery makes up to 10 attempts, backing off from 30 seconds to 1 hour. An admin can retry a failed one. |
 | Scheduler access drifts from what allocations grant | A sweep runs every 5 minutes by default. It writes missing or changed associations and removes those of departed members. It removes associations only on scheduler accounts named after Custos projects. |
-| Two people get the same username or group | The database allows one `local_username` and one `posix_group` per cluster. |
+| Two people get the same username or group | The database allows one `local_username` per cluster, and Custos gives each project one `posix_group` per cluster. |
 | SSH keys to issue, rotate and revoke | Users log in with their institutional identity through the OAuth2 device flow. Gateways get short-lived SSH certificates. |
 | A departed member keeps access | Ending a membership removes the scheduler association and the group membership. Deleting the cluster account removes it from the account registry. The next device-flow SSH login then fails. Key logins fail once the login node's SSSD cache expires, 90 minutes by default. |
 | Storage is deleted by mistake | Removing an account or allocation only marks its storage directories for deletion. An admin approves each deletion, and the folders go to the storage trash. |

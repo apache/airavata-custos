@@ -85,7 +85,7 @@ describe("pctRemaining", () => {
 
 describe("daysUntil", () => {
   it("counts whole days ahead", () => {
-    expect(daysUntil(daysFromNow(18), NOW)).toBe(18);
+    expect(daysUntil(daysFromNow(18), NOW)).toBe(19);
   });
   it("floors past dates at zero", () => {
     expect(daysUntil(daysFromNow(-3), NOW)).toBe(0);

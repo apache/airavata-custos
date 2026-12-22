@@ -77,7 +77,7 @@ type OrganizationStore interface {
 type ComputeClusterStore interface {
 	// FindByID returns the cluster with the given ID, or nil if not found.
 	FindByID(ctx context.Context, id string) (*models.ComputeCluster, error)
-	// FindByIDTx is FindByID inside the given transaction.
+	// FindByIDTx is FindByID locked in tx, so concurrent allocation creates pick different group names.
 	FindByIDTx(ctx context.Context, tx *sql.Tx, id string) (*models.ComputeCluster, error)
 	// FindByName returns the cluster with the given name, or nil if not found.
 	FindByName(ctx context.Context, name string) (*models.ComputeCluster, error)
@@ -200,6 +200,10 @@ type ComputeAllocationStore interface {
 	FindByCluster(ctx context.Context, clusterID string) ([]models.ComputeAllocation, error)
 	// FindByClusterTx is FindByCluster inside the given transaction.
 	FindByClusterTx(ctx context.Context, tx *sql.Tx, clusterID string) ([]models.ComputeAllocation, error)
+	// LockByProjectAndCluster returns the project's allocations on the cluster, earliest first, locked until the transaction ends.
+	LockByProjectAndCluster(ctx context.Context, tx *sql.Tx, projectID, clusterID string) ([]models.ComputeAllocation, error)
+	// FindDue returns the project and cluster of each allocation that may start or end on the given day.
+	FindDue(ctx context.Context, day time.Time) ([]models.ComputeAllocation, error)
 	// Create inserts a new allocation within the provided transaction.
 	Create(ctx context.Context, tx *sql.Tx, a *models.ComputeAllocation) error
 	// Update replaces mutable fields of an existing allocation within the provided transaction.
@@ -430,6 +434,8 @@ type ComputeAllocationMembershipStore interface {
 	ReassignUser(ctx context.Context, tx *sql.Tx, fromUserID, toUserID string) error
 	// Delete removes a membership by ID within the provided transaction.
 	Delete(ctx context.Context, tx *sql.Tx, id string) error
+	// MoveEndTime moves the end of the memberships that end with the allocation, before the allocation's own end moves.
+	MoveEndTime(ctx context.Context, tx *sql.Tx, allocationID string, to time.Time) error
 }
 
 // ComputeAllocationMembershipResourceQuotaStore defines persistence
@@ -625,6 +631,9 @@ type ComputeAllocationUsageStore interface {
 	SumSUForAllocation(ctx context.Context, allocationID string) (float64, error)
 	// SumSUForUserInAllocation is SumSUForAllocation for one user.
 	SumSUForUserInAllocation(ctx context.Context, allocationID, userID string) (float64, error)
+	// SumRawForSiblings returns the raw amount used under the project's other allocations on the allocation's cluster,
+	// by one user or, with an empty userID, by all.
+	SumRawForSiblings(ctx context.Context, allocationID, userID string) (float64, error)
 	// LatestCalculatedTimeForCluster returns the latest calculated_time of usage
 	// recorded against the cluster's allocations, or nil when there is none.
 	LatestCalculatedTimeForCluster(ctx context.Context, clusterID string) (*time.Time, error)
