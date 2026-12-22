@@ -56,11 +56,35 @@ A **ComputeAllocation** is the primary record linking a project to a cluster. It
 
 - The cluster where resources live (`ComputeClusterID`).
 - An SU budget (`SUAmount`) that covers all resource types within the allocation, exactly as the source granted it.
-- A validity window (`StartTime` / `EndTime`).
-- A lifecycle status (`ACTIVE`, `INACTIVE`, `DELETED`).
-- The POSIX group the allocation's members share on the cluster (`PosixGroup`).
+- A period (`StartTime` / `EndTime`). Both are UTC days and both count in full.
+- A lifecycle status, see [below](#allocation-lifecycle).
+- The POSIX group the project's allocations on the cluster share, renewals included (`PosixGroup`).
 
 A single project can bundle multiple compute allocations — for example, one allocation on Cluster A with GPU resources and another on Cluster B with CPU resources.
+
+### Allocation lifecycle
+
+A project has one active allocation per cluster at a time. Custos starts and ends allocations on their dates.
+
+| Status | Meaning |
+|---|---|
+| `WAITING` | Starts on its start date, or once an admin decides its conflict |
+| `ACTIVE` | In use |
+| `ENDED` | Its last day has passed |
+| `INACTIVE` | Turned off before its last day |
+| `DELETED` | Deleted |
+
+A waiting allocation has a conflict when it overlaps the active one, or when the one before it was turned off before
+its last day. The allocation in `ConflictsWith` keeps it from starting until an admin decides or, if it is active, until
+it ends:
+
+| Allocations | Kept | Result |
+|---|---|---|
+| Jan 1 to Dec 31, and Jan 1 to Dec 31 of the next year | | No conflict and no gap |
+| A: Jan 1 to Dec 31, B: from Dec 1 | A | A runs to Dec 31, B starts on Jan 1 |
+| A: Jan 1 to Dec 31, B: from Dec 1 | B | A ends on Nov 30, B starts on Dec 1. A later decision hands over on its day. |
+
+A decision changes the allocation's own `StartTime` or `EndTime`.
 
 ## Resources and rates
 
@@ -100,16 +124,17 @@ caps one member on one resource: `SUAmount` replaces the mapping's amount.
 A **ComputeAllocationDiff** records one change to an allocation: what changed (`DiffType`, the SU change, the
 status), when, and a description. Direct allocation edits, such as attaching a resource, write no diff.
 
-Diffs come from three paths:
+Diffs come from four paths:
 
 1. **Change requests.** A user submits a **ComputeAllocationChangeRequest**, for example for more SUs or a status
    change. The request moves through `PENDING` to `APPROVED` or `REJECTED`, and each step is a
    **ComputeAllocationChangeRequestEvent**. When a request becomes `APPROVED`, core sets the allocation's SU amount
-   and status to the requested ones, publishes `compute_allocation::update`, and records a diff of type
+   and status to the requested ones, except that the dates decide when a requested `ACTIVE` starts, publishes `compute_allocation::update`, and records a diff of type
    `CHANGE_REQUEST_APPROVED` with the SU change, all in the same transaction.
 2. **Automated workflows.** A connector such as AMIE writes diffs directly, for example when a project is created,
    inactivated or reactivated.
 3. **Direct writes.** A client with `core:allocations:write` can create a diff with `POST /compute-allocations/{id}/diffs`.
+4. **Schedule.** Core records each allocation it starts or ends on its dates, and each conflict an admin decides.
 
 ## Status at three levels
 
@@ -123,7 +148,7 @@ Allocation state can be controlled from three independent levels:
 
 `PUT /projects/{id}/status` changes only the project row and publishes `project::update`. A workflow that freezes a
 whole project sets each level itself. For `request_project_inactivate`, the AMIE connector marks the project, each
-allocation and each membership `INACTIVE`, and records a diff per allocation.
+allocation that has not ended and each membership `INACTIVE`, and records a diff per allocation.
 
 ## Model reference
 

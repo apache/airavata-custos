@@ -156,9 +156,12 @@ func ensureUserIdentity(ctx context.Context, svc *service.Service, userID, globa
 	return nil
 }
 
-// currentAllocation returns the latest allocation that has started, or the latest one when none has.
+// currentAllocation returns the active allocation, else the latest that has started, else the latest.
 // A renewal can arrive before its start date, and until then packets apply to the earlier allocation.
 func currentAllocation(allocations []models.ComputeAllocation) *models.ComputeAllocation {
+	if i := slices.IndexFunc(allocations, func(a models.ComputeAllocation) bool { return a.Status == models.ComputeAllocationActive }); i >= 0 {
+		return &allocations[i]
+	}
 	now := time.Now()
 	started := slices.DeleteFunc(slices.Clone(allocations), func(a models.ComputeAllocation) bool { return a.StartTime.After(now) })
 	if len(started) == 0 {

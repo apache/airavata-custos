@@ -79,6 +79,8 @@ export function statusBadgeVariantFromAllocationStatus(
   status: ComputeAllocationStatus,
 ): StatusBadgeVariant {
   if (status === "ACTIVE") return "active";
+  if (status === "WAITING") return "pending";
+  if (status === "ENDED") return "expired";
   if (status === "INACTIVE") return "inactive";
   return "deleted";
 }

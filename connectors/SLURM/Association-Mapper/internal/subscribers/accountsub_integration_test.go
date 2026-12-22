@@ -246,6 +246,7 @@ func TestHandleComputeAllocationResourceMappingCreated(t *testing.T) {
 	auditEvents := make([]*models.AuditEvent, 0)
 
 	mockCoreService := &service.CoreServiceMock{
+		GetRawUsageOfSiblingAllocationsFunc: func(context.Context, string, string) (float64, error) { return 0, nil },
 		GetComputeClusterFunc: func(ctx context.Context, clusterID string) (*models.ComputeCluster, error) {
 			return &models.ComputeCluster{ID: clusterID, Name: clusterName}, nil
 		},
@@ -263,7 +264,7 @@ func TestHandleComputeAllocationResourceMappingCreated(t *testing.T) {
 			return event, nil
 		},
 		GetComputeAllocationFunc: func(ctx context.Context, id string) (*models.ComputeAllocation, error) {
-			return &models.ComputeAllocation{ID: id, Name: computeAllocationName, ComputeClusterID: clusterID}, nil
+			return &models.ComputeAllocation{ID: id, Name: computeAllocationName, ComputeClusterID: clusterID, Status: models.ComputeAllocationActive}, nil
 		},
 		ListResourceMappingsForAllocationFunc: func(ctx context.Context, allocationID string) ([]models.ComputeAllocationResourceMapping, error) {
 			return []models.ComputeAllocationResourceMapping{{ID: allocationMappingId, ComputeAllocationID: allocationID, ComputeClusterResourceID: allocationResourceId, SUAmount: 10}}, nil

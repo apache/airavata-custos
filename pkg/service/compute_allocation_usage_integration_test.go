@@ -88,3 +88,37 @@ func TestLatestUsageTimeForCluster_OnlyThatCluster(t *testing.T) {
 		t.Errorf("cluster with no usage: got %v, %v, want nil", got, err)
 	}
 }
+
+// Make sure only the project's other allocations on the same cluster count, for one user or for all.
+func TestRawUsageOfSiblingAllocations(t *testing.T) {
+	database := setupTestDB(t)
+	svc := newTestService(database)
+	pi := seedUser(t, database, fmt.Sprintf("usage-%s@example.edu", uuid.NewString()))
+	member := seedUser(t, database, fmt.Sprintf("usage-%s@example.edu", uuid.NewString()))
+	clusterID, past := newClusterAllocation(t, svc, pi)
+	_, unrelated := newClusterAllocation(t, svc, pi)
+	first, err := svc.GetComputeAllocation(ctx(), past)
+	if err != nil {
+		t.Fatal(err)
+	}
+	renewal, err := svc.CreateComputeAllocation(ctx(), &models.ComputeAllocation{
+		ProjectID: first.ProjectID, ComputeClusterID: clusterID, StartTime: first.EndTime.AddDate(0, 0, 1), EndTime: first.EndTime.AddDate(1, 0, 0),
+	})
+	if err != nil {
+		t.Fatalf("create renewal: %v", err)
+	}
+	for i, u := range []models.ComputeAllocationUsage{
+		{ComputeAllocationID: past, UserID: pi, UsedRawAmount: 2}, {ComputeAllocationID: past, UserID: member, UsedRawAmount: 3},
+		{ComputeAllocationID: renewal.ID, UserID: pi, UsedRawAmount: 10}, {ComputeAllocationID: unrelated, UserID: pi, UsedRawAmount: 100},
+	} {
+		u.JobID = fmt.Sprint(i)
+		if _, err := svc.CreateComputeAllocationUsage(ctx(), &u); err != nil {
+			t.Fatalf("create usage: %v", err)
+		}
+	}
+	for userID, want := range map[string]float64{"": 5, member: 3} {
+		if got, err := svc.GetRawUsageOfSiblingAllocations(ctx(), renewal.ID, userID); err != nil || got != want {
+			t.Errorf("user %q: got %v, %v, want %v", userID, got, err, want)
+		}
+	}
+}

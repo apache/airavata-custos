@@ -98,6 +98,7 @@ func (s *Server) routes() {
 	s.router.RequirePrivilege("POST /compute-allocations", models.AllocationsWrite, s.createComputeAllocation)
 	s.router.RequireScoped("GET /compute-allocations/{id}", s.canReadAllocation, s.getComputeAllocation)
 	s.router.RequirePrivilege("DELETE /compute-allocations/{id}", models.AllocationsWrite, s.deleteComputeAllocation)
+	s.router.RequirePrivilege("PUT /compute-allocations/{id}/conflict", models.AllocationsWrite, s.resolveAllocationConflict)
 
 	s.router.RequirePrivilege("POST /compute-cluster-resources", models.ClustersWrite, s.createComputeClusterResource)
 	s.router.RequirePrivilege("GET /compute-cluster-resources", models.ClustersRead, s.listComputeClusterResources)

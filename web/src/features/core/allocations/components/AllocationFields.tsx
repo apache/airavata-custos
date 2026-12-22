@@ -31,9 +31,9 @@ export type AllocationDraft = {
   resourceIds: string[];
 };
 
-// Date inputs are local calendar days, so both directions stay in local time.
+// Date inputs default to the local day. The server takes the day picked as a UTC day.
 const isoDate = (d: Date) => d.toLocaleDateString("en-CA");
-const startOfDay = (day: string) => new Date(`${day}T00:00:00`).toISOString();
+const startOfDay = (day: string) => `${day}T00:00:00Z`;
 
 export const emptyAllocationDraft = (): AllocationDraft => ({
   clusterId: "",

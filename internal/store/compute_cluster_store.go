@@ -52,7 +52,7 @@ func (s *pgComputeClusterStore) FindByID(ctx context.Context, id string) (*model
 func (s *pgComputeClusterStore) FindByIDTx(ctx context.Context, tx *sql.Tx, id string) (*models.ComputeCluster, error) {
 	var c models.ComputeCluster
 	err := (&sqlx.Tx{Tx: tx, Mapper: s.db.Mapper}).GetContext(ctx, &c,
-		`SELECT id, name FROM compute_clusters WHERE id = $1`, id)
+		`SELECT id, name FROM compute_clusters WHERE id = $1 FOR NO KEY UPDATE`, id)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}

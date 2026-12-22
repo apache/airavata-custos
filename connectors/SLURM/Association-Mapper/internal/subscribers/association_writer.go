@@ -22,6 +22,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math"
 	"strings"
 
 	"github.com/apache/airavata-custos/connectors/SLURM/Rest-Client/pkg/client"
@@ -30,12 +31,23 @@ import (
 	"github.com/apache/airavata-custos/pkg/service"
 )
 
-// suCap caps the billing TRES at the SUs, as GrpTRESMins at one SU per billing-hour. No SUs is no cap.
-func suCap(sus int64) []client.TRES {
+// suCap caps the billing TRES at the SUs, as GrpTRESMins at one SU per billing-hour, on top of the minutes the account
+// used before. No SUs is no cap.
+func suCap(sus, usedBefore int64) []client.TRES {
 	if sus <= 0 {
 		return nil
 	}
-	return []client.TRES{{Type: "billing", Count: float64(sus * 60)}}
+	return []client.TRES{{Type: "billing", Count: float64(sus*60 + usedBefore)}}
+}
+
+// usedBefore returns the billing-minutes used on the allocation's account under the project's other allocations, by one
+// user or, with an empty userID, by all. Slurm never forgets them, so they would count against this allocation's cap.
+func (a *AssociationSubscriber) usedBefore(ctx context.Context, allocationID, userID string) (int64, error) {
+	billingHours, err := a.coreService.GetRawUsageOfSiblingAllocations(ctx, allocationID, userID)
+	if err != nil {
+		return 0, fmt.Errorf("get usage of sibling allocations: %w", err)
+	}
+	return int64(math.Ceil(billingHours * 60)), nil
 }
 
 // errNotProvisioned means the account does not exist on the cluster yet, so
@@ -44,7 +56,7 @@ func suCap(sus int64) []client.TRES {
 var errNotProvisioned = errors.New("cluster account not provisioned yet")
 
 // errConflict means the cluster holds associations or limits set outside Custos.
-// The flow writes and removes nothing until an admin resolves them on the cluster and retries it.
+// The conflicting write waits until an admin resolves them on the cluster and retries it.
 var errConflict = fmt.Errorf("%w: conflict with what was set outside Custos", events.ErrPermanent)
 
 // checkConflict fails with errConflict, naming them, when any of the filter's associations has a partition. Custos writes none.
@@ -176,10 +188,16 @@ func (a *AssociationSubscriber) desiredAssociationForMembership(ctx context.Cont
 	for _, o := range quotas {
 		sus += o.SUAmount
 	}
+	var used int64
+	if sus > 0 {
+		if used, err = a.usedBefore(ctx, allocation.ID, membership.UserID); err != nil {
+			return nil, err
+		}
+	}
 	return &client.Association{
 		Account: slurmAccount(allocation.Name),
 		Cluster: cluster.Name,
 		User:    csu.LocalUsername,
-		Limits:  client.AssocLimits{GrpTRESMins: suCap(sus)}, // The association covers every partition, so the quotas add up to one SU cap.
+		Limits:  client.AssocLimits{GrpTRESMins: suCap(sus, used)}, // The association covers every partition, so the quotas add up to one SU cap.
 	}, nil
 }

@@ -52,6 +52,7 @@ type fakeCore struct {
 	markedProvisioned []string
 	markedGroups      []string
 	members           []store.ComputeAllocationMembershipWithUser
+	allocations       []models.ComputeAllocation
 }
 
 func (f *fakeCore) GetUser(_ context.Context, _ string) (*models.User, error) {
@@ -90,8 +91,14 @@ func (f *fakeCore) MarkComputeAllocationGroupProvisioned(_ context.Context, id s
 	return nil
 }
 
-func (f *fakeCore) ListComputeAllocationMembershipsForAllocation(_ context.Context, _ string) ([]store.ComputeAllocationMembershipWithUser, error) {
-	return f.members, nil
+func (f *fakeCore) ListComputeAllocationMembershipsForAllocation(_ context.Context, id string) ([]store.ComputeAllocationMembershipWithUser, error) {
+	return slices.DeleteFunc(slices.Clone(f.members), func(m store.ComputeAllocationMembershipWithUser) bool {
+		return m.ComputeAllocationID != "" && m.ComputeAllocationID != id
+	}), nil
+}
+
+func (f *fakeCore) ListComputeAllocationsByProject(_ context.Context, _ string) ([]models.ComputeAllocation, error) {
+	return slices.Clone(f.allocations), nil
 }
 
 func (f *fakeCore) CreateAuditEvent(ctx context.Context, e *models.AuditEvent) (*models.AuditEvent, error) {

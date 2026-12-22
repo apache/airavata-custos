@@ -226,6 +226,7 @@ type ComputeAllocationUsageService interface {
 	ListUsagesByUser(ctx context.Context, userID string) ([]models.ComputeAllocationUsage, error)
 	GetTotalSUUsageForAllocation(ctx context.Context, allocationID string) (float64, error)
 	GetTotalSUUsageForUserInAllocation(ctx context.Context, allocationID, userID string) (float64, error)
+	GetRawUsageOfSiblingAllocations(ctx context.Context, allocationID, userID string) (float64, error)
 	LatestUsageTimeForCluster(ctx context.Context, clusterID string) (*time.Time, error)
 	DeleteComputeAllocationUsage(ctx context.Context, id string) error
 }

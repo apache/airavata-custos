@@ -19,13 +19,19 @@ package models
 
 import "time"
 
+// ComputeAllocationStatus is described in docs/Allocation-Data-Models.md#allocation-lifecycle.
 type ComputeAllocationStatus string
 
 const (
+	ComputeAllocationWaiting  ComputeAllocationStatus = "WAITING"
 	ComputeAllocationActive   ComputeAllocationStatus = "ACTIVE"
+	ComputeAllocationEnded    ComputeAllocationStatus = "ENDED"
 	ComputeAllocationInactive ComputeAllocationStatus = "INACTIVE"
 	ComputeAllocationDeleted  ComputeAllocationStatus = "DELETED"
 )
+
+// EndOfPeriod is when a period whose last day is end stops. Start and end dates are UTC days, both inclusive.
+func EndOfPeriod(end time.Time) time.Time { return end.UTC().Truncate(24*time.Hour).AddDate(0, 0, 1) }
 
 type ComputeAllocationMembershipStatus string
 
@@ -80,7 +86,9 @@ type ComputeAllocation struct {
 	ComputeClusterID string                  `json:"compute_cluster_id" db:"compute_cluster_id"` // The ID of the compute cluster where the allocation is provisioned.
 	SUAmount         float64                 `json:"su_amount"          db:"su_amount"`          // The allocation's SU budget, exactly as the source granted it.
 	StartTime        time.Time               `json:"start_time"         db:"start_time"`
-	EndTime          time.Time               `json:"end_time"           db:"end_time"`
+	EndTime          time.Time               `json:"end_time"           db:"end_time"` // The last UTC day; the whole day counts.
+
+	ConflictsWith *string `json:"conflicts_with,omitempty" db:"conflicts_with"` // Read-only: the project's allocation on the cluster that keeps this waiting one from starting until an admin decides; else nil.
 
 	PosixGroup         *string    `json:"posix_group" db:"posix_group"`                   // Fixed at creation; the group's name everywhere.
 	GroupProvisionedAt *time.Time `json:"group_provisioned_at" db:"group_provisioned_at"` // When the group gained its first member and so reached the cluster; nil until then.
@@ -117,7 +125,7 @@ type ComputeAllocationDiff struct { // Diff will occur either through a change r
 	NewSUAmount         float64                 `json:"new_su_amount"         db:"new_su_amount"` // The signed SU change.
 	Status              ComputeAllocationStatus `json:"status"                db:"status"`        // ACTIVE, INACTIVE, DELETED, etc.
 	Timestamp           time.Time               `json:"timestamp"             db:"timestamp"`     // The time when the diff was generated.
-	Description         string                  `json:"description,omitempty" db:"description"`   // Optional description of the diff, e.g., "SU usage updated based on job completion", "Allocation marked as INACTIVE due to end time reached", etc.
+	Description         string                  `json:"description,omitempty" db:"description"`   // Optional description of the diff, e.g., "SU usage updated based on job completion", "Reached its end date", etc.
 }
 
 type ComputeAllocationChangeRequest struct { // Represents a request to change the allocation, e.g., requesting more SUs, requesting a reduction in SUs, etc from users or admins.

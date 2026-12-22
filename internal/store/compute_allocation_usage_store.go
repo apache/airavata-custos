@@ -117,6 +117,17 @@ func (s *pgComputeAllocationUsageStore) SumSUForUserInAllocation(ctx context.Con
 	return total, err
 }
 
+func (s *pgComputeAllocationUsageStore) SumRawForSiblings(ctx context.Context, allocationID, userID string) (float64, error) {
+	var total float64
+	err := s.db.GetContext(ctx, &total,
+		`SELECT COALESCE(SUM(u.used_raw_amount), 0)
+		 FROM compute_allocations a
+		 JOIN compute_allocations o ON o.project_id = a.project_id AND o.compute_cluster_id = a.compute_cluster_id AND o.id <> a.id
+		 JOIN compute_allocation_usages u ON u.compute_allocation_id = o.id
+		 WHERE a.id = $1 AND ($2 = '' OR u.user_id = $2)`, allocationID, userID)
+	return total, err
+}
+
 func (s *pgComputeAllocationUsageStore) LatestCalculatedTimeForCluster(ctx context.Context, clusterID string) (*time.Time, error) {
 	var latest sql.NullTime
 	err := s.db.GetContext(ctx, &latest,

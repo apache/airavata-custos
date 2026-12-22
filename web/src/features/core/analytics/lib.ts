@@ -60,7 +60,7 @@ export function pctRemaining(total: number, used: number): number {
 
 // Whole days from now until the given time, floored at zero.
 export function daysUntil(iso: string, now: Date): number {
-  const end = new Date(iso).getTime();
+  const end = new Date(iso).getTime() + DAY_MS; // The end date counts in full.
   const diff = end - now.getTime();
   if (diff <= 0) return 0;
   return Math.ceil(diff / DAY_MS);

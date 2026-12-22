@@ -85,6 +85,36 @@ func (s *Server) deleteComputeAllocation(w http.ResponseWriter, r *http.Request)
 	w.WriteHeader(http.StatusNoContent)
 }
 
+type resolveAllocationConflictRequest struct {
+	KeepAllocationID string `json:"keep_allocation_id"`
+}
+
+// @Summary	Resolve a waiting compute allocation's conflict
+// @Description	Keeps one of the two conflicting allocations. The other one's dates move so the two never overlap.
+// @Tags	Compute Allocations
+// @Security	BearerAuth
+// @Accept	json
+// @Produce	json
+// @Param	id	path	string	true	"Waiting compute allocation ID"
+// @Param	request	body	resolveAllocationConflictRequest	true	"Decision"
+// @Success	200	{object}	models.ComputeAllocation
+// @Failure	400	{object}	object{error=string}
+// @Failure	404	{object}	object{error=string}
+// @Router	/compute-allocations/{id}/conflict [put]
+func (s *Server) resolveAllocationConflict(w http.ResponseWriter, r *http.Request) {
+	var req resolveAllocationConflictRequest
+	if err := common.DecodeJSON(r, &req); err != nil {
+		common.WriteError(w, http.StatusBadRequest, err)
+		return
+	}
+	a, err := s.svc.ResolveAllocationConflict(r.Context(), r.PathValue("id"), req.KeepAllocationID)
+	if err != nil {
+		common.WriteServiceError(w, err)
+		return
+	}
+	common.WriteJSON(w, http.StatusOK, a)
+}
+
 // @Summary	Create a compute allocation diff
 // @Description	Records a discrete change against a compute allocation (e.g. USAGE_UPDATE or ALLOCATION_STATUS_CHANGE).
 // @Tags	Compute Allocation Diffs

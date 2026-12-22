@@ -29,10 +29,11 @@ CREATE TABLE IF NOT EXISTS compute_allocations
     created_at         TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     updated_at         TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     PRIMARY KEY (id),
-    CONSTRAINT uq_compute_allocations_cluster_posix_group UNIQUE (compute_cluster_id, posix_group),
     CONSTRAINT fk_compute_allocations_project FOREIGN KEY (project_id) REFERENCES projects (id) ON DELETE RESTRICT,
     CONSTRAINT fk_compute_allocations_cluster FOREIGN KEY (compute_cluster_id) REFERENCES compute_clusters (id) ON DELETE RESTRICT
 );
+-- A project's allocations on a cluster share its scheduler account and POSIX group, so one is active at a time.
+CREATE UNIQUE INDEX IF NOT EXISTS uq_compute_allocations_active ON compute_allocations (project_id, compute_cluster_id) WHERE status = 'ACTIVE';
 CREATE INDEX IF NOT EXISTS idx_compute_allocations_project ON compute_allocations (project_id);
 CREATE INDEX IF NOT EXISTS idx_compute_allocations_cluster ON compute_allocations (compute_cluster_id);
 

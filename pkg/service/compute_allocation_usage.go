@@ -156,6 +156,19 @@ func (s *Service) GetTotalSUUsageForUserInAllocation(ctx context.Context, alloca
 	return total, nil
 }
 
+// GetRawUsageOfSiblingAllocations returns the raw amount used under the project's other allocations on the allocation's
+// cluster, which share its scheduler account, by the given user or, with an empty userID, by all.
+func (s *Service) GetRawUsageOfSiblingAllocations(ctx context.Context, allocationID, userID string) (float64, error) {
+	if allocationID == "" {
+		return 0, fmt.Errorf("%w: compute_allocation_id is required", ErrInvalidInput)
+	}
+	total, err := s.usages.SumRawForSiblings(ctx, allocationID, userID)
+	if err != nil {
+		return 0, fmt.Errorf("sum raw usage of sibling allocations: %w", err)
+	}
+	return total, nil
+}
+
 // LatestUsageTimeForCluster returns the end time of the last job recorded
 // against the cluster's allocations, or nil when none has been recorded.
 func (s *Service) LatestUsageTimeForCluster(ctx context.Context, clusterID string) (*time.Time, error) {

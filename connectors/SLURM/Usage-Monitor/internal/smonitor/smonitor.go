@@ -133,8 +133,9 @@ func (m *SlurmMonitor) poll(ctx context.Context) {
 }
 
 // allocationForJob returns the allocation to charge a job to. A grant's allocations share one SLURM account,
-// so it takes the one whose period holds the job's end time, and the later one when two periods touch.
-// A job outside every period goes to the account's latest allocation.
+// so it takes the one whose period holds the job's end time, and the earlier one while a renewal's conflict is undecided.
+// A job outside every period goes to the account's latest allocation that has started. A period counts before its
+// allocation starts, so a job read again after a handover stays where it was.
 func allocationForJob(allocations []models.ComputeAllocation, job client.JobInfo) *models.ComputeAllocation {
 	end := time.Unix(job.Time.End, 0)
 	var inPeriod, latest *models.ComputeAllocation
@@ -143,14 +144,13 @@ func allocationForJob(allocations []models.ComputeAllocation, job client.JobInfo
 		if !strings.EqualFold(alloc.Name, job.Account) {
 			continue
 		}
-		if latest == nil || alloc.StartTime.After(latest.StartTime) {
+		if alloc.Status != models.ComputeAllocationWaiting && (latest == nil || alloc.StartTime.After(latest.StartTime)) {
 			latest = &allocations[i]
 		}
-		// The end date counts as part of the period, the same as when usage is added up.
-		if end.Before(alloc.StartTime) || !end.Before(alloc.EndTime.AddDate(0, 0, 1)) {
+		if end.Before(alloc.StartTime) || !end.Before(models.EndOfPeriod(alloc.EndTime)) {
 			continue
 		}
-		if inPeriod == nil || alloc.StartTime.After(inPeriod.StartTime) {
+		if inPeriod == nil || alloc.StartTime.Before(inPeriod.StartTime) {
 			inPeriod = &allocations[i]
 		}
 	}

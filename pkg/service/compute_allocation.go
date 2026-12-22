@@ -61,7 +61,7 @@ func (s *Service) AllocationRoleForUser(ctx context.Context, allocationID, userI
 
 // CreateComputeAllocation persists a new compute allocation. The referenced
 // project and compute cluster must already exist. If alloc.ID is empty a new
-// UUID is generated; if Status is empty it defaults to ACTIVE.
+// UUID is generated. An allocation not created INACTIVE starts and ends on its dates.
 func (s *Service) CreateComputeAllocation(ctx context.Context, alloc *models.ComputeAllocation) (created *models.ComputeAllocation, err error) {
 	err = s.inTx(ctx, func(tx *sql.Tx) (err error) {
 		created, err = s.CreateComputeAllocationTx(ctx, tx, alloc)
@@ -83,9 +83,10 @@ func (s *Service) CreateComputeAllocationTx(ctx context.Context, tx *sql.Tx, all
 	if alloc.ID == "" {
 		alloc.ID = newID()
 	}
-	if alloc.Status == "" {
-		alloc.Status = models.ComputeAllocationActive
+	if alloc.Status != models.ComputeAllocationInactive {
+		alloc.Status = models.ComputeAllocationWaiting
 	}
+	alloc.StartTime, alloc.EndTime = utcDay(alloc.StartTime), utcDay(alloc.EndTime)
 
 	proj, err := s.projs.FindByIDTx(ctx, tx, alloc.ProjectID, store.NoLock)
 	if err != nil {
@@ -101,7 +102,7 @@ func (s *Service) CreateComputeAllocationTx(ctx context.Context, tx *sql.Tx, all
 		return nil, fmt.Errorf("%w: compute cluster %q not found", ErrInvalidInput, alloc.ComputeClusterID)
 	}
 
-	// Named after the project's ref, the name the portal shows. A later allocation of the project gets a numbered suffix.
+	// Named after the project's ref, the name the portal shows. A numbered suffix keeps another project's group apart.
 	siblings, err := s.allocs.FindByClusterTx(ctx, tx, alloc.ComputeClusterID)
 	if err != nil {
 		return nil, fmt.Errorf("lookup cluster allocations: %w", err)
@@ -119,16 +120,25 @@ func (s *Service) CreateComputeAllocationTx(ctx context.Context, tx *sql.Tx, all
 		group = base[:min(len(base), posix.MaxLoginLen-len(suffix))] + suffix
 	}
 	alloc.PosixGroup = &group
+	// A renewal shares its project's group on the cluster, so its members keep the project's storages.
+	for _, a := range siblings {
+		if a.PosixGroup != nil && a.ProjectID == alloc.ProjectID {
+			alloc.PosixGroup = a.PosixGroup
+		}
+	}
 
 	if err := func() error {
 		if err := s.allocs.Create(ctx, tx, alloc); err != nil {
 			return err
 		}
-		return s.eventBus.Publish(ctx, tx, events.ComputeAllocationCreateEvent, alloc)
+		if err := s.eventBus.Publish(ctx, tx, events.ComputeAllocationCreateEvent, alloc); err != nil {
+			return err
+		}
+		return s.settleAllocationsTx(ctx, tx, alloc.ProjectID, alloc.ComputeClusterID, alloc.ID)
 	}(); err != nil {
 		return nil, fmt.Errorf("create compute allocation: %w", err)
 	}
-	return alloc, nil
+	return s.allocs.FindByIDTx(ctx, tx, alloc.ID, store.NoLock)
 }
 
 // GetComputeAllocation retrieves a compute allocation by its ID. Returns
@@ -173,14 +183,26 @@ func (s *Service) UpdateComputeAllocationTx(ctx context.Context, tx *sql.Tx, all
 	if alloc == nil || alloc.ID == "" {
 		return fmt.Errorf("%w: compute allocation id is required", ErrInvalidInput)
 	}
+	alloc.StartTime, alloc.EndTime = utcDay(alloc.StartTime), utcDay(alloc.EndTime)
 	if err := func() error {
-		if err := s.allocs.Update(ctx, tx, alloc); err != nil {
+		stored, _, err := s.lockAllocationTx(ctx, tx, alloc.ID)
+		if err != nil {
 			return err
 		}
-		if err := s.ensureStoragesTx(ctx, tx, store.StorageScope{AllocationID: alloc.ID}); err != nil {
+		// Its dates and the project's other allocations decide whether a requested one starts.
+		if alloc.Status == models.ComputeAllocationActive && stored.Status != models.ComputeAllocationActive {
+			alloc.Status = models.ComputeAllocationWaiting
+		}
+		if err := s.writeAllocationTx(ctx, tx, alloc); err != nil {
 			return err
 		}
-		return s.eventBus.Publish(ctx, tx, events.ComputeAllocationUpdateEvent, alloc)
+		if err := s.settleAllocationsTx(ctx, tx, alloc.ProjectID, alloc.ComputeClusterID, alloc.ID); err != nil {
+			return err
+		}
+		if stored, err = s.allocs.FindByIDTx(ctx, tx, alloc.ID, store.NoLock); err == nil {
+			*alloc = *stored
+		}
+		return err
 	}(); err != nil {
 		return fmt.Errorf("update compute allocation: %w", err)
 	}
@@ -222,21 +244,21 @@ func (s *Service) DeleteComputeAllocation(ctx context.Context, id string) error 
 	if id == "" {
 		return fmt.Errorf("%w: compute allocation id is required", ErrInvalidInput)
 	}
-	alloc, err := s.allocs.FindByID(ctx, id)
-	if err != nil {
-		return fmt.Errorf("lookup compute allocation: %w", err)
-	}
-	if alloc == nil {
-		return ErrNotFound
-	}
 	if err := s.inTx(ctx, func(tx *sql.Tx) error {
+		alloc, _, err := s.lockAllocationTx(ctx, tx, id)
+		if err != nil {
+			return err
+		}
 		if err := s.allocs.Delete(ctx, tx, id); err != nil {
 			return err
 		}
 		if err := s.ensureStoragesTx(ctx, tx, store.StorageScope{ClusterID: alloc.ComputeClusterID}); err != nil {
 			return err
 		}
-		return s.eventBus.Publish(ctx, tx, events.ComputeAllocationDeleteEvent, alloc)
+		if err := s.eventBus.Publish(ctx, tx, events.ComputeAllocationDeleteEvent, alloc); err != nil {
+			return err
+		}
+		return s.settleAllocationsTx(ctx, tx, alloc.ProjectID, alloc.ComputeClusterID, alloc.ID)
 	}); err != nil {
 		return fmt.Errorf("delete compute allocation: %w", err)
 	}

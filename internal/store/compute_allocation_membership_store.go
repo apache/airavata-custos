@@ -155,6 +155,13 @@ func (s *pgComputeAllocationMembershipStore) ReassignUser(ctx context.Context, t
 	return err
 }
 
+func (s *pgComputeAllocationMembershipStore) MoveEndTime(ctx context.Context, tx *sql.Tx, allocationID string, to time.Time) error {
+	_, err := tx.ExecContext(ctx,
+		`UPDATE compute_allocation_memberships m SET end_time = $2 FROM compute_allocations a
+		 WHERE a.id = $1 AND a.end_time <> $2 AND m.compute_allocation_id = a.id AND date_trunc('day', m.end_time, 'UTC') = date_trunc('day', a.end_time, 'UTC')`, allocationID, to)
+	return err
+}
+
 func (s *pgComputeAllocationMembershipStore) Delete(ctx context.Context, tx *sql.Tx, id string) error {
 	_, err := tx.ExecContext(ctx, `DELETE FROM compute_allocation_memberships WHERE id = $1`, id)
 	return err

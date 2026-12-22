@@ -373,7 +373,7 @@ func (h *Handlers) loginName(ctx context.Context, userID string) (username, code
 }
 
 func activeAt(now time.Time, active bool, start, end time.Time) bool {
-	return active && !now.Before(start) && now.Before(end)
+	return active && !now.Before(start) && now.Before(models.EndOfPeriod(end))
 }
 
 // A 5xx counts as a failure. A 4xx is the signer working and refusing the request.

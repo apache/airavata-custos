@@ -22,7 +22,7 @@ import { ProjectPI } from "@/features/core/projects/components/ProjectPI";
 import { useProject } from "@/features/core/projects/queries";
 import { useEffectiveRate } from "@/features/core/resources/queries";
 import type { ComputeAllocation, ComputeClusterResource } from "@/generated/core/zod.gen";
-import { formatDate, formatNumber } from "@/lib/format";
+import { formatDate, formatDay, formatNumber } from "@/lib/format";
 import { requires, usePermissions } from "@/shared/casl/permissions";
 import { ErrorState } from "@/shared/ui/ErrorState";
 import { GuardedButton } from "@/shared/ui/GuardedButton";
@@ -99,10 +99,10 @@ export function AllocationOverviewTab({ allocation, canEdit }: AllocationOvervie
         )}
 
         <dt className="text-muted-foreground">Start</dt>
-        <dd className="text-foreground">{formatDate(allocation.start_time)}</dd>
+        <dd className="text-foreground">{formatDay(allocation.start_time)}</dd>
 
         <dt className="text-muted-foreground">End</dt>
-        <dd className="text-foreground">{formatDate(allocation.end_time)}</dd>
+        <dd className="text-foreground">{formatDay(allocation.end_time)}</dd>
 
         <dt className="text-muted-foreground">Group provisioned</dt>
         <dd className="text-foreground">

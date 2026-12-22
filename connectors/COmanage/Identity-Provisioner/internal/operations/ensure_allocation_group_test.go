@@ -61,3 +61,28 @@ func TestEnsureAllocationGroup_RemovesExtraAndDuplicateMemberRows(t *testing.T) 
 		t.Fatalf("removal audits %v, want one per deleted row", removed)
 	}
 }
+
+// The group stays while another allocation shares it, and holds the active one's members.
+func TestRemoveAllocationGroup_KeepsGroupARenewalShares(t *testing.T) {
+	name := "proj-grant"
+	deleted := &models.ComputeAllocation{ID: "alloc-1", ProjectID: "proj", ComputeClusterID: "cluster", Status: models.ComputeAllocationActive, PosixGroup: &name}
+	renewal := *deleted
+	renewal.ID = "alloc-2"
+	ended := *deleted
+	ended.ID, ended.Status = "alloc-0", models.ComputeAllocationEnded
+	reg := mockRegistry{account: name, userGroup: 55, members: []client.CoGroupMemberListOne{{Id: 9, CoGroupId: 55, Person: client.IdentifierParent{Type: "CO", Id: 42}, Member: true}}}
+	srv := mockComanageServer(t, &reg)
+	defer srv.Close()
+	core := adminCore()
+	provisioned := time.Now()
+	core.allocations = []models.ComputeAllocation{ended, renewal}
+	core.members = []store.ComputeAllocationMembershipWithUser{
+		{ComputeAllocationMembership: models.ComputeAllocationMembership{ComputeAllocationID: renewal.ID, UserID: "user-1", MembershipStatus: models.ComputeAllocationMembershipActive}, ProvisionedAt: &provisioned},
+	}
+	if err := newOrchestratorForTest(t, srv, core, "").RemoveAllocationGroup(context.Background(), deleted); err != nil {
+		t.Fatalf("remove: %v", err)
+	}
+	if len(reg.deleted) != 0 || !slices.Equal(core.markedGroups, []string{"alloc-0"}) {
+		t.Fatalf("deleted %v, marked %v; want the group kept with the renewal's member", reg.deleted, core.markedGroups)
+	}
+}

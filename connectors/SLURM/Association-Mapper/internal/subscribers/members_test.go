@@ -21,6 +21,7 @@ import (
 	"context"
 	"errors"
 	"reflect"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -91,6 +92,9 @@ func (f *fakeSlurmClient) all() []client.Association {
 }
 
 type mockOpts struct {
+	usedBefore        float64
+	siblings          []models.ComputeAllocation
+	mappings          []models.ComputeAllocationResourceMapping
 	allocationName    string
 	allocationStatus  models.ComputeAllocationStatus
 	unmanagedAccounts bool
@@ -116,6 +120,15 @@ func coreMock(o mockOpts) *service.CoreServiceMock {
 	return &service.CoreServiceMock{
 		GetComputeAllocationFunc: func(ctx context.Context, id string) (*models.ComputeAllocation, error) {
 			return &models.ComputeAllocation{ID: id, Name: allocName, ComputeClusterID: "cluster-1", Status: allocStatus}, nil
+		},
+		ListComputeAllocationsByProjectFunc: func(context.Context, string) ([]models.ComputeAllocation, error) {
+			return o.siblings, nil
+		},
+		GetRawUsageOfSiblingAllocationsFunc: func(context.Context, string, string) (float64, error) {
+			return o.usedBefore, nil
+		},
+		ListResourceMappingsForAllocationFunc: func(context.Context, string) ([]models.ComputeAllocationResourceMapping, error) {
+			return o.mappings, nil
 		},
 		GetComputeClusterFunc: func(ctx context.Context, id string) (*models.ComputeCluster, error) {
 			return &models.ComputeCluster{ID: id, Name: "testcluster"}, nil
@@ -170,6 +183,13 @@ func coreMock(o mockOpts) *service.CoreServiceMock {
 			}
 			return out, nil
 		},
+		GetComputeAllocationMembershipFunc: func(_ context.Context, id string) (*models.ComputeAllocationMembership, error) {
+			if i := slices.IndexFunc(o.memberships, func(m models.ComputeAllocationMembership) bool { return m.ID == id }); i >= 0 {
+				return &o.memberships[i], nil
+			}
+			m := testMembership()
+			return &m, nil
+		},
 		CreateAuditEventFunc: func(ctx context.Context, event *models.AuditEvent) (*models.AuditEvent, error) {
 			return event, nil
 		},
@@ -188,12 +208,12 @@ func testMembership() models.ComputeAllocationMembership {
 	}
 }
 
-// Make sure a member created inactive gets no association and no success audit.
+// Make sure a member inactive by the time the event runs gets no association and no success audit.
 func TestMembershipCreationSkipsInactiveMember(t *testing.T) {
-	core := coreMock(mockOpts{provisionedAt: ago(time.Minute)})
+	core := coreMock(mockOpts{provisionedAt: ago(time.Minute), memberships: []models.ComputeAllocationMembership{deactivatedMembership()}})
 	slurm := &fakeSlurmClient{}
 	err := NewAssociationSubscriber(slurm, nil, core, 0, 0).
-		handleComputeAllocationMembershipCreated(context.Background(), deactivatedMembership())
+		handleComputeAllocationMembershipCreated(context.Background(), testMembership())
 	if err != nil {
 		t.Fatalf("expected no error, got %v", err)
 	}
