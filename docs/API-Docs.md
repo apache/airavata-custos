@@ -33,7 +33,7 @@ build.
 | [`connectors/ACCESS/AMIE-Processor/api/amie.openapi.yaml`](../connectors/ACCESS/AMIE-Processor/api/amie.openapi.yaml) | `/connectors/amie/*`      |
 | [`connectors/Analytics/api/analytics.openapi.yaml`](../connectors/Analytics/api/analytics.openapi.yaml)               | `/connectors/analytics/*` |
 
-The TempAccount routes have no spec. Their handlers are the reference.
+The TempAccount and SLURM routes have no spec. Their handlers are the reference.
 
 ## Conventions
 

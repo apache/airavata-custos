@@ -17,11 +17,13 @@
 
 "use client";
 
+import { SlurmTab } from "@/features/connectors/slurm/SlurmTab";
 import { useClusters } from "@/features/core/clusters/queries";
 import { useConnectors } from "@/features/core/connectors/queries";
 import { relativeTime } from "@/features/core/events/utils";
 import { ResourcesTab } from "@/features/core/resources/components/ResourcesTab";
 import type { ConnectorCheck, ConnectorStatus } from "@/generated/core/zod.gen";
+import { usePermissions } from "@/shared/casl/permissions";
 import { ErrorState } from "@/shared/ui/ErrorState";
 import { CardSkeleton } from "@/shared/ui/Loading";
 import { TabsRouter } from "@/shared/ui/TabsRouter";
@@ -85,6 +87,8 @@ function latest(checks: ConnectorCheck[]): ConnectorCheck | undefined {
 export function ResourcesStatusPage() {
   const clusters = useClusters();
   const connectors = useConnectors();
+  const can = usePermissions();
+  const slurm = connectors.data?.some((c) => c.type === "slurm-association-mapper" && c.enabled);
   const checks = (connectors.data ?? []).flatMap((c) => c.checks ?? []);
   const [picked, setPicked] = React.useState<string>();
   const clusterId = picked ?? clusters.data?.[0]?.id;
@@ -170,6 +174,9 @@ export function ResourcesStatusPage() {
             label: "Storage",
             content: <StorageFoldersTab clusterId={clusterId} />,
           },
+          ...(can.allocationsRead && slurm
+            ? [{ value: "slurm", label: "SLURM", content: <SlurmTab /> }]
+            : []),
         ]}
       />
     </div>

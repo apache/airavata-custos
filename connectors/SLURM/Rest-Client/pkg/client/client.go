@@ -82,8 +82,8 @@ func (c *Client) do(method, path string, body any, out any) (*http.Response, err
 		var er ErrorResponse
 		if json.Unmarshal(buf, &er) == nil && len(er.Errors) > 0 {
 			e := er.Errors[0]
-			return resp, fmt.Errorf("slurmrestd %d: %s (code=%d source=%s)",
-				resp.StatusCode, e.Description, e.ErrorNumber, e.Source)
+			return resp, fmt.Errorf("slurmrestd %d: %s: %s (code=%d source=%s)",
+				resp.StatusCode, e.Description, e.Error, e.ErrorNumber, e.Source)
 		}
 		return resp, fmt.Errorf("slurmrestd %d: %s", resp.StatusCode, string(buf))
 	}
