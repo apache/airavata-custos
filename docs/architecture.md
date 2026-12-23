@@ -141,7 +141,7 @@ Routes register through one of five router methods:
 
 `GET /projects` and `GET /compute-allocations` return everything to a caller with the matching read privilege and
 only the caller's own records otherwise. `RequireScoped` routes admit the read privilege or a participant in that
-project or allocation, and return `404` to anyone else.
+project or allocation, and return `404` to anyone else. Member quota routes admit the PI instead of any participant.
 
 The middleware answers authentication failures with `{"code": ..., "message": ...}`:
 

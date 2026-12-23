@@ -28,6 +28,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
 
 	"github.com/apache/airavata-custos/pkg/models"
@@ -209,6 +210,39 @@ func TestAllocationSubresources_MembershipScoped(t *testing.T) {
 		}
 		if rr := doGet(t, srv, "/compute-allocations/"+fx.allocB.ID+sub, fx.memberID); rr.Code != http.StatusNotFound {
 			t.Errorf("foreign allocation %s: got %d, want 404 (%s)", sub, rr.Code, rr.Body.String())
+		}
+	}
+}
+
+// Make sure only the allocation's PI, or a caller with the write privilege, can add a member's quota.
+func TestMembershipQuotas_PIOnly(t *testing.T) {
+	database, svc, srv := setupTestStack(t)
+	fx := seedScopedFixtures(t, database, svc)
+	memberships, err := svc.ListComputeAllocationMembershipsForAllocation(t.Context(), fx.allocA.ID)
+	if err != nil || len(memberships) != 1 {
+		t.Fatalf("list memberships: %v, %v", memberships, err)
+	}
+	for _, tc := range []struct {
+		caller string
+		privs  []models.PrivilegeKey
+		want   int
+	}{
+		{caller: fx.piID, want: http.StatusCreated},
+		{caller: fx.memberID, want: http.StatusNotFound},
+		{caller: fx.projectB.ProjectPIID, want: http.StatusNotFound},
+		{caller: fx.memberID, privs: []models.PrivilegeKey{models.AllocationsRead}, want: http.StatusNotFound},
+		{caller: fx.memberID, privs: []models.PrivilegeKey{models.AllocationsWrite}, want: http.StatusCreated},
+	} {
+		resource, err := svc.CreateComputeClusterResource(t.Context(), &models.ComputeClusterResource{Name: uuid.NewString(), ResourceType: "CPU", ComputeClusterID: fx.allocA.ComputeClusterID})
+		if err != nil {
+			t.Fatalf("create resource: %v", err)
+		}
+		rr := httptest.NewRecorder()
+		body := strings.NewReader(fmt.Sprintf(`{"compute_cluster_resource_id": %q, "su_amount": 10}`, resource.ID))
+		req := httptest.NewRequest(http.MethodPost, "/compute-allocation-memberships/"+memberships[0].ID+"/resource-quotas", body)
+		srv.ServeHTTP(rr, withTestCaller(req, tc.caller, tc.privs...))
+		if rr.Code != tc.want {
+			t.Fatalf("caller %s with %v: got %d (%s), want %d", tc.caller, tc.privs, rr.Code, rr.Body, tc.want)
 		}
 	}
 }
