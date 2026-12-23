@@ -261,9 +261,9 @@ export function StorageFoldersTab({ clusterId }: { clusterId: string | undefined
           className="flex items-center gap-3 whitespace-nowrap"
           title={`${row.owner}:${row.group}`.replace(/^0:/, "root:")}
         >
-          {row.allocation_id ? (
+          {row.project_id ? (
             <Link
-              href={`/allocations/${row.allocation_id}`}
+              href={`/projects/${row.project_id}`}
               className="flex items-center gap-1 hover:underline"
             >
               <Server aria-hidden className="size-3.5 text-muted-foreground" />

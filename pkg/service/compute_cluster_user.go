@@ -326,24 +326,30 @@ func (s *Service) UpdateComputeClusterUser(ctx context.Context, cu *models.Compu
 	if cu == nil || cu.ID == "" {
 		return fmt.Errorf("%w: compute cluster user id is required", ErrInvalidInput)
 	}
-	existing, err := s.clusterUsers.FindByID(ctx, cu.ID)
-	if err != nil {
-		return fmt.Errorf("lookup compute cluster user: %w", err)
-	}
-	if existing == nil {
-		return ErrNotFound
-	}
-	if cu.ComputeClusterID == "" {
-		cu.ComputeClusterID = existing.ComputeClusterID
-	}
-	if cu.UserID == "" {
-		cu.UserID = existing.UserID
-	}
-	if cu.LocalUsername == "" {
-		cu.LocalUsername = existing.LocalUsername
-	}
 	if err := s.inTx(ctx, func(tx *sql.Tx) error {
-		return s.clusterUsers.Update(ctx, tx, cu)
+		existing, err := s.clusterUsers.FindByIDTx(ctx, tx, cu.ID)
+		if err != nil {
+			return fmt.Errorf("lookup compute cluster user: %w", err)
+		}
+		if existing == nil {
+			return ErrNotFound
+		}
+		if cu.ComputeClusterID == "" {
+			cu.ComputeClusterID = existing.ComputeClusterID
+		}
+		if cu.UserID == "" {
+			cu.UserID = existing.UserID
+		}
+		if cu.LocalUsername == "" {
+			cu.LocalUsername = existing.LocalUsername
+		}
+		if err := s.clusterUsers.Update(ctx, tx, cu); err != nil {
+			return err
+		}
+		if err := s.storages.ReassignUser(ctx, tx, existing.ComputeClusterID, existing.UserID, cu.UserID, s.nameStorageTypes()); err != nil {
+			return fmt.Errorf("reassign storages: %w", err)
+		}
+		return s.ensureStoragesTx(ctx, tx, store.StorageScope{})
 	}); err != nil {
 		return fmt.Errorf("update compute cluster user: %w", err)
 	}
