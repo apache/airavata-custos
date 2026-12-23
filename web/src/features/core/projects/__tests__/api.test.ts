@@ -98,6 +98,7 @@ describe("createProject", () => {
   it("POSTs the validated payload", async () => {
     fetchMock.mockResolvedValueOnce(mockResponse(200, validProject));
     const out = await createProject({
+      originated_id: "BIO130000",
       title: "New Project",
       origination: "ACCESS",
       project_pi_id: "user-pi-001",

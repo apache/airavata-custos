@@ -40,14 +40,14 @@ type ProjectRow struct {
 // AllocationRow is one allocation with its consumed credits, tagged
 // with its project so callers can group across projects in one query.
 type AllocationRow struct {
-	ProjectID       string    `db:"project_id"`
-	ID              string    `db:"id"`
-	Name            string    `db:"name"`
-	Status          string    `db:"status"`
-	InitialSUAmount float64   `db:"initial_su_amount"`
-	UsedSUAmount    float64   `db:"used_su_amount"`
-	StartTime       time.Time `db:"start_time"`
-	EndTime         time.Time `db:"end_time"`
+	ProjectID    string    `db:"project_id"`
+	ID           string    `db:"id"`
+	Name         string    `db:"name"`
+	Status       string    `db:"status"`
+	SUAmount     float64   `db:"su_amount"`
+	UsedSUAmount float64   `db:"used_su_amount"`
+	StartTime    time.Time `db:"start_time"`
+	EndTime      time.Time `db:"end_time"`
 }
 
 // DailyRow is credits consumed on one day against one resource.
@@ -152,8 +152,8 @@ func (s *pgStore) AllProjects(ctx context.Context, userID string) ([]ProjectRow,
 	return rows, nil
 }
 
-const allocationsWithUsage = `SELECT ca.project_id, ca.id, ca.name, ca.status,
-		        ca.initial_su_amount, ca.start_time, ca.end_time,
+const allocationsWithUsage = `SELECT ca.project_id, ca.id, (SELECT p.originated_id FROM projects p WHERE p.id = ca.project_id) AS name, ca.status,
+		        ca.su_amount, ca.start_time, ca.end_time,
 		        COALESCE(SUM(u.used_su_amount), 0) AS used_su_amount
 		   FROM compute_allocations ca
 		   LEFT JOIN compute_allocation_usages u

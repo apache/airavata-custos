@@ -65,7 +65,7 @@ func (s *Subscriber) syncAllocation(ctx context.Context, allocationID string) er
 }
 
 func (s *Subscriber) syncUserAllocations(ctx context.Context, userID string) error {
-	memberships, err := s.core.ListAllocationsForUser(ctx, userID)
+	memberships, err := s.core.ListComputeAllocationMembershipsForUser(ctx, userID)
 	if err != nil {
 		return err
 	}

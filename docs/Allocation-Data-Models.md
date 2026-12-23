@@ -37,7 +37,7 @@ as a diff.
 A **User** belongs to an **Organization** and is identified by name and email. A user's `status` is `PENDING`,
 `ACTIVE`, `INACTIVE`, `SUSPENDED` or `MERGED`.
 
-A **Project** groups one or more compute allocations (and, in the future, storage allocations) under a single umbrella. Projects carry an `Origination` field indicating the source system (ACCESS, NAIRR, XRAS, etc.) and a corresponding `OriginatedID` for cross-referencing. A project's `status` is `ACTIVE`, `INACTIVE` or `DELETED`.
+A **Project** groups one or more compute allocations (and, in the future, storage allocations) under a single umbrella. Projects carry an `Origination` field indicating the source system (ACCESS, NAIRR, XRAS, etc.) and a required, unique `OriginatedID`, the name the project and its allocations go by. A project's `status` is `ACTIVE`, `INACTIVE` or `DELETED`.
 
 Users relate to a project through roles:
 
@@ -55,7 +55,7 @@ A **ComputeCluster** represents a physical or logical cluster where resources ar
 A **ComputeAllocation** is the primary record linking a project to a cluster. It captures:
 
 - The cluster where resources live (`ComputeClusterID`).
-- An initial SU budget (`InitialSUAmount`) that covers all resource types within the allocation, exactly as the source granted it.
+- An SU budget (`SUAmount`) that covers all resource types within the allocation, exactly as the source granted it.
 - A validity window (`StartTime` / `EndTime`).
 - A lifecycle status (`ACTIVE`, `INACTIVE`, `DELETED`).
 - The POSIX group the allocation's members share on the cluster (`PosixGroup`).

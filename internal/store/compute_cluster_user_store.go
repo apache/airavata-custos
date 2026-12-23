@@ -161,7 +161,7 @@ const computeClusterUserListFrom = `
 	  JOIN compute_clusters c ON c.id = cu.compute_cluster_id
 	  LEFT JOIN users r       ON r.id = cu.reviewed_by
 	  LEFT JOIN LATERAL (
-	       SELECT ca.id, ca.name, ca.project_id, p.title
+	       SELECT ca.id, p.originated_id AS name, ca.project_id, p.title
 	         FROM compute_allocation_memberships m
 	         JOIN compute_allocations ca ON ca.id = m.compute_allocation_id
 	         JOIN projects p             ON p.id = ca.project_id

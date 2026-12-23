@@ -27,7 +27,8 @@ CREATE TABLE IF NOT EXISTS projects
     PRIMARY KEY (id),
     CONSTRAINT fk_projects_pi FOREIGN KEY (project_pi_id) REFERENCES users (id) ON DELETE RESTRICT
 );
-CREATE INDEX IF NOT EXISTS idx_projects_originated_id ON projects (originated_id);
+-- Scheduler accounts are lowercase, so IDs that differ only by case would share one.
+CREATE UNIQUE INDEX IF NOT EXISTS uq_projects_originated_id ON projects (lower(originated_id));
 CREATE INDEX IF NOT EXISTS idx_projects_pi ON projects (project_pi_id);
 CREATE INDEX IF NOT EXISTS idx_projects_status ON projects (status);
 

@@ -160,7 +160,7 @@ func coreMock(o mockOpts) *service.CoreServiceMock {
 				LocalUsername: "testuser", ProvisionedAt: o.provisionedAt,
 			}}, nil
 		},
-		ListAllocationsForUserFunc: func(ctx context.Context, userID string) ([]models.ComputeAllocationMembership, error) {
+		ListComputeAllocationMembershipsForUserFunc: func(ctx context.Context, userID string) ([]models.ComputeAllocationMembership, error) {
 			return o.memberships, nil
 		},
 		ListComputeAllocationMembershipsForAllocationFunc: func(ctx context.Context, allocationID string) ([]store.ComputeAllocationMembershipWithUser, error) {

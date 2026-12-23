@@ -137,7 +137,7 @@ export function AllocationChangeRequestsTab({
         onOpenChange={setDrawerOpen}
         allocationId={allocation.id}
         requesterId={requesterId}
-        currentSuAmount={allocation.initial_su_amount}
+        currentSuAmount={allocation.su_amount}
       />
     </div>
   );

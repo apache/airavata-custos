@@ -66,12 +66,12 @@ func seedClusterUserOn(t *testing.T, database *sqlx.DB, svc *service.Service, cl
 func seedAllocation(t *testing.T, database *sqlx.DB, svc *service.Service, clusterID, projectTitle string) *models.ComputeAllocation {
 	t.Helper()
 	pi := seedUser(t, database, fmt.Sprintf("pi-%s@example.edu", uuid.NewString()))
-	project, err := svc.CreateProject(t.Context(), &models.Project{Title: projectTitle, ProjectPIID: pi})
+	project, err := svc.CreateProject(t.Context(), &models.Project{OriginatedID: "T-" + uuid.NewString(), Title: projectTitle, ProjectPIID: pi})
 	if err != nil {
 		t.Fatalf("create project: %v", err)
 	}
 	alloc, err := svc.CreateComputeAllocation(t.Context(), &models.ComputeAllocation{
-		Name: "alloc-" + uuid.NewString()[:8], ProjectID: project.ID, ComputeClusterID: clusterID,
+		ProjectID: project.ID, ComputeClusterID: clusterID,
 	})
 	if err != nil {
 		t.Fatalf("create allocation: %v", err)

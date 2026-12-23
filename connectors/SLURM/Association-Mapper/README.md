@@ -29,7 +29,7 @@ Events apply each change as it happens. A periodic sweep applies any change an e
 
 | Event | Action |
 |---|---|
-| `compute_allocation::create` | Create the SLURM account, named after the allocation in lowercase, under its organization |
+| `compute_allocation::create` | Create the SLURM account, named after the project's `originated_id` in lowercase, under its organization |
 | `compute_allocation::update` | Remove all members' associations when the allocation leaves `ACTIVE`, restore them when it returns |
 | `compute_allocation::delete` | Remove all members' associations. The account stays, so its job history remains attributable. |
 | `compute_allocation_resource_mapping::create`, `::update` | Set the account's `GrpTRESMins` on `billing` from the allocation's mapped SUs |

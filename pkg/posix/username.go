@@ -20,7 +20,6 @@
 package posix
 
 import (
-	"cmp"
 	"errors"
 	"fmt"
 	"strconv"
@@ -42,7 +41,7 @@ var ErrUnbuildableUsername = errors.New("posix: cannot build username from empty
 
 // ProjectRef names a project by its source and id, e.g., ACCESS + TG-CIS230001 -> access-tgcis230001.
 func ProjectRef(p models.Project) string {
-	return strings.ToLower(p.Origination) + "-" + Normalize(cmp.Or(p.OriginatedID, p.ID[:min(8, len(p.ID))]))
+	return strings.ToLower(p.Origination) + "-" + Normalize(p.OriginatedID)
 }
 
 // BuildBase returns the unsuffixed username. 'truncated' is set when the name

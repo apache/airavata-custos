@@ -19,6 +19,10 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { AddUserDialog } from "../AddUserDialog";
 
+vi.mock("@/features/core/clusters/queries", () => ({
+  useClusters: () => ({ data: [{ id: "cluster-1", name: "Cluster A" }] }),
+}));
+
 function box(text: RegExp): HTMLInputElement {
   const input = screen.getByText(text).closest("label")?.querySelector("input");
   if (!input) throw new Error(`no checkbox for ${text}`);
@@ -41,7 +45,7 @@ function renderDialog(overrides: Partial<Parameters<typeof AddUserDialog>[0]> = 
           name: "CHM-240013",
           status: "ACTIVE",
           compute_cluster_id: "cluster-1",
-          initial_su_amount: 1000,
+          su_amount: 1000,
           start_time: "2026-01-01T00:00:00Z",
           end_time: "2027-01-01T00:00:00Z",
           posix_group: null,

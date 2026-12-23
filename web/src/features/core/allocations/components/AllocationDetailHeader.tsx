@@ -67,11 +67,7 @@ export function AllocationDetailHeader({ allocation, memberCount }: AllocationDe
       <div className="flex flex-wrap items-center gap-3">
         <MetaItem variant="status" tone={tone} value={label} className="py-1.5" />
         <MetaRow>
-          <MetaItem
-            icon={Gauge}
-            label="Initial SUs"
-            value={formatNumber(allocation.initial_su_amount)}
-          />
+          <MetaItem icon={Gauge} label="Initial SUs" value={formatNumber(allocation.su_amount)} />
           <MetaItem icon={UserSquare} label="Members" value={memberCount} />
         </MetaRow>
       </div>

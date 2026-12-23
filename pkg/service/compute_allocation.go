@@ -74,9 +74,6 @@ func (s *Service) CreateComputeAllocationTx(ctx context.Context, tx *sql.Tx, all
 	if alloc == nil {
 		return nil, fmt.Errorf("%w: compute allocation is nil", ErrInvalidInput)
 	}
-	if alloc.Name == "" {
-		return nil, fmt.Errorf("%w: compute allocation name is required", ErrInvalidInput)
-	}
 	if alloc.ProjectID == "" {
 		return nil, fmt.Errorf("%w: project_id is required", ErrInvalidInput)
 	}
@@ -96,6 +93,7 @@ func (s *Service) CreateComputeAllocationTx(ctx context.Context, tx *sql.Tx, all
 	} else if proj == nil {
 		return nil, fmt.Errorf("%w: project %q not found", ErrInvalidInput, alloc.ProjectID)
 	}
+	alloc.Name = proj.OriginatedID
 
 	if cluster, err := s.clusters.FindByIDTx(ctx, tx, alloc.ComputeClusterID); err != nil {
 		return nil, fmt.Errorf("lookup compute cluster: %w", err)

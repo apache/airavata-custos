@@ -302,7 +302,7 @@ func (a *AssociationSubscriber) handleComputeClusterUserProvisioned(ctx context.
 	if !a.readyForAssociation(csu) {
 		return fmt.Errorf("cluster account provisioned too recently to write its associations")
 	}
-	memberships, err := a.coreService.ListAllocationsForUser(ctx, csu.UserID)
+	memberships, err := a.coreService.ListComputeAllocationMembershipsForUser(ctx, csu.UserID)
 	for _, membership := range memberships {
 		// The user's memberships on other clusters wait for their own account there.
 		allocation, aerr := a.coreService.GetComputeAllocation(ctx, membership.ComputeAllocationID)

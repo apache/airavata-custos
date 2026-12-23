@@ -93,7 +93,7 @@ type SetupStatusResponse struct {
 }
 
 // @Summary	Report provisioning progress after onboarding
-// @Description	One entry per step, with done_at once it is done. registry: the user is in the identity registry. cluster_account: the account on the named cluster is created. project_group: the named allocation's group is on the cluster.
+// @Description	One entry per step, with done_at once it is done. registry: the user is in the identity registry. cluster_account: the account on the named cluster is created. project_group: the named project's group is on the cluster.
 // @Tags	Onboarding
 // @Security	BearerAuth
 // @Produce	json

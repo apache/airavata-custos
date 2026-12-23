@@ -17,6 +17,7 @@
 
 "use client";
 
+import { useAllocationLabel } from "@/features/core/allocations/queries";
 import type { CreateUserPayload } from "@/features/core/users/schemas";
 import type { ComputeAllocation } from "@/generated/core/zod.gen";
 import { cn } from "@/lib/utils";
@@ -49,6 +50,8 @@ export function AddUserDialog({
   canCreateAdmins,
   allocations,
 }: AddUserDialogProps) {
+  const allocationLabel = useAllocationLabel();
+  const optionLabel = (a: ComputeAllocation) => `${a.name} · ${allocationLabel(a)}`;
   const [userType, setUserType] = React.useState<"researcher" | "admin">("researcher");
   const [email, setEmail] = React.useState("");
   const [firstName, setFirstName] = React.useState("");
@@ -199,18 +202,18 @@ export function AddUserDialog({
               >
                 <SelectTrigger aria-label="Allocation" className="w-full">
                   <SelectValue>
-                    {(value: string) =>
-                      value === NO_ALLOCATION
-                        ? "No allocation, assign later"
-                        : (allocations.find((a) => a.id === value)?.name ?? value)
-                    }
+                    {(value: string) => {
+                      if (value === NO_ALLOCATION) return "No allocation, assign later";
+                      const allocation = allocations.find((a) => a.id === value);
+                      return allocation ? optionLabel(allocation) : value;
+                    }}
                   </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value={NO_ALLOCATION}>No allocation, assign later</SelectItem>
                   {allocations.map((allocation) => (
                     <SelectItem key={allocation.id} value={allocation.id}>
-                      {allocation.name}
+                      {optionLabel(allocation)}
                     </SelectItem>
                   ))}
                 </SelectContent>

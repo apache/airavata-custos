@@ -36,15 +36,14 @@ func newClusterAllocation(t *testing.T, svc *Service, piID string) (clusterID, a
 	if err != nil {
 		t.Fatalf("create cluster: %v", err)
 	}
-	project, err := svc.CreateProject(ctx(), &models.Project{Title: "usage-" + uuid.NewString()[:8], ProjectPIID: piID})
+	project, err := svc.CreateProject(ctx(), &models.Project{OriginatedID: "T-" + uuid.NewString(), Title: "usage-" + uuid.NewString()[:8], ProjectPIID: piID})
 	if err != nil {
 		t.Fatalf("create project: %v", err)
 	}
 	alloc, err := svc.CreateComputeAllocation(ctx(), &models.ComputeAllocation{
 		ProjectID:        project.ID,
-		Name:             "usage-" + uuid.NewString()[:8],
 		ComputeClusterID: cluster.ID,
-		InitialSUAmount:  1000,
+		SUAmount:         1000,
 		StartTime:        time.Now().UTC(),
 		EndTime:          time.Now().UTC().Add(24 * time.Hour),
 	})

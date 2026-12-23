@@ -105,19 +105,19 @@ expectations:
       total_count: 2
       rows:
         # The 5000 SU supplement is added to BL-001 and kept as a history row.
-        - { name: BL-001, status: ACTIVE, compute_cluster_id: "${AMIE_CLUSTER_ID}",
-            initial_su_amount: 15000,
+        - { status: ACTIVE, compute_cluster_id: "${AMIE_CLUSTER_ID}",
+            su_amount: 15000,
             start_time: "2026-01-01 00:00:00", end_time: "2026-12-31 00:00:00",
             project_id: { from: "projects.id where originated_id=BL-001" } }
-        - { name: BL-002, status: ACTIVE, compute_cluster_id: "${AMIE_CLUSTER_ID}",
-            initial_su_amount: 20000,
+        - { status: ACTIVE, compute_cluster_id: "${AMIE_CLUSTER_ID}",
+            su_amount: 20000,
             start_time: "2026-01-01 00:00:00", end_time: "2026-12-31 00:00:00",
             project_id: { from: "projects.id where originated_id=BL-002" } }
 
     compute_allocation_diffs:
       total_count: 1
       rows:
-        - { compute_allocation_id: { from: "compute_allocations.id where name=BL-001" },
+        - { compute_allocation_id: { from: "compute_allocations.id where su_amount=15000" },
             diff_type: SUPPLEMENT, new_su_amount: 5000, status: ACTIVE,
             description: "AMIE SUPPLEMENT of 5000 SUs" }
 
@@ -215,11 +215,11 @@ seed_rows:
   compute_allocation_resource_mappings:
     minimum_count: 3        # CPU on both allocations, GPU on BL-001
     rows:
-      - { compute_allocation_id: { from: "compute_allocations.id where name=BL-001" },
+      - { compute_allocation_id: { from: "compute_allocations.id where su_amount=15000" },
           compute_cluster_resource_id: res-cpu, su_amount: 10000 }
-      - { compute_allocation_id: { from: "compute_allocations.id where name=BL-002" },
+      - { compute_allocation_id: { from: "compute_allocations.id where su_amount=20000" },
           compute_cluster_resource_id: res-cpu, su_amount: 10000 }
-      - { compute_allocation_id: { from: "compute_allocations.id where name=BL-001" },
+      - { compute_allocation_id: { from: "compute_allocations.id where su_amount=15000" },
           compute_cluster_resource_id: res-gpu, su_amount: 200 }
 
   compute_cluster_resource_rates:
@@ -231,9 +231,9 @@ seed_rows:
   compute_allocation_usages:
     minimum_count: 2        # one sample job per baseline allocation
     rows:
-      - { compute_allocation_id: { from: "compute_allocations.id where name=BL-001" },
+      - { compute_allocation_id: { from: "compute_allocations.id where su_amount=15000" },
           used_su_amount: 250.5, compute_cluster_resource_id: res-cpu }
-      - { compute_allocation_id: { from: "compute_allocations.id where name=BL-002" },
+      - { compute_allocation_id: { from: "compute_allocations.id where su_amount=20000" },
           used_su_amount: 250.5, compute_cluster_resource_id: res-cpu }
 
   compute_allocation_change_requests:
@@ -241,7 +241,7 @@ seed_rows:
     rows:
       - { id: chreq-bl001, change_status: PENDING, requested_su_amount: 25000,
           requested_status: ACTIVE,
-          compute_allocation_id: { from: "compute_allocations.id where name=BL-001" },
+          compute_allocation_id: { from: "compute_allocations.id where su_amount=15000" },
           requester_id: dev-researcher }
 
   compute_allocation_change_request_events:
@@ -254,7 +254,7 @@ seed_rows:
     minimum_count: 1
     rows:
       - { compute_cluster_resource_id: res-gpu, su_amount: 50,
-          compute_allocation_membership_id: { from: "compute_allocation_memberships.id where compute_allocation_id=(compute_allocations.id where name=BL-001)" } }
+          compute_allocation_membership_id: { from: "compute_allocation_memberships.id where compute_allocation_id=(compute_allocations.id where su_amount=15000)" } }
 
   user_privileges:
     minimum_count: 8        # dev-admin gets all portal privileges via seed

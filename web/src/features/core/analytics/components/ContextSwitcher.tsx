@@ -30,7 +30,7 @@ import { type UrgencyBand, creditsBand, formatCredits, pctRemaining } from "../l
 import type { AnalyticsContext } from "../schemas";
 
 function balance(a: Allocation): string {
-  return `${formatCredits(Math.max(0, a.initial_su_amount - a.used_su_amount))} left`;
+  return `${formatCredits(Math.max(0, a.su_amount - a.used_su_amount))} left`;
 }
 
 // Draw attention to low balances only; healthy ones stay muted.
@@ -104,7 +104,7 @@ export function ContextSwitcher({
         >
           {rows.map(({ project, allocation }) => {
             const isSelected = allocation.id === selectedAllocationId;
-            const pct = pctRemaining(allocation.initial_su_amount, allocation.used_su_amount);
+            const pct = pctRemaining(allocation.su_amount, allocation.used_su_amount);
             const band = creditsBand(pct);
             return (
               <DropdownMenuItem
@@ -119,7 +119,10 @@ export function ContextSwitcher({
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-sm">{allocation.name}</div>
                   <div className="truncate text-xs text-muted-foreground">
-                    {project.project_name}
+                    {project.project_name} · ends{" "}
+                    {new Date(allocation.end_time).toLocaleDateString(undefined, {
+                      dateStyle: "medium",
+                    })}
                   </div>
                 </div>
                 <span
@@ -129,9 +132,7 @@ export function ContextSwitcher({
                   )}
                 >
                   {Math.round(pct)}% ·{" "}
-                  {formatCredits(
-                    Math.max(0, allocation.initial_su_amount - allocation.used_su_amount),
-                  )}
+                  {formatCredits(Math.max(0, allocation.su_amount - allocation.used_su_amount))}
                 </span>
               </DropdownMenuItem>
             );

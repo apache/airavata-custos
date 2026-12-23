@@ -41,7 +41,7 @@ const (
 
 type Project struct {
 	ID           string        `json:"id"            db:"id"`
-	OriginatedID string        `json:"originated_id" db:"originated_id"` // The ID of the project in origination. For example: ACCESS Record ID.
+	OriginatedID string        `json:"originated_id" db:"originated_id"` // Unique; names its allocations' scheduler accounts. For example: an ACCESS grant number.
 	Title        string        `json:"title"         db:"title"`
 	Origination  string        `json:"origination"   db:"origination"` // ACCESS, NAIRR, XRASS, etc.
 	ProjectPIID  string        `json:"project_pi_id" db:"project_pi_id"`

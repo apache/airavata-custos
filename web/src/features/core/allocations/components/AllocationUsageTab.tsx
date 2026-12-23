@@ -53,8 +53,8 @@ export function AllocationUsageTab({ allocation }: AllocationUsageTabProps) {
     <div className="space-y-4">
       <UsageBar
         value={usedTotal}
-        max={allocation.initial_su_amount}
-        label={`${formatNumber(usedTotal)} / ${formatNumber(allocation.initial_su_amount)} SUs`}
+        max={allocation.su_amount}
+        label={`${formatNumber(usedTotal)} / ${formatNumber(allocation.su_amount)} SUs`}
         ariaLabel="Allocation SU usage"
       />
       {rows.length === 0 ? (

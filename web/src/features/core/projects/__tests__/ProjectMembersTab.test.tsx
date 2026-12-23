@@ -65,6 +65,7 @@ vi.mock("../queries", () => ({
   useUpdateProjectMember: () => roleMutation,
 }));
 vi.mock("@/features/core/allocations/queries", () => ({
+  useAllocationLabel: () => (a: { name: string }) => a.name,
   useAllocationsByProject: () => ({ data: { items: allocations }, isLoading: false, error: null }),
   useMembershipsByAllocation: () => ({
     byAllocation: { "a-1": [ciraInAlpha], "a-2": [ciraInactiveInBeta] },
