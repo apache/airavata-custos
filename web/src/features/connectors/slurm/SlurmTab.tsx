@@ -23,6 +23,7 @@ import { toast } from "sonner";
 import { usePermissions } from "@/shared/casl/permissions";
 import { Button } from "@/shared/ui/button";
 import { Card } from "@/shared/ui/card";
+import { CreateReservationButton } from "./CreateReservationButton";
 import {
   type SlurmProject,
   type SlurmProjectUpdate,
@@ -32,6 +33,7 @@ import {
 
 // SlurmTab shows the QoS and reservations of each project's SLURM account.
 export function SlurmTab() {
+  const can = usePermissions();
   const { data, error } = useSlurmProjects();
   return (
     <div className="space-y-4">
@@ -39,6 +41,7 @@ export function SlurmTab() {
         Applies to the SLURM connector's cluster, whichever cluster is selected above.
       </p>
       {error ? <p className="text-sm text-muted-foreground">{error.message}</p> : null}
+      {data && can.allocationsWrite ? <CreateReservationButton projects={data} /> : null}
       {data?.map((project) => (
         <ProjectCard key={project.project_id} project={project} />
       ))}

@@ -36,6 +36,8 @@ func RegisterRoutes(router *identity.Router, core service.CoreService, slurm *cl
 	h := &handlers{&projectService{core: core, slurm: slurm}}
 	router.RequirePrivilege("GET /connectors/slurm/projects", models.AllocationsRead, h.listProjects)
 	router.RequirePrivilege("PUT /connectors/slurm/projects/{id}", models.AllocationsWrite, h.updateProject)
+	router.RequirePrivilege("GET /connectors/slurm/reservation-options", models.AllocationsWrite, h.newReservationOptions)
+	router.RequirePrivilege("POST /connectors/slurm/reservations", models.AllocationsWrite, h.createReservation)
 }
 
 func (h *handlers) listProjects(w http.ResponseWriter, r *http.Request) {
@@ -52,9 +54,23 @@ func (h *handlers) updateProject(w http.ResponseWriter, r *http.Request) {
 	respond(w, nil, h.service.updateProject(r.Context(), r.PathValue("id"), wanted))
 }
 
+func (h *handlers) newReservationOptions(w http.ResponseWriter, _ *http.Request) {
+	options, err := h.service.newReservationOptions()
+	respond(w, options, err)
+}
+
+func (h *handlers) createReservation(w http.ResponseWriter, r *http.Request) {
+	var wanted newReservation
+	if err := common.DecodeJSON(r, &wanted); err != nil {
+		common.WriteError(w, http.StatusBadRequest, err)
+		return
+	}
+	respond(w, nil, h.service.createReservation(r.Context(), wanted))
+}
+
 func respond(w http.ResponseWriter, body any, err error) {
 	switch {
-	case errors.Is(err, service.ErrInvalidInput), errors.Is(err, service.ErrNotFound):
+	case errors.Is(err, service.ErrInvalidInput), errors.Is(err, service.ErrNotFound), errors.Is(err, service.ErrAlreadyExists):
 		common.WriteServiceError(w, err)
 	case err != nil:
 		common.WriteError(w, http.StatusBadGateway, err) // The admin needs SLURM's reason.

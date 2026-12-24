@@ -70,12 +70,15 @@ An empty desired set usually means a failed lookup, so the sweep removes nothing
 
 `GET /connectors/slurm/projects` lists the QoS and reservations of each project with an active allocation and an account
 on the cluster `slurmrestd` serves, and `PUT /connectors/slurm/projects/{id}` changes one project's. SLURM stores both
-and who has them, so a renewal keeps them. Members inherit them. Cluster admins define both in SLURM.
+and who has them, so a renewal keeps them. Members inherit them. `POST /connectors/slurm/reservations` creates a
+reservation for some projects from a name, a timespan, nodes and flags; `GET /connectors/slurm/reservation-options`
+lists the nodes and flags to pick from. Cluster admins define the QoS, and edit and delete reservations, in SLURM.
 
 - The `PUT` body holds `qos`, `reservations` or both. Each is the complete new list; one left out stays as it is.
 - SLURM copies the QoS onto a member whenever their SU cap changes. Later QoS changes do not reach that member.
 - Only reservations that already allow some accounts, and list no users or groups, can be assigned.
-- Changing a reservation needs `slurm_api.version` 43 (SLURM 25.05) or later.
+- Creating a reservation refuses a name already in use, which SLURM would overwrite.
+- Creating or changing a reservation needs `slurm_api.version` 43 (SLURM 25.05) or later.
 
 ## Configuration
 
@@ -119,7 +122,7 @@ The event handlers and the project routes write audit rows with `source=slurm`. 
 | `compute_allocation_resource_mapping` | `ComputeAllocationResourceMappingCreationSucceeded`, `ComputeAllocationResourceMappingCreationFailed`, `ComputeAllocationResourceMappingUpdateSucceeded`, `ComputeAllocationResourceMappingUpdateFailed`, `ComputeAllocationResourceMappingDeletionSucceeded`, `ComputeAllocationResourceMappingDeletionFailed` |
 | `compute_allocation_membership` | `ComputeAllocationMembershipCreationSucceeded`, `ComputeAllocationMembershipCreationFailed`, `ComputeAllocationMembershipDeprovisioned`, `ComputeAllocationMembershipUpdateSucceeded`, `ComputeAllocationMembershipUpdateFailed`, `ComputeAllocationMembershipDeletionFailed` |
 | `compute_allocation_membership_resource_quota` | `ComputeAllocationMembershipResourceQuotaCreationSucceeded`, `ComputeAllocationMembershipResourceQuotaCreationFailed`, `ComputeAllocationMembershipResourceQuotaUpdateSucceeded`, `ComputeAllocationMembershipResourceQuotaUpdateFailed`, `ComputeAllocationMembershipResourceQuotaDeletionSucceeded`, `ComputeAllocationMembershipResourceQuotaDeletionFailed` |
-| `project` | `SlurmQoSChanged`, `SlurmReservationChanged` |
+| `project` | `SlurmQoSChanged`, `SlurmReservationChanged`, `SlurmReservationCreated` |
 | `compute_cluster_user` | `ComputeClusterUserProvisioned`, `ComputeClusterUserProvisionFailed`, `ComputeClusterUserDeprovisioned`, `ComputeClusterUserDeletionFailed` |
 
 The [event bus](../../../docs/architecture.md#event-bus) retries failed handlers.

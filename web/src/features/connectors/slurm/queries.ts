@@ -50,3 +50,24 @@ function useSlurmMutation<T>(method: "PUT" | "POST", path: string) {
 
 export const useUpdateSlurmProject = (projectId: string) =>
   useSlurmMutation<SlurmProjectUpdate>("PUT", `projects/${projectId}`);
+
+const reservationOptionsSchema = z.object({
+  nodes: z.array(z.string()),
+  flags: z.array(z.string()),
+});
+type NewReservation = z.infer<typeof reservationOptionsSchema> & {
+  name: string;
+  project_ids: string[];
+  start_time: string;
+  end_time: string;
+};
+
+export function useReservationOptions() {
+  return useQuery({
+    queryKey: ["slurm", "reservation-options"],
+    queryFn: async () =>
+      reservationOptionsSchema.parse(await apiFetch("/connectors/slurm/reservation-options")),
+  });
+}
+
+export const useCreateReservation = () => useSlurmMutation<NewReservation>("POST", "reservations");

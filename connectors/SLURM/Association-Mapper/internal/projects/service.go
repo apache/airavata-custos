@@ -15,7 +15,7 @@
 // specific language governing permissions and limitations
 // under the License.
 
-// Package projects assigns QoS and reservations to projects' SLURM accounts. SLURM stores them.
+// Package projects assigns QoS and reservations to projects' SLURM accounts, and creates reservations. SLURM stores them.
 package projects
 
 import (

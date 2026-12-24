@@ -115,3 +115,28 @@ func TestUpdateProject(t *testing.T) {
 		})
 	}
 }
+
+func TestCreateReservation(t *testing.T) {
+	for _, c := range []struct {
+		name, reservation, flag, end string
+		status                       int
+		writes                       []string
+	}{
+		{"for the projects' accounts", "exam", "MAINT", "2027-01-01T02:00:00Z", 204, []string{
+			`{"accounts":["p1","p2"],"end_time":1798768800,"flags":["MAINT"],"name":"exam","node_list":["c1","c2"],"start_time":1798761600}`}},
+		{"refuses to overwrite one it does not offer", "by-user", "MAINT", "2027-01-01T02:00:00Z", 409, nil},
+		{"refuses a name jobs cannot list", "a,b", "MAINT", "2027-01-01T02:00:00Z", 400, nil},
+		{"refuses an unknown flag", "exam", "NOPE", "2027-01-01T02:00:00Z", 400, nil},
+		{"refuses an empty timespan", "exam", "MAINT", "2027-01-01T00:00:00Z", 400, nil},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			h, writes := newHandlers(t)
+			w := httptest.NewRecorder()
+			h.createReservation(w, httptest.NewRequest("POST", "/", strings.NewReader(
+				`{"name":"`+c.reservation+`","project_ids":["one","two"],"nodes":["c1","c2"],"flags":["`+c.flag+`"],"start_time":"2027-01-01T00:00:00Z","end_time":"`+c.end+`"}`)))
+			if w.Code != c.status || !slices.Equal(*writes, c.writes) {
+				t.Fatalf("status %d %s, writes %q; want %d, %q", w.Code, w.Body, *writes, c.status, c.writes)
+			}
+		})
+	}
+}

@@ -17,7 +17,10 @@
 
 package client
 
-import "fmt"
+import (
+	"fmt"
+	"time"
+)
 
 // Reservation is a SLURM reservation and the comma-separated accounts, users and groups allowed on it, or denied if they start with "-".
 type Reservation struct {
@@ -45,4 +48,11 @@ func (c *Client) ChangeReservationAccount(reservation, change string) error {
 		return fmt.Errorf("change reservation %s: %w", reservation, err)
 	}
 	return nil
+}
+
+// CreateReservation reserves nodes for accounts. It overwrites a reservation of the same name and needs REST version 43.
+func (c *Client) CreateReservation(name string, accounts, nodes, flags []string, start, end time.Time) error {
+	body := map[string]any{"name": name, "accounts": accounts, "node_list": nodes, "flags": flags, "start_time": start.Unix(), "end_time": end.Unix()}
+	_, err := c.do("POST", "/slurm/v0.0."+c.apiVersion+"/reservation", body, nil)
+	return err
 }
