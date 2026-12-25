@@ -55,6 +55,9 @@ type AssocLimits struct {
 	GrpTRES     []TRES `json:"grp_tres,omitempty"`
 	GrpTRESMins []TRES `json:"grp_tres_mins,omitempty"`
 	MaxWallPM   *int64 `json:"max_wall_pj,omitempty"`
+
+	// Set only by cluster admins; UpsertAssociation keeps them.
+	grpTRESRunMins, maxTRES, maxTRESPerNode, maxTRESMins []TRES
 }
 
 type Association struct {
@@ -114,12 +117,22 @@ type assocMaxJobsPer struct {
 }
 
 type assocMaxTRES struct {
-	Total []TRES          `json:"total,omitempty"` // GrpTRES
-	Group *assocMaxTRESGp `json:"group,omitempty"`
+	Total   []TRES          `json:"total,omitempty"` // GrpTRES
+	Group   assocMaxTRESGp  `json:"group,omitzero"`
+	Per     assocMaxTRESPer `json:"per,omitzero"`
+	Minutes struct {
+		Per assocMaxTRESPer `json:"per,omitzero"` // Job: MaxTRESMinsPerJob
+	} `json:"minutes,omitzero"`
 }
 
 type assocMaxTRESGp struct {
 	Minutes []TRES `json:"minutes,omitempty"` // GrpTRESMins
+	Active  []TRES `json:"active,omitempty"`  // GrpTRESRunMins
+}
+
+type assocMaxTRESPer struct {
+	Job  []TRES `json:"job,omitempty"`  // MaxTRESPerJob
+	Node []TRES `json:"node,omitempty"` // MaxTRESPerNode
 }
 
 // assocWire is the on-the-wire association record used for both request
@@ -161,15 +174,13 @@ func (a Association) MarshalJSON() ([]byte, error) {
 		m.Jobs = &assocMaxJobs{Per: per}
 		touched = true
 	}
-	if len(a.Limits.GrpTRES) > 0 || len(a.Limits.GrpTRESMins) > 0 {
-		t := &assocMaxTRES{}
-		if len(a.Limits.GrpTRES) > 0 {
-			t.Total = a.Limits.GrpTRES
+	if l := a.Limits; len(l.GrpTRES)+len(l.GrpTRESMins)+len(l.grpTRESRunMins)+len(l.maxTRES)+len(l.maxTRESPerNode)+len(l.maxTRESMins) > 0 {
+		m.TRES = &assocMaxTRES{
+			Total: l.GrpTRES,
+			Group: assocMaxTRESGp{Minutes: l.GrpTRESMins, Active: l.grpTRESRunMins},
+			Per:   assocMaxTRESPer{Job: l.maxTRES, Node: l.maxTRESPerNode},
 		}
-		if len(a.Limits.GrpTRESMins) > 0 {
-			t.Group = &assocMaxTRESGp{Minutes: a.Limits.GrpTRESMins}
-		}
-		m.TRES = t
+		m.TRES.Minutes.Per.Job = l.maxTRESMins
 		touched = true
 	}
 	if touched {
@@ -199,9 +210,11 @@ func (a *Association) UnmarshalJSON(data []byte) error {
 		}
 		if w.Max.TRES != nil {
 			a.Limits.GrpTRES = w.Max.TRES.Total
-			if w.Max.TRES.Group != nil {
-				a.Limits.GrpTRESMins = w.Max.TRES.Group.Minutes
-			}
+			a.Limits.GrpTRESMins = w.Max.TRES.Group.Minutes
+			a.Limits.grpTRESRunMins = w.Max.TRES.Group.Active
+			a.Limits.maxTRES = w.Max.TRES.Per.Job
+			a.Limits.maxTRESPerNode = w.Max.TRES.Per.Node
+			a.Limits.maxTRESMins = w.Max.TRES.Minutes.Per.Job
 		}
 	}
 	return nil
