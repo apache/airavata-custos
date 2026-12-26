@@ -85,6 +85,13 @@ export async function listAllocationResources(id: string): Promise<ComputeCluste
   return zGetComputeAllocationsByIdResourcesResponse.parse(raw ?? []);
 }
 
+export async function resolveAllocationConflict(id: string, keepId: string): Promise<void> {
+  await apiFetch(`/compute-allocations/${id}/conflict`, {
+    method: "PUT",
+    body: { keep_allocation_id: keepId },
+  });
+}
+
 export async function deleteAllocation(id: string): Promise<void> {
   await apiFetch(`/compute-allocations/${id}`, { method: "DELETE" });
 }

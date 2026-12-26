@@ -109,7 +109,7 @@ A `request_project_create` carries an `AllocationType` and an amount in service 
 | `transfer`   | create, as a supplement           | add the SUs; a negative amount is deducted    |
 | `supplement` | create                            | add the SUs, dates unchanged                  |
 | `renewal`    | create, with the given dates      | create a new allocation, see below            |
-| `extension`  | not expected                      | change the end date only                      |
+| `extension`  | not expected                      | change the end date, for its members too      |
 | `adjustment` | not expected                      | add or deduct, like a transfer                |
 | `advance`    | create                            | add the SUs                                   |
 
@@ -121,9 +121,10 @@ A renewal creates a new allocation in the same project, and the earlier one keep
   use the same account across renewals. A job is charged to the allocation whose period holds its end time.
 - It gets the current allocation's members with their status, since AMIE does not send the accounts again.
 - A renewal comes as one packet per resource. The first creates the allocation, and the rest, with the same start
-  date, add their SUs to it.
-- Other packet types apply to the latest allocation that has started, so the earlier one stays current until the
-  renewal's start date.
+  date, or the same end date once an admin moved the start, add their SUs to it.
+- Only one of a project's allocations is active on a cluster at a time. The renewal waits and starts on its start date,
+  or [an admin decides](../../../docs/Allocation-Data-Models.md#allocation-lifecycle) when the two conflict.
+- Other packet types apply to the active allocation, or without one to the latest that has started.
 - A new account joins every allocation that has not ended, since AMIE sends it once for the project.
 
 ## Configuration

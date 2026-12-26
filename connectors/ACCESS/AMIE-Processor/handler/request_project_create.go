@@ -113,7 +113,7 @@ func (h *RequestProjectCreateHandler) Handle(ctx context.Context, tx *sql.Tx, pa
 	if title == "" {
 		title = grantNumber
 	}
-	project, err := h.ensureProject(ctx, tx, projectOriginatedID, title, pi.ID)
+	project, reactivated, err := h.ensureProject(ctx, tx, projectOriginatedID, title, pi.ID)
 	if err != nil {
 		return fmt.Errorf("request_project_create: ensure project: %w", err)
 	}
@@ -121,7 +121,7 @@ func (h *RequestProjectCreateHandler) Handle(ctx context.Context, tx *sql.Tx, pa
 		return fmt.Errorf("request_project_create: audit CREATE_PROJECT: %w", err)
 	}
 
-	allocation, err := h.ensureAllocation(ctx, tx, body, project.ID, pi.ID)
+	allocation, err := h.ensureAllocation(ctx, tx, body, packet, eventID, project, reactivated, pi.ID)
 	if err != nil {
 		return fmt.Errorf("request_project_create: ensure allocation: %w", err)
 	}
@@ -187,33 +187,41 @@ func (h *RequestProjectCreateHandler) ensurePIUser(ctx context.Context, body map
 	return user, nil
 }
 
-func (h *RequestProjectCreateHandler) ensureProject(ctx context.Context, tx *sql.Tx, originatedID, title, piID string) (*models.Project, error) {
+func (h *RequestProjectCreateHandler) ensureProject(ctx context.Context, tx *sql.Tx, originatedID, title, piID string) (project *models.Project, reactivated bool, err error) {
 	if p, err := h.svc.GetProjectByOriginatedID(ctx, originatedID); err == nil {
 		// The spec says a project packet for an inactive project reactivates it.
 		if p.Status != models.ProjectActive {
-			return h.svc.UpdateProjectStatusTx(ctx, tx, p.ID, models.ProjectActive)
+			project, err = h.svc.UpdateProjectStatusTx(ctx, tx, p.ID, models.ProjectActive)
+			return project, true, err
 		}
-		return p, nil
+		return p, false, nil
 	} else if !errors.Is(err, service.ErrNotFound) {
-		return nil, err
+		return nil, false, err
 	}
-	return h.svc.CreateProject(ctx, &models.Project{
+	project, err = h.svc.CreateProject(ctx, &models.Project{
 		OriginatedID: originatedID,
 		Title:        title,
 		Origination:  amieIdentitySource,
 		ProjectPIID:  piID,
 	})
+	return project, false, err
 }
 
 // ensureAllocation creates the grant's first allocation and a new one for each renewal. Any other packet changes the current allocation.
-func (h *RequestProjectCreateHandler) ensureAllocation(ctx context.Context, tx *sql.Tx, body map[string]any, projectID, piID string) (*models.ComputeAllocation, error) {
+func (h *RequestProjectCreateHandler) ensureAllocation(ctx context.Context, tx *sql.Tx, body map[string]any, packet *model.Packet, eventID string, project *models.Project, reactivated bool, piID string) (*models.ComputeAllocation, error) {
 	su, err := getNumber(body, "ServiceUnitsAllocated")
 	if err != nil {
 		return nil, err
 	}
-	existing, err := h.svc.ListComputeAllocationsByProject(ctx, projectID)
+	existing, err := h.svc.ListComputeAllocationsByProject(ctx, project.ID)
 	if err != nil {
 		return nil, fmt.Errorf("list allocations: %w", err)
+	}
+	if reactivated {
+		reactivate := &RequestProjectReactivateHandler{svc: h.svc, auditSvc: h.auditSvc}
+		if err := reactivate.reactivateAllocationsAndPI(ctx, tx, packet, eventID, project, existing); err != nil {
+			return nil, err
+		}
 	}
 	renewal := strings.EqualFold(strings.TrimSpace(getString(body, "AllocationType")), "renewal")
 	if len(existing) > 0 && !renewal {
@@ -230,7 +238,10 @@ func (h *RequestProjectCreateHandler) ensureAllocation(ctx context.Context, tx *
 		return nil, err
 	}
 	// A renewal comes as one packet per resource. The first creates the allocation, the rest adds to it.
-	if i := slices.IndexFunc(existing, func(a models.ComputeAllocation) bool { return a.StartTime.Equal(start) }); i >= 0 {
+	// An admin's decision on a conflict can have moved its start later since.
+	if i := slices.IndexFunc(existing, func(a models.ComputeAllocation) bool {
+		return a.StartTime.Equal(start) || a.StartTime.After(start) && a.EndTime.Equal(end)
+	}); i >= 0 {
 		return h.changeAllocation(ctx, tx, body, &existing[i], su)
 	}
 	if su < 0 {
@@ -238,7 +249,7 @@ func (h *RequestProjectCreateHandler) ensureAllocation(ctx context.Context, tx *
 	}
 
 	allocation, err := h.svc.CreateComputeAllocationTx(ctx, tx, &models.ComputeAllocation{
-		ProjectID:        projectID,
+		ProjectID:        project.ID,
 		ComputeClusterID: h.clusterID,
 		SUAmount:         su,
 		StartTime:        start,
@@ -373,7 +384,7 @@ func (h *RequestProjectCreateHandler) changeAllocation(ctx context.Context, tx *
 		ComputeAllocationID: alloc.ID,
 		DiffType:            diffType,
 		NewSUAmount:         su,
-		Status:              models.ComputeAllocationActive,
+		Status:              alloc.Status,
 		Description:         fmt.Sprintf("AMIE %s of %g SUs", diffType, su),
 	}); err != nil {
 		return nil, fmt.Errorf("record allocation diff: %w", err)

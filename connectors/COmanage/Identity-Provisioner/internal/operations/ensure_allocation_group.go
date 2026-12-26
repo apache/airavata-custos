@@ -20,6 +20,7 @@ package operations
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strconv"
 
 	"github.com/apache/airavata-custos/pkg/models"
@@ -29,8 +30,8 @@ import (
 // groups, which mirror uidnumbers.
 const allocationGIDBase = 3_000_000
 
-// EnsureAllocationGroup gives an active allocation its CoGroup and makes it
-// hold exactly its active members with a provisioned cluster account.
+// EnsureAllocationGroup gives an active allocation its CoGroup and makes it hold exactly the active members, with a
+// provisioned cluster account, of the active allocation sharing its group, or of a when none is active.
 func (o *Orchestrator) EnsureAllocationGroup(ctx context.Context, a *models.ComputeAllocation) error {
 	if a.PosixGroup == nil {
 		return nil
@@ -66,7 +67,17 @@ func (o *Orchestrator) EnsureAllocationGroup(ctx context.Context, a *models.Comp
 		}
 	}
 
-	members, err := o.core.ListComputeAllocationMembershipsForAllocation(ctx, a.ID)
+	sharing, err := o.allocationsSharingGroup(ctx, a)
+	if err != nil {
+		return err
+	}
+	holderID := a.ID
+	for _, s := range sharing {
+		if s.Status == models.ComputeAllocationActive {
+			holderID = s.ID
+		}
+	}
+	members, err := o.core.ListComputeAllocationMembershipsForAllocation(ctx, holderID)
 	if err != nil {
 		return err
 	}
@@ -109,6 +120,17 @@ func (o *Orchestrator) EnsureAllocationGroup(ctx context.Context, a *models.Comp
 		return nil
 	}
 	return o.core.MarkComputeAllocationGroupProvisioned(ctx, a.ID)
+}
+
+// allocationsSharingGroup lists a's project's other allocations on its cluster with a group, which is a's.
+func (o *Orchestrator) allocationsSharingGroup(ctx context.Context, a *models.ComputeAllocation) ([]models.ComputeAllocation, error) {
+	allocs, err := o.core.ListComputeAllocationsByProject(ctx, a.ProjectID)
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(allocs, func(s models.ComputeAllocation) bool {
+		return s.ID == a.ID || s.ComputeClusterID != a.ComputeClusterID || s.PosixGroup == nil
+	}), nil
 }
 
 func (o *Orchestrator) auditAllocation(ctx context.Context, a *models.ComputeAllocation, eventType, details string) {

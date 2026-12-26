@@ -48,8 +48,14 @@ type StorageHolder struct {
 
 const (
 	allocationHolderColumns = `a.compute_cluster_id, a.project_id, a.posix_group`
-	// allocationGivesStorage holds for an active allocation a with a provisioned group.
-	allocationGivesStorage = `a.status = 'ACTIVE' AND a.posix_group IS NOT NULL AND a.group_provisioned_at IS NOT NULL`
+	// allocationGivesStorage holds for a project's active allocation a on a cluster, or without one its last when a renewal
+	// is waiting, once the group they all share is provisioned.
+	allocationGivesStorage = `a.id = (SELECT l.id FROM compute_allocations l
+		WHERE l.project_id = a.project_id AND l.compute_cluster_id = a.compute_cluster_id
+			AND (l.status = 'ACTIVE' OR l.status IN ('ENDED', 'INACTIVE') AND EXISTS (SELECT 1 FROM compute_allocations w
+				WHERE w.project_id = l.project_id AND w.compute_cluster_id = l.compute_cluster_id AND w.status = 'WAITING'))
+		ORDER BY l.status = 'ACTIVE' DESC, l.start_time DESC, l.id LIMIT 1) AND EXISTS (SELECT 1 FROM compute_allocations g
+		WHERE g.posix_group = a.posix_group AND g.compute_cluster_id = a.compute_cluster_id AND g.group_provisioned_at IS NOT NULL)`
 )
 
 // projectClusterInScope selects the project and cluster of the scope's allocation $2.

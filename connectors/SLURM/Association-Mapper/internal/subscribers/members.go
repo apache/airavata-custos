@@ -34,6 +34,9 @@ func (a *AssociationSubscriber) handleComputeAllocationMembershipCreated(ctx con
 	ctx = audit.WithSource(ctx, "slurm")
 	ctx, span := tracing.Start(ctx, "slurm.compute_allocation_membership_create")
 	defer span.End()
+	if found, err := refresh(ctx, &membership, membership.ID, a.coreService.GetComputeAllocationMembership); err != nil || !found {
+		return err
+	}
 	span.SetAttributes(
 		attribute.String("slurm.allocation_id", membership.ComputeAllocationID),
 		attribute.String("slurm.user_id", membership.UserID),
@@ -153,6 +156,9 @@ func (a *AssociationSubscriber) handleComputeAllocationMembershipUpdated(ctx con
 	ctx = audit.WithSource(ctx, "slurm")
 	ctx, span := tracing.Start(ctx, "slurm.compute_allocation_membership_update")
 	defer span.End()
+	if found, err := refresh(ctx, &membership, membership.ID, a.coreService.GetComputeAllocationMembership); err != nil || !found {
+		return err
+	}
 	span.SetAttributes(
 		attribute.String("slurm.allocation_id", membership.ComputeAllocationID),
 		attribute.String("slurm.user_id", membership.UserID),

@@ -21,6 +21,7 @@ import type { ComputeAllocation } from "@/generated/core/zod.gen";
 import { formatNumber } from "@/lib/format";
 import { CopyValue } from "@/shared/ui/CopyValue";
 import { MetaItem, MetaRow } from "@/shared/ui/MetaRow";
+import { StatusBadge, statusBadgeVariantFromAllocationStatus } from "@/shared/ui/StatusBadge";
 import { Gauge, Server, UserSquare } from "lucide-react";
 
 export type AllocationDetailHeaderProps = {
@@ -28,21 +29,7 @@ export type AllocationDetailHeaderProps = {
   memberCount: number;
 };
 
-function isExpired(endTime: string, now = new Date()): boolean {
-  const t = new Date(endTime).getTime();
-  return Number.isFinite(t) && t < now.getTime();
-}
-
 export function AllocationDetailHeader({ allocation, memberCount }: AllocationDetailHeaderProps) {
-  const expired = allocation.status === "ACTIVE" && isExpired(allocation.end_time);
-  const tone: "success" | "warning" | "danger" =
-    allocation.status === "ACTIVE" && !expired
-      ? "success"
-      : allocation.status === "ACTIVE" && expired
-        ? "warning"
-        : "danger";
-  const label = expired ? "EXPIRED" : allocation.status;
-
   return (
     <header className="space-y-4">
       <div>
@@ -65,7 +52,11 @@ export function AllocationDetailHeader({ allocation, memberCount }: AllocationDe
         value={allocation.compute_cluster_id}
       />
       <div className="flex flex-wrap items-center gap-3">
-        <MetaItem variant="status" tone={tone} value={label} className="py-1.5" />
+        <StatusBadge
+          variant={statusBadgeVariantFromAllocationStatus(allocation.status)}
+          label={allocation.status}
+          className="py-1.5"
+        />
         <MetaRow>
           <MetaItem icon={Gauge} label="Initial SUs" value={formatNumber(allocation.su_amount)} />
           <MetaItem icon={UserSquare} label="Members" value={memberCount} />

@@ -28,6 +28,7 @@ import {
   useUpdateUserRoles,
 } from "@/features/core/users/queries";
 import type { ComputeAllocationMembership, Role } from "@/generated/core/zod.gen";
+import { formatDay } from "@/lib/format";
 import { SideDrawer } from "@/shared/ui/SideDrawer";
 import { StatusIcon } from "@/shared/ui/StatusIcon";
 import { Badge } from "@/shared/ui/badge";
@@ -99,8 +100,8 @@ function MembershipRow({ membership }: { membership: ComputeAllocationMembership
           </Link>
         </span>
       </td>
-      <td className={CELL_CLASS}>{formatDate(membership.start_time)}</td>
-      <td className={CELL_CLASS}>{formatDate(membership.end_time)}</td>
+      <td className={CELL_CLASS}>{formatDay(membership.start_time)}</td>
+      <td className={CELL_CLASS}>{formatDay(membership.end_time)}</td>
     </tr>
   );
 }

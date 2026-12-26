@@ -19,6 +19,7 @@ package subscribers
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"time"
 
@@ -31,6 +32,18 @@ import (
 // The Slurm account for an allocation. Slurm wants lowercase names in its accounting database.
 func slurmAccount(allocationName string) string {
 	return strings.ToLower(allocationName)
+}
+
+// refresh re-reads what an event is about, as a retried event is older than it, and reports whether it still exists.
+func refresh[T any](ctx context.Context, entity *T, id string, get func(context.Context, string) (*T, error)) (bool, error) {
+	current, err := get(ctx, id)
+	if errors.Is(err, service.ErrNotFound) {
+		return false, nil
+	} else if err != nil {
+		return false, err
+	}
+	*entity = *current
+	return true, nil
 }
 
 // SlurmClient is the subset of the REST client the subscribers use.

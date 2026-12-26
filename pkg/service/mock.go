@@ -250,6 +250,9 @@ var _ CoreService = &CoreServiceMock{}
 //			GetProjectByOriginatedIDFunc: func(ctx context.Context, originatedID string) (*models.Project, error) {
 //				panic("mock out the GetProjectByOriginatedID method")
 //			},
+//			GetRawUsageOfSiblingAllocationsFunc: func(ctx context.Context, allocationID string, userID string) (float64, error) {
+//				panic("mock out the GetRawUsageOfSiblingAllocations method")
+//			},
 //			GetRoleFunc: func(ctx context.Context, roleID string) (*models.Role, error) {
 //				panic("mock out the GetRole method")
 //			},
@@ -751,6 +754,9 @@ type CoreServiceMock struct {
 
 	// GetProjectByOriginatedIDFunc mocks the GetProjectByOriginatedID method.
 	GetProjectByOriginatedIDFunc func(ctx context.Context, originatedID string) (*models.Project, error)
+
+	// GetRawUsageOfSiblingAllocationsFunc mocks the GetRawUsageOfSiblingAllocations method.
+	GetRawUsageOfSiblingAllocationsFunc func(ctx context.Context, allocationID string, userID string) (float64, error)
 
 	// GetRoleFunc mocks the GetRole method.
 	GetRoleFunc func(ctx context.Context, roleID string) (*models.Role, error)
@@ -1615,6 +1621,15 @@ type CoreServiceMock struct {
 			// OriginatedID is the originatedID argument value.
 			OriginatedID string
 		}
+		// GetRawUsageOfSiblingAllocations holds details about calls to the GetRawUsageOfSiblingAllocations method.
+		GetRawUsageOfSiblingAllocations []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// AllocationID is the allocationID argument value.
+			AllocationID string
+			// UserID is the userID argument value.
+			UserID string
+		}
 		// GetRole holds details about calls to the GetRole method.
 		GetRole []struct {
 			// Ctx is the ctx argument value.
@@ -2389,6 +2404,7 @@ type CoreServiceMock struct {
 	lockGetOrganizationByOriginatedID                          sync.RWMutex
 	lockGetProject                                             sync.RWMutex
 	lockGetProjectByOriginatedID                               sync.RWMutex
+	lockGetRawUsageOfSiblingAllocations                        sync.RWMutex
 	lockGetRole                                                sync.RWMutex
 	lockGetServiceAccount                                      sync.RWMutex
 	lockGetTotalSUUsageForAllocation                           sync.RWMutex
@@ -5337,6 +5353,46 @@ func (mock *CoreServiceMock) GetProjectByOriginatedIDCalls() []struct {
 	mock.lockGetProjectByOriginatedID.RLock()
 	calls = mock.calls.GetProjectByOriginatedID
 	mock.lockGetProjectByOriginatedID.RUnlock()
+	return calls
+}
+
+// GetRawUsageOfSiblingAllocations calls GetRawUsageOfSiblingAllocationsFunc.
+func (mock *CoreServiceMock) GetRawUsageOfSiblingAllocations(ctx context.Context, allocationID string, userID string) (float64, error) {
+	if mock.GetRawUsageOfSiblingAllocationsFunc == nil {
+		panic("CoreServiceMock.GetRawUsageOfSiblingAllocationsFunc: method is nil but CoreService.GetRawUsageOfSiblingAllocations was just called")
+	}
+	callInfo := struct {
+		Ctx          context.Context
+		AllocationID string
+		UserID       string
+	}{
+		Ctx:          ctx,
+		AllocationID: allocationID,
+		UserID:       userID,
+	}
+	mock.lockGetRawUsageOfSiblingAllocations.Lock()
+	mock.calls.GetRawUsageOfSiblingAllocations = append(mock.calls.GetRawUsageOfSiblingAllocations, callInfo)
+	mock.lockGetRawUsageOfSiblingAllocations.Unlock()
+	return mock.GetRawUsageOfSiblingAllocationsFunc(ctx, allocationID, userID)
+}
+
+// GetRawUsageOfSiblingAllocationsCalls gets all the calls that were made to GetRawUsageOfSiblingAllocations.
+// Check the length with:
+//
+//	len(mockedCoreService.GetRawUsageOfSiblingAllocationsCalls())
+func (mock *CoreServiceMock) GetRawUsageOfSiblingAllocationsCalls() []struct {
+	Ctx          context.Context
+	AllocationID string
+	UserID       string
+} {
+	var calls []struct {
+		Ctx          context.Context
+		AllocationID string
+		UserID       string
+	}
+	mock.lockGetRawUsageOfSiblingAllocations.RLock()
+	calls = mock.calls.GetRawUsageOfSiblingAllocations
+	mock.lockGetRawUsageOfSiblingAllocations.RUnlock()
 	return calls
 }
 

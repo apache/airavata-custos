@@ -28,6 +28,7 @@ import { useSession } from "next-auth/react";
 import { useAllocation, useAllocationMembers, useDeleteAllocation } from "../queries";
 import { isActiveMembership } from "../schemas";
 import { AllocationChangeRequestsTab } from "./AllocationChangeRequestsTab";
+import { AllocationConflictNotice } from "./AllocationConflictNotice";
 import { AllocationDetailHeader } from "./AllocationDetailHeader";
 import { AllocationHistoryTab } from "./AllocationHistoryTab";
 import { AllocationMembersTab } from "./AllocationMembersTab";
@@ -78,6 +79,7 @@ export function AllocationDetail({ allocationId }: AllocationDetailProps) {
           Its members, resources and usage records are deleted with it. This cannot be undone.
         </DeleteButton>
       </div>
+      <AllocationConflictNotice allocation={allocation} />
       <TabsRouter
         defaultValue="overview"
         tabs={[

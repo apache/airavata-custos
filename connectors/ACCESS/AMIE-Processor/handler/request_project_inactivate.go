@@ -88,7 +88,7 @@ func (h *RequestProjectInactivateHandler) Handle(ctx context.Context, tx *sql.Tx
 	return h.reply(ctx, tx, packet, eventID, projectID)
 }
 
-// deactivateAllocations flips every ComputeAllocation under the project to
+// deactivateAllocations flips every ComputeAllocation under the project that has not ended to
 // INACTIVE, writes a status-change Diff per allocation, and flips every
 // ComputeAllocationMembership under those allocations to INACTIVE.
 func (h *RequestProjectInactivateHandler) deactivateAllocations(ctx context.Context, tx *sql.Tx, packet *model.Packet, eventID, projectID, comment string) error {
@@ -97,6 +97,10 @@ func (h *RequestProjectInactivateHandler) deactivateAllocations(ctx context.Cont
 		return fmt.Errorf("list allocations: %w", err)
 	}
 	for _, a := range allocations {
+		// One that ended stays so, or its renewal would wait for an admin.
+		if a.Status == models.ComputeAllocationEnded {
+			continue
+		}
 		a.Status = models.ComputeAllocationInactive
 		if err := h.svc.UpdateComputeAllocationTx(ctx, tx, &a); err != nil {
 			return fmt.Errorf("inactivate allocation %s: %w", a.ID, err)
@@ -109,6 +113,8 @@ func (h *RequestProjectInactivateHandler) deactivateAllocations(ctx context.Cont
 		}); err != nil {
 			return fmt.Errorf("record inactivate diff for %s: %w", a.ID, err)
 		}
+	}
+	for _, a := range allocations {
 		members, err := h.svc.ListComputeAllocationMembershipsForAllocation(ctx, a.ID)
 		if err != nil {
 			return fmt.Errorf("list memberships for allocation %s: %w", a.ID, err)

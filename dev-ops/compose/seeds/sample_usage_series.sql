@@ -4,18 +4,18 @@
 -- under the Apache License, Version 2.0.
 --
 -- OPTIONAL sample data: a rich usage series for the researcher analytics page.
--- Self-contained (defines its own org, users, cluster, resources, project,
+-- Self-contained (defines its own org, users, cluster, resources, projects,
 -- allocations, and memberships) and safe to apply on its own after migrations.
--- One project with two allocations: one at-risk (about 90% burned, on track to
+-- Two projects with an allocation each: one at-risk (about 90% burned, on track to
 -- run out before its end date) and one healthy (about 25% burned). Each carries
 -- a 35-day daily usage series across GPU, CPU, and storage resources and
 -- several members, so the burn-down, usage-over-time, by-resource, and
 -- by-member widgets all render with realistic shapes.
 --
 -- Idempotent via ON CONFLICT DO NOTHING + deterministic IDs (smpu- prefix). To view it
--- signed in as yourself, attach your user to the project once (not committed):
+-- signed in as yourself, attach your user to the projects once (not committed):
 --   INSERT INTO project_memberships (project_id, user_id, role, added_time)
---   SELECT 'smpu-project', id, 'CO_PI', NOW() FROM users WHERE email = '<your-email>' ON CONFLICT DO NOTHING;
+--   SELECT p.id, u.id, 'CO_PI', NOW() FROM users u, projects p WHERE p.id LIKE 'smpu-project%' AND u.email = '<your-email>' ON CONFLICT DO NOTHING;
 
 
 SET TIME ZONE 'UTC';
@@ -42,11 +42,13 @@ INSERT INTO compute_cluster_resources (id, name, resource_type, compute_cluster_
 ON CONFLICT DO NOTHING;
 
 INSERT INTO projects (id, originated_id, title, origination, project_pi_id, status, created_time) VALUES
-  ('smpu-project', 'SMPU-REC-001', 'Aurora Genomics', 'TEST', 'smpu-user-pi', 'ACTIVE', NOW())
+  ('smpu-project', 'SMPU-REC-001', 'Aurora Genomics', 'TEST', 'smpu-user-pi', 'ACTIVE', NOW()),
+  ('smpu-project-imaging', 'SMPU-REC-002', 'Aurora Imaging', 'TEST', 'smpu-user-pi', 'ACTIVE', NOW())
 ON CONFLICT DO NOTHING;
 
 INSERT INTO project_memberships (project_id, user_id, role, added_time) VALUES
-  ('smpu-project', 'smpu-user-mgr', 'ALLOCATION_MANAGER', NOW())
+  ('smpu-project', 'smpu-user-mgr', 'ALLOCATION_MANAGER', NOW()),
+  ('smpu-project-imaging', 'smpu-user-mgr', 'ALLOCATION_MANAGER', NOW())
 ON CONFLICT DO NOTHING;
 
 -- At-risk allocation: started 40 days ago, ends 15 days out, ~90% burned.
@@ -55,7 +57,7 @@ INSERT INTO compute_allocations
   (id, project_id, status, compute_cluster_id, su_amount, start_time, end_time) VALUES
   ('smpu-alloc-atrisk',  'smpu-project', 'ACTIVE', 'smpu-cluster', 500000,
      CURRENT_DATE - INTERVAL '40 days', CURRENT_DATE + INTERVAL '15 days'),
-  ('smpu-alloc-healthy', 'smpu-project', 'ACTIVE', 'smpu-cluster', 2000000,
+  ('smpu-alloc-healthy', 'smpu-project-imaging', 'ACTIVE', 'smpu-cluster', 2000000,
      CURRENT_DATE - INTERVAL '40 days', CURRENT_DATE + INTERVAL '120 days')
 ON CONFLICT DO NOTHING;
 

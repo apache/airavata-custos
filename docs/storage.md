@@ -30,7 +30,7 @@ storages are made. Each key is a storage type, such as `user_home`. The path's p
 | `path` names | One per |
 |---|---|
 | `{user}` | Provisioned account |
-| `{allocation}` | Active allocation with a provisioned group |
+| `{allocation}` | Active allocation, or the project's last one while a renewal waits, with a provisioned group |
 | `{user}` and `{allocation}` | Active membership of a provisioned account |
 | `{name}` alone | User a connector holds; see [Connector holders](#connector-holders) |
 
@@ -59,7 +59,8 @@ Core makes or changes storages and publishes `storage::create` for each, a paren
 
 | When | Then |
 |---|---|
-| An allocation or membership is set `INACTIVE` | Retires the storages it gave |
+| An allocation ends or is set `INACTIVE` | Retires the storages it gave, unless a renewal is waiting to start |
+| A membership is set `INACTIVE` | Retires the storages it gave |
 | An account is deleted | Retires its `{user}` and member storages, which stay its user's |
 | An allocation is deleted | Retires its `{allocation}` and member storages |
 | A user is deleted, or a connector stops holding them | Retires their `{name}` storages |

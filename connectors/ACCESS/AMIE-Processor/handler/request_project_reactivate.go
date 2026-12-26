@@ -23,6 +23,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 
 	"go.opentelemetry.io/otel/codes"
 
@@ -44,7 +45,7 @@ func NewRequestProjectReactivateHandler(svc *service.Service, amieClient AmieCli
 
 func (h *RequestProjectReactivateHandler) SupportsType() string { return "request_project_reactivate" }
 
-// Handle flips the Project and all of its ComputeAllocations back to ACTIVE.
+// Handle flips the Project back to ACTIVE and turns its INACTIVE ComputeAllocations back on, to start on their dates.
 // Per AMIE protocol, only the PI's membership is reactivated automatically;
 // other members must request reactivation via request_account_reactivate.
 func (h *RequestProjectReactivateHandler) Handle(ctx context.Context, tx *sql.Tx, packetJSON map[string]any, packet *model.Packet, eventID string) (err error) {
@@ -84,23 +85,28 @@ func (h *RequestProjectReactivateHandler) Handle(ctx context.Context, tx *sql.Tx
 		return fmt.Errorf("request_project_reactivate: audit REACTIVATE_PROJECT: %w", err)
 	}
 
-	if err := h.reactivateAllocationsAndPI(ctx, tx, packet, eventID, project); err != nil {
+	allocations, err := h.svc.ListComputeAllocationsByProject(ctx, project.ID)
+	if err != nil {
+		return fmt.Errorf("list allocations: %w", err)
+	}
+	if err := h.reactivateAllocationsAndPI(ctx, tx, packet, eventID, project, allocations); err != nil {
 		return err
 	}
 
 	return h.reply(ctx, tx, packet, eventID, projectID)
 }
 
-// reactivateAllocationsAndPI flips every ComputeAllocation under the project
-// back to ACTIVE, writes a status-change Diff per allocation, and reactivates
+// reactivateAllocationsAndPI turns every INACTIVE one of the project's allocations
+// back on, to start on its dates, writes a status-change Diff per allocation, and reactivates
 // only the PI's membership on each allocation. Other members stay INACTIVE
 // until their own request_account_reactivate arrives.
-func (h *RequestProjectReactivateHandler) reactivateAllocationsAndPI(ctx context.Context, tx *sql.Tx, packet *model.Packet, eventID string, project *models.Project) error {
-	allocations, err := h.svc.ListComputeAllocationsByProject(ctx, project.ID)
-	if err != nil {
-		return fmt.Errorf("list allocations: %w", err)
-	}
-	for _, a := range allocations {
+func (h *RequestProjectReactivateHandler) reactivateAllocationsAndPI(ctx context.Context, tx *sql.Tx, packet *model.Packet, eventID string, project *models.Project, allocations []models.ComputeAllocation) error {
+	// Earliest first, so one whose period is over ends before its renewal is considered.
+	slices.SortFunc(allocations, func(a, b models.ComputeAllocation) int { return a.StartTime.Compare(b.StartTime) })
+	for i, a := range allocations {
+		if a.Status != models.ComputeAllocationInactive {
+			continue
+		}
 		a.Status = models.ComputeAllocationActive
 		if err := h.svc.UpdateComputeAllocationTx(ctx, tx, &a); err != nil {
 			return fmt.Errorf("reactivate allocation %s: %w", a.ID, err)
@@ -108,11 +114,14 @@ func (h *RequestProjectReactivateHandler) reactivateAllocationsAndPI(ctx context
 		if _, err := h.svc.CreateComputeAllocationDiffTx(ctx, tx, &models.ComputeAllocationDiff{
 			ComputeAllocationID: a.ID,
 			DiffType:            allocationStatusChangeDiff,
-			Status:              models.ComputeAllocationActive,
-			Description:         "Reactivated by AMIE request_project_reactivate",
+			Status:              a.Status,
+			Description:         "Reactivated by AMIE " + packet.Type,
 		}); err != nil {
 			return fmt.Errorf("record reactivate diff for %s: %w", a.ID, err)
 		}
+		allocations[i] = a
+	}
+	for _, a := range allocations {
 		if project.ProjectPIID == "" {
 			continue
 		}

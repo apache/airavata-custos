@@ -34,11 +34,12 @@ func deactivatedMembership() models.ComputeAllocationMembership {
 	return m
 }
 
+// The event is older than the deactivation, as a retried one is.
 func TestMembershipDeactivationRemovesAssociations(t *testing.T) {
-	core := coreMock(mockOpts{provisionedAt: ago(time.Minute)})
+	core := coreMock(mockOpts{provisionedAt: ago(time.Minute), memberships: []models.ComputeAllocationMembership{deactivatedMembership()}})
 	slurm := &fakeSlurmClient{}
 	NewAssociationSubscriber(slurm, nil, core, 0, 0).
-		handleComputeAllocationMembershipUpdated(context.Background(), deactivatedMembership())
+		handleComputeAllocationMembershipUpdated(context.Background(), testMembership())
 
 	got := slurm.allDeletes()
 	if len(got) != 1 {
@@ -116,7 +117,7 @@ func TestMembershipDeletionWithMissingRecordsSucceeds(t *testing.T) {
 }
 
 func TestAllocationDeactivationRemovesAllAssociations(t *testing.T) {
-	core := coreMock(mockOpts{})
+	core := coreMock(mockOpts{allocationStatus: models.ComputeAllocationInactive})
 	slurm := &fakeSlurmClient{}
 	alloc := models.ComputeAllocation{
 		ID: "alloc-1", Name: "test-alloc", ComputeClusterID: "cluster-1", Status: models.ComputeAllocationInactive,
@@ -304,6 +305,8 @@ func TestReconcilerRemovesAssociationsForInactiveAllocation(t *testing.T) {
 
 // Make sure a conflict fails a write and never keeps access that Custos revokes.
 func TestPartitionAssociationConflictFailsWritesNotRemovals(t *testing.T) {
+	inactive := deactivatedMembership()
+	inactive.ID = "mem-inactive"
 	flows := map[string]struct {
 		removal bool
 		run     func(*AssociationSubscriber) error
@@ -315,7 +318,7 @@ func TestPartitionAssociationConflictFailsWritesNotRemovals(t *testing.T) {
 			return a.restoreAssociationsForAllocation(context.Background(), models.ComputeAllocation{ID: "alloc-1", Name: "test-alloc", ComputeClusterID: "cluster-1", Status: models.ComputeAllocationActive})
 		}},
 		"membership revoke": {true, func(a *AssociationSubscriber) error {
-			return a.handleComputeAllocationMembershipUpdated(context.Background(), deactivatedMembership())
+			return a.handleComputeAllocationMembershipUpdated(context.Background(), inactive)
 		}},
 		"allocation deletion": {true, func(a *AssociationSubscriber) error {
 			return a.handleComputeAllocationDeleted(context.Background(), models.ComputeAllocation{ID: "alloc-1", Name: "test-alloc", ComputeClusterID: "cluster-1"})
@@ -329,7 +332,7 @@ func TestPartitionAssociationConflictFailsWritesNotRemovals(t *testing.T) {
 			{Account: "test-alloc", Cluster: "testcluster", User: "testuser"},
 			{Account: "test-alloc", Cluster: "testcluster", User: "testuser", Partition: "gpu"},
 		}}
-		err := flow.run(NewAssociationSubscriber(slurm, nil, coreMock(mockOpts{provisionedAt: ago(time.Minute)}), 0, 0))
+		err := flow.run(NewAssociationSubscriber(slurm, nil, coreMock(mockOpts{provisionedAt: ago(time.Minute), memberships: []models.ComputeAllocationMembership{inactive}}), 0, 0))
 		removed := len(slurm.allDeletes())+len(slurm.deletedUsers) > 0
 		if errors.Is(err, errConflict) == flow.removal || (err == nil) != flow.removal || removed != flow.removal || len(slurm.all()) != 0 {
 			t.Errorf("%s: err = %v, upserts %+v, deletes %+v, deleted users %v",
@@ -353,5 +356,46 @@ func TestReconcilerLeavesActiveMembersWithAConflict(t *testing.T) {
 	deletes := slurm.allDeletes()
 	if len(slurm.all()) != 0 || len(deletes) != 2 || deletes[0].User != "ghost" || deletes[1].User != "ghost" {
 		t.Fatalf("upserts %+v, deletes %+v; want no upsert and only ghost's two removed", slurm.all(), deletes)
+	}
+}
+
+// Once the project's renewal is active on the shared account, the ended allocation changes nothing on it.
+func TestEndedAllocationKeepsRenewalMembers(t *testing.T) {
+	core := coreMock(mockOpts{
+		allocationStatus: models.ComputeAllocationEnded,
+		provisionedAt:    ago(time.Minute), memberships: []models.ComputeAllocationMembership{testMembership()},
+		siblings: []models.ComputeAllocation{{ID: "renewal", Name: "test-alloc", ComputeClusterID: "cluster-1", Status: models.ComputeAllocationActive}},
+	})
+	slurm := &fakeSlurmClient{}
+	err := NewAssociationSubscriber(slurm, nil, core, 0, 0).handleComputeAllocationUpdated(context.Background(), models.ComputeAllocation{ID: "alloc-1"})
+	if err != nil || len(slurm.allDeletes()) != 0 || len(slurm.all()) != 0 {
+		t.Fatalf("got %v, deletes %+v and writes %+v; want the renewal's access untouched", err, slurm.allDeletes(), slurm.all())
+	}
+}
+
+// A late WAITING event must not cut access to the allocation that has started since.
+func TestStaleEventKeepsAccess(t *testing.T) {
+	core := coreMock(mockOpts{provisionedAt: ago(time.Minute), memberships: []models.ComputeAllocationMembership{testMembership()}})
+	slurm := &fakeSlurmClient{}
+	stale := models.ComputeAllocation{ID: "alloc-1", Name: "test-alloc", ComputeClusterID: "cluster-1", Status: models.ComputeAllocationWaiting}
+	if err := NewAssociationSubscriber(slurm, nil, core, 0, 0).handleComputeAllocationUpdated(context.Background(), stale); err != nil || len(slurm.allDeletes()) != 0 {
+		t.Fatalf("got %v and deletes %+v; want no access removed", err, slurm.allDeletes())
+	}
+}
+
+// The account's cap leaves the renewal its own SUs on top of what was used before it. A cap set outside Custos stays.
+func TestRenewalCapLeavesOutEarlierUsage(t *testing.T) {
+	opts := mockOpts{usedBefore: 2.5, mappings: []models.ComputeAllocationResourceMapping{{SUAmount: 10}}}
+	alloc := models.ComputeAllocation{ID: "alloc-1", Name: "test-alloc", ComputeClusterID: "cluster-1", Status: models.ComputeAllocationActive}
+	slurm := &fakeSlurmClient{}
+	if err := NewAssociationSubscriber(slurm, nil, coreMock(opts), 0, 0).handleComputeAllocationUpdated(context.Background(), alloc); err != nil {
+		t.Fatal(err)
+	}
+	if got := slurm.all(); len(got) != 1 || got[0].Limits.GrpTRESMins[0].Count != 750 {
+		t.Fatalf("wrote %+v, want one cap of 10 SUs and the 150 minutes before", got)
+	}
+	slurm = &fakeSlurmClient{}
+	if err := NewAssociationSubscriber(slurm, nil, coreMock(mockOpts{}), 0, 0).handleComputeAllocationUpdated(context.Background(), alloc); err != nil || len(slurm.all()) != 0 {
+		t.Errorf("wrote %+v, %v; want the cap of a project's only allocation without mapped SUs left alone", slurm.all(), err)
 	}
 }

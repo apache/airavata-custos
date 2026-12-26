@@ -230,7 +230,7 @@ func TestGenerate_SignerRefusalIsNotAudited(t *testing.T) {
 
 // Only with an active account and allocation can generate certificates.
 func TestGenerate_RefusesWithoutAccountOrAllocation(t *testing.T) {
-	expired := func(core *fakeCore) { core.memberships[0].EndTime = time.Now().Add(-time.Minute) }
+	expired := func(core *fakeCore) { core.memberships[0].EndTime = time.Now().AddDate(0, 0, -1) }
 	cases := []struct {
 		name   string
 		change func(*fakeCore)

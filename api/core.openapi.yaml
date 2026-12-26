@@ -129,7 +129,12 @@ definitions:
       compute_cluster_id:
         description: The ID of the compute cluster where the allocation is provisioned.
         type: string
+      conflicts_with:
+        description: 'Read-only: the project''s allocation on the cluster that keeps
+          this waiting one from starting until an admin decides; else nil.'
+        type: string
       end_time:
+        description: The last UTC day; the whole day counts.
         type: string
       group_provisioned_at:
         description: When the group gained its first member and so reached the cluster;
@@ -209,8 +214,7 @@ definitions:
         type: string
       description:
         description: Optional description of the diff, e.g., "SU usage updated based
-          on job completion", "Allocation marked as INACTIVE due to end time reached",
-          etc.
+          on job completion", "Reached its end date", etc.
         type: string
       diff_type:
         description: '"USAGE_UPDATE", "ALLOCATION_STATUS_CHANGE", etc.'
@@ -290,12 +294,16 @@ definitions:
     type: object
   ComputeAllocationStatus:
     enum:
+    - WAITING
     - ACTIVE
+    - ENDED
     - INACTIVE
     - DELETED
     type: string
     x-enum-varnames:
+    - ComputeAllocationWaiting
     - ComputeAllocationActive
+    - ComputeAllocationEnded
     - ComputeAllocationInactive
     - ComputeAllocationDeleted
   ComputeAllocationUsage:
@@ -1360,6 +1368,11 @@ definitions:
         type: string
       user:
         $ref: '#/definitions/actorView'
+    type: object
+  resolveAllocationConflictRequest:
+    properties:
+      keep_allocation_id:
+        type: string
     type: object
   revokeRoleRequest:
     properties:
@@ -2585,6 +2598,50 @@ paths:
       summary: Create a compute allocation change request
       tags:
       - Compute Allocation Change Requests
+  /compute-allocations/{id}/conflict:
+    put:
+      consumes:
+      - application/json
+      description: Keeps one of the two conflicting allocations. The other one's dates
+        move so the two never overlap.
+      parameters:
+      - description: Waiting compute allocation ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Decision
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/resolveAllocationConflictRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/ComputeAllocation'
+        "400":
+          description: Bad Request
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Resolve a waiting compute allocation's conflict
+      tags:
+      - Compute Allocations
   /compute-allocations/{id}/diffs:
     get:
       parameters:

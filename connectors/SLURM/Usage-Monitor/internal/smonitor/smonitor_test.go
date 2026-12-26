@@ -260,7 +260,8 @@ func TestPollChargesTheAllocationOfTheJobsPeriod(t *testing.T) {
 	core.ListComputeAllocationsByClusterFunc = func(ctx context.Context, clusterID string) ([]models.ComputeAllocation, error) {
 		return []models.ComputeAllocation{
 			{ID: "renewal", Name: "acct", StartTime: jobEnd.AddDate(1, 0, 0), EndTime: jobEnd.AddDate(2, 0, 0)},
-			{ID: "running", Name: "acct", StartTime: jobEnd.AddDate(-1, 0, 0), EndTime: jobEnd.AddDate(1, 0, 0)},
+			{ID: "overlapping", Name: "acct", StartTime: jobEnd.AddDate(0, -1, 0), EndTime: jobEnd.AddDate(2, 0, 0)},
+			{ID: "running", Status: models.ComputeAllocationWaiting, Name: "acct", StartTime: jobEnd.AddDate(-1, 0, 0), EndTime: jobEnd.AddDate(1, 0, 0)},
 		}, nil
 	}
 	newTestMonitor(core, fixtureJob(42, "alice", "debug")).poll(context.Background())

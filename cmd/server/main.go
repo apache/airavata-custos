@@ -195,11 +195,8 @@ func run() error {
 	}
 	// Started after the connectors, so every handler is registered before
 	// the first delivery.
-	connectorsWG.Add(1)
-	go func() {
-		defer connectorsWG.Done()
-		eventBus.Run(ctx)
-	}()
+	connectorsWG.Go(func() { eventBus.Run(ctx) })
+	connectorsWG.Go(func() { svc.StartAllocationSchedule(ctx) })
 
 	verifier, err := identity.NewJWTVerifier(ctx, cfg.Core.Auth.OIDC.Issuer, cfg.Core.Auth.OIDC.Audience)
 	if err != nil {

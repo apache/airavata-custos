@@ -233,6 +233,9 @@ func nowUTC() time.Time {
 	return time.Now().UTC()
 }
 
+// utcDay is the UTC day t falls on, the form allocation dates are kept in.
+func utcDay(t time.Time) time.Time { return t.UTC().Truncate(24 * time.Hour) }
+
 // SetLoginHosts sets each cluster's login host, by cluster id.
 func (s *Service) SetLoginHosts(hosts map[string]string) { s.loginHosts = hosts }
 

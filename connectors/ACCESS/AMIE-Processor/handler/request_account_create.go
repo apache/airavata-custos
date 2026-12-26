@@ -23,7 +23,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"time"
 
 	"go.opentelemetry.io/otel/codes"
 
@@ -113,7 +112,7 @@ func (h *RequestAccountCreateHandler) Handle(ctx context.Context, tx *sql.Tx, pa
 		return fmt.Errorf("request_account_create: project %q has no ComputeAllocation; request_project_create did not provision one", projectID)
 	}
 	// The account belongs to the project, so the member joins every allocation that has not ended, a renewal that has not started included.
-	joins := slices.DeleteFunc(slices.Clone(allocations), func(a models.ComputeAllocation) bool { return !a.EndTime.After(time.Now()) })
+	joins := slices.DeleteFunc(slices.Clone(allocations), func(a models.ComputeAllocation) bool { return a.Status == models.ComputeAllocationEnded })
 	if len(joins) == 0 {
 		joins = []models.ComputeAllocation{*currentAllocation(allocations)}
 	}
@@ -185,7 +184,7 @@ func (h *RequestAccountCreateHandler) ensureUser(ctx context.Context, body map[s
 	return user, nil
 }
 
-// ensureMembership reactivates a known member only while the allocation is active.
+// ensureMembership reactivates a known member unless the allocation is turned off.
 // On an inactive project the member stays inactive, as the spec says.
 func (h *RequestAccountCreateHandler) ensureMembership(ctx context.Context, tx *sql.Tx, allocation *models.ComputeAllocation, userID string) (*models.ComputeAllocationMembership, error) {
 	existing, err := h.svc.ListComputeAllocationMembershipsForAllocation(ctx, allocation.ID)
@@ -194,7 +193,7 @@ func (h *RequestAccountCreateHandler) ensureMembership(ctx context.Context, tx *
 	}
 	for _, m := range existing {
 		if m.UserID == userID {
-			if allocation.Status != models.ComputeAllocationActive {
+			if allocation.Status == models.ComputeAllocationInactive {
 				return &m.ComputeAllocationMembership, nil
 			}
 			return reactivate(ctx, tx, h.svc, m.ComputeAllocationMembership)

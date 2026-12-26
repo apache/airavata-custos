@@ -84,7 +84,7 @@ func TestStorageLifecycle(t *testing.T) {
 	database := setupTestDB(t)
 	svc := newTestService(database)
 	cluster := newStorageCluster(t, svc, homeProjectMember)
-	// The second allocation's group extends the first's, so its storage is beside the first's and not under it.
+	// The second project's group extends the first's, so its storage is beside the first's and not under it.
 	allocation := func(projectID string) *models.ComputeAllocation {
 		a := newStorageAllocation(t, svc, database, cluster.ID, projectID, models.ComputeAllocationActive)
 		if err := svc.MarkComputeAllocationGroupProvisioned(ctx(), a.ID); err != nil {
@@ -93,7 +93,11 @@ func TestStorageLifecycle(t *testing.T) {
 		return a
 	}
 	a := allocation("")
-	sibling := allocation(a.ProjectID)
+	second, err := svc.CreateProject(ctx(), &models.Project{OriginatedID: a.Name + "x", Title: "p", Origination: "TEST", ProjectPIID: seedUser(t, database, uuid.NewString()+"@example.edu"), Status: models.ProjectActive})
+	if err != nil {
+		t.Fatalf("create project: %v", err)
+	}
+	sibling := allocation(second.ID)
 	projectPath, siblingPath := "/project/"+*a.PosixGroup, "/project/"+*sibling.PosixGroup
 	ensure := func() int {
 		before := countRows(t, database, storageCreates)
