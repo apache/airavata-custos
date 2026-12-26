@@ -42,7 +42,7 @@ func holdAccountReply(t *testing.T, database *sqlx.DB, svc *coreservice.Service)
 	body := baseRACBody()
 	body["ProjectID"] = seedProjectForRAC(t, database)
 	pkt := insertPacket(t, database, "request_account_create", body)
-	h := NewRequestAccountCreateHandler(svc, testClusterID, &fakeAmieClient{}, newTestAuditService(database))
+	h := NewRequestAccountCreateHandler(svc, testClusterID, &fakeAmieClient{}, newTestAuditService(database), nil)
 	if err := runHandlerInTx(t, database, func(ctx context.Context, tx *sql.Tx) error {
 		if err := h.Handle(ctx, tx, map[string]any{"type": pkt.Type, "body": body}, pkt, ""); err != nil {
 			return err
@@ -123,7 +123,7 @@ func TestHeldReplies_ProcessedAgainAfterApprovalClearsHeldReply(t *testing.T) {
 		t.Fatalf("decode packet: %v", err)
 	}
 	amie := &fakeAmieClient{}
-	h := NewRequestAccountCreateHandler(svc, testClusterID, amie, newTestAuditService(database))
+	h := NewRequestAccountCreateHandler(svc, testClusterID, amie, newTestAuditService(database), nil)
 	pkt.Status = model.PacketStatusDecoded // the processor resets it before the handler runs
 	if err := runHandlerInTx(t, database, func(ctx context.Context, tx *sql.Tx) error {
 		return h.Handle(ctx, tx, packetJSON, pkt, "")

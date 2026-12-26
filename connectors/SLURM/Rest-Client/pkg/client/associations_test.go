@@ -84,6 +84,47 @@ func TestCreateAssociation(t *testing.T) {
 	}
 }
 
+// Make sure an account keeps its own admin limits, and a member keeps none.
+func TestUpsertAssociationKeepsAdminLimits(t *testing.T) {
+	const root = `{"account":"root","cluster":"artisan","user":"","max":{"tres":{"minutes":{"per":{"job":[{"type":"cpu","count":9}]}}}}}`
+	// SLURM reports the limits eng inherits next to its own.
+	const eng = `{"account":"eng","cluster":"artisan","user":"","parent_account":"root","max":{"tres":{
+		"per":{"job":[{"type":"cpu","count":2}],"node":[{"type":"cpu","count":1}]},"minutes":{"per":{"job":[{"type":"cpu","count":9}]}}}}}`
+	const alice = `{"account":"eng","cluster":"artisan","user":"alice","max":{"tres":{"group":{"active":[{"type":"cpu","count":7}]},
+		"per":{"job":[{"type":"cpu","count":2}],"node":[{"type":"cpu","count":8}]},"minutes":{"per":{"job":[{"type":"cpu","count":5}]}}}}}`
+	for user, want := range map[string]string{
+		"":      `{"per":{"job":[{"type":"cpu","count":2}],"node":[{"type":"cpu","count":1}]},"minutes":{"per":{}}}`,
+		"alice": "",
+	} {
+		var sent struct {
+			Associations []struct {
+				Max struct{ TRES json.RawMessage }
+			}
+		}
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			switch q := r.URL.Query(); {
+			case r.Method == "POST":
+				_ = json.NewDecoder(r.Body).Decode(&sent)
+				_, _ = w.Write([]byte(`{}`))
+			case q.Get("account") == "root":
+				_, _ = w.Write([]byte(`{"associations":[` + root + `]}`))
+			case q.Get("user") == "alice":
+				_, _ = w.Write([]byte(`{"associations":[` + alice + `]}`))
+			default:
+				_, _ = w.Write([]byte(`{"associations":[` + eng + `,` + alice + `]}`))
+			}
+		}))
+		err := New(srv.URL, "root", "t", "41").UpsertAssociation(Association{Account: "eng", Cluster: "artisan", User: user})
+		srv.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := string(sent.Associations[0].Max.TRES); got != want {
+			t.Errorf("user %q: sent %s, want %s", user, got, want)
+		}
+	}
+}
+
 func TestDeleteAssociation(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == "GET" {

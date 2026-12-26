@@ -267,7 +267,8 @@ definitions:
       id:
         type: string
       su_amount:
-        description: Amount of the resource mapping's SUs assigned to this member.
+        description: The resource mapping's SUs assigned to this member; null leaves
+          them uncapped.
         type: integer
     type: object
   ComputeAllocationMembershipStatus:
@@ -289,7 +290,8 @@ definitions:
       id:
         type: string
       su_amount:
-        description: Amount of the allocation's SUs assigned to this resource.
+        description: The allocation's SUs assigned to this resource; null leaves it
+          uncapped.
         type: integer
     type: object
   ComputeAllocationStatus:

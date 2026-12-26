@@ -23,6 +23,7 @@ import (
 	"fmt"
 	"log/slog"
 	"math"
+	"slices"
 	"strings"
 
 	"github.com/apache/airavata-custos/connectors/SLURM/Rest-Client/pkg/client"
@@ -32,18 +33,19 @@ import (
 )
 
 // suCap caps the billing TRES at the SUs, as GrpTRESMins at one SU per billing-hour, on top of the minutes the account
-// used before. No SUs is no cap.
-func suCap(sus, usedBefore int64) []client.TRES {
-	if sus <= 0 {
+// used before. Nil SUs is no cap; 0 blocks.
+func suCap(sus *int64, usedBefore int64) []client.TRES {
+	if sus == nil {
 		return nil
 	}
-	return []client.TRES{{Type: "billing", Count: float64(sus*60 + usedBefore)}}
+	return []client.TRES{{Type: "billing", Count: float64(*sus*60 + usedBefore)}}
 }
 
-// usedBefore returns the billing-minutes used on the allocation's account under the project's other allocations, by one
-// user or, with an empty userID, by all. Slurm never forgets them, so they would count against this allocation's cap.
-func (a *AssociationSubscriber) usedBefore(ctx context.Context, allocationID, userID string) (int64, error) {
-	billingHours, err := a.coreService.GetRawUsageOfSiblingAllocations(ctx, allocationID, userID)
+// usedBefore returns the billing-minutes used on the allocation's account under the project's other allocations, on one
+// resource and by one user; an empty ID covers all. Slurm never forgets them, so they would count against this
+// allocation's caps.
+func (a *AssociationSubscriber) usedBefore(ctx context.Context, allocationID, resourceID, userID string) (int64, error) {
+	billingHours, err := a.coreService.GetRawUsageOfSiblingAllocations(ctx, allocationID, resourceID, userID)
 	if err != nil {
 		return 0, fmt.Errorf("get usage of sibling allocations: %w", err)
 	}
@@ -55,19 +57,20 @@ func (a *AssociationSubscriber) usedBefore(ctx context.Context, allocationID, us
 // and reject the user's jobs. The account's provision event writes these.
 var errNotProvisioned = errors.New("cluster account not provisioned yet")
 
-// errConflict means the cluster holds associations or limits set outside Custos.
+// errConflict means the cluster holds member associations set outside Custos.
 // The conflicting write waits until an admin resolves them on the cluster and retries it.
 var errConflict = fmt.Errorf("%w: conflict with what was set outside Custos", events.ErrPermanent)
 
-// checkConflict fails with errConflict, naming them, when any of the filter's associations has a partition. Custos writes none.
-func (a *AssociationSubscriber) checkConflict(filter client.AssocFilter) error {
+// checkConflict fails with errConflict, naming them, when any of the filter's member associations has another partition
+// than the one Custos writes there: none on the allocation's account, the resource's on a child account.
+func (a *AssociationSubscriber) checkConflict(filter client.AssocFilter, partition string) error {
 	assocs, err := a.slurmClient.ListAssociations(filter)
 	if err != nil {
 		return fmt.Errorf("list associations: %w", err)
 	}
 	var found []string
 	for _, x := range assocs {
-		if x.Partition != "" {
+		if x.User != "" && x.Partition != partition {
 			found = append(found, fmt.Sprintf("%s/%s/%s/%s", x.Cluster, x.Account, x.User, x.Partition))
 		}
 	}
@@ -123,6 +126,11 @@ func (a *AssociationSubscriber) writeAssociation(ctx context.Context, assoc clie
 	if err := ctx.Err(); err != nil {
 		return err
 	}
+	if parent, _, nested := strings.Cut(assoc.Account, "+"); nested {
+		if err := a.createChildAccount(assoc.Cluster, assoc.Account, parent); err != nil {
+			return fmt.Errorf("create %s account: %w", assoc.Account, err)
+		}
+	}
 	if err := a.slurmClient.CreateAccount(account, assoc.Cluster); err != nil {
 		return fmt.Errorf("create %s account: %w", noAllocation, err)
 	}
@@ -135,69 +143,92 @@ func (a *AssociationSubscriber) writeAssociation(ctx context.Context, assoc clie
 	return a.slurmClient.UpsertAssociation(assoc)
 }
 
-// The event handlers use this. An event means something changed, so the
-// record is written unless the member's associations in the account conflict.
+// The event handlers use this. An event means something changed, so the records are written unless the
+// member's associations in their accounts conflict, and the allocation's other accounts lose the member.
 func (a *AssociationSubscriber) upsertAssociationsForMembership(ctx context.Context, membership models.ComputeAllocationMembership) error {
-	association, err := a.desiredAssociationForMembership(ctx, membership)
-	if err != nil || association == nil {
+	associations, members, err := a.desiredAssociationsForMembership(ctx, membership)
+	if err != nil || members == nil {
 		return err
 	}
-	member := client.AssocFilter{Cluster: association.Cluster, Account: association.Account, User: association.User}
-	if err := a.checkConflict(member); err != nil {
-		return err
+	for _, x := range associations {
+		if err := a.checkConflict(client.AssocFilter{Cluster: x.Cluster, Account: x.Account, User: x.User}, x.Partition); err != nil {
+			return err
+		}
 	}
 	// Only the reconcile pass bounds SLURM writes; a handler's ctx bounds its core lookups.
-	if err := a.writeAssociation(context.WithoutCancel(ctx), *association); err != nil {
-		return fmt.Errorf("upsert association: %w", err)
+	for _, x := range associations {
+		if err := a.writeAssociation(context.WithoutCancel(ctx), x); err != nil {
+			return fmt.Errorf("upsert association: %w", err)
+		}
+		slog.InfoContext(ctx, "Upserted association", "association", x)
 	}
-	slog.InfoContext(ctx, "Upserted association", "association", *association)
+	for _, member := range members {
+		if slices.ContainsFunc(associations, func(x client.Association) bool { return x.Account == member.Account }) {
+			continue
+		}
+		if err := a.slurmClient.DeleteAssociation(member); err != nil {
+			return fmt.Errorf("delete association: %w", err)
+		}
+	}
 	return nil
 }
 
-// Builds the member's association without writing it. It has no partition,
-// so the cluster's own partition settings decide where the member can run.
-// Returns nil when the membership or allocation is not active.
-func (a *AssociationSubscriber) desiredAssociationForMembership(ctx context.Context, membership models.ComputeAllocationMembership) (*client.Association, error) {
+// Builds the member's associations: one per quota on its resource's child account, or one on the pool without quotas.
+// Also returns the member on every account of the allocation, its own first; nil when the membership or allocation is not active.
+func (a *AssociationSubscriber) desiredAssociationsForMembership(ctx context.Context, membership models.ComputeAllocationMembership) ([]client.Association, []client.AssocFilter, error) {
 	allocation, err := a.coreService.GetComputeAllocation(ctx, membership.ComputeAllocationID)
 	if err != nil {
-		return nil, fmt.Errorf("get compute allocation: %w", err)
+		return nil, nil, fmt.Errorf("get compute allocation: %w", err)
 	}
 	if membership.MembershipStatus != models.ComputeAllocationMembershipActive || !activeAllocation(*allocation) {
-		return nil, nil
+		return nil, nil, nil
 	}
 	cluster, err := a.coreService.GetComputeCluster(ctx, allocation.ComputeClusterID)
 	if err != nil {
-		return nil, fmt.Errorf("get compute cluster: %w", err)
+		return nil, nil, fmt.Errorf("get compute cluster: %w", err)
 	}
 	csu, err := a.coreService.GetComputeClusterUserByPair(ctx, cluster.ID, membership.UserID)
 	if errors.Is(err, service.ErrNotFound) {
-		return nil, errNotProvisioned
+		return nil, nil, errNotProvisioned
 	}
 	if err != nil {
-		return nil, fmt.Errorf("get compute cluster user: %w", err)
+		return nil, nil, fmt.Errorf("get compute cluster user: %w", err)
 	}
 	if csu.ProvisionedAt == nil {
-		return nil, errNotProvisioned
+		return nil, nil, errNotProvisioned
 	}
 
 	quotas, err := a.coreService.ListQuotasForComputeAllocationMembership(ctx, membership.ID)
 	if err != nil {
-		return nil, fmt.Errorf("list quotas for membership: %w", err)
+		return nil, nil, fmt.Errorf("list quotas for membership: %w", err)
 	}
-	var sus int64
-	for _, o := range quotas {
-		sus += o.SUAmount
+	resources, err := a.coreService.ListResourcesForAllocation(ctx, allocation.ID)
+	if err != nil {
+		return nil, nil, fmt.Errorf("list resources for allocation: %w", err)
 	}
-	var used int64
-	if sus > 0 {
-		if used, err = a.usedBefore(ctx, allocation.ID, membership.UserID); err != nil {
-			return nil, err
+	members := []client.AssocFilter{{Cluster: cluster.Name, Account: slurmAccount(allocation.Name), User: csu.LocalUsername}}
+	var associations []client.Association
+	for _, r := range resources {
+		account := client.ChildAccount(allocation.Name, r.Name)
+		members = append(members, client.AssocFilter{Cluster: cluster.Name, Account: account, User: csu.LocalUsername})
+		for _, q := range quotas {
+			if q.ComputeClusterResourceID == r.ID {
+				used, err := a.usedBefore(ctx, allocation.ID, r.ID, membership.UserID)
+				if err != nil {
+					return nil, nil, err
+				}
+				associations = append(associations, client.Association{
+					Account:   account,
+					Cluster:   cluster.Name,
+					User:      csu.LocalUsername,
+					Partition: r.Name,
+					Limits:    client.AssocLimits{GrpTRESMins: suCap(q.SUAmount, used)},
+				})
+			}
 		}
 	}
-	return &client.Association{
-		Account: slurmAccount(allocation.Name),
-		Cluster: cluster.Name,
-		User:    csu.LocalUsername,
-		Limits:  client.AssocLimits{GrpTRESMins: suCap(sus, used)}, // The association covers every partition, so the quotas add up to one SU cap.
-	}, nil
+	if len(associations) == 0 {
+		associations = []client.Association{{Account: members[0].Account, Cluster: cluster.Name, User: csu.LocalUsername}}
+	}
+	return associations, members, nil
 }

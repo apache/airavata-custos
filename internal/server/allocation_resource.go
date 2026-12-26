@@ -25,7 +25,7 @@ import (
 
 type attachResourceRequest struct {
 	ComputeClusterResourceID string `json:"compute_cluster_resource_id"`
-	SUAmount                 int64  `json:"su_amount"`
+	SUAmount                 *int64 `json:"su_amount"`
 }
 
 // @Summary	Attach a resource to a compute allocation
@@ -55,7 +55,7 @@ func (s *Server) attachResourceToAllocation(w http.ResponseWriter, r *http.Reque
 }
 
 type updateAllocationResourceMappingRequest struct {
-	SUAmount int64 `json:"su_amount"`
+	SUAmount *int64 `json:"su_amount"`
 }
 
 // @Summary	Update a compute allocation -> resource mapping

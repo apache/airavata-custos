@@ -127,6 +127,11 @@ A renewal creates a new allocation in the same project, and the earlier one keep
 - Other packet types apply to the active allocation, or without one to the latest that has started.
 - A new account joins every allocation that has not ended, since AMIE sends it once for the project.
 
+A packet whose one `ResourceList` name is one catalog resource grants that resource: its mapping takes the packet's
+SUs the same way, and an account packet puts the user on that resource alone. A member already on the allocation's pool
+stays there, and a packet without SUs maps no new resource, so an account packet for an unmapped one leaves the user on the pool. A packet for an alias of several resources, or for none,
+grants the whole cluster: the allocation takes the SUs with no mapping, and its members draw on its pool.
+
 ## Configuration
 
 The connector reads the `connectors.amie-processor` block of [`config/custos.yaml`](../../../config/custos.yaml). The
@@ -153,7 +158,7 @@ A missing or non-positive polling, timeout or retry setting does the same.
 Without a cluster ID it starts, but the project and account create handlers fail.
 
 A packet's `ResourceList` names match the cluster's resource catalog by name. Map any other ACCESS name under
-`resource_aliases`. An alias names one catalog resource or a list, and the allocation attaches to each:
+`resource_aliases`. An alias names one catalog resource, granted on its own, or a list, granted as one pool:
 
 ```yaml
 resource_aliases:
@@ -192,7 +197,7 @@ The connector records Prometheus metrics in the default registry: `amie_packets_
 | Log shows `AMIE credentials not fully provided, skipping AMIE connector` | A credential is empty | Set all three credentials |
 | Project and account packets fail; log warns that the cluster id is not set | No `cluster.id` | Set `cluster.id` |
 | A packet sits in `WAITING_APPROVAL` | Its cluster account awaits approval, or its person merge awaits an administrator | Approve or deny the account, merge the users, or resolve the packet |
-| An allocation has no resource | `ResourceList` names no catalog resource | Add the name under `resource_aliases` |
+| An allocation has no resource | `ResourceList` names an alias of several resources, or no catalog resource | Expected for an alias of several; otherwise add the name under `resource_aliases` |
 | An event is `PERMANENTLY_FAILED` | Three attempts failed | Fix the cause found in the packet's events and audits. The retry route returns `501` |
 
 ## Development

@@ -23,6 +23,7 @@ import (
 	"log"
 	"log/slog"
 	"net/url"
+	"slices"
 )
 
 type AssocFilter struct {
@@ -69,6 +70,11 @@ func (c *Client) ListAssociations(f AssocFilter) ([]Association, error) {
 // /slurmdb/v0.0.41/associations is an upsert: if the (cluster,account,user)
 // triple exists, it's updated; otherwise created.
 func (c *Client) UpsertAssociation(a Association) error {
+	if a.User == "" {
+		if err := c.keepAdminLimits(&a); err != nil {
+			return err
+		}
+	}
 	body := map[string]any{"associations": []Association{a}}
 	_, err := c.do("POST", "/slurmdb/v0.0."+c.apiVersion+"/associations", body, nil)
 
@@ -116,6 +122,37 @@ func (c *Client) UpsertAssociation(a Association) error {
 	}
 
 	return nil
+}
+
+// keepAdminLimits adds to an account the limits only cluster admins set, since SLURM clears a TRES limit left out of a
+// write. slurmrestd lists inherited limits as the account's own, so one equal to the parent's stays inherited.
+func (c *Client) keepAdminLimits(a *Association) error {
+	account, err := c.accountAssociation(a.Cluster, a.Account)
+	if err != nil || account.ParentAccount == "" {
+		return err
+	}
+	parent, err := c.accountAssociation(a.Cluster, account.ParentAccount)
+	if err != nil {
+		return err
+	}
+	current, inherited := account.Limits, parent.Limits
+	own := func(limits, inherited []TRES) []TRES {
+		return slices.DeleteFunc(limits, func(t TRES) bool { return slices.Contains(inherited, t) })
+	}
+	a.Limits.grpTRESRunMins = current.grpTRESRunMins // Never inherited.
+	a.Limits.maxTRES = own(current.maxTRES, inherited.maxTRES)
+	a.Limits.maxTRESPerNode = own(current.maxTRESPerNode, inherited.maxTRESPerNode)
+	a.Limits.maxTRESMins = own(current.maxTRESMins, inherited.maxTRESMins)
+	return nil
+}
+
+// accountAssociation returns the account's own association, or an empty one if it has none.
+func (c *Client) accountAssociation(cluster, account string) (Association, error) {
+	assocs, err := c.ListAssociations(AssocFilter{Cluster: cluster, Account: account})
+	if i := slices.IndexFunc(assocs, func(x Association) bool { return x.User == "" }); i >= 0 {
+		return assocs[i], nil
+	}
+	return Association{}, err
 }
 
 // tresSliceEqualUnordered reports whether two TRES slices contain the same
