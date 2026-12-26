@@ -40,8 +40,8 @@ Events apply each change as it happens. A periodic sweep applies any change an e
 | `compute_cluster_user::provision` | Write the associations of the user's memberships that were waiting for the account |
 | `compute_allocation_membership_resource_quota::create`, `::update`, `::delete` | Rewrite the member's association with limits from all of their quotas |
 
-An association sets no QoS or partition, so the cluster's partition settings decide where jobs run. Quotas
-on two resources become one `GrpTRESMins` limit on `billing`, their sum.
+A member's association sets no QoS or partition, so the account's QoS and the cluster's partition settings
+apply. Quotas on two resources become one `GrpTRESMins` limit on `billing`, their sum.
 
 Before writing an association, the connector makes `none` the user's default account. `none` runs no jobs, so each job
 must name the allocation it charges.
@@ -65,6 +65,20 @@ skips associations on accounts Custos does not manage and the account-level reco
 It skips a cluster whose associations it cannot read.
 It leaves an active member's associations in an account as they are, and logs a warning, if any of them is a conflict.
 An empty desired set usually means a failed lookup, so the sweep removes nothing and logs a warning.
+
+## QoS and reservations
+
+`GET /connectors/slurm/projects` lists the QoS and reservations of each project with an active allocation and an account
+on the cluster `slurmrestd` serves, and `PUT /connectors/slurm/projects/{id}` changes one project's. SLURM stores both
+and who has them, so a renewal keeps them. Members inherit them. `POST /connectors/slurm/reservations` creates a
+reservation for some projects from a name, a timespan, nodes and flags; `GET /connectors/slurm/reservation-options`
+lists the nodes and flags to pick from. Cluster admins define the QoS, and edit and delete reservations, in SLURM.
+
+- The `PUT` body holds `qos`, `reservations` or both. Each is the complete new list; one left out stays as it is.
+- SLURM copies the QoS onto a member whenever their SU cap changes. Later QoS changes do not reach that member.
+- Only reservations that already allow some accounts, and list no users or groups, can be assigned.
+- Creating a reservation refuses a name already in use, which SLURM would overwrite.
+- Creating or changing a reservation needs `slurm_api.version` 43 (SLURM 25.05) or later.
 
 ## Configuration
 
@@ -100,7 +114,7 @@ curl -sS \
 
 ## Operations
 
-The event handlers write audit rows with `source=slurm`. The sweep writes none.
+The event handlers and the project routes write audit rows with `source=slurm`. The sweep writes none.
 
 | Entity | Event types |
 |---|---|
@@ -108,6 +122,7 @@ The event handlers write audit rows with `source=slurm`. The sweep writes none.
 | `compute_allocation_resource_mapping` | `ComputeAllocationResourceMappingCreationSucceeded`, `ComputeAllocationResourceMappingCreationFailed`, `ComputeAllocationResourceMappingUpdateSucceeded`, `ComputeAllocationResourceMappingUpdateFailed`, `ComputeAllocationResourceMappingDeletionSucceeded`, `ComputeAllocationResourceMappingDeletionFailed` |
 | `compute_allocation_membership` | `ComputeAllocationMembershipCreationSucceeded`, `ComputeAllocationMembershipCreationFailed`, `ComputeAllocationMembershipDeprovisioned`, `ComputeAllocationMembershipUpdateSucceeded`, `ComputeAllocationMembershipUpdateFailed`, `ComputeAllocationMembershipDeletionFailed` |
 | `compute_allocation_membership_resource_quota` | `ComputeAllocationMembershipResourceQuotaCreationSucceeded`, `ComputeAllocationMembershipResourceQuotaCreationFailed`, `ComputeAllocationMembershipResourceQuotaUpdateSucceeded`, `ComputeAllocationMembershipResourceQuotaUpdateFailed`, `ComputeAllocationMembershipResourceQuotaDeletionSucceeded`, `ComputeAllocationMembershipResourceQuotaDeletionFailed` |
+| `project` | `SlurmQoSChanged`, `SlurmReservationChanged`, `SlurmReservationCreated` |
 | `compute_cluster_user` | `ComputeClusterUserProvisioned`, `ComputeClusterUserProvisionFailed`, `ComputeClusterUserDeprovisioned`, `ComputeClusterUserDeletionFailed` |
 
 The [event bus](../../../docs/architecture.md#event-bus) retries failed handlers.

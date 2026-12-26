@@ -26,6 +26,7 @@ import (
 
 	"github.com/jmoiron/sqlx"
 
+	"github.com/apache/airavata-custos/connectors/SLURM/Association-Mapper/internal/projects"
 	"github.com/apache/airavata-custos/connectors/SLURM/Association-Mapper/internal/subscribers"
 	"github.com/apache/airavata-custos/connectors/SLURM/Rest-Client/pkg/client"
 	"github.com/apache/airavata-custos/internal/config"
@@ -38,7 +39,7 @@ import (
 // Type is the connector type in the config file and the subscriber name on the bus.
 const Type = "slurm-association-mapper"
 
-func LoadConnector(ctx context.Context, _ *sqlx.DB, eventBus *events.Bus, coreService *service.Service, wg *sync.WaitGroup, _ *identity.Router, connectorConfig *config.ConnectorConfig) error {
+func LoadConnector(ctx context.Context, _ *sqlx.DB, eventBus *events.Bus, coreService *service.Service, wg *sync.WaitGroup, router *identity.Router, connectorConfig *config.ConnectorConfig) error {
 
 	// Read url, username, and password from config or environment variables
 	var apiUrl, user, token, apiVersion string
@@ -84,6 +85,7 @@ func LoadConnector(ctx context.Context, _ *sqlx.DB, eventBus *events.Bus, coreSe
 	slurmClient.SetTimeout(requestTimeout)
 	subscriber := subscribers.NewAssociationSubscriber(slurmClient, eventBus, coreService, service.ReconcileInterval, provisionGrace)
 	subscriber.RegisterSubscribers(Type)
+	projects.RegisterRoutes(router, coreService, slurmClient)
 
 	// The sweep, not the events above, is what guarantees associations exist.
 	wg.Add(1)
